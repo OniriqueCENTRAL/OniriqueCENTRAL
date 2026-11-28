@@ -2062,7 +2062,7 @@
   "replace": true,
   "items": [
    {
-    "src": "aether-amount.mp4",
+    "src": "aether-amount-60.mp4",
     "fr": {
      "kicker": "Le bouton magique",
      "title": "AMOUNT",
@@ -2081,7 +2081,7 @@
     }
    },
    {
-    "src": "aether-tons.mp4",
+    "src": "aether-tons-60.mp4",
     "fr": {
      "kicker": "Ton son",
      "title": "LOW, LOW MID, HIGH MID, HIGH",
@@ -2100,7 +2100,7 @@
     }
    },
    {
-    "src": "aether-delta.mp4",
+    "src": "aether-delta-60.mp4",
     "fr": {
      "kicker": "Ce qu'il change",
      "title": "DELTA, ATTACK, RELEASE",
