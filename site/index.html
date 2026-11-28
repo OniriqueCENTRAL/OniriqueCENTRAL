@@ -311,6 +311,24 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
 .secure { margin-top: 16px; font-size: 13px; line-height: 1.5; text-align: center; color: var(--haze); }
 .secure svg { width: 14px; height: 14px; vertical-align: -2px; margin-right: 6px; }
 @media (max-width: 900px) { .offer { grid-template-columns: minmax(0, 1fr); } .offer .card { padding: 30px 24px; } .amount { font-size: clamp(46px, 17vw, 64px); } }
+/* Téléchargements : titre en haut, carte large en colonnes, tout visible d'un coup */
+.offer.stack { display: block; }
+.offer.stack > .reveal:first-child { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 520px); gap: 6px 60px; align-items: end; }
+.offer.stack > .reveal:first-child .eyebrow { grid-column: 1 / -1; }
+.offer.stack h2 { font-size: clamp(38px, 5.2vw, 76px); }
+.offer.stack .lede { margin: 0 0 6px; }
+.offer.stack .card { margin-top: 34px; display: grid; grid-template-columns: minmax(230px, 300px) minmax(0, 1fr); gap: 0 52px; align-items: start; padding: 34px 40px; }
+.offer.stack .side { display: flex; flex-direction: column; }
+.offer.stack .side .amount { font-size: 64px; margin: 12px 0 6px; }
+.offer.stack .side .os-row { margin-top: 22px; }
+.offer.stack .side .secure { text-align: left; margin-top: 14px; }
+.offer.stack .card ul { margin: 4px 0 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 32px; align-content: start; }
+.offer.stack .card li { font-size: 14.5px; line-height: 1.45; }
+.offer.stack .notes { grid-column: 1 / -1; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 40px; }
+.offer.stack .notes .secure { margin: 0; text-align: left; font-size: 12.5px; }
+@media (max-width: 1000px) { .offer.stack > .reveal:first-child { grid-template-columns: minmax(0, 1fr); } .offer.stack .lede { margin-top: 18px; } }
+@media (max-width: 900px) { .offer.stack .card { grid-template-columns: minmax(0, 1fr); padding: 30px 24px; } .offer.stack .card ul { margin-top: 26px; grid-template-columns: minmax(0, 1fr); } .offer.stack .notes { grid-template-columns: minmax(0, 1fr); } }
 
 /* faq */
 .faq { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 40px 80px; }
@@ -1081,45 +1099,55 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
   </section>
 
   <section class="block" id="telechargement">
-    <div class="wrap offer">
+    <div class="wrap offer stack">
       <div class="reveal">
         <span class="eyebrow">Téléchargement</span>
         <h2>ONIRIQUE <em class="dream">CENTRAL.</em></h2>
         <p class="lede">L’application qui installe tes plugins ONIRIQUE, les met à jour et active tes licences. Tu la télécharges une fois, elle s’occupe du reste.</p>
       </div>
       <div class="card reveal">
+        <div class="side">
         <span class="tag">ONIRIQUE CENTRAL</span>
         <div class="amount">Gratuit</div>
         <p class="os-req">Windows : 10 ou 11, 64 bits · 79 Mo</p>
+        <div class="os-row">
+          <a class="btn btn-primary" href="telechargement/ONIRIQUE-CENTRAL-Setup.exe" download>Windows</a>
+          <a class="btn btn-ghost" href="telechargement/ONIRIQUE-CENTRAL.dmg" download>Mac</a>
+        </div>
+        <div class="secure">Pas encore de compte ? <a href="compte">Crée-le ici</a>, il sert aussi dans l’application.</div>
+        </div>
         <ul>
           <li><svg><use href="#check"/></svg>Installation des plugins en un clic</li>
           <li><svg><use href="#check"/></svg>Mises à jour signalées et installées depuis l’application</li>
           <li><svg><use href="#check"/></svg>Licences activées sur ton ordinateur, sans fichier à copier</li>
           <li><svg><use href="#check"/></svg>Le même compte que sur ce site</li>
         </ul>
-        <div class="os-row">
-          <a class="btn btn-primary" href="telechargement/ONIRIQUE-CENTRAL-Setup.exe" download>Windows</a>
-          <a class="btn btn-ghost" href="telechargement/ONIRIQUE-CENTRAL.dmg" download>Mac</a>
-        </div>
-        <div class="secure">Pas encore de compte ? <a href="compte">Crée-le ici</a>, il sert aussi dans l’application.</div>
+        <div class="notes">
         <div class="secure">Sous Windows, si « Windows a protégé votre ordinateur » s’affiche : Informations complémentaires, puis Exécuter quand même. L’application n’est pas encore signée, d’où cet avertissement.</div>
         <div class="secure">Sur Mac, à la première ouverture : clic droit sur l’application, puis Ouvrir.</div>
+        </div>
       </div>
     </div>
   </section>
 
   <section class="block" id="navigateur" style="padding-top:0">
-    <div class="wrap offer">
+    <div class="wrap offer stack">
       <div class="reveal">
         <span class="eyebrow">Navigateur</span>
         <h2>ONIRIQUE <em class="dream">Navigateur.</em></h2>
         <p class="lede">Un navigateur web aux couleurs d’ONIRIQUE, qui laisse de la place à ton DAW. Les sites s’affichent comme dans Chrome, mais les onglets que tu ne regardes pas s’endorment.</p>
       </div>
       <div class="card reveal">
+        <div class="side">
         <img src="assets/navigateur-256.png" alt="Logo d’ONIRIQUE Navigateur" width="72" height="72" loading="lazy" class="app-icon">
         <span class="tag">ONIRIQUE Navigateur</span>
         <div class="amount">Gratuit</div>
         <p class="os-req">Windows 10 ou 11, 64 bits · 49 Mo — macOS 13 ou plus récent · 2 Mo</p>
+        <div class="os-row">
+          <a class="btn btn-primary" href="telechargement/ONIRIQUE-Navigateur-Setup.exe" download>Windows</a>
+          <a class="btn btn-ghost" href="telechargement/ONIRIQUE-Navigateur.dmg" download>Mac</a>
+        </div>
+        </div>
         <ul>
           <li><svg><use href="#check"/></svg>Sur Windows, environ 20 % de mémoire en moins que Chrome sur les mêmes sites (mesuré sur cinq sites)</li>
           <li><svg><use href="#check"/></svg>Onglets cachés en veille après 30 secondes, libérés après 10 minutes</li>
@@ -1134,14 +1162,12 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
           <li><svg><use href="#check"/></svg>Traqueurs publicitaires bloqués, mises à jour automatiques</li>
           <li><svg><use href="#check"/></svg>Tes sites marchent comme d’habitude</li>
         </ul>
-        <div class="os-row">
-          <a class="btn btn-primary" href="telechargement/ONIRIQUE-Navigateur-Setup.exe" download>Windows</a>
-          <a class="btn btn-ghost" href="telechargement/ONIRIQUE-Navigateur.dmg" download>Mac</a>
-        </div>
+        <div class="notes">
         <div class="secure">Installation en un clic, sans droits administrateur. Il se désinstalle depuis les Paramètres de Windows.</div>
         <div class="secure">Si « Windows a protégé votre ordinateur » s’affiche : Informations complémentaires, puis Exécuter quand même. Le navigateur n’est pas encore signé, d’où cet avertissement.</div>
         <div class="secure">Sur Mac, à la première ouverture : clic droit sur l’application, puis Ouvrir. Le VPN y demande macOS 14 Sonoma ; la barre latérale, le mini-lecteur, les groupes d’onglets, l’écran divisé, les extensions et la barre de favoris sont pour l’instant sur Windows seulement.</div>
         <div class="secure">Sur Windows, construit sur Chromium, le moteur libre de Chrome et d’Edge, par l’intermédiaire de Microsoft Edge WebView2, déjà présent dans Windows. Sur Mac, construit sur WebKit, le moteur de Safari, déjà présent dans macOS.</div>
+        </div>
       </div>
     </div>
   </section>
