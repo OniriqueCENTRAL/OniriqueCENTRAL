@@ -2227,5 +2227,52 @@
    "fr": "62 chaînes d'usine (dont tous les presets du F76 et du L2A), A / B / C, annuler et rétablir, oversampling jusqu'à 32x, et un MIX jusqu'à 200 % pour la compression parallèle. Windows et Mac (VST3 et AU).",
    "en": "62 factory chains (including every F76 and L2A preset), A / B / C, undo and redo, oversampling up to 32x, and a MIX up to 200% for parallel compression. Windows and Mac (VST3 and AU)."
   }
+ },
+ "onirique-session": {
+  "replace": true,
+  "items": [
+   {
+    "src": "session-pistes-60.mp4",
+    "fr": {
+     "kicker": "Tes stems, rangés tout seuls",
+     "title": "Les pistes",
+     "text": [
+      "Dépose toutes les pistes du morceau d'un coup. SESSION reconnaît chaque stem à son nom ou à l'écoute : instru, kick, 808, lead, backs, adlibs… Chacun prend sa couleur, son nom propre et son bus (DRUMS, BASS, VOX), comme dans ton DAW.",
+      "Il mesure aussi le tempo et la tonalité sur toutes les pistes jouées ensemble, et te prévient si elles ne partent pas toutes du même point. Un type mal reconnu se corrige d'un clic."
+     ]
+    },
+    "en": {
+     "kicker": "Your stems, sorted for you",
+     "title": "The tracks",
+     "text": [
+      "Drop every track of the song at once. SESSION recognises each stem by its name or by listening: beat, kick, 808, lead, backs, adlibs… Each one gets its colour, a clean name and its bus (DRUMS, BASS, VOX), just like in your DAW.",
+      "It also measures the tempo and key across all the tracks played together, and warns you if they don't all start at the same point. A wrongly detected type is fixed in one click."
+     ]
+    }
+   },
+   {
+    "src": "session-projet-60.mp4",
+    "fr": {
+     "kicker": "Le projet prêt à mixer",
+     "title": "Morceau, template, projet",
+     "text": [
+      "Donne l'artiste et le titre, choisis FL Studio ou Pro Tools et ta template : SESSION repère ses pistes et ses bus nommés, et y range tes stems. Le dossier du client est retrouvé tout seul.",
+      "Un clic sur « Créer le projet » : le .flp (ou la session Pro Tools) est prêt dans son dossier, avec les pistes renommées, leurs bus, leurs couleurs, le tempo, et un Infos.txt pour l'ingé son."
+     ]
+    },
+    "en": {
+     "kicker": "A project ready to mix",
+     "title": "Song, template, project",
+     "text": [
+      "Enter the artist and title, pick FL Studio or Pro Tools and your template: SESSION finds its named tracks and buses and puts your stems in them. The client's folder is found for you.",
+      "One click on \"Create the project\": the .flp (or Pro Tools session) is ready in its folder, with renamed tracks, their buses, their colours, the tempo, and an Infos.txt for the engineer."
+     ]
+    }
+   }
+  ],
+  "foot": {
+   "fr": "FL Studio, Pro Tools et LUNA, une couleur par famille, un dossier par client. Gratuite, et aussi dans ONIRIQUE CENTRAL, rubrique SESSION.",
+   "en": "FL Studio, Pro Tools and LUNA, one colour per family, one folder per client. Free, and also inside ONIRIQUE CENTRAL, in the SESSION section."
+  }
  }
 }
