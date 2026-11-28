@@ -2057,5 +2057,71 @@
    "fr": "ONIRIQUE x RELIC, Windows et Mac.",
    "en": "ONIRIQUE x RELIC, Windows and Mac."
   }
+ },
+ "onirique-aether": {
+  "replace": true,
+  "items": [
+   {
+    "src": "aether-amount.mp4",
+    "fr": {
+     "kicker": "Le bouton magique",
+     "title": "AMOUNT",
+     "text": [
+      "ONIRIQUE AETHER écoute ta voix en continu et corrige sa tonalité en temps réel. Le côté cartonneux de la voix et le mud s'en vont, les résonances de la pièce ou du micro se calment, la présence et l'air arrivent là où il en manque.",
+      "Plus tu montes AMOUNT, plus la voix se nettoie, s'ouvre et prend de la densité, sans jamais s'écraser : les S restent naturels, les attaques passent, et le volume reste le même. Ce n'est pas un EQ figé : il suit ce que tu chantes, syllabe après syllabe."
+     ]
+    },
+    "en": {
+     "kicker": "The magic knob",
+     "title": "AMOUNT",
+     "text": [
+      "ONIRIQUE AETHER listens to your vocal all the time and corrects its tone in real time. The boxy side of the voice and the mud go away, room and mic resonances calm down, and presence and air arrive where they are missing.",
+      "The higher you turn AMOUNT, the cleaner, more open and denser the vocal gets, without ever being squashed: S sounds stay natural, attacks come through, and the level stays the same. It is not a static EQ: it follows what you sing, syllable after syllable."
+     ]
+    }
+   },
+   {
+    "src": "aether-tons.mp4",
+    "fr": {
+     "kicker": "Ton son",
+     "title": "LOW, LOW MID, HIGH MID, HIGH",
+     "text": [
+      "Quatre contrôles emmènent le son où tu veux : plus chaud, plus brillant, moins nasal. AETHER ne pose pas un EQ par-dessus : il change la cible vers laquelle il corrige ta voix, et ajuste le reste pour que tout reste équilibré.",
+      "Chaque contrôle a sa fréquence, et s'écoute seul au casque pour entendre exactement la zone que tu touches."
+     ]
+    },
+    "en": {
+     "kicker": "Your sound",
+     "title": "LOW, LOW MID, HIGH MID, HIGH",
+     "text": [
+      "Four controls take the sound where you want: warmer, brighter, less nasal. AETHER doesn't add an EQ on top: it moves the target it corrects your vocal towards, and adjusts the rest so everything stays balanced.",
+      "Each control has its own frequency, and can be heard alone on the headphones button to hear exactly the zone you are touching."
+     ]
+    }
+   },
+   {
+    "src": "aether-delta.mp4",
+    "fr": {
+     "kicker": "Ce qu'il change",
+     "title": "DELTA, ATTACK, RELEASE",
+     "text": [
+      "L'écran te montre en direct ce qu'AETHER fait sur ta voix, et DELTA te fait entendre uniquement ce qu'il change. Au-dessus de 7, le SQUASH tient seulement ce qui ressort d'un coup, pendant qu'une compression très douce ajoute un peu d'harmoniques.",
+      "ATTACK et RELEASE règlent la vitesse à laquelle il suit ta voix : vif pour le rap et les consonnes, plus posé pour le chant."
+     ]
+    },
+    "en": {
+     "kicker": "What it changes",
+     "title": "DELTA, ATTACK, RELEASE",
+     "text": [
+      "The display shows you live what AETHER does to your vocal, and DELTA lets you hear only what it changes. Above 7, SQUASH only holds what suddenly jumps out, while a very gentle compression adds a touch of harmonics.",
+      "ATTACK and RELEASE set how fast it follows your vocal: quick for rap and consonants, calmer for singing."
+     ]
+    }
+   }
+  ],
+  "foot": {
+   "fr": "52 presets d'usine (rap, chant, chœurs, voix parlée, instruments, bus), A / B / C, trois qualités dont une sans latence, traitement stéréo, M/S ou L/R, et un MIX pour le parallèle. Windows et Mac (VST3 et AU).",
+   "en": "52 factory presets (rap, singing, backing vocals, speech, instruments, bus), A / B / C, three quality modes including a zero-latency one, stereo, M/S or L/R processing, and a MIX for parallel use. Windows and Mac (VST3 and AU)."
+  }
  }
 }
