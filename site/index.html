@@ -327,6 +327,16 @@ input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; bord
 .offer.stack .notes { grid-column: 1 / -1; margin-top: 28px; padding-top: 20px; border-top: 1px solid var(--line); display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 40px; }
 .offer.stack .notes .secure { margin: 0; text-align: left; font-size: 12.5px; }
+.offer.stack .group-title { font: 500 11px/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--haze); margin: 4px 0 14px; }
+.offer.stack .main .group-title + ul { margin-top: 0; }
+.offer.stack .main ul + .group-title { margin-top: 26px; }
+.offer.stack .tools { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.offer.stack .tool { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line);
+  background: linear-gradient(160deg, rgba(255,255,255,.045), rgba(255,255,255,.012)); }
+.offer.stack .tool b { font: 800 15px/1.1 var(--f-display); letter-spacing: .04em; color: var(--ember); }
+.offer.stack .tool span { font-size: 13px; line-height: 1.4; color: var(--bone, #f4ecec); opacity: .85; }
+.offer.stack .tools-note { margin: 12px 0 0; font-size: 12.5px; color: var(--haze); }
+@media (max-width: 1100px) { .offer.stack .tools { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1000px) { .offer.stack > .reveal:first-child { grid-template-columns: minmax(0, 1fr); } .offer.stack .lede { margin-top: 18px; } }
 @media (max-width: 900px) { .offer.stack .card { grid-template-columns: minmax(0, 1fr); padding: 30px 24px; } .offer.stack .card ul { margin-top: 26px; grid-template-columns: minmax(0, 1fr); } .offer.stack .notes { grid-template-columns: minmax(0, 1fr); } }
 
@@ -1103,7 +1113,7 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
       <div class="reveal">
         <span class="eyebrow">Téléchargement</span>
         <h2>ONIRIQUE <em class="dream">CENTRAL.</em></h2>
-        <p class="lede">L’application qui installe tes plugins ONIRIQUE, les met à jour et active tes licences. Tu la télécharges une fois, elle s’occupe du reste.</p>
+        <p class="lede">L’application qui installe tes plugins ONIRIQUE, les met à jour et active tes licences, avec les outils CUT, SESSION, CLOUD et CARTE. Tu la télécharges une fois, elle s’occupe du reste.</p>
       </div>
       <div class="card reveal">
         <div class="side">
@@ -1116,12 +1126,25 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
         </div>
         <div class="secure">Pas encore de compte ? <a href="compte">Crée-le ici</a>, il sert aussi dans l’application.</div>
         </div>
-        <ul>
-          <li><svg><use href="#check"/></svg>Installation des plugins en un clic</li>
-          <li><svg><use href="#check"/></svg>Mises à jour signalées et installées depuis l’application</li>
-          <li><svg><use href="#check"/></svg>Licences activées sur ton ordinateur, sans fichier à copier</li>
-          <li><svg><use href="#check"/></svg>Le même compte que sur ce site</li>
-        </ul>
+        <div class="main">
+          <p class="group-title">Tes plugins</p>
+          <ul>
+            <li><svg><use href="#check"/></svg>Installation des plugins en un clic</li>
+            <li><svg><use href="#check"/></svg>Mises à jour signalées et installées depuis l’application</li>
+            <li><svg><use href="#check"/></svg>Licences activées sur ton ordinateur, sans fichier à copier</li>
+            <li><svg><use href="#check"/></svg>Tes machines et tes clés, au même endroit</li>
+            <li><svg><use href="#check"/></svg>Ton abonnement, tes formules et tes packs</li>
+            <li><svg><use href="#check"/></svg>Le support : tu écris à l’équipe sans quitter l’appli</li>
+          </ul>
+          <p class="group-title">Les outils</p>
+          <div class="tools">
+            <div class="tool"><b>CUT</b><span>Ton son et tes clips, coupés sur le beat en vidéo 9:16</span></div>
+            <div class="tool"><b>SESSION</b><span>Tes stems deviennent un projet FL Studio ou Pro Tools</span></div>
+            <div class="tool"><b>CLOUD</b><span>Tes sons et tes projets, rangés et partagés</span></div>
+            <div class="tool"><b>CARTE</b><span>Les artistes de la communauté, ville par ville</span></div>
+          </div>
+          <p class="tools-note">CUT, SESSION et CLOUD : inclus pour les membres ONIRIQUE et avec l’abonnement CLOUD (1,99 € par mois).</p>
+        </div>
         <div class="notes">
         <div class="secure">Sous Windows, si « Windows a protégé votre ordinateur » s’affiche : Informations complémentaires, puis Exécuter quand même. L’application n’est pas encore signée, d’où cet avertissement.</div>
         <div class="secure">Sur Mac, à la première ouverture : clic droit sur l’application, puis Ouvrir.</div>
