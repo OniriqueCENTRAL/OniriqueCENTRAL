@@ -2123,5 +2123,109 @@
    "fr": "52 presets d'usine (rap, chant, chœurs, voix parlée, instruments, bus), A / B / C, trois qualités dont une sans latence, traitement stéréo, M/S ou L/R, et un MIX pour le parallèle. Windows et Mac (VST3 et AU).",
    "en": "52 factory presets (rap, singing, backing vocals, speech, instruments, bus), A / B / C, three quality modes including a zero-latency one, stereo, M/S or L/R processing, and a MIX for parallel use. Windows and Mac (VST3 and AU)."
   }
+ },
+ "onirique-onecomp": {
+  "replace": true,
+  "items": [
+   {
+    "src": "onecomp-styles.mp4",
+    "fr": {
+     "kicker": "27 styles",
+     "title": "FET, OPTICAL, VCA, TUBE, MODERN",
+     "text": [
+      "Tu choisis ton compresseur comme tu prendrais un appareil dans un rack : FET avec le F76 et ses variantes, OPTICAL avec le L2A et ses modèles TUBE, GRAY, SILVER et L2, VCA façon dbx 160 ou compresseur de bus, TUBE à lampe vari-mu, et huit styles MODERN.",
+      "Chaque style a été mesuré pour vraiment se comporter comme ce qu'il imite, et prend ses réglages d'origine dès que tu le choisis. Le F76 et le L2A y sonnent exactement comme avant."
+     ]
+    },
+    "en": {
+     "kicker": "27 styles",
+     "title": "FET, OPTICAL, VCA, TUBE, MODERN",
+     "text": [
+      "Pick your compressor the way you would pick a unit in a rack: FET with the F76 and its variants, OPTICAL with the L2A and its TUBE, GRAY, SILVER and L2 models, a dbx 160-style or bus VCA, a vari-mu TUBE, and eight MODERN styles.",
+      "Each style was measured to really behave like what it imitates, and loads its original settings as soon as you pick it. The F76 and the L2A sound exactly as before."
+     ]
+    }
+   },
+   {
+    "src": "onecomp-temps.mp4",
+    "fr": {
+     "kicker": "Ta vitesse",
+     "title": "ATTACK, RELEASE",
+     "text": [
+      "Chaque style a une vraie attaque et une vraie release, même les optiques qui n'avaient qu'un GAIN et un PEAK REDUCTION. Quand tu choisis un style, ATTACK et RELEASE partent des temps d'origine du circuit : à toi de l'emmener plus vif ou plus posé.",
+      "Passe sur un potard et sa valeur s'affiche juste dessous. AUTO RELEASE laisse le relâchement suivre la musique."
+     ]
+    },
+    "en": {
+     "kicker": "Your timing",
+     "title": "ATTACK, RELEASE",
+     "text": [
+      "Every style has a real attack and a real release, even the optical ones that only had GAIN and PEAK REDUCTION. When you pick a style, ATTACK and RELEASE start from the circuit's original timing: it's up to you to make it quicker or calmer.",
+      "Hover a knob and its value shows right under it. AUTO RELEASE lets the release follow the music."
+     ]
+    }
+   },
+   {
+    "src": "onecomp-chaine.mp4",
+    "fr": {
+     "kicker": "La chaîne",
+     "title": "Jusqu'à 8 compresseurs",
+     "text": [
+      "Empile jusqu'à 8 compresseurs, en série ou en parallèle : un FET qui attrape les crêtes, puis un optique qui lisse, puis un VCA qui colle le tout. Chaque onglet montre en direct ce que son compresseur enlève.",
+      "Clique un onglet pour le régler, glisse-le pour changer l'ordre, et clic droit pour le renommer, le dupliquer, copier ses réglages ou le passer en parallèle."
+     ]
+    },
+    "en": {
+     "kicker": "The chain",
+     "title": "Up to 8 compressors",
+     "text": [
+      "Stack up to 8 compressors, in series or in parallel: a FET that catches the peaks, then an optical that smooths, then a VCA that glues it all. Each tab shows live what its compressor takes off.",
+      "Click a tab to edit it, drag it to change the order, and right-click to rename it, duplicate it, copy its settings or put it in parallel."
+     ]
+    }
+   },
+   {
+    "src": "onecomp-character.mp4",
+    "fr": {
+     "kicker": "La couleur",
+     "title": "CHARACTER",
+     "text": [
+      "CHARACTER ajoute une saturation à chaque compresseur : TUBE pour la chaleur d'une triode, DIODE pour un grain plus franc, BRIGHT pour de la brillance, VINTAGE pour le transfo et l'étage d'un vieil appareil.",
+      "DRIVE pousse la couleur sans changer le volume, HARMONICS règle la part de son coloré, et tu choisis de la mettre avant ou après la compression."
+     ]
+    },
+    "en": {
+     "kicker": "The colour",
+     "title": "CHARACTER",
+     "text": [
+      "CHARACTER adds saturation to each compressor: TUBE for the warmth of a triode, DIODE for a rougher grain, BRIGHT for sheen, VINTAGE for the transformer and gain stage of an old unit.",
+      "DRIVE pushes the colour without changing the level, HARMONICS sets how much coloured sound comes through, and you choose to place it before or after the compression."
+     ]
+    }
+   },
+   {
+    "src": "onecomp-sidechain.mp4",
+    "fr": {
+     "kicker": "Ce qu'il écoute",
+     "title": "SIDE CHAIN",
+     "text": [
+      "Chaque compresseur a son propre sidechain : son propre son, l'entrée sidechain du DAW, une note MIDI ou une impulsion calée sur le tempo. L'EQ de détection à 6 bandes se règle directement sur le spectre de ce qu'il écoute.",
+      "Coupe les graves pour qu'il ne pompe plus sur le kick, pousse les aigus pour qu'il réagisse aux S, et AUDITION te fait entendre exactement ce qui déclenche la compression."
+     ]
+    },
+    "en": {
+     "kicker": "What it listens to",
+     "title": "SIDE CHAIN",
+     "text": [
+      "Each compressor has its own sidechain: its own sound, the DAW's sidechain input, a MIDI note or a pulse locked to the tempo. The 6-band detection EQ is set right on the spectrum of what it hears.",
+      "Cut the lows so it stops pumping on the kick, push the highs so it reacts to the S sounds, and AUDITION lets you hear exactly what triggers the compression."
+     ]
+    }
+   }
+  ],
+  "foot": {
+   "fr": "62 chaînes d'usine (dont tous les presets du F76 et du L2A), A / B / C, annuler et rétablir, oversampling jusqu'à 32x, et un MIX jusqu'à 200 % pour la compression parallèle. Windows et Mac (VST3 et AU).",
+   "en": "62 factory chains (including every F76 and L2A preset), A / B / C, undo and redo, oversampling up to 32x, and a MIX up to 200% for parallel compression. Windows and Mac (VST3 and AU)."
+  }
  }
 }
