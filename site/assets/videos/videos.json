@@ -2128,7 +2128,7 @@
   "replace": true,
   "items": [
    {
-    "src": "onecomp-styles.mp4",
+    "src": "onecomp-styles-60.mp4",
     "fr": {
      "kicker": "27 styles",
      "title": "FET, OPTICAL, VCA, TUBE, MODERN",
@@ -2147,7 +2147,7 @@
     }
    },
    {
-    "src": "onecomp-temps.mp4",
+    "src": "onecomp-temps-60.mp4",
     "fr": {
      "kicker": "Ta vitesse",
      "title": "ATTACK, RELEASE",
@@ -2166,7 +2166,7 @@
     }
    },
    {
-    "src": "onecomp-chaine.mp4",
+    "src": "onecomp-chaine-60.mp4",
     "fr": {
      "kicker": "La chaîne",
      "title": "Jusqu'à 8 compresseurs",
@@ -2185,7 +2185,7 @@
     }
    },
    {
-    "src": "onecomp-character.mp4",
+    "src": "onecomp-character-60.mp4",
     "fr": {
      "kicker": "La couleur",
      "title": "CHARACTER",
@@ -2204,7 +2204,7 @@
     }
    },
    {
-    "src": "onecomp-sidechain.mp4",
+    "src": "onecomp-sidechain-60.mp4",
     "fr": {
      "kicker": "Ce qu'il écoute",
      "title": "SIDE CHAIN",
