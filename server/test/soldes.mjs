@@ -12,7 +12,7 @@ Object.assign(process.env, { DATA_DIR: fs.mkdtempSync(path.join(os.tmpdir(), 'on
 const { createApp } = await import('../src/app.js');
 const { run, get, setSetting } = await import('../src/db.js');
 const { outbox } = await import('../src/mail.js');
-const { SOLDES, saleOf, planSaleOf, salePopup, appliquerPrixApres } = await import('../src/soldes.js');
+const { SOLDES, PRIX_APRES_LE, saleOf, planSaleOf, salePopup, appliquerPrixApres } = await import('../src/soldes.js');
 const { quote } = await import('../src/promos.js');
 
 const server = createApp().listen(0);
@@ -42,18 +42,19 @@ const brume = product('brumebox', 'BRUMEBOX', 5000);
 const autre = product('onirique-inconnu', 'PLUGIN HORS LISTE', 4999);
 const partenaire = product('onirique-modbox', 'MODBOX D\'UN PARTENAIRE', 7999, 'relic');
 
-// Les prix : -30 %, -20 % et -10 % (petits prix), arrondis au centime ; rien hors liste, rien chez un partenaire.
-assert.equal(saleOf(vocalbox).priceCents, 10499);
-assert.equal(saleOf(n73).priceCents, 7199);
-assert.equal(saleOf(vision).priceCents, 9730);
-assert.equal(saleOf(eq).priceCents, 4499);
-assert.equal(saleOf(deesser).priceCents, 6399);
-assert.equal(saleOf(multib).priceCents, 6374);
-assert.equal(saleOf(prisme).priceCents, 3399);
-assert.equal(saleOf(aether).priceCents, 6400);
-assert.equal(saleOf(onecomp).priceCents, 5199);
-assert.equal(saleOf(brume).priceCents, 4500);
-assert.equal(saleOf(autre), null);
+// Les prix : -50 % partout, arrondis au centime inférieur ; rien chez un partenaire, rien sur un plugin gratuit.
+assert.equal(saleOf(vocalbox).priceCents, 7499);
+assert.equal(saleOf(n73).priceCents, 4499);
+assert.equal(saleOf(vision).priceCents, 6950);
+assert.equal(saleOf(eq).priceCents, 2499);
+assert.equal(saleOf(deesser).priceCents, 3999);
+assert.equal(saleOf(multib).priceCents, 3749);
+assert.equal(saleOf(prisme).priceCents, 1999);
+assert.equal(saleOf(aether).priceCents, 4000);
+assert.equal(saleOf(onecomp).priceCents, 3249);
+assert.equal(saleOf(brume).priceCents, 2500);
+assert.equal(saleOf(autre).priceCents, 2499);
+assert.equal(saleOf({ price_cents: 0, creator: 'onirique' }), null);
 assert.equal(saleOf(partenaire), null);
 // Après la date : plus rien.
 assert.equal(saleOf(vocalbox, SOLDES.fin + 1), null);
@@ -62,29 +63,29 @@ assert.equal(salePopup(SOLDES.fin + 1), null);
 // Le catalogue montre le prix soldé.
 const catalog = await call('GET', '/api/catalog');
 const seen = Object.fromEntries(catalog.products.map((p) => [p.slug, p]));
-assert.deepEqual([seen.vocalbox.sale.percent, seen.vocalbox.sale.priceCents, seen.vocalbox.priceCents], [30, 10499, 14999]);
-assert.equal(seen['onirique-eq'].sale.priceCents, 4499);
-assert.equal(seen['onirique-inconnu'].sale, null);
+assert.deepEqual([seen.vocalbox.sale.percent, seen.vocalbox.sale.priceCents, seen.vocalbox.priceCents], [50, 7499, 14999]);
+assert.equal(seen['onirique-eq'].sale.priceCents, 2499);
+assert.equal(seen['onirique-modbox'].sale, null);
 
 // Au paiement : la remise s'applique sans code ; un code plus fort gagne ; un code plus faible est dit moins fort.
 const { token } = await call('POST', '/api/auth/register', { body: { email: 'soldes@test.local', password: 'motdepasse1', name: 'Nov' }, expect: 201 });
 const user = get('SELECT * FROM users WHERE email = ?', 'soldes@test.local');
 let q = await call('POST', '/api/promo/quote', { token, body: { productId: vocalbox.id } });
-assert.deepEqual([q.finalCents, q.source, q.label, q.sale.name], [10499, 'sale', '-30 %', 'Black Friday']);
-run("INSERT INTO promo_codes (code, percent, active, created_at) VALUES ('FORT40', 40, 1, 0), ('FAIBLE10', 10, 1, 0)");
-assert.deepEqual([quote(user, vocalbox, 'FORT40').finalCents, quote(user, vocalbox, 'FORT40').source], [8999, 'promo']);
+assert.deepEqual([q.finalCents, q.source, q.label, q.sale.name], [7499, 'sale', '-50 %', 'Black Friday']);
+run("INSERT INTO promo_codes (code, percent, active, created_at) VALUES ('FORT60', 60, 1, 0), ('FAIBLE10', 10, 1, 0)");
+assert.deepEqual([quote(user, vocalbox, 'FORT60').finalCents, quote(user, vocalbox, 'FORT60').source], [6000, 'promo']);
 const faible = quote(user, vocalbox, 'FAIBLE10');
-assert.deepEqual([faible.finalCents, faible.source, faible.promoId], [10499, 'sale', null]);
-assert.match(faible.ignored, /Black Friday \(-30 %\) est plus forte que ce code/);
-assert.equal(quote(user, eq, null).finalCents, 4499);
-assert.equal(quote(user, autre, null).finalCents, 4999);
+assert.deepEqual([faible.finalCents, faible.source, faible.promoId], [7499, 'sale', null]);
+assert.match(faible.ignored, /Black Friday \(-50 %\) est plus forte que ce code/);
+assert.equal(quote(user, eq, null).finalCents, 2499);
+assert.equal(quote(user, partenaire, null).finalCents, 7999);
 
 // La fenêtre d'annonce : pendant les soldes, la leur passe avant la nouveauté réglée dans le panel.
 setSetting('popup', { id: 'x', active: true, kind: 'plugin', slug: 'onirique-eclipse', text: 'ECLIPSE est sorti' });
 const site = await call('GET', '/api/site');
 assert.equal(site.popup.id, SOLDES.id);
 assert.equal(site.popup.theme, 'black-friday');
-assert.equal(site.popup.title, "Jusqu'à -30 %");
+assert.equal(site.popup.title, '-50 %');
 // ONECOMP, le dernier sorti, ouvre la liste ; puis les plus fortes remises (à remise égale, le plus cher d'abord) ;
 // l'abonnement annuel ALL ACCESS la ferme.
 const annuel = Number(run("INSERT INTO plans (name, interval, price_cents, active, kind) VALUES ('ALL ACCESS ONIRIQUE — annuel', 'year', 38499, 1, 'all')").lastInsertRowid);
@@ -92,26 +93,33 @@ run("INSERT INTO plans (name, interval, price_cents, active, kind) VALUES ('ALL 
 run("INSERT INTO plans (name, interval, price_cents, active, kind) VALUES ('À LA CARTE', 'month', 999, 1, 'pick')");
 const popup = (await call('GET', '/api/site')).popup;
 assert.deepEqual(popup.deals.map((d) => d.slug), ['onirique-onecomp', 'vocalbox', 'onirique-vision', null]);
-assert.deepEqual([popup.deals[3].name, popup.deals[3].href, popup.deals[3].sale.priceCents], ['ALL ACCESS ONIRIQUE, la première année', '/boutique#plans', 26949]);
+assert.deepEqual([popup.deals[3].name, popup.deals[3].href, popup.deals[3].sale.priceCents], ['ALL ACCESS ONIRIQUE, la première année', '/boutique#plans', 19250]);
 
-// Les abonnements : -30 % la première année en annuel, les 3 premiers mois au mois ; pas la formule à la carte ; plus rien après la date.
+// Les abonnements : -50 % la première année en annuel, les 3 premiers mois au mois ; pas la formule à la carte ; plus rien après la date.
 const plans = (await call('GET', '/api/catalog')).plans;
 assert.deepEqual(plans.map((p) => [p.interval, p.sale?.priceCents, p.sale?.months, p.sale?.periodText]),
-  [['month', 2799, 3, 'les 3 premiers mois'], ['year', 26949, 12, 'la première année']]);
+  [['month', 2000, 3, 'les 3 premiers mois'], ['year', 19250, 12, 'la première année']]);
 assert.equal(planSaleOf(get("SELECT * FROM plans WHERE kind = 'pick'")), null);
 assert.equal(planSaleOf(get('SELECT * FROM plans WHERE id = ?', annuel), SOLDES.fin + 1), null);
 // En mode démo, s'abonner pendant les soldes marche comme d'habitude.
 const done = await call('POST', '/api/checkout', { token, body: { kind: 'plan', id: annuel } }).catch((e) => e);
 assert.ok(done.granted || /vérifi|valid/i.test(String(done.message)), String(done.message || JSON.stringify(done)));
 
+// Le mail des soldes : les prix remisés, jamais un partenaire ; refusé à tous les comptes (c'est de la publicité).
+run("UPDATE users SET role = 'founder', email_verified = 1 WHERE id = ?", user.id);
+const courrier = { modele: 'soldes', subject: 'Dernier jour', audience: 'newsletter' };
+const mail = await call('POST', '/api/admin/mailings/preview', { token, body: courrier });
+assert.match(mail.html, /74,99/);
+assert.ok(!mail.html.includes("D'UN PARTENAIRE") && !mail.html.includes('undefined'));
+await call('POST', '/api/admin/mailings/preview', { token, body: { ...courrier, audience: 'all' }, expect: 400 });
 
-// Le lendemain des soldes : VOCALBOX passe de 149,99 à 199,99 €, une seule fois ; rien avant la date.
-assert.equal(appliquerPrixApres(SOLDES.fin), 0);
+// Après le 1er décembre : VOCALBOX passe de 149,99 à 199,99 €, une seule fois ; rien avant la date.
+assert.equal(appliquerPrixApres(PRIX_APRES_LE), 0);
 assert.equal(get("SELECT price_cents FROM products WHERE slug = 'vocalbox'").price_cents, 14999);
-assert.equal(appliquerPrixApres(SOLDES.fin + 1), 1);
+assert.equal(appliquerPrixApres(PRIX_APRES_LE + 1), 1);
 assert.equal(get("SELECT price_cents FROM products WHERE slug = 'vocalbox'").price_cents, 19999);
 run("UPDATE products SET price_cents = 14999 WHERE slug = 'vocalbox'");
-assert.equal(appliquerPrixApres(SOLDES.fin + 2), 0);
+assert.equal(appliquerPrixApres(PRIX_APRES_LE + 2), 0);
 
 console.log('  ok  soldes');
 server.close();

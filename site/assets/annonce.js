@@ -83,83 +83,113 @@
 @media (prefers-reduced-motion: reduce) { .np-back, .np-card { transition: none; } }`;
   document.head.append(style);
 
-  // Les soldes (server/src/soldes.js) : une carte à part, animée. Des braises montent du fond, le pourcentage compte
-  // jusqu'à sa valeur et brille, un compte à rebours tourne jusqu'à la fin de l'offre, et les meilleures affaires
-  // s'affichent avec leur prix barré. Sans animation pour qui les a coupées dans son système.
+  // Les soldes (server/src/soldes.js) : une carte à part. Une façade de rack rouge porte un VU-mètre dont l'aiguille monte
+  // jusqu'à la remise pendant que le pourcentage compte ; à côté, le temps qui reste et quelques prix barrés.
+  // Sans animation pour qui les a coupées dans son système.
   const saleStyle = document.createElement("style");
   saleStyle.textContent = `
-.bf-card { position: relative; width: min(480px, 100%); max-height: calc(100vh - 40px); overflow: auto; border-radius: 26px; border: 1px solid rgba(255,140,150,.35); background: radial-gradient(120% 70% at 50% 0%, rgba(var(--acc, 229,56,74),.32), transparent 60%), linear-gradient(180deg, #160809, #070405 70%); box-shadow: 0 30px 90px rgba(0,0,0,.7), 0 0 80px rgba(var(--acc, 229,56,74),.3); color: var(--mist, #f6eeee); text-align: center; transform: translateY(18px) scale(.96); transition: transform .55s cubic-bezier(.2,.9,.2,1.15); isolation: isolate; }
+.bf-card { position: relative; width: min(900px, 100%); max-height: calc(100vh - 32px); max-height: calc(100dvh - 32px); overflow: auto; display: grid; grid-template-columns: 1.08fr 1fr; border-radius: 14px; background: #0d0809; color: #f6eeee; box-shadow: 0 40px 110px rgba(0,0,0,.75); transform: translateY(22px) scale(.97); transition: transform .5s cubic-bezier(.2,.8,.2,1); }
 .np-back.in .bf-card { transform: none; }
-.bf-embers { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; border-radius: inherit; }
-.bf-embers i { position: absolute; bottom: -10px; width: var(--s); height: var(--s); border-radius: 50%; background: radial-gradient(circle, #ffd2a0, rgb(var(--acc, 229,56,74)) 60%, transparent 70%); box-shadow: 0 0 10px rgba(255,120,90,.9); opacity: 0; animation: bf-rise var(--d) linear var(--w) infinite; }
-@keyframes bf-rise { 0% { transform: translate(0, 0); opacity: 0; } 12% { opacity: .95; } 100% { transform: translate(var(--x), -560px); opacity: 0; } }
-.bf-body { padding: 30px 26px 26px; display: grid; gap: 14px; justify-items: center; }
-.bf-kicker { display: inline-flex; align-items: center; gap: 9px; padding: 8px 16px; border-radius: 999px; background: #000; border: 1px solid rgba(255,140,150,.55); font: 700 12px/1 var(--f-mono, monospace); letter-spacing: .28em; color: #fff; }
-.bf-kicker::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: rgb(var(--acc-hi, 255,142,154)); box-shadow: 0 0 10px rgb(var(--acc, 229,56,74)); animation: bf-pulse 1.2s ease-in-out infinite; }
-@keyframes bf-pulse { 50% { opacity: .25; transform: scale(.7); } }
-.bf-up { font: 600 13px/1 var(--f-mono, monospace); letter-spacing: .2em; text-transform: uppercase; color: var(--haze, #a88f92); margin-top: 4px; }
-.bf-big { margin: -6px 0 0; font: 900 clamp(68px, 19vw, 112px)/.95 var(--f-display, system-ui); letter-spacing: -.02em; background: linear-gradient(100deg, #fff 0%, #ffd9dc 35%, rgb(var(--acc-hi, 255,142,154)) 48%, #fff 52%, #ffd9dc 65%, #fff 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 22px rgba(var(--acc, 229,56,74),.65)); animation: bf-shine 3.2s ease-in-out 1s infinite; }
-@keyframes bf-shine { 0% { background-position: 100% 0; } 60%, 100% { background-position: -50% 0; } }
-.bf-text { margin: 0; color: var(--haze, #a88f92); font: 500 15px/1.55 var(--f-body, system-ui); max-width: 380px; }
-.bf-clock { display: flex; gap: 8px; justify-content: center; }
-.bf-clock span { min-width: 58px; padding: 9px 6px 7px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,210,214,.14); font: 800 22px/1 var(--f-display, system-ui); font-variant-numeric: tabular-nums; }
-.bf-clock small { display: block; margin-top: 5px; font: 500 9px/1 var(--f-mono, monospace); letter-spacing: .16em; text-transform: uppercase; color: var(--haze, #a88f92); }
-.bf-deals { width: 100%; display: grid; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
-.bf-deals li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,210,214,.1); text-align: left; opacity: 0; transform: translateY(10px); transition: opacity .5s, transform .5s cubic-bezier(.2,.8,.2,1); }
-.np-back.in .bf-deals li { opacity: 1; transform: none; }
-.bf-deals a { color: inherit; text-decoration: none; font: 700 14px/1.2 var(--f-display, system-ui); letter-spacing: .02em; }
-.bf-deals b { white-space: nowrap; padding: 5px 8px; border-radius: 8px; background: linear-gradient(180deg, rgb(var(--acc, 229,56,74)), rgb(var(--acc-lo, 122,13,28))); font: 700 12px/1 var(--f-mono, monospace); color: #fff; }
-.bf-deals .bf-price { text-align: right; font: 800 15px/1.1 var(--f-display, system-ui); white-space: nowrap; }
-.bf-deals s { display: block; font: 500 11px/1.2 var(--f-body, system-ui); color: var(--haze, #a88f92); }
-.bf-card .np-cta { animation: bf-glow 2.2s ease-in-out infinite; }
-@keyframes bf-glow { 50% { box-shadow: 0 10px 40px rgba(var(--acc, 229,56,74),.7), 0 0 0 4px rgba(var(--acc, 229,56,74),.18); } }
-@media (prefers-reduced-motion: reduce) { .bf-card, .bf-deals li { transition: none; } .bf-embers, .bf-kicker::before, .bf-big, .bf-card .np-cta { animation: none !important; } .bf-embers { display: none; } }`;
+.bf-face { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 30px; padding: 56px 34px 34px; background: repeating-linear-gradient(90deg, rgba(255,255,255,.018) 0 1px, transparent 1px 3px), linear-gradient(180deg, #b01c30 0, #971527 45%, #5f0a16 100%); box-shadow: inset 0 2px 0 rgba(255,190,190,.45), inset -3px 0 0 rgba(0,0,0,.35); }
+.bf-face > i { position: absolute; width: 14px; height: 14px; border-radius: 50%; background: linear-gradient(#cfc6c2, #7d7370); box-shadow: 0 2px 3px rgba(0,0,0,.55), inset 0 1px 0 #fff; transform: rotate(var(--r)); }
+.bf-face > i::before { content: ""; position: absolute; left: 2px; right: 2px; top: 6px; height: 2px; background: #2b2423; }
+.bf-name { position: absolute; top: 24px; left: 34px; margin: 0; font: 800 15px/1 var(--f-display, system-ui); }
+.bf-vu { display: block; width: 100%; height: auto; border-radius: 8px; box-shadow: 0 0 0 8px #17100f, 0 0 0 9px rgba(255,255,255,.18), 0 10px 22px 6px rgba(0,0,0,.45); }
+.bf-needle { transform-origin: 200px 236px; transform: rotate(-50deg); }
+.np-back.in .bf-needle { transform: rotate(50deg); transition: transform 1.15s cubic-bezier(.3,1.45,.45,1) .45s; }
+.bf-big { margin: 0 -24px 0 -28px; font: 900 clamp(84px, 11.8vw, 128px)/1 var(--f-display, system-ui); letter-spacing: -.05em; text-align: center; white-space: nowrap; color: #f6eeee; text-shadow: 0 2px 0 #b9a6a6, 0 4px 0 #7d6a6b, 0 6px 0 #4a3a3b, 0 18px 20px rgba(0,0,0,.6); font-variant-numeric: tabular-nums; }
+.bf-body { display: grid; align-content: center; gap: 15px; padding: 30px 34px 16px; text-align: left; }
+.bf-title { margin: 0; padding-right: 28px; font: 800 25px/1.2 var(--f-display, system-ui); text-wrap: balance; }
+.bf-text { margin: -6px 0 0; color: #cdb8bb; font: 400 15px/1.5 var(--f-body, system-ui); }
+.bf-clock { display: flex; gap: 22px; }
+.bf-clock span { font: 800 34px/1 var(--f-display, system-ui); font-variant-numeric: tabular-nums; }
+.bf-clock small { display: block; margin-top: 6px; font: 400 13px/1 var(--f-body, system-ui); color: #cdb8bb; }
+.bf-deals { display: grid; margin: 0; padding: 0; list-style: none; border-top: 1px solid #3a1c20; }
+.bf-deals li { display: grid; grid-template-columns: 60px 1fr auto; align-items: center; gap: 14px; padding: 7px 0; border-bottom: 1px solid #3a1c20; }
+.bf-deals img { width: 60px; height: 40px; object-fit: cover; object-position: top; border-radius: 4px; background: #1a080a; }
+.bf-deals a { color: inherit; text-decoration: none; font: 700 15px/1.25 var(--f-body, system-ui); }
+.bf-deals a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.bf-deals .bf-price { text-align: right; white-space: nowrap; font: 700 16px/1.2 var(--f-body, system-ui); }
+.bf-deals s { display: block; font: 400 13px/1.2 var(--f-body, system-ui); color: #b39a9d; }
+.bf-cta { display: block; padding: 18px 20px; border-radius: 10px; background: #d32438; color: #fff; text-align: center; text-decoration: none; font: 800 17px/1.2 var(--f-display, system-ui); transition: background .15s; }
+.bf-cta:hover { background: #e23a4d; }
+.bf-body .np-later { justify-self: center; margin-top: -8px; color: #cdb8bb; font-size: 14px; }
+.bf-card .np-x { z-index: 2; }
+@media (max-width: 760px) {
+  .bf-card { width: min(440px, 100%); grid-template-columns: 1fr; }
+  .bf-face { padding: 46px 26px 0; gap: 16px; box-shadow: inset 0 2px 0 rgba(255,190,190,.45); }
+  .bf-vu { width: min(250px, 100%); margin: 0 auto; }
+  .bf-big { font-size: clamp(76px, 24vw, 104px); }
+  .bf-body { padding: 28px 22px 18px; gap: 16px; }
+  .bf-title { padding: 0; font-size: 22px; }
+  .bf-clock span { font-size: 32px; }
+  .bf-face > i:nth-of-type(n+3) { display: none; }
+  .bf-name { top: 18px; }
+  .bf-big { margin-bottom: -14px; }
+  .bf-deals { order: 1; }
+  .bf-body .np-later { order: 2; margin: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .bf-card, .np-back.in .bf-needle { transition: none; } }`;
   document.head.append(saleStyle);
   const euros = (cents) => (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: cents % 100 ? 2 : 0 });
+
+  // Le cadran, de 0 à `top` sur 100° : l'aiguille finit en butée sur la remise.
+  function dial(top) {
+    const at = (deg, r) => { const a = (deg - 90) * Math.PI / 180; return [200 + r * Math.cos(a), 236 + r * Math.sin(a)].map((v) => v.toFixed(1)); };
+    const angle = (v) => -50 + v / top * 100;
+    const arc = (a, b, r) => `M${at(angle(a), r)}A${r} ${r} 0 0 1 ${at(angle(b), r)}`;
+    let marks = "";
+    for (let i = 0; i <= 25; i++) {
+      const v = top * i / 25, big = i % 5 === 0, color = i >= 20 ? "#c4172b" : "#231a14";
+      const [x1, y1] = at(angle(v), 165), [x2, y2] = at(angle(v), big ? 181 : 173), [x, y] = at(angle(v), 196);
+      marks += `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${color}" stroke-width="${big ? 3 : 1.6}"/>`;
+      if (big) marks += `<text x="${x}" y="${y}" transform="rotate(${angle(v)} ${x} ${y})" text-anchor="middle" dominant-baseline="middle" font-size="${i === 25 ? 20 : 15}" font-weight="700" fill="${color}">${Math.round(v)}</text>`;
+    }
+    const box = make("div");
+    box.innerHTML = `<svg class="bf-vu" viewBox="0 0 400 220" aria-hidden="true" style="font-family:var(--f-display,system-ui)">
+<defs><radialGradient id="bf-paper" cx="50%" cy="112%" r="105%"><stop offset="0" stop-color="#fff3cf"/><stop offset=".55" stop-color="#f3e2b8"/><stop offset="1" stop-color="#cfb27c"/></radialGradient></defs>
+<rect width="400" height="220" fill="url(#bf-paper)"/><path d="${arc(0, top * .8, 165)}" fill="none" stroke="#231a14" stroke-width="2.4"/><path d="${arc(top * .8, top, 169)}" fill="none" stroke="#c4172b" stroke-width="10"/>${marks}
+<text x="200" y="142" text-anchor="middle" font-size="17" font-weight="800" fill="#231a14">BLACK FRIDAY</text><text x="200" y="162" text-anchor="middle" font-size="12.5" font-weight="600" fill="#5b4634" style="font-family:var(--f-body,system-ui)">réduction en %</text>
+<g class="bf-needle"><path d="M204 238L204 64" stroke="#000" stroke-opacity=".16" stroke-width="5"/><path d="M200 236L200 59" stroke="#15100d" stroke-width="3.4"/></g><path d="M140 220a60 52 0 0 1 120 0z" fill="#1a1310"/><circle cx="200" cy="212" r="9" fill="#3a2d26"/></svg>`;
+    return box.firstChild;
+  }
+
   function saleCard(p, x, close) {
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const embers = make("div", { className: "bf-embers" });
-    for (let i = 0; i < (calm ? 0 : 26); i++) {
-      const e = make("i");
-      e.style.cssText = `left:${Math.random() * 100}%;--s:${2 + Math.random() * 4}px;--d:${4 + Math.random() * 5}s;--w:${-Math.random() * 8}s;--x:${(Math.random() - .5) * 120}px`;
-      embers.append(e);
-    }
     const top = Number((p.title.match(/(\d+)/) || [])[1]) || 0;
-    const big = make("h2", { className: "bf-big", textContent: `-${calm ? top : 0} %` });
+    const big = make("p", { className: "bf-big", textContent: `-${calm ? top : 0}%` });
     big.setAttribute("aria-label", p.title);
-    // Le pourcentage compte jusqu'à sa valeur quand la carte s'ouvre.
-    if (!calm && top) setTimeout(() => { const t0 = performance.now(); const step = (t) => { const k = Math.min(1, (t - t0) / 900); big.textContent = `-${Math.round(top * (1 - (1 - k) ** 3))} %`; if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }, 950);
+    // Le pourcentage compte avec l'aiguille.
+    if (!calm && top) setTimeout(() => { const t0 = performance.now(); const step = (t) => { const k = Math.max(0, Math.min(1, (t - t0) / 800)); big.textContent = `-${Math.round(top * (1 - (1 - k) ** 3))}%`; if (k < 1) requestAnimationFrame(step); }; requestAnimationFrame(step); }, 1150);
     const unit = (label) => { const n = make("span", { textContent: "00" }); n.append(make("small", { textContent: label })); return n; };
     const parts = [unit("jours"), unit("h"), unit("min"), unit("s")];
     const tick = () => {
-      let left = Math.max(0, Math.floor((p.endsAt - Date.now()) / 1000));
+      const left = Math.max(0, Math.floor((p.endsAt - Date.now()) / 1000));
       const values = [Math.floor(left / 86400), Math.floor(left / 3600) % 24, Math.floor(left / 60) % 60, left % 60];
       values.forEach((v, i) => { parts[i].firstChild.nodeValue = String(v).padStart(2, "0"); });
-      if (!left) clearInterval(timer);
+      parts[0].hidden = !values[0];
+      if (!left || !parts[0].isConnected && started) clearInterval(timer);
+      started = started || parts[0].isConnected;
     };
+    let started = false;
     const timer = p.endsAt ? setInterval(tick, 1000) : null;
     if (p.endsAt) tick();
-    const deals = make("ul", { className: "bf-deals" }, ...(p.deals || []).map((d, i) => {
-      const li = make("li", {},
-        make("b", { textContent: d.sale.label }),
-        make("a", { href: d.href || "/boutique/" + encodeURIComponent(d.slug), textContent: d.name }),
-        make("span", { className: "bf-price" }, make("s", { textContent: euros(d.priceCents) }), euros(d.sale.priceCents)));
-      li.style.transitionDelay = `${.45 + i * .09}s`;
-      return li;
-    }));
-    const later = make("button", { type: "button", className: "np-later", textContent: "Plus tard" });
-    later.onclick = () => { clearInterval(timer); close(); };
-    x.addEventListener("click", () => clearInterval(timer));
-    return make("div", { className: "bf-card" }, embers, x,
+    const deals = make("ul", { className: "bf-deals" }, ...(p.deals || []).map((d) => make("li", {},
+      make("img", { src: d.image || "/assets/logo-small.png", alt: "", style: d.image ? "" : "object-fit:contain" }),
+      make("a", { href: d.href || "/boutique/" + encodeURIComponent(d.slug), textContent: d.name, onclick: close }),
+      make("span", { className: "bf-price" }, make("s", { textContent: euros(d.priceCents) }), euros(d.sale.priceCents)))));
+    const cta = make("a", { className: "bf-cta", href: p.link || "/boutique", textContent: p.linkLabel || "Voir les offres" });
+    // Déjà sur la page de la boutique : le bouton découvre les offres, sans recharger la page.
+    cta.onclick = (e) => { if (/^\/boutique(\.html)?\/?$/.test(location.pathname)) { e.preventDefault(); close(); } };
+    const screws = [["left:10px;top:10px", 20], ["right:10px;top:10px", -35], ["left:10px;bottom:10px", 70], ["right:10px;bottom:10px", 10]].map(([pos, r]) => make("i", { style: `${pos};--r:${r}deg` }));
+    return make("div", { className: "bf-card" }, x,
+      make("div", { className: "bf-face" }, ...screws, make("p", { className: "bf-name", textContent: "ONIRIQUE" }), dial(top || 50), big),
       make("div", { className: "bf-body" },
-        make("span", { className: "bf-kicker", textContent: p.kicker }),
-        make("span", { className: "bf-up", textContent: "jusqu'à" }),
-        big,
+        make("h2", { className: "bf-title", textContent: "Dernier jour. Toute la boutique à moitié prix." }),
         p.text ? make("p", { className: "bf-text", textContent: p.text }) : null,
         p.endsAt ? make("div", { className: "bf-clock", role: "timer" }, ...parts) : null,
-        deals,
-        p.link ? make("a", { className: "np-cta", href: p.link, textContent: (p.linkLabel || "Voir") + " →" }) : null,
-        later));
+        deals, cta,
+        make("button", { type: "button", className: "np-later", textContent: "Plus tard", onclick: close })));
   }
 
   // Les soldes ne s'ouvrent pas à l'arrivée sur le site : seulement quand le visiteur entre dans la boutique (la page

@@ -8,7 +8,8 @@ import { mailEnabled, sendMail } from './mail.js';
 import { escapeHtml, renderEmail } from './mailtemplate.js';
 import { realOpen } from './packsend.js';
 import { entitlement } from './licensing.js';
-import { saleOf } from './soldes.js';
+import { saleOf, soldesEnCours } from './soldes.js';
+import { mailSoldes } from './mailsoldes.js';
 
 //==============================================================================
 //  Les e-mails d'ONIRIQUE aux inscrits : consentement, désinscription, envois depuis le panel admin
@@ -100,9 +101,15 @@ function composition(body) {
     title: str(body.title, 120), text: str(body.text, 12000),
     buttonLabel: str(body.buttonLabel, 40), buttonUrl: str(body.buttonUrl, 500), image: str(body.image, 500),
     productIds: Array.isArray(body.productIds) ? body.productIds.map(Number).filter(Boolean).slice(0, 4) : [],
+    modele: body.modele === 'soldes' ? 'soldes' : '', // la mise en page : le message composé ici, ou le mail des soldes (mailsoldes.js)
     promoCode: str(body.promoCode, 40).toUpperCase(), promoText: str(body.promoText, 140),
   };
   if (!c.subject) throw new HttpError(400, 'Écrivez un objet.');
+  if (c.modele === 'soldes') {
+    if (body.audience === 'all') throw new HttpError(400, 'Le mail des soldes est de la publicité : choisissez les inscrits aux nouveautés, ou les clients et inscrits.');
+    if (!soldesEnCours()) throw new HttpError(400, 'Les soldes sont terminées.');
+    return c;
+  }
   if (!c.text && !c.productIds.length) throw new HttpError(400, 'Écrivez le message, ou ajoutez au moins un plugin.');
   if (c.buttonUrl && !/^https:\/\//.test(c.buttonUrl)) throw new HttpError(400, 'Le lien du bouton doit commencer par https://.');
   if (c.image && !/^(https:\/\/|\/api\/media\/)/.test(c.image)) throw new HttpError(400, 'L\'image doit être une adresse https:// ou une image de la boutique.');
@@ -141,6 +148,11 @@ function personal(c, user, service) {
     ? ['Message de service envoyé à tous les comptes ONIRIQUE.']
     : [user ? `Vous recevez ce message parce que vous êtes inscrit chez ONIRIQUE. <a href="${unsubscribeUrl(user.id)}" style="color:#c9b3b6">Se désinscrire</a>`
       : 'Aperçu : le lien de désinscription de chaque destinataire s\'affiche ici.'];
+  if (c.modele === 'soldes') {
+    const m = mailSoldes({ preheader: c.preheader, footer });
+    if (!m) throw new Error('soldes terminées'); // un envoi encore en file à la fin des soldes : les messages restants ne partent pas
+    return { subject: fill(c.subject), html: m.html, text: user ? `${m.text}\n\nSe désinscrire : ${unsubscribeUrl(user.id)}` : m.text };
+  }
   const html = renderEmail({ preheader: c.preheader, eyebrow: c.eyebrow, title: fill(c.title), blocks, footer });
   const plain = fill(c.text).split(/\n{2,}/).filter((chunk) => !IMAGE_LINE.test(chunk.trim()) && chunk.trim() !== '[plugins]').join('\n\n');
   const text = [fill(c.title), plain, c.promoCode ? `Code promo : ${c.promoCode}${c.promoText ? ' — ' + c.promoText : ''}` : '',

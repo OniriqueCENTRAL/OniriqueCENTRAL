@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
-<script src="assets/i18n.js?v=11e2fa04"></script>
+<script src="assets/i18n.js?v=a50eb97b"></script>
 <script src="assets/ui.js?v=4"></script>
-<script src="assets/annonce.js?v=6"></script>
+<script src="assets/annonce.js?v=7"></script>
 <script src="/api/announce.js" async></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ONIRIQUE — Administration</title>
@@ -1519,6 +1519,7 @@ async function loadMailings(first = false) {
   if (first) {
     const f = {
       audience: el("select", {}, ...info.audiences.map((a) => el("option", { value: a.id, textContent: `${a.label} · ${a.count}` }))),
+      modele: el("select", {}, el("option", { value: "", textContent: "Message composé ici" }), el("option", { value: "soldes", textContent: "Soldes en cours : toute la boutique" })),
       subject: el("input", { type: "text", maxLength: 140, required: true, placeholder: "Nouveau : MeterBox est sorti" }),
       preheader: el("input", { type: "text", maxLength: 160, placeholder: "La phrase grise après l'objet, dans la boîte de réception" }),
       eyebrow: el("input", { type: "text", maxLength: 40, value: "Nouveautés" }),
@@ -1535,9 +1536,9 @@ async function loadMailings(first = false) {
     const serviceLine = el("label", { className: "inline wide", hidden: true }, f.service, "C'est une information de service (conditions, sécurité, panne), sans publicité : la loi interdit d'envoyer de la publicité aux comptes qui ne l'ont pas acceptée.");
     const content = () => ({ subject: f.subject.value, preheader: f.preheader.value, eyebrow: f.eyebrow.value, title: f.title.value, text: f.text.value, image: f.image.value,
       promoCode: f.promoCode.value, promoText: f.promoText.value, buttonLabel: f.buttonLabel.value, buttonUrl: f.buttonUrl.value,
-      productIds: picks.filter((p) => p.box.checked).map((p) => p.id), audience: f.audience.value, service: f.service.checked });
+      productIds: picks.filter((p) => p.box.checked).map((p) => p.id), audience: f.audience.value, service: f.service.checked, modele: f.modele.value });
     const preview = async () => {
-      if (!f.subject.value.trim() || (!f.text.value.trim() && !picks.some((p) => p.box.checked))) {
+      if (!f.subject.value.trim() || (!f.modele.value && !f.text.value.trim() && !picks.some((p) => p.box.checked))) {
         $("mail-preview").srcdoc = `<body style="margin:0;display:grid;place-items:center;height:100vh;background:#0d0809;color:#a88f92;font:15px system-ui">L'aperçu s'affiche dès qu'il y a un objet et un message.</body>`;
         return;
       }
@@ -1549,6 +1550,7 @@ async function loadMailings(first = false) {
     const send = el("button", { className: "act", type: "submit", textContent: "Envoyer" });
     const form = el("form", { style: "grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))" },
       el("label", { className: "wide" }, "Destinataires", f.audience), serviceLine,
+      el("label", { className: "wide" }, "Mise en page", f.modele),
       el("label", { className: "wide" }, "Objet", f.subject), el("label", { className: "wide" }, "Phrase d'aperçu", f.preheader),
       el("label", {}, "Petit titre", f.eyebrow), el("label", {}, "Titre", f.title),
       el("label", { className: "wide" }, "Message", f.text), el("label", { className: "wide" }, "Image en tête (adresse)", f.image),
@@ -1558,6 +1560,11 @@ async function loadMailings(first = false) {
       el("div", { className: "row wide", style: "display:flex;gap:10px;flex-wrap:wrap" }, send, test));
     form.addEventListener("input", later);
     form.addEventListener("change", later);
+    f.modele.onchange = () => {
+      if (!f.modele.value || f.subject.value) return;
+      f.subject.value = "Dernier jour : -50 % sur toute la boutique";
+      f.preheader.value = "Plugins et abonnements à moitié prix, jusqu'à lundi 30 novembre, 12 h.";
+    };
     f.audience.onchange = () => { serviceLine.hidden = f.audience.value !== "all"; later(); };
     form.onsubmit = async (event) => {
       event.preventDefault();

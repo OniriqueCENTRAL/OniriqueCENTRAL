@@ -8,7 +8,7 @@ import path from 'node:path';
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'onirique-central-control-'));
 Object.assign(process.env, { DATA_DIR: dataDir, PAYMENTS_MODE: 'demo', PORT: '0', ADMIN_EMAIL: '', ADMIN_PASSWORD: '', TRIALS_PER_IP: '2',
-  SMTP_HOST: 'test', MAIL_FROM: 'support@test.local', SITE_URL: 'https://site.test', PUBLIC_URL: 'https://api.test', FOUNDER_EMAILS: '',
+  SMTP_HOST: 'test', MAIL_FROM: 'support@test.local', SOLDES: 'off', SITE_URL: 'https://site.test', PUBLIC_URL: 'https://api.test', FOUNDER_EMAILS: '',
   POPULARITY_SOURCE: 'http://127.0.0.1:9/' });
 
 const { createApp } = await import('../src/app.js');

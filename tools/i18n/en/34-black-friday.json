@@ -17,5 +17,14 @@
  "TTC, par an, la première année, puis {} par an. Offre valable jusqu'au 1er décembre.": "Incl. VAT, per year, for the first year, then {} per year. Offer valid until December 1.",
  "TTC, par mois, les 3 premiers mois, puis {} par mois. Offre valable jusqu'au 1er décembre.": "Incl. VAT, per month, for the first 3 months, then {} per month. Offer valid until December 1.",
  "{}, la première année": "{}, first year",
- "Tous les plugins ONIRIQUE sont en promo, jusqu'à -30 % sur les plus gros, et les abonnements aussi, jusqu'au 1er décembre. La remise s'applique toute seule au paiement, sans code.": "Every ONIRIQUE plugin is on sale, up to -30% on the biggest ones, and the subscriptions too, until December 1. The discount applies by itself at checkout, no code needed."
+ "Tous les plugins ONIRIQUE sont en promo, jusqu'à -30 % sur les plus gros, et les abonnements aussi, jusqu'au 1er décembre. La remise s'applique toute seule au paiement, sans code.": "Every ONIRIQUE plugin is on sale, up to -30% on the biggest ones, and the subscriptions too, until December 1. The discount applies by itself at checkout, no code needed.",
+ "-50 %": "-50%",
+ "Dernier jour. Toute la boutique à moitié prix.": "Last day. The whole store at half price.",
+ "Tous les plugins ONIRIQUE et les abonnements à moitié prix, jusqu'au lundi 30 novembre à 12 h. La remise s'applique toute seule au paiement, sans code.": "Every ONIRIQUE plugin and the subscriptions at half price, until Monday, November 30 at 12 noon (Paris time). The discount applies by itself at checkout, no code needed.",
+ "réduction en %": "reduction in %",
+ "{} · Black Friday, jusqu'au lundi 30 novembre à 12 h": "{} · Black Friday, until Monday, November 30 at 12 noon (Paris time)",
+ "{} la première année · Black Friday, jusqu'au lundi 30 novembre à 12 h": "{} for the first year · Black Friday, until Monday, November 30 at 12 noon (Paris time)",
+ "{} les 3 premiers mois · Black Friday, jusqu'au lundi 30 novembre à 12 h": "{} for the first 3 months · Black Friday, until Monday, November 30 at 12 noon (Paris time)",
+ "TTC, par an, la première année, puis {} par an. Offre valable jusqu'au lundi 30 novembre à 12 h.": "Incl. VAT, per year, for the first year, then {} per year. Offer valid until Monday, November 30 at 12 noon (Paris time).",
+ "TTC, par mois, les 3 premiers mois, puis {} par mois. Offre valable jusqu'au lundi 30 novembre à 12 h.": "Incl. VAT, per month, for the first 3 months, then {} per month. Offer valid until Monday, November 30 at 12 noon (Paris time)."
 }
