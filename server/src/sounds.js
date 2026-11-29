@@ -1714,6 +1714,14 @@ export function mountSounds(app, { requireUser, receiveFile, receiveImage, remov
     res.json({ ok: true });
   });
 
+  const addComment = (t, linkId, user, author, { body: raw, at: moment }) => {
+    const body = str(raw, 1000);
+    if (!body) throw new HttpError(400, 'Écris ton commentaire.');
+    const at = Math.max(0, Math.min(Number(moment) || 0, t.duration || 86400));
+    const cid = run(`INSERT INTO sound_comments (track_id, version_id, link_id, user_id, author, at, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      t.id, t.vid, linkId, user?.id ?? null, author, at, body, now()).lastInsertRowid;
+    return commentView(get('SELECT * FROM sound_comments WHERE id = ?', cid));
+  };
   app.post('/api/sounds/share/:token/comments', (req, res) => {
     rateLimit(`sounds-comment:${req.ip}`, 30);
     const link = openLink(req);
@@ -1721,14 +1729,20 @@ export function mountSounds(app, { requireUser, receiveFile, receiveImage, remov
     const t = linkTracks(link).find((row) => row.id === id(req.body.trackId) && !lockedFor(row, listener?.id));
     if (!t) throw new HttpError(404, 'Titre introuvable.');
     const author = str(listener?.name, 60) || str(req.body.name, 60);
-    const body = str(req.body.body, 1000);
     if (!author) throw new HttpError(400, 'Indique ton nom.');
-    if (!body) throw new HttpError(400, 'Écris ton commentaire.');
-    const at = Math.max(0, Math.min(Number(req.body.at) || 0, t.duration || 86400));
-    const cid = run(`INSERT INTO sound_comments (track_id, version_id, link_id, user_id, author, at, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      t.id, t.vid, link.id, listener?.id ?? null, author, at, body, now()).lastInsertRowid;
-    if (listener?.id !== link.user_id) tell(link, 'comment', { actor: listener, who: author, title: t.title, key: `c${cid}` });
-    res.status(201).json(commentView(get('SELECT * FROM sound_comments WHERE id = ?', cid)));
+    const c = addComment(t, link.id, listener, author, req.body);
+    if (listener?.id !== link.user_id) tell(link, 'comment', { actor: listener, who: author, title: t.title, key: `c${c.id}` });
+    res.status(201).json(c);
+  });
+  // Un membre du projet commente un titre sans passer par un lien : seuls les membres le voient.
+  app.post('/api/me/sounds/tracks/:id/comments', ...me, (req, res) => {
+    rateLimit(`sounds:${req.user.id}`, 300);
+    const own = track(req, req.params.id);
+    const t = !lockedFor(own, req.user.id) && get(`SELECT t.*, v.id AS vid, v.duration FROM sound_tracks t LEFT JOIN sound_versions v ON v.id = t.current_id WHERE t.id = ?`, own.id);
+    if (!t) throw new HttpError(404, 'Titre introuvable.');
+    const c = addComment(t, null, req.user, str(req.user.name, 60) || 'ONIRIQUE', req.body);
+    notice(membersOf(t.project_id), 'comment', { actor: req.user, text: `a commenté « ${t.title} »`, projectId: t.project_id });
+    res.status(201).json(c);
   });
 
   // La page d'écoute, servie avec l'aperçu de son lien (nginx envoie /ecoute et /covers ici).

@@ -56,6 +56,12 @@
   une fois), ou `fondateurs/lanceur/dist/ONIRIQUE-FONDATEURS.exe` (`cd fondateurs/lanceur && npm run dist`) : le .exe
   retrouve le dossier du dépôt (demandé au premier lancement) et y lance l'app, qui suit donc `git pull`. Rien de secret dedans : il passe par la clé SSH du PC et les scripts de `deploy/`.
 
+## Serveur MCP du CLOUD (`server/src/mcp.js`)
+- `https://central.onirique.store/mcp` (nginx y envoie déjà tout à l’API). Découverte et jetons sur le même domaine, accord du membre sur
+  `onirique.store/connexion-ia`, réglages et révocation au même endroit. Essai : `node test/mcp.mjs`.
+- Un outil appelle toujours une route du CLOUD (`sounds.js`), jamais la base : les droits restent à un seul endroit.
+- Seules les adresses de retour de Claude, de ChatGPT et de l’ordinateur du membre sont admises (`appOf`) ; si l’un des deux en change, l’ajouter là.
+
 ## Pièges
 - Fluidité de l'application (mesurée par traces, 60 images/s) : pas de `filter: blur()` ni de `backdrop-filter` sur un grand élément ou un élément répété (refaits par la carte graphique à chaque image animée : un dégradé radial imite le flou du fond) ; `.main` garde `will-change: scroll-position` (sans calque à part, chaque cran de molette redessinait tout l'écran) ; la vue d'un outil ne change jamais de taille image par image (la fenêtre attend qu'elle se redessine à chaque taille) : pendant le dépli du menu elle glisse seulement (`slideTo` dans `app.js`). La CSP de l'interface refuse les `<style>` ajoutés : pour un essai CSS par le port de débogage, `document.styleSheets[0].insertRule`.
 - CLIPS (`app/main/clips.js`) : un MP4 de MediaRecorder pris en cours d'enregistrement annonce une durée fausse et ne se coupe pas ; garder le WebM. Dans l'application, une boucle `requestAnimationFrame` (ou `requestVideoFrameCallback`) s'arrête quand la fenêtre est cachée : utiliser un minuteur ou `timeupdate`.

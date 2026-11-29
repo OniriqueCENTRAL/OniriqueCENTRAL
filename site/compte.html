@@ -296,6 +296,12 @@ textarea { min-height: 96px; padding: 12px 14px; border-radius: 12px; border: 1p
         </form>
       </div>
   
+      <div class="panel" id="assistants">
+        <div class="eyebrow">Claude et ChatGPT</div>
+        <p class="muted" style="margin-top:0;max-width:62ch">Branche ton ONIRIQUE CLOUD à ton assistant, vois les applications connectées et révoque leur accès.</p>
+        <a class="btn btn-ghost" href="connexion-ia">Gérer les accès</a>
+      </div>
+
       <div class="panel" id="suppression">
         <div class="eyebrow">Supprimer le compte</div>
         <p class="muted" style="margin-top:0;max-width:62ch">Le compte, ses licences, ses essais et ses ordinateurs activés sont effacés définitivement : les plugins cessent de s’activer et une clé de licence ne pourra pas servir sur un autre compte. Seules tes commandes restent archivées, comme la loi l’impose pour la comptabilité.</p>
@@ -676,7 +682,7 @@ $("form").onsubmit = async (event) => {
     $("password").value = "";
     const me = await api("GET", "/me");
     show(me);
-    if (["mes-sons", "cloud", "cut", "mes-videos"].includes(new URLSearchParams(location.search).get("next")) || /^\/abrasion\/[\w.-]*$/.test(new URLSearchParams(location.search).get("next") || "")) { location.href = new URLSearchParams(location.search).get("next"); return; }
+    if (["mes-sons", "cloud", "cut", "mes-videos", "connexion-ia"].includes(new URLSearchParams(location.search).get("next")) || /^\/abrasion\/[\w.-]*$/.test(new URLSearchParams(location.search).get("next") || "")) { location.href = new URLSearchParams(location.search).get("next"); return; }
     if (new URLSearchParams(location.search).get("next") === "telecharger" && me.user.emailVerified !== false) window.OniriqueDownload?.open();
   } catch (error) {
     $("error").textContent = error.message;
@@ -1261,7 +1267,7 @@ $("logout").onclick = async () => {
   if (!saved()) { show(null); $("notice").textContent = verified && verified + (verified.startsWith("Adresse") ? " Connecte-toi." : ""); return; }
   try {
     const me = await api("GET", "/me");
-    if (["mes-sons", "cloud", "cut", "mes-videos"].includes(new URLSearchParams(location.search).get("next")) || /^\/abrasion\/[\w.-]*$/.test(new URLSearchParams(location.search).get("next") || "")) { location.href = new URLSearchParams(location.search).get("next"); return; }
+    if (["mes-sons", "cloud", "cut", "mes-videos", "connexion-ia"].includes(new URLSearchParams(location.search).get("next")) || /^\/abrasion\/[\w.-]*$/.test(new URLSearchParams(location.search).get("next") || "")) { location.href = new URLSearchParams(location.search).get("next"); return; }
     show(me);
     // Compte prêt (adresse validée) : le choix Windows / Mac s’ouvre tout de suite.
     if (wantsDownload && me.user.emailVerified !== false) window.OniriqueDownload?.open();

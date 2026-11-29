@@ -36,6 +36,7 @@ import { announcementView, deleteAccount, maintenanceView, mountControl, packVie
 import { enrollment, matchStep, newRecoveryCodes, newSecret, recoveryHash } from './totp.js';
 import { mountLinkPages } from './linkpage.js';
 import { mountSounds } from './sounds.js';
+import { mountMcp, dropMcp } from './mcp.js';
 import { mountCut, shortTitle } from './cut.js';
 import { mountCutBrain } from './cutbrain.js';
 import { mountCockpit } from './cockpit.js';
@@ -619,7 +620,16 @@ export function createApp() {
   }
 
   mountLinkPages(app, { requireUser, receiveImage, removeMedia, wrap });
-  mountSounds(app, { requireUser, receiveFile, receiveImage, removeMedia, wrap });
+  // Les routes du CLOUD ont leur routeur : les outils MCP (mcp.js) les appellent au nom du membre (mcpUser, que rien ne pose depuis le réseau).
+  const cloud = express.Router();
+  const cloudUser = (req, res, next) => {
+    if (!req.mcpUser) return requireUser(req, res, next);
+    req.user = req.mcpUser;
+    next();
+  };
+  mountSounds(cloud, { requireUser: cloudUser, receiveFile, receiveImage, removeMedia, wrap });
+  app.use(cloud);
+  mountMcp(app, { cloud, requireUser, requireVerified });
   // Spotify, Deezer et Apple Music dans les playlists d'ONIRIQUE CLOUD (comptes liés, titres mêlés aux sons du CLOUD).
   mountPlatforms(app, { requireUser, wrap });
   mountTransfer(app, { wrap });
@@ -871,6 +881,7 @@ export function createApp() {
     transaction(() => {
       run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(next), req.user.id);
       run('DELETE FROM sessions WHERE user_id = ?', req.user.id);
+      dropMcp(req.user.id);
     });
     res.json({ token: createSession(req.user.id) });
   });
@@ -1212,6 +1223,7 @@ export function createApp() {
       if (!id) return null;
       run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(password), id);
       run('DELETE FROM sessions WHERE user_id = ?', id);
+      dropMcp(id);
       return id;
     });
     if (!userId) throw new HttpError(400, 'Lien invalide ou expiré. Refaites une demande.');
@@ -1871,6 +1883,7 @@ export function createApp() {
       if (password.length < 8 || password.length > 200) throw new HttpError(400, 'Mot de passe : 8 caractères minimum.');
       run('UPDATE users SET password_hash = ? WHERE id = ?', hashPassword(password), user.id);
       run('DELETE FROM sessions WHERE user_id = ?', user.id);
+      dropMcp(user.id);
     }
     res.json({ ok: true });
   });
