@@ -6154,7 +6154,7 @@ function start() {
   // Le Canvas Spotify (assets/canvas-spotify.js) : chargé à la première ouverture ; cut#canvas l’ouvre directement.
   let canvasPage = null;
   const openCanvas = async () => {
-    try { canvasPage ||= (await import("./assets/canvas-spotify.js?v=1")).mountCanvas($("canvas-page"), { upload, save, codecs: AVC, paintRanges }); stop(); canvasPage.open(); }
+    try { canvasPage ||= (await import("./assets/canvas-spotify.js?v=2")).mountCanvas($("canvas-page"), { upload, save, codecs: AVC, paintRanges }); stop(); canvasPage.open(); }
     catch (error) { alert("Le Canvas ne s’est pas ouvert : " + error.message); }
   };
   $("canvas-short").onclick = openCanvas;

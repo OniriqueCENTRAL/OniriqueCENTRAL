@@ -51,7 +51,7 @@
   banque si aucun clip (3 films essayés), réplique qui reprend des mots du passage et finit sur une question, image froide
   retirée sur un film sombre, export sans Shorts ni Reels automatiques, gardé dans le cloud CUT.
 - Avant de monter un TikTok soi-même pour un fondateur : lire l'arbre (`/api/cut/brain`, session fondateur).
-- Canvas Spotify (`site/assets/canvas-spotify.js`, bouton dans CUT, `cut#canvas`) : un seul shader WebGL 2, chaque mouvement
+- Canvas Spotify (`site/assets/canvas-spotify.js`, bouton dans CUT, `cut#canvas`) : un shader WebGL 2 par style (`canvas-styles.js`), chaque mouvement
   revient à son départ (boucle sans raccord) ; 237 images pour « 8 s » (Spotify refuse ce qui dépasse 8 s).
 - Campagnes du Cockpit (`server/src/campaigns.js`, `cockpitsongs.js`) : le moteur décide (verdicts, budgets, conditions lues
   sur l'aide de Spotify en novembre 2026, à relire de temps en temps), l'IA du VPS (même file que le superviseur) ne fait que
