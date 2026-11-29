@@ -47,6 +47,7 @@ assert.equal(R.lifts(posts.slice(0, 4), t0).size, 0, 'pas assez de voisines');
 assert.equal(R.rankFormats(posts, lift, t0).length, 2);
 const ranked = [{ key: 'Réplique → drop', lift: 1.7 }, { key: 'Univers visuel en série', lift: .9 }], row = [];
 for (let k = 0; k < 10; k++) row.unshift(R.nextFormat(ranked, row));
+assert.notEqual(R.nextFormat(ranked, [], ['Réplique → drop']), 'Réplique → drop', 'pas deux fois le même jour');
 assert.deepEqual([row.at(-1), row.filter((f) => f === 'Réplique → drop').length >= 4, new Set(row).size], ['Réplique → drop', true, 3], 'le meilleur format d’abord, les autres gardent leur part');
 const two = R.bestTimes(posts, lift, 2);
 assert.ok(two.length === 2 && two[1] - two[0] >= 150, 'deux créneaux espacés');

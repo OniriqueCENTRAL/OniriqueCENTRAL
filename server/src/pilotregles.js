@@ -44,10 +44,10 @@ function grouped(posts, lift, keyOf) {
 export const rankFormats = (posts, lift, at) => grouped(posts.filter((p) => p.posted_at >= at - 120 * DAY), lift, (p) => p.format);
 
 /** Le format de la prochaine vidéo : la moitié pour celui qui rend le mieux en ce moment, trois sur dix pour le deuxième, le reste pour le troisième,
- *  d'après ce qui a été publié ou monté dernièrement (recent : les formats, le dernier d'abord). */
-export function nextFormat(ranked, recent) {
+ *  d'après ce qui a été publié ou monté dernièrement (recent : les formats, le dernier d'abord) ; avoid : ceux déjà pris ce jour-là. */
+export function nextFormat(ranked, recent, avoid = []) {
   const order = [...MOUNTED].sort((a, b) => (ranked.find((f) => f.key === b)?.lift ?? 1) - (ranked.find((f) => f.key === a)?.lift ?? 1)), last = recent.filter((f) => MOUNTED.includes(f)).slice(0, 9);
-  const owed = order.map((f, i) => [.5, .3, .2][i] * (last.length + 1) - last.filter((x) => x === f).length);
+  const owed = order.map((f, i) => [.5, .3, .2][i] * (last.length + 1) - last.filter((x) => x === f).length - (avoid.includes(f) ? 9 : 0));
   return order[owed.indexOf(Math.max(...owed))];
 }
 

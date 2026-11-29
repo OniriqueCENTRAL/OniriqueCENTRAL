@@ -18,7 +18,7 @@ const FONTS = { 'Press Start 2P': { line: 1, char: 1, word: 92 }, 'Jersey 10': {
 const fontOf = (name) => (FONTS[name] ? name : 'Archivo Narrow');
 const NARROW = new Set([...'iljtfr\'’.,!:;I1 ']), WIDE = new Set([...'mwMW@—']);
 /** La largeur d'un texte en pixels (estimée : chasse fixe pour Press Start 2P, trois largeurs de lettre sinon). */
-const textWidth = (text, font, size) => [...text].reduce((s, c) => s + (font === 'Press Start 2P' ? 1 : NARROW.has(c) ? .58 : WIDE.has(c) ? 1.55 : /\p{Lu}/u.test(c) ? 1.2 : 1), 0) * FONTS[font].char * size;
+const textWidth = (text, font, size) => [...text].reduce((s, c) => s + (font === 'Press Start 2P' ? 1 : NARROW.has(c) ? .58 : WIDE.has(c) ? 1.65 : /\p{Lu}/u.test(c) ? 1.2 : 1), 0) * FONTS[font].char * size;
 
 /** La bande de l'image : tout l'écran, ou une bande au milieu. */
 export function frameOf(frame) { const ratio = FRAMES[frame] ?? 3 / 4, h = ratio ? Math.round(W * ratio / 2) * 2 : H; return { y: (H - h) / 2, h }; }
@@ -83,7 +83,7 @@ export function buildAss({ passage, style, offset = 0, replica = null, hook = ''
       if (!list.length) return;
       let size = 150 * style.size, rows, width;
       for (let pass = 0; pass < 4; pass++) {
-        width = (w) => textWidth(w.text, font, size) * .93;
+        width = (w) => textWidth(w.text, font, size);
         rows = evenRows(list.map(width), Math.ceil(list.length / 3), size * .24);
         const widest = Math.max(...rows.map((row) => row.reduce((n, i) => n + width(list[i]) + size * .24, -size * .24))), tall = rows.length * size * 1.08;
         const fit = Math.min(1, SAFE_W / widest, (r.h * .9) / tall);

@@ -119,7 +119,9 @@ export function wantsCaption(posts, lift) {
 export function needsOf(userId, at = now()) {
   const x = contextOf(userId, at), c = cockpitOf(userId, x.tz, at), last = shift(x.today, AHEAD), late = localNow(at, x.tz).minutes > 22 * 60 + 30;
   const ranked = rankFormats(x.of(''), x.lift, at), recent = [...all(`SELECT v.format FROM cut_videos v WHERE v.user_id = ? AND v.account = '' AND v.made = 1 AND NOT ${postedOnTiktok} ORDER BY v.id DESC`, userId), ...x.of('')].map((v) => v.format);
-  const main = c.toMount.filter((i) => i.phraseId && i.day <= last && !(i.day === x.today && late)).map((i) => { const format = nextFormat(ranked, recent); recent.unshift(format); return { account: '', day: i.day, format, phraseId: i.phraseId }; });
+  const busy = new Map(); // jour → formats déjà montés ou publiés
+  for (const v of [...all(`SELECT v.scheduled_day AS day, v.format FROM cut_videos v WHERE v.user_id = ? AND v.account = '' AND v.scheduled_day >= ? AND NOT ${postedOnTiktok}`, userId, x.today), ...x.of('').filter((p) => p.day === x.today)]) { if (!busy.has(v.day)) busy.set(v.day, []); busy.get(v.day).push(v.format); }
+  const main = c.toMount.filter((i) => i.phraseId && i.day <= last && !(i.day === x.today && late)).map((i) => { const format = nextFormat(ranked, recent, busy.get(i.day)); recent.unshift(format); if (!busy.has(i.day)) busy.set(i.day, []); busy.get(i.day).push(format); return { account: '', day: i.day, format, phraseId: i.phraseId }; });
   const taken = new Set([...c.plan.items, ...c.toMount].map((i) => i.phraseId)), spare = [];
   const focus = new Set([...x.songs.values()].filter((s) => s.last_day && s.last_day <= x.today && s.last_day >= shift(x.today, -28)).map((s) => s.key));
   const list = c.mode.perDay ? orderPhrases(c.phrases, { focus, at, keyOf: (p) => songKey(p.title) }) : [];
@@ -181,16 +183,17 @@ export async function make(userId, need, at = now()) {
   if (spot == null) throw fail(`« ${phrase.title} » : paroles pas calées sur le son (bouton « Caler » dans ONIRIQUE CLOUD)`);
   const edits = all('SELECT edit FROM cut_videos WHERE user_id = ? AND edit IS NOT NULL ORDER BY created_at DESC LIMIT 30', userId).map((v) => json(v.edit, {}));
   const lengths = edits.map((e) => Number(e.prefs?.duration)).filter((d) => d >= 10 && d <= 30).sort((a, b) => a - b), target = Math.max(12, Math.min(20, lengths[lengths.length >> 1] || 16));
-  const passage = passageOf(track.lyrics, spot, target, version.duration || Infinity);
+  let passage = passageOf(track.lyrics, spot, target, version.duration || Infinity);
   if (!passage) throw fail(`« ${phrase.text} » : pas de passage assez long sans phrase que TikTok bride`);
 
   const bank = await backgroundsOf(userId), turn = get('SELECT COUNT(*) AS n FROM cut_videos WHERE user_id = ? AND made = 1', userId).n;
   const films = bank.filter((b) => !b.image && b.duration >= 60), shorts = bank.filter((b) => b.image || b.duration < 60);
-  const lately = all('SELECT detail FROM cut_videos WHERE user_id = ? AND made = 1 AND created_at >= ?', userId, at - 14 * DAY).map((v) => json(v.detail, {}));
+  const lately = all('SELECT detail FROM cut_videos WHERE user_id = ? AND made = 1 AND created_at >= ? ORDER BY id', userId, at - 14 * DAY).map((v) => json(v.detail, {}));
   let format = need.format, replica = null, clips = null, topic = '';
   if (format === MOUNTED[0]) {
-    const uses = (r) => lately.filter((d) => d.replica === r.key).length;
-    replica = replicasOf(edits, films).filter((r) => uses(r) < 3).sort((a, b) => uses(a) - uses(b))[0] || null;
+    const uses = (r) => lately.filter((d) => d.replica === r.key).length, last = lately.at(-1)?.replica, total = (r) => uses(r) + (r.key === last ? 1 : 0);
+    replica = replicasOf(edits, films).filter((r) => uses(r) < 3).sort((a, b) => total(a) - total(b))[0] || null;
+    if (replica && replica.len > 18) passage = passageOf(track.lyrics, spot, 12, version.duration || Infinity) || passage; // 35 s en tout, pas plus
     if (replica) { clips = [{ ...replica.film, zone: replica.in + replica.len, cold: true }]; topic = replica.film.folder; if (replica.in + replica.len + target > replica.film.duration - 1) clips = [{ ...replica.film, zone: Math.max(0, replica.in - target), cold: true }]; }
     else format = MOUNTED[2]; // plus de réplique à soi : le film seul, sous les paroles
   }
