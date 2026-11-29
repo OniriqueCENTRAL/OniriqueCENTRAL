@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
-<script src="assets/i18n.js?v=a50eb97b"></script>
+<script src="assets/i18n.js?v=73c5e1d5"></script>
 <script src="assets/ui.js?v=4"></script>
 <script src="assets/annonce.js?v=7"></script>
 <script src="/api/announce.js" async></script>
@@ -784,6 +784,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
             <label>Paroles à l’écran
               <div class="chips wrap-in" id="lyricsMode" role="group" aria-label="Paroles à l’écran"><button type="button" data-v="line">Ligne entière</button><button type="button" data-v="word">Mot par mot</button><button type="button" data-v="justify">Phrase étirée</button><button type="button" data-v="card">Carte paroles</button></div>
             </label>
+            <div id="word-stack-row"><label class="check"><input type="checkbox" id="wordStack"> Empilées <small>les mots restent et forment la phrase, en lignes étirées</small></label></div>
             <label>Place des paroles
               <div class="chips wrap-in" id="lyricsPlace" role="group" aria-label="Place des paroles"><button type="button" data-v="top">En haut</button><button type="button" data-v="middle">Au milieu</button><button type="button" data-v="bottom">En bas</button></div>
             </label>
@@ -1332,7 +1333,7 @@ const I_FX = {
 const FILM = { ...ILOOK, iFx: "", trackFades: {}, introOn: false, introClip: 0, introIn: 0, introLen: 4, filmVol: 100, filmDialog: false, dialogVol: 100, introLyrics: "", introSubMode: "sub", introType: false, stackX: .5, stackY: .4, stackSize: 70, introGaps: true, introFade: false, transition: "flash", transAmt: 100,
   dropGap: false, blackStart: "0", coldDrop: false, underPart: "none", underVol: 70, filmContinue: false, afterClip: -1, afterIn: 0, afterLen: 0, musicVol: 100, clipVol: 0, slowmo: "100" };
 let prefs = { previewVol: 80, ...FILM, duration: 15, order: "seq", cadence: "2", nicheTag: "#undergroundmusic #rapfr", hud: "none", ytAuto: false, ytTime: "18:00", igAuto: false, igTime: "18:30", igTrial: "", seriesCount: "5", seriesStyles: ["classic", "pixel", "red", "card"], bestMoments: true, zoom: false, zoomAmt: 100, flash: false, flashAmt: 100, place: "none", artist: "", snap: false, loop: false, batch: "one", lyricsPlace: "bottom", ...FX,
-  preset: "classic", frame: "full", retro: false, lyricsMode: "line", hook: "", hookOn: false, hookSize: 100, hiddenWords: {}, sign: "", textStyle: "classic", titleFont: "Unbounded", textSize: 100,
+  preset: "classic", frame: "full", retro: false, lyricsMode: "line", wordStack: false, hook: "", hookOn: false, hookSize: 100, hiddenWords: {}, sign: "", textStyle: "classic", titleFont: "Unbounded", textSize: 100,
   strokeColor: "#000000", glowColor: "#ffffff", ...TEXT_STYLES.classic,
   strongSize: 170, strongColor: "#ffffff", strongGlowColor: "#ffffff", strongGlow: 45, strongFont: "", strongFx: "none",
   songVoices: false, songVoice2: "#7fd1ff", songVoice3: "#ffd23f", songVoiceMap: {}, rhyme: false, rhymeColor: "#ff2525" };
@@ -1353,6 +1354,8 @@ const PRESETS = {
   justify: { frame: "169", retro: false, lyricsMode: "justify", lyricsPlace: "middle", rhyme: false, place: "none", hookOn: false, zoom: false, flash: false, textStyle: "narrow" },
   card: { frame: "43", retro: false, lyricsMode: "card", lyricsPlace: "bottom", place: "none", hookOn: false, zoom: false, flash: false, textStyle: "classic" },
 };
+// Un style rapide part toujours sans « Empilées ».
+for (const p of Object.values(PRESETS)) p.wordStack = false;
 const FRAMES = { full: 0, 169: 9 / 16, 43: 3 / 4, 11: 1 };
 try {
   const saved = JSON.parse(localStorage.getItem(PREFS) || "{}");
@@ -2094,7 +2097,7 @@ async function restoreSet(set, withSound = true) {
     else { const f = await KEEP.get("files", set.sound).catch(() => null); if (f) await loadSound(f, { start: set.start, bpm: set.bpm, title: set.title }); }
     if (!sound.buffer) { $("audio-state").textContent = "Le son de ce montage n’est plus sur cet appareil."; return; }
   }
-  Object.assign(prefs, set.prefs); savePrefs(); syncAll();
+  Object.assign(prefs, { wordStack: false }, set.prefs); savePrefs(); syncAll();
   if (set.lyrics != null && !cloud) { $("lyrics").value = set.lyrics; readLyrics(); }
   const files = (await Promise.all(set.clips.map((k) => KEEP.get("files", k).catch(() => null)))).filter(Boolean);
   await addClips(files);
@@ -2146,7 +2149,7 @@ async function reopenEdit(v) {
   else { const file = edit.sound && await KEEP.get("files", edit.sound).catch(() => null); if (file) await loadSound(file, { start: edit.start, bpm: edit.bpm, title: edit.title }); }
   if (!sound.buffer) return alert("Le son de ce montage n’est plus sur cet appareil : ouvre-le, puis réessaie « Rééditer ce montage ».");
   dropClips(); // ouvrir le son peut reprendre d’autres clips : on repart de ceux de la vidéo
-  Object.assign(prefs, edit.prefs); savePrefs(); syncAll();
+  Object.assign(prefs, { wordStack: false }, edit.prefs); savePrefs(); syncAll();
   if (edit.lyrics != null && !cloud) { $("lyrics").value = edit.lyrics; readLyrics(); }
   if (edit.title) $("title").value = edit.title;
   const found = await Promise.all(edit.clips.map((c) => (c.key ? KEEP.get("files", c.key).catch(() => null) : null)));
@@ -3233,9 +3236,9 @@ function evenRows(widths, n, gap) {
   return tries.map(fill).find((rows) => rows.length <= n) || [];
 }
 console.assert(JSON.stringify(evenRows([3, 3, 2, 2, 2, 3, 3], 3, 1)) === "[[0,1],[2,3,4],[5,6]]" && !evenRows([], 2, 1).length, "phrase étirée");
-/** La phrase étirée : trois mots par ligne environ, écartés d’un bord à l’autre ; un mot seul reste à gauche. */
-function justifiedLine(line, cy) {
-  const words = line.words || line.plain, o = textLook(), [family, weight] = fontOf(o.font), up = (w) => (o.caps ? w.text.toUpperCase() : w.text.toLowerCase());
+/** La phrase étirée : trois mots par ligne environ, écartés d’un bord à l’autre ; un mot seul reste à gauche. Avec now (« Empilées »), chaque mot arrive à son moment, déjà à sa place. */
+function justifiedLine(line, cy, now = Infinity) {
+  const words = timedWords(line, lyrics), o = textLook(), [family, weight] = fontOf(o.font), up = (w) => (o.caps ? w.text.toUpperCase() : w.text.toLowerCase());
   const c = o.pixel ? lg : g, width = (i) => c.measureText(up(words[i])).width;
   let size = 150 * textScale();
   const setup = () => { c.font = weight + " " + size + 'px "' + family + '"'; if ("letterSpacing" in c) c.letterSpacing = -size * .045 + "px"; };
@@ -3248,7 +3251,7 @@ function justifiedLine(line, cy) {
     let x = SAFE;
     for (const i of row) {
       const w = words[i], wide = width(i);
-      paint([up(w)], cy + (k - (rows.length - 1) / 2) * size * 1.08, { ...o, size, maxW: W, wrap: false, caps: false,
+      if (w.at <= now) paint([up(w)], cy + (k - (rows.length - 1) / 2) * size * 1.08, { ...o, size, maxW: W, wrap: false, caps: false,
         color: sungColor(w, line) || (w.strong ? prefs.strongColor : o.color), dx: x + wide / 2 - W / 2 });
       x += wide + room;
     }
@@ -3573,7 +3576,9 @@ function drawMusic(t, playing) {
   // La place des paroles : en haut, au milieu ou en bas (de l’image pour le mot par mot, de l’écran pour la ligne).
   const wordY = { top: r.y + r.h * .24, middle: r.y + r.h / 2, bottom: r.y + r.h * .78 }[prefs.lyricsPlace] ?? r.y + r.h / 2;
   const lineY = { top: prefs.place === "top" ? H * .3 : H * .18, middle: H * .5, bottom: prefs.place === "bottom" ? H * .62 : H * .8 }[prefs.lyricsPlace] ?? H * .8;
-  if (prefs.lyricsMode === "word") { const word = wordAt(now), color = word && sungColor(word, line); if (word) bigWord(color ? { ...word, color } : word, wordY, Math.min(r.w * .86, SAFE_W), now); }
+  // « Empilées » : la phrase reste jusqu’à la suivante, au plus longtemps 8 s, sauf si elle se chante encore.
+  if (prefs.lyricsMode === "word" && prefs.wordStack) { if (line && now < Math.max(line.at + 8, lineEnd(line, lyrics))) justifiedLine(line, wordY, now); }
+  else if (prefs.lyricsMode === "word") { const word = wordAt(now), color = word && sungColor(word, line); if (word) bigWord(color ? { ...word, color } : word, wordY, Math.min(r.w * .86, SAFE_W), now); }
   else if (prefs.lyricsMode === "justify") { if (line && now - line.at < 8) justifiedLine(line, wordY); }
   else if (prefs.lyricsMode === "card") lyricCard(line && now - line.at < 8 ? line.text : "", r, prefs.place === "none" ? "" : title, prefs.place === "none" ? "" : artist);
   else if (line && now - line.at < 8) { const color = sungColor(null, line); paint([line.text], lineY, textLook({ size: 62 * ts, ...(color ? { color } : {}) })); }
@@ -6086,12 +6091,12 @@ function start() {
   chips("order", "order", () => { manual = null; restyle(true); }); chips("cadence", "cadence", () => { manual = null; restyle(true); }); chips("place", "place", () => restyle());
   chips("lyricsPlace", "lyricsPlace", () => restyle());
   chips("batch", "batch", () => { focus = 0; restyle(true); });
-  const redraw = () => { $("word-row").hidden = prefs.lyricsMode !== "word"; $("sign-row").hidden = prefs.lyricsMode !== "card"; restyle(); };
+  const redraw = () => { $("word-row").hidden = $("word-stack-row").hidden = prefs.lyricsMode !== "word"; $("sign-row").hidden = prefs.lyricsMode !== "card"; restyle(); };
   chips("frame", "frame", redraw); chips("lyricsMode", "lyricsMode", redraw);
   // Le style du texte : polices, couleurs, contour, lueur, ombre, mots forts.
   const STYLE_INPUTS = ["lyricFont", "titleFont", "strongFont", "textColor", "textSize", "strokeColor", "stroke", "glowColor", "glow", "shadowColor", "shadowBlur", "shadowOffset",
     "caps", "pixel", "strongSize", "strongColor", "strongGlowColor", "strongGlow", "strongFx", "zoomAmt", "flashAmt", "transAmt", "hookSize",
-    "songVoices", "songVoice2", "songVoice3", "rhyme", "rhymeColor", ...Object.keys(FX), ...Object.keys(ILOOK).filter((k) => k !== "iPlace")];
+    "songVoices", "songVoice2", "songVoice3", "rhyme", "rhymeColor", "wordStack", ...Object.keys(FX), ...Object.keys(ILOOK).filter((k) => k !== "iPlace")];
   chips("iPlace", "iPlace", () => restyle());
   chips("iFx", "iFx", () => { Object.assign(prefs, I_FX[prefs.iFx]); savePrefs(); syncControls(); $("ilook").hidden = false; restyle(); });
   $("iOwn").addEventListener("input", () => { $("ilook").hidden = !$("iOwn").checked; });
@@ -6137,7 +6142,7 @@ function start() {
     const list = myStyles();
     $("my-styles").replaceChildren(...(list.length ? list.map((st, i) => {
       const use = Object.assign(document.createElement("button"), { type: "button", textContent: st.name, title: "Appliquer ce style" });
-      use.onclick = () => { Object.assign(prefs, st.prefs); savePrefs(); [prefs.lyricFont, prefs.titleFont, prefs.strongFont].forEach(loadFont); syncControls(); redraw(); };
+      use.onclick = () => { Object.assign(prefs, { wordStack: false }, st.prefs); savePrefs(); [prefs.lyricFont, prefs.titleFont, prefs.strongFont].forEach(loadFont); syncControls(); redraw(); };
       const del = Object.assign(document.createElement("button"), { type: "button", textContent: "×", ariaLabel: "Supprimer le style " + st.name });
       del.onclick = () => { if (confirm("Supprimer le style « " + st.name + " » ?")) { keepStyles(myStyles().filter((_, k) => k !== i)); renderStyles(); } };
       const pill = document.createElement("span"); pill.append(use, del); return pill;
@@ -6159,7 +6164,7 @@ function start() {
       savePrefs(); if (!playing) draw(position, false);
     };
   }
-  $("word-row").hidden = prefs.lyricsMode !== "word"; $("sign-row").hidden = prefs.lyricsMode !== "card";
+  $("word-row").hidden = $("word-stack-row").hidden = prefs.lyricsMode !== "word"; $("sign-row").hidden = prefs.lyricsMode !== "card";
   $("artist").value = prefs.artist || "";
   $("artist").oninput = () => { prefs.artist = $("artist").value; savePrefs(); if (!playing) draw(position, false); };
   $("title").oninput = () => { if (!playing) draw(position, false); };
