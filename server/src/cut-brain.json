@@ -30,7 +30,7 @@
       "lessons": [],
       "leaves": [
         { "key": "preset", "label": "Style rapide", "type": "choice", "value": "drop",
-          "options": { "classic": "Classique", "pixel": "Mot par mot pixel", "red": "Mot par mot rouge", "card": "Carte paroles", "film": "Extrait de film", "drop": "Réplique → drop" },
+          "options": { "classic": "Classique", "pixel": "Mot par mot pixel", "red": "Mot par mot rouge", "card": "Carte paroles", "justify": "Phrase étirée", "film": "Extrait de film", "drop": "Réplique → drop" },
           "why": "La réplique de film puis le couplet ramène des inconnus ; sans film, la vidéo plaît surtout aux abonnés." }
       ]
     },
@@ -42,11 +42,11 @@
         "Voix : vérifier ce que l’IA a reconnu (sur DEAD, elle trouvait 2 voix sur 3) et corriger d’un clic par phrase."
       ],
       "leaves": [
-        { "key": "lyricsMode", "label": "Paroles à l’écran", "type": "choice", "options": { "line": "Ligne entière", "word": "Mot par mot", "card": "Carte paroles" }, "value": "word" },
+        { "key": "lyricsMode", "label": "Paroles à l’écran", "type": "choice", "options": { "line": "Ligne entière", "word": "Mot par mot", "justify": "Phrase étirée", "card": "Carte paroles" }, "value": "word" },
         { "key": "lyricsPlace", "label": "Place des paroles", "type": "choice", "options": { "top": "En haut", "middle": "Au milieu", "bottom": "En bas" }, "value": "middle" },
         { "key": "textStyle", "label": "Style du texte", "type": "choice", "value": "pixel",
-          "options": { "classic": "Classique", "pixel": "Pixel blanc", "red": "Rouge", "white": "Blanc gras", "neon": "Néon", "retro": "Rétro" } },
-        { "key": "lyricFont", "label": "Police des paroles", "type": "choice", "value": "Press Start 2P", "fonts": true },
+          "options": { "classic": "Classique", "pixel": "Pixel blanc", "red": "Rouge", "white": "Blanc gras", "neon": "Néon", "retro": "Rétro", "narrow": "Fin étroit" } },
+        { "key": "lyricFont", "label": "Police des paroles", "type": "choice", "value": "Jersey 10", "fonts": true },
         { "key": "textSize", "label": "Taille du texte", "type": "number", "min": 50, "max": 200, "step": 10, "unit": "%", "value": 100 },
         { "key": "glow", "label": "Lueur des paroles", "type": "number", "min": 0, "max": 100, "step": 10, "value": 0, "why": "Des mots pixel nets, sans lueur." },
         { "key": "caps", "label": "Majuscules", "type": "bool", "value": true },
@@ -113,5 +113,5 @@
       "leaves": []
     }
   ],
-  "fonts": ["Hanken Grotesk", "Unbounded", "Press Start 2P", "Silkscreen", "VT323", "Anton", "Bebas Neue", "Grenze Gotisch", "Permanent Marker", "JetBrains Mono"]
+  "fonts": ["Hanken Grotesk", "Unbounded", "Press Start 2P", "Silkscreen", "VT323", "Anton", "Bebas Neue", "Grenze Gotisch", "Permanent Marker", "JetBrains Mono", "Jersey 10", "Archivo Narrow"]
 }

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
-<script src="assets/i18n.js?v=ca43a0f7"></script>
+<script src="assets/i18n.js?v=11e2fa04"></script>
 <script src="assets/ui.js?v=4"></script>
 <script src="assets/annonce.js?v=6"></script>
 <script src="/api/announce.js" async></script>
@@ -22,7 +22,7 @@
 <script type="application/ld+json" data-seo>{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Accueil","item":"https://onirique.store/"},{"@type":"ListItem","position":2,"name":"ONIRIQUE CUT : tes clips montés sur le beat","item":"https://onirique.store/cut"}]}]}</script>
 <link rel="icon" type="image/png" href="assets/favicon.png?v=2">
 <link rel="stylesheet" href="assets/fonts.css">
-<link rel="stylesheet" href="assets/fonts-cut.css">
+<link rel="stylesheet" href="assets/fonts-cut.css?v=2">
 <link rel="stylesheet" href="assets/pages.css?v=3">
 <link rel="stylesheet" href="assets/tools.css?v=3">
 <style>
@@ -589,6 +589,8 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
 .look-card::after { bottom: 14%; left: 12%; transform: none; width: 60%; height: 9px; border-radius: 1px; background: #fff; }
 .look-film { background: #000; } .look-film::before { top: 36%; width: 100%; height: 28%; background: linear-gradient(160deg, #2e3a52, #10141d); }
 .look-film::after { top: 58%; width: 60%; height: 3px; background: rgba(255,255,255,.85); }
+.look-justify { background: #000; } .look-justify::before { top: 32%; width: 100%; height: 36%; background: linear-gradient(160deg, #1f6b2c, #0f3416); }
+.look-justify::after { top: 42%; width: 84%; height: 14%; background: linear-gradient(#fff, #fff) 0 0 / 38% 2px no-repeat, linear-gradient(#fff, #fff) 100% 0 / 34% 2px no-repeat, linear-gradient(#fff, #fff) 0 100% / 30% 2px no-repeat, linear-gradient(#fff, #fff) 100% 100% / 42% 2px no-repeat; }
 .look-drop { background: #000; } .look-drop::before { top: 30%; width: 100%; height: 40%; background: linear-gradient(160deg, #2e3a52, #10141d); }
 .look-drop::after { top: 46%; width: 62%; height: 6px; background: #ff2525; }
 /* L'aperçu : la vidéo, la lecture, puis le grand bouton Exporter ; l'avancé en petit. */
@@ -753,6 +755,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
             <button type="button" data-v="pixel"><i class="look look-pixel"></i>Mot par mot pixel<small>Gros mots au centre, look rétro 4:3</small></button>
             <button type="button" data-v="red"><i class="look look-red"></i>Mot par mot rouge<small>Mots rouges au centre, bande 16:9</small></button>
             <button type="button" data-v="card"><i class="look look-card"></i>Carte paroles<small>La phrase dans un encadré blanc</small></button>
+            <button type="button" data-v="justify"><i class="look look-justify"></i>Phrase étirée<small>Lettres fines, mots écartés d’un bord à l’autre</small></button>
             <button type="button" data-v="film"><i class="look look-film"></i>Extrait de film<small>Une réplique de film, puis le drop</small></button>
             <button type="button" data-v="drop"><i class="look look-drop"></i>Réplique → drop<small>Réplique en mots rouges, puis paroles pixel</small></button>
           </div>
@@ -779,7 +782,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
         <div class="stack">
           <h3 class="sub-title">Paroles</h3>
             <label>Paroles à l’écran
-              <div class="chips wrap-in" id="lyricsMode" role="group" aria-label="Paroles à l’écran"><button type="button" data-v="line">Ligne entière</button><button type="button" data-v="word">Mot par mot</button><button type="button" data-v="card">Carte paroles</button></div>
+              <div class="chips wrap-in" id="lyricsMode" role="group" aria-label="Paroles à l’écran"><button type="button" data-v="line">Ligne entière</button><button type="button" data-v="word">Mot par mot</button><button type="button" data-v="justify">Phrase étirée</button><button type="button" data-v="card">Carte paroles</button></div>
             </label>
             <label>Place des paroles
               <div class="chips wrap-in" id="lyricsPlace" role="group" aria-label="Place des paroles"><button type="button" data-v="top">En haut</button><button type="button" data-v="middle">Au milieu</button><button type="button" data-v="bottom">En bas</button></div>
@@ -807,7 +810,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
         </div>
         <div class="stack">
           <h3 class="sub-title">Style du texte</h3>
-            <div class="chips wrap-in" id="textStyle" role="group" aria-label="Styles de texte"><button type="button" data-v="classic">Classique</button><button type="button" data-v="pixel">Pixel blanc</button><button type="button" data-v="red">Rouge</button><button type="button" data-v="white">Blanc gras</button><button type="button" data-v="neon">Néon</button><button type="button" data-v="retro">Rétro</button></div>
+            <div class="chips wrap-in" id="textStyle" role="group" aria-label="Styles de texte"><button type="button" data-v="classic">Classique</button><button type="button" data-v="pixel">Pixel blanc</button><button type="button" data-v="red">Rouge</button><button type="button" data-v="white">Blanc gras</button><button type="button" data-v="neon">Néon</button><button type="button" data-v="retro">Rétro</button><button type="button" data-v="narrow">Fin étroit</button></div>
             <div class="fields">
               <label>Police des paroles<select id="lyricFont"></select></label>
               <label>Police du titre<select id="titleFont"></select></label>
@@ -950,6 +953,10 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
               <div class="row"><label>Voix 1<input type="color" id="voice1"></label><label>Voix 2<input type="color" id="voice2"></label><label>Voix 3<input type="color" id="voice3"></label><button class="mini" type="button" id="voices-ai">Reconnaître les voix (IA)</button></div>
               <p class="muted">L’IA reconnaît les voix toute seule après la transcription. Touche une phrase pour la passer à la voix suivante. IA des voix : WeSpeaker ResNet34 (licence CC BY 4.0), dans ton navigateur : rien n’est envoyé.</p>
               <div class="strong-words" id="voice-lines"></div>
+            </div>
+            <div class="stack" id="intro-strong-box" style="padding:0" hidden>
+              <p class="muted">Mots forts de la réplique (mot par mot) : touche un mot pour qu’il s’affiche bien plus gros. Sa taille et son effet se règlent dans « Texte », rubrique « Mots forts ».</p>
+              <div class="strong-words" id="intro-strong"></div>
             </div>
             <label class="check"><input type="checkbox" id="introGaps"> Effacer le texte pendant les blancs entre deux phrases</label>
             <div class="stack sub" id="isync" hidden style="padding-left:0;padding-right:0">
@@ -1289,6 +1296,7 @@ const FONT_LIST = [
   ["Hanken Grotesk", "800", "Hanken Grotesk (simple)"], ["Unbounded", "800", "Unbounded (moderne)"], ["Press Start 2P", "400", "Press Start 2P (pixel)"],
   ["Silkscreen", "700", "Silkscreen (pixel)"], ["VT323", "400", "VT323 (écran rétro)"], ["Anton", "400", "Anton (affiche)"], ["Bebas Neue", "400", "Bebas Neue (étroite)"],
   ["Grenze Gotisch", "600", "Grenze Gotisch (gothique)"], ["Permanent Marker", "400", "Permanent Marker (marqueur)"], ["JetBrains Mono", "500", "JetBrains Mono (machine)"],
+  ["Jersey 10", "400", "Jersey 10 (pixel étroite)"], ["Archivo Narrow", "400", "Archivo Narrow (fine et étroite)"],
 ];
 const fontOf = (family) => FONT_LIST.find((f) => f[0] === family) || FONT_LIST[0];
 // Les styles de texte : des réglages de départ, que chaque curseur peut ensuite changer.
@@ -1299,6 +1307,7 @@ const TEXT_STYLES = {
   white: { lyricFont: "Hanken Grotesk", textColor: "#ffffff", strokeColor: "#000000", stroke: 5, glow: 0, shadowColor: "#000000", shadowBlur: 24, shadowOffset: 0, caps: true, pixel: false },
   neon: { lyricFont: "Bebas Neue", textColor: "#ffffff", stroke: 0, glowColor: "#ff2bd6", glow: 85, shadowBlur: 0, shadowOffset: 0, caps: true, pixel: false },
   retro: { lyricFont: "VT323", textColor: "#f6ff7a", stroke: 0, glowColor: "#f6ff7a", glow: 25, shadowColor: "#000000", shadowBlur: 0, shadowOffset: 6, caps: true, pixel: true },
+  narrow: { lyricFont: "Archivo Narrow", textColor: "#ffffff", stroke: 0, glow: 0, shadowColor: "#000000", shadowBlur: 3, shadowOffset: 3, caps: false, pixel: false },
 };
 const VARIED = [2, 2, 2, 1, 1, 4, 2, 2, 1, 1, 1, 1, 4];
 
@@ -1338,7 +1347,10 @@ const PRESETS = {
   drop: { frame: "43", retro: false, lyricsMode: "word", lyricsPlace: "middle", place: "none", hookOn: false, zoom: false, flash: false, textStyle: "pixel", introOn: true,
     introSubMode: "word", iOwn: true, iFont: "Anton", iColor: "#ff2525", iSize: 80, iStroke: 7, iStrokeColor: "#3a0000", iShadowColor: "#000000", iShadowBlur: 24, iShadowOffset: 0,
     iGlow: 0, iMark: false, iBox: false, iCaps: true, iPlace: "middle", voice1: "#ff2525", voice2: "#ffffff", voice3: "#ffd23f",
-    transition: "cut", dropGap: false, coldDrop: true, glow: 0, rhyme: true, rhymeColor: "#ff2525", filmContinue: true },
+    transition: "cut", dropGap: false, coldDrop: true, lyricFont: "Jersey 10", glow: 0, shadowBlur: 14, rhyme: true, rhymeColor: "#ff2525", filmContinue: true,
+    strongSize: 200, strongColor: "#ff2525", strongGlow: 0, strongFont: "", strongFx: "none" },
+  // Comme les édits de foot : la phrase entière en lettres fines, les mots de chaque ligne écartés d’un bord à l’autre de l’image.
+  justify: { frame: "169", retro: false, lyricsMode: "justify", lyricsPlace: "middle", rhyme: false, place: "none", hookOn: false, zoom: false, flash: false, textStyle: "narrow" },
   card: { frame: "43", retro: false, lyricsMode: "card", lyricsPlace: "bottom", place: "none", hookOn: false, zoom: false, flash: false, textStyle: "classic" },
 };
 const FRAMES = { full: 0, 169: 9 / 16, 43: 3 / 4, 11: 1 };
@@ -1463,7 +1475,7 @@ async function renderCompare() {
   if (playing) return;
   const saved = { ...prefs }, cells = [];
   for (const p of names) {
-    Object.assign(prefs, PRESETS[p], TEXT_STYLES[PRESETS[p].textStyle]);
+    Object.assign(prefs, TEXT_STYLES[PRESETS[p].textStyle], PRESETS[p]);
     draw(position, false);
     const c = Object.assign(document.createElement("canvas"), { width: 216, height: 384 });
     c.getContext("2d").drawImage(screen, 0, 0, 216, 384);
@@ -2943,17 +2955,28 @@ async function songVoicesAI() {
 }
 /** Met le mot w de la ligne row en FORT (ou l’enlève), directement dans les paroles : « Enregistrer dans CLOUD » le garde sur le titre.
  *  Les étoiles entourent le mot lui-même, sa ponctuation reste à côté. */
-function toggleStrong(row, w, tagged) {
-  const rows = $("lyrics").value.split("\n"), on = !w.strong, parts = w.parts || [w.ti];
+function toggleStrong(row, w, tagged) { $("lyrics").value = withStrong($("lyrics").value, row, w, tagged); readLyrics(); showCloudLyrics(); restyle(); }
+/** Le texte LRC où le mot w de la ligne row est passé en FORT, ou remis normal. */
+function withStrong(text, row, w, tagged) {
+  const rows = text.split("\n"), on = !w.strong, parts = w.parts || [w.ti];
   const mark = (k, word) => { const bare = word.replace(/\*\*/g, ""); return on && k === w.ti ? "**" + bare + "**" : bare; };
   let k = -1;
   if (tagged) rows[row] = rows[row].replace(/(<\d+:\d+(?:[.,]\d+)?>\s*)([^<]*?)(\s*)(?=<|$)/g, (all, tag, word, sp) => (word && parts.includes(++k) ? tag + mark(k, word) + sp : all));
   else {
-    const m = /^(\s*\[[^\]]*\]\s*)(.*)$/.exec(rows[row]);
+    const m = /^(\s*\[[^\]]*\]\s*(?:\{[23]\}\s*)?)(.*)$/.exec(rows[row]);
     rows[row] = m[1] + m[2].trim().split(/\s+/).map((tok, i) => (parts.includes(i) ? mark(i, tok) : tok)).join(" ");
   }
-  $("lyrics").value = rows.join("\n");
-  readLyrics(); showCloudLyrics(); restyle();
+  return rows.join("\n");
+}
+console.assert(withStrong("[00:01.00] {2} Pas mon tempo", 0, { ti: 2 }, false) === "[00:01.00] {2} Pas mon **tempo**"
+  && withStrong("[00:01.00] <00:01.00>Pas <00:01.40>**mon**", 0, { ti: 1, strong: true }, true) === "[00:01.00] <00:01.00>Pas <00:01.40>mon", "mots forts");
+/** Les mots de la réplique synchronisée, à toucher pour les mettre en FORT. */
+function renderIntroStrong() {
+  const items = introLines().flatMap((l) => (l.words || l.plain).map((w) => ({ l, w })));
+  $("intro-strong-box").hidden = prefs.introSubMode !== "word" || !items.length;
+  $("intro-strong").replaceChildren(...items.map(({ l, w }) => Object.assign(document.createElement("button"), { type: "button", textContent: w.text,
+    ariaPressed: String(!!w.strong), title: w.strong ? "Mot FORT : touche pour le remettre normal" : "Touche pour le mettre en FORT",
+    onclick: () => { prefs.introLyrics = $("introLyrics").value = withStrong(prefs.introLyrics, l.row, w, !!l.words); savePrefs(); restyle(); renderIntroStrong(); } })));
 }
 
 // ——— L’image ———
@@ -3190,11 +3213,47 @@ function bigWord(word, cy, maxW, now, look = null) {
   if (word.strong) {
     const d = Math.max(0, now - word.at), fx = prefs.strongFx;
     const grow = fx === "pop" ? 1 + .22 * Math.exp(-d * 14) : fx === "zoom" ? 1 - .45 * Math.exp(-d * 12) : 1;
-    Object.assign(o, { size: o.size * prefs.strongSize / 100 * grow, color: fx === "flash" && d < .12 ? "#ffffff" : prefs.strongColor, glowColor: prefs.strongGlowColor,
-      glow: fx === "flash" && d < .12 ? 100 : prefs.strongGlow, font: prefs.strongFont || o.font, maxW: SAFE_W * .94 * Math.min(1, grow),
+    // Dans la réplique au style propre, le mot fort garde sa police, sa lueur et la couleur de sa voix : il grossit seulement.
+    const own = look ? {} : { color: prefs.strongColor, glow: prefs.strongGlow, glowColor: prefs.strongGlowColor, font: prefs.strongFont || o.font };
+    Object.assign(o, { size: o.size * prefs.strongSize / 100 * grow, ...own, ...(fx === "flash" && d < .12 ? { color: "#ffffff", glow: 100 } : {}), maxW: SAFE_W * .94 * Math.min(1, grow),
       dx: fx === "shake" ? Math.sin(d * 70) * 16 * Math.exp(-d * 9) : 0 });
   }
   paint([word.text], cy, o);
+}
+/** Les mots en n lignes au plus, les plus égales possible (widths : la largeur de chaque mot) : leurs numéros, ligne par ligne. */
+function evenRows(widths, n, gap) {
+  const fill = (max) => {
+    const rows = [];
+    let w = Infinity;
+    widths.forEach((x, i) => { if (w + gap + x > max + .01) { rows.push([i]); w = x; } else { rows.at(-1).push(i); w += gap + x; } });
+    return rows;
+  };
+  // La plus petite largeur qui tient en n lignes est celle d’une suite de mots.
+  const tries = widths.flatMap((_, i) => widths.slice(i).map((_, k) => widths.slice(i, i + k + 1).reduce((a, b) => a + gap + b))).sort((a, b) => a - b);
+  return tries.map(fill).find((rows) => rows.length <= n) || [];
+}
+console.assert(JSON.stringify(evenRows([3, 3, 2, 2, 2, 3, 3], 3, 1)) === "[[0,1],[2,3,4],[5,6]]" && !evenRows([], 2, 1).length, "phrase étirée");
+/** La phrase étirée : trois mots par ligne environ, écartés d’un bord à l’autre ; un mot seul reste à gauche. */
+function justifiedLine(line, cy) {
+  const words = line.words || line.plain, o = textLook(), [family, weight] = fontOf(o.font), up = (w) => (o.caps ? w.text.toUpperCase() : w.text.toLowerCase());
+  const c = o.pixel ? lg : g, width = (i) => c.measureText(up(words[i])).width;
+  let size = 150 * textScale();
+  const setup = () => { c.font = weight + " " + size + 'px "' + family + '"'; if ("letterSpacing" in c) c.letterSpacing = -size * .045 + "px"; };
+  c.save(); setup();
+  const rows = evenRows(words.map((_, i) => width(i)), Math.ceil(words.length / 3), size * .24);
+  const widest = Math.max(...rows.map((r) => r.reduce((n, i) => n + width(i) + size * .24, -size * .24)));
+  if (widest > SAFE_W) { size *= SAFE_W / widest; setup(); }
+  rows.forEach((row, k) => {
+    const room = row.length > 1 ? (SAFE_W - row.reduce((n, i) => n + width(i), 0)) / (row.length - 1) : 0;
+    let x = SAFE;
+    for (const i of row) {
+      const w = words[i], wide = width(i);
+      paint([up(w)], cy + (k - (rows.length - 1) / 2) * size * 1.08, { ...o, size, maxW: W, wrap: false, caps: false,
+        color: sungColor(w, line) || (w.strong ? prefs.strongColor : o.color), dx: x + wide / 2 - W / 2 });
+      x += wide + room;
+    }
+  });
+  c.restore();
 }
 /** La carte paroles : la ligne dans un encadré blanc en bas de l’image, l’artiste et le titre sous l’image. */
 function lyricCard(text, r, title, artist) {
@@ -3345,10 +3404,10 @@ function drawIntro(t, playing) {
     if (line && t < (prefs.introGaps ? lineEnd(line, lines) : line.at + 6)) subtitle(line.text, r, tint);
   } else {
     // Pas encore synchronisées : tout le texte, du début à la fin de la réplique.
-    const all = prefs.introLyrics.split("\n").map(bareLine).filter(Boolean).join(" ");
+    const all = prefs.introLyrics.split("\n").map(bareLine).filter(Boolean).join(" ").replace(/\*\*/g, "");
     if (all && prefs.introSubMode === "stack") {
       // Sans synchro, les blocs se partagent la réplique à parts égales.
-      const blocks = stackBlocks(all.replace(/\*\*/g, "").split(/\s+/).map((text) => ({ text })));
+      const blocks = stackBlocks(all.split(/\s+/).map((text) => ({ text })));
       stackedLine(blocks[Math.min(blocks.length - 1, Math.floor(t / (introLen() || 1) * blocks.length))], t, false);
     }
     else if (all) subtitle(all, r);
@@ -3515,6 +3574,7 @@ function drawMusic(t, playing) {
   const wordY = { top: r.y + r.h * .24, middle: r.y + r.h / 2, bottom: r.y + r.h * .78 }[prefs.lyricsPlace] ?? r.y + r.h / 2;
   const lineY = { top: prefs.place === "top" ? H * .3 : H * .18, middle: H * .5, bottom: prefs.place === "bottom" ? H * .62 : H * .8 }[prefs.lyricsPlace] ?? H * .8;
   if (prefs.lyricsMode === "word") { const word = wordAt(now), color = word && sungColor(word, line); if (word) bigWord(color ? { ...word, color } : word, wordY, Math.min(r.w * .86, SAFE_W), now); }
+  else if (prefs.lyricsMode === "justify") { if (line && now - line.at < 8) justifiedLine(line, wordY); }
   else if (prefs.lyricsMode === "card") lyricCard(line && now - line.at < 8 ? line.text : "", r, prefs.place === "none" ? "" : title, prefs.place === "none" ? "" : artist);
   else if (line && now - line.at < 8) { const color = sungColor(null, line); paint([line.text], lineY, textLook({ size: 62 * ts, ...(color ? { color } : {}) })); }
 }
@@ -3978,7 +4038,7 @@ async function exportVideo(series = null, high = false) {
     refresh();
   }
 }
-const STYLE_NAMES = { classic: "Classique", pixel: "Mot par mot pixel", red: "Mot par mot rouge", card: "Carte paroles" };
+const STYLE_NAMES = { classic: "Classique", pixel: "Mot par mot pixel", red: "Mot par mot rouge", card: "Carte paroles", justify: "Phrase étirée" };
 /** Une série : les meilleurs passages croisés avec les styles cochés, chaque vidéo avec un autre mélange des clips. */
 function exportSeries() {
   const passages = bestStarts(3).map((p) => p.start), styles = (prefs.seriesStyles || []).filter((x) => STYLE_NAMES[x]);
@@ -3987,7 +4047,7 @@ function exportSeries() {
     const style = styles[k % styles.length], start = passages[k % passages.length];
     return { suffix: " - série " + (k + 1) + " (" + STYLE_NAMES[style] + ", " + OniriqueAudio.clock(start).replace(":", "m") + ")",
       apply: async () => {
-        Object.assign(prefs, PRESETS[style], TEXT_STYLES[PRESETS[style].textStyle], { shuffle: k, introOn: false });
+        Object.assign(prefs, TEXT_STYLES[PRESETS[style].textStyle], PRESETS[style], { shuffle: k, introOn: false });
         const [family, weight] = fontOf(prefs.lyricFont);
         await document.fonts.load(weight + ' 80px "' + family + '"').catch(() => {});
         manual = null; sound.start = clampStart(start); build(); shown = -1;
@@ -5511,7 +5571,7 @@ async function aiIsync(write = false) {
     const part = new AudioBuffer({ length: len, numberOfChannels: a.numberOfChannels, sampleRate: a.sampleRate });
     for (let ch = 0; ch < a.numberOfChannels; ch++) part.copyToChannel(a.getChannelData(ch).subarray(from, from + len), ch);
     const ai = await import("./assets/ai-lyrics.js?v=4");
-    const written = write ? "" : prefs.introLyrics.split("\n").map(bareLine).filter(Boolean).join("\n");
+    const written = write ? "" : prefs.introLyrics.split("\n").map(bareLine).filter(Boolean).join("\n").replace(/\*\*/g, "");
     const out = await aiWork(() => ai.transcribe(part, status, { written, ends: true, film: true }));
     if (!out.words) return status(written ? "L’IA n’a pas réussi à caler ce texte sur la réplique." : "L’IA n’a pas entendu de paroles dans la réplique.");
     prefs.introLyrics = $("introLyrics").value = out.lrc; savePrefs(); restyle(); renderVoices();
@@ -5638,6 +5698,7 @@ function finishIsync() {
 /** Plusieurs voix : chaque phrase de la réplique, à toucher pour la passer à la voix suivante (« {2} », « {3} » dans le texte). */
 function renderVoices() {
   $("voices-box").hidden = !prefs.introVoices;
+  renderIntroStrong();
   const rows = prefs.introLyrics.split("\n");
   $("voice-lines").replaceChildren(...rows.map((l, k) => [l, k]).filter(([l]) => bareLine(l)).map(([l, k]) => {
     const v = voiceOf(l), b = Object.assign(document.createElement("button"), { type: "button", textContent: v + " · " + bareLine(l).replace(/\*\*/g, ""), title: "Voix " + v });
@@ -5821,7 +5882,7 @@ function start() {
   chips("slowmo", "slowmo", () => restyle(true));
   chips("transition", "transition", () => restyle());
   chips("blackStart", "blackStart", () => restyle());
-  chips("introSubMode", "introSubMode", () => restyle());
+  chips("introSubMode", "introSubMode", () => { renderIntroStrong(); restyle(); });
   // Le bloc de la réplique empilée se déplace en le faisant glisser sur l’aperçu (pour ne pas cacher le sujet).
   {
     const at = (e) => { const b = screen.getBoundingClientRect(); return [(e.clientX - b.left) / b.width * W, (e.clientY - b.top) / b.height * H]; };
@@ -6061,6 +6122,7 @@ function start() {
   chips("preset", "preset", () => {
     Object.assign(prefs, TEXT_STYLES[PRESETS[prefs.preset].textStyle], PRESETS[prefs.preset]); savePrefs(); // le style rapide peut retoucher son style de texte (lueur…)
     if (PRESETS[prefs.preset].introOn) { position = 0; refresh(); showTab("film"); } // l’extrait de film : on va choisir la réplique
+    renderIntroStrong();
     [prefs.lyricFont, prefs.iFont].forEach(loadFont); syncControls(); // iFont : « Réplique → drop » règle aussi la police de la réplique
     redraw();
   });

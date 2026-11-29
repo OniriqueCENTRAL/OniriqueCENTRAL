@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
-<script src="assets/i18n.js?v=ca43a0f7"></script>
+<script src="assets/i18n.js?v=11e2fa04"></script>
 <script src="assets/ui.js?v=4"></script>
 <script src="assets/annonce.js?v=6"></script>
 <script src="/api/announce.js" async></script>
@@ -220,7 +220,7 @@ html body #page-bg.on { display: block !important; }
 .pack-contact { display: flex; justify-content: center; margin-top: 16px; padding: 12px 16px; }
 body:not(.visitor) .pack-contact { display: none; }
 body.is-playlist :is(#project-more, #bg-change, #bg-gif, #bg-remove) { display: none !important; }
-body.visitor :is(#project-meta .tag, #edit-toggle, #share-project, #project-more, #pack-publish, #pack-store, #pack-mail, #pack-youtube, #pack-tag, #fab, #cover-swap, .plan-chip, .trk .dots, .trk small) { display: none !important; }
+body.visitor :is(#project-meta .tag, #edit-toggle, #share-project, #project-more, #pack-publish, #pack-store, #pack-mail, #pack-youtube, #pack-insta, #pack-tag, #fab, #cover-swap, .plan-chip, .trk .dots, .trk small) { display: none !important; }
 /* Préparer la sortie : le compte à rebours et les tâches faites, à côté de la date */
 .release .plan-chip { border-color: rgba(255,235,238,.16); background: rgba(255,255,255,.06); }
 #plan { width: 560px; }
@@ -593,6 +593,11 @@ button.tag.on { background: var(--lit); color: #fff; }
 .mail-events { margin: 0; padding: 4px 16px 14px 46px; display: grid; gap: 4px; font-size: 13px; color: var(--haze); }
 #mailer summary { list-style: none; }
 #mailer summary::-webkit-details-marker { display: none; }
+/* Le visuel Instagram d'un pack : l'aperçu se touche pour changer de fond. */
+#insta { width: 460px; }
+.insta-body { display: grid; justify-items: center; gap: 14px; padding: 16px 16px 20px; }
+.insta-body canvas { max-width: 100%; height: min(52vh, 520px); border-radius: 14px; cursor: pointer; box-shadow: 0 20px 50px -20px #000; }
+.insta-body .row { justify-content: center; }
 /* Les ventes d'un pack : le panneau Ventes et la vente d'une prod. */
 #store, #sale, #scan { width: 620px; }
 /* POCHETTES : les packs de pochettes. */
@@ -846,6 +851,7 @@ body { overflow-x: clip; }
       <button class="edit-toggle" id="pack-store" type="button" hidden>Ventes</button>
       <button class="edit-toggle" id="pack-mail" type="button" hidden>Mails</button>
       <button class="edit-toggle" id="pack-youtube" type="button" hidden>YouTube</button>
+      <button class="edit-toggle" id="pack-insta" type="button" title="Le visuel du pack pour ta story ou ton post Instagram" hidden>Instagram</button>
       <button class="edit-toggle" id="pack-tag" type="button" title="Ton tag de producteur, proposé sur tous tes packs" hidden>Tag</button>
       <button class="edit-toggle" id="covers-pick" type="button" style="margin-left:auto" title="Choisir les pochettes de ta vitrine dans ce pack" hidden>Pochettes</button>
       <button class="edit-toggle" id="covers-mail" type="button" title="Envoyer ce pack par e-mail depuis ta boîte mail" hidden>Mails</button>
@@ -904,6 +910,7 @@ body { overflow-x: clip; }
 <dialog id="details"></dialog>
 <dialog id="plan"></dialog>
 <dialog id="youtube"></dialog>
+<dialog id="insta" aria-label="Visuel Instagram du pack"></dialog>
 <dialog id="pinterest"></dialog>
 <dialog id="stats"></dialog>
 <dialog id="cover-view"><img alt=""><div class="bar"><button class="btn btn-ghost" type="button" id="cover-save">Télécharger</button><button class="btn btn-ghost" type="button" id="cover-swap">Changer</button><button class="btn btn-ghost" type="button" id="cover-search">Chercher la pochette</button><button class="btn btn-primary" type="button" onclick="this.closest('dialog').close()">Fermer</button></div></dialog>
@@ -1844,7 +1851,7 @@ function renderProject(p) {
   $("pack-publish").disabled = !!p.publishedAt;
   $("pack-publish").textContent = p.publishedAt ? "Publié" : "Publier";
   $("pack-publish").title = p.publishedAt ? "Publié le " + day(p.publishedAt) + " : tes abonnés ont été prévenus" : "Prévenir tes abonnés que ce pack est sorti";
-  $("pack-youtube").hidden = !p.mail;
+  $("pack-youtube").hidden = $("pack-insta").hidden = !p.mail;
   $("pack-tag").hidden = !p.mail;
   $("pack-tag").classList.toggle("on", !!data.tag);
   if ($("sale").open) renderSale();
@@ -3137,6 +3144,133 @@ $("pack-publish").onclick = async () => {
     await refresh();
   } catch (e) { fail(e); }
 };
+
+// ——— Le visuel Instagram d’un pack : la pochette, le titre et les prods (BPM, clé, prix), en story ou en post ———
+const INSTA_SIZES = [["story", "Story", 1920], ["post", "Post", 1350]];
+/** Les prods qui tiennent dans le visuel, et combien restent à annoncer dans la dernière ligne (« + 4 autres prods »). */
+const instaRows = (n, room) => (n <= room ? [n, 0] : [room - 1, n - room + 1]);
+console.assert(instaRows(5, 5).join() === "5,0" && instaRows(9, 5).join() === "4,5", "visuel Instagram");
+const instaImage = (src) => new Promise((resolve) => { const img = new Image(); img.onload = () => resolve(img); img.onerror = () => resolve(null); img.src = src; });
+/** Le compte Instagram du beatmaker (« @nom »), s’il l’a renseigné. */
+const instaHandle = (p) => { const m = /instagram\.com\/([\w.]+)/i.exec(p.contact || "") || /^@?([\w.]+)$/.exec(p.contact || ""); return m ? "@" + m[1] : ""; };
+async function drawInsta(p, canvas, H, look) {
+  const W = 1080, X = 84, CW = W - 2 * X, story = H > 1500, css = getComputedStyle(document.documentElement);
+  const body = css.getPropertyValue("--f-body").trim() || "sans-serif", display = css.getPropertyValue("--f-display").trim() || body;
+  const [cover, tint] = await Promise.all([p.cover ? instaImage(p.cover + "?w=960") : null, p.cover ? tintOf(p.cover) : null,
+    document.fonts.load("800 80px " + display).catch(() => {}), document.fonts.load("700 40px " + body).catch(() => {}), document.fonts.load("500 40px " + body).catch(() => {})]);
+  const light = look === 2, fg = light ? "#17100f" : "#fff", soft = light ? "rgba(23,16,15,.62)" : "rgba(255,255,255,.66)", accent = (look === 1 && tint && tint.accent) || (light ? "#17100f" : "#fff");
+  canvas.width = W; canvas.height = H;
+  const g = canvas.getContext("2d");
+  g.imageSmoothingQuality = "high";
+  g.fillStyle = light ? "#f3ece6" : "#0c0809"; g.fillRect(0, 0, W, H);
+  if (cover && look === 0) {
+    // La pochette réduite puis agrandie : un flou qui marche dans tous les navigateurs, assombri vers le bas.
+    const side = Math.min(cover.width, cover.height * W / H), tall = side * H / W;
+    let from = cover, box = [(cover.width - side) / 2, (cover.height - tall) / 2, side, tall];
+    for (const w of [8, 24, 72, 216]) {
+      const c = Object.assign(document.createElement("canvas"), { width: w, height: Math.round(w * H / W) }), k = c.getContext("2d");
+      k.imageSmoothingQuality = "high"; k.drawImage(from, ...box, 0, 0, c.width, c.height);
+      from = c; box = [0, 0, c.width, c.height];
+    }
+    g.drawImage(from, -60, -60, W + 120, H + 120);
+    const shade = g.createLinearGradient(0, 0, 0, H);
+    shade.addColorStop(0, "rgba(8,5,6,.45)"); shade.addColorStop(.5, "rgba(8,5,6,.7)"); shade.addColorStop(1, "rgba(8,5,6,.9)");
+    g.fillStyle = shade; g.fillRect(0, 0, W, H);
+  }
+  const fit = (s, w) => { if (g.measureText(s).width <= w) return s; while (s.length > 1 && g.measureText(s + "…").width > w) s = s.slice(0, -1).trimEnd(); return s + "…"; };
+  // En story, Instagram couvre le haut et le bas de l’image : 250 px libres de chaque côté.
+  let y = story ? 250 : 84;
+  const forSale = p.tracks.filter((t) => !t.sold);
+  const end = H - (story ? 250 : 76), art = story ? (forSale.length > 5 ? 430 : 520) : 330, artX = story ? (W - art) / 2 : X;
+  if (cover) {
+    const side = Math.min(cover.width, cover.height);
+    g.save(); g.shadowColor = "rgba(0,0,0,.5)"; g.shadowBlur = 70; g.shadowOffsetY = 26; g.beginPath(); g.roundRect(artX, y, art, art, 28); g.fillStyle = "#000"; g.fill(); g.restore();
+    g.save(); g.beginPath(); g.roundRect(artX, y, art, art, 28); g.clip();
+    g.drawImage(cover, (cover.width - side) / 2, (cover.height - side) / 2, side, side, artX, y, art, art); g.restore();
+  }
+  // Le titre : sous la pochette en story, à sa droite en post.
+  const beside = cover && !story, tx = beside ? X + art + 48 : X, tw = beside ? CW - art - 48 : CW, artist = p.artist || data.owner.name;
+  const prices = forSale.flatMap((t) => offersFor(t)), from = prices.length ? "dès " + euros(lowest(prices)) : "";
+  g.textBaseline = "alphabetic"; g.textAlign = story ? "center" : "left"; g.fillStyle = fg;
+  const cx = story ? W / 2 : tx;
+  let size = story ? 84 : 72, lines;
+  for (;; size -= 4) {
+    g.font = "800 " + size + "px " + display;
+    lines = [];
+    for (const word of p.title.split(/\s+/)) { const next = lines.length ? lines.at(-1) + " " + word : ""; if (next && g.measureText(next).width <= tw) lines[lines.length - 1] = next; else lines.push(word); }
+    if (size <= 36 || (lines.length <= (beside ? 3 : 2) && lines.every((l) => g.measureText(l).width <= tw))) break;
+  }
+  lines = lines.slice(0, 3);
+  let ty = !cover ? y + size : story ? y + art + 60 + size : y + (art - lines.length * size * 1.08 - 100) / 2 + size;
+  for (const l of lines) { g.fillText(fit(l, tw), cx, ty); ty += size * 1.08; }
+  g.font = "600 38px " + body; g.fillStyle = soft; g.fillText(fit(artist, tw), cx, ty + 4);
+  g.font = "700 34px " + body; g.fillStyle = accent;
+  g.fillText(fit(["Pack de " + count(forSale.length, "prod", "prods"), from].filter(Boolean).join(" · "), tw), cx, ty + 56);
+  // Les prods : le titre à gauche, le BPM et la clé à droite.
+  y = Math.max(ty + 56, story || !cover ? 0 : y + art) + 56;
+  const foot = 84, room = Math.max(1, Math.floor((end - foot - y) / 64)), [shown, rest] = instaRows(forSale.length, room), step = Math.min(96, (end - foot - y) / Math.max(1, shown + (rest ? 1 : 0)));
+  g.textBaseline = "middle";
+  forSale.slice(0, shown).forEach((t, i) => {
+    const cy = y + step * (i + .5), info = [t.bpm ? t.bpm + " BPM" : "", t.key].filter(Boolean).join(" · ");
+    g.textAlign = "right"; g.font = "500 30px " + body; g.fillStyle = soft; g.fillText(info, X + CW, cy);
+    const used = info ? g.measureText(info).width + 32 : 0;
+    g.textAlign = "left"; g.font = "700 30px " + body; g.fillStyle = accent; g.fillText(String(i + 1).padStart(2, "0"), X, cy);
+    g.font = "700 38px " + body; g.fillStyle = fg; g.fillText(fit(t.title, CW - 66 - used), X + 66, cy);
+    g.fillStyle = light ? "rgba(23,16,15,.14)" : "rgba(255,255,255,.16)"; g.fillRect(X, y + step * (i + 1) - 1, CW, 2);
+  });
+  g.font = "600 32px " + body; g.fillStyle = soft; g.textAlign = "left";
+  if (rest) g.fillText("+ " + count(rest, "autre prod", "autres prods"), X + 66, y + step * (shown + .5));
+  g.font = "700 34px " + body; g.fillStyle = fg; g.fillText(fit(instaHandle(p) || artist, CW * .5), X, end - 24);
+  g.textAlign = "right"; g.font = "600 30px " + body; g.fillStyle = soft; g.fillText("ONIRIQUE CLOUD", X + CW, end - 24);
+}
+/** La légende à coller sous le post : le pack, ses prods et le lien d’écoute s’il est ouvert. */
+function instaCaption(p) {
+  const link = linkFor("project", p.id), prods = p.tracks.filter((t) => !t.sold);
+  return [p.title + " · " + (p.artist || data.owner.name), prods.map((t) => "• " + [t.title, t.bpm ? t.bpm + " BPM" : "", t.key].filter(Boolean).join(" · ")).join("\n"),
+    link ? "Écouter : " + link.url : "", "#typebeat #prod #beatmaker"].filter(Boolean).join("\n\n");
+}
+function openInsta(p) {
+  let size = INSTA_SIZES[0], look = 0, image = null, turn = 0;
+  const canvas = el("canvas", { title: "Toucher pour changer de fond" }), error = el("small", { className: "muted" });
+  const share = el("button", { className: "btn btn-primary", type: "button", textContent: "Partager" }), save = el("button", { className: "btn btn-ghost", type: "button", textContent: "Enregistrer" });
+  const caption = el("button", { className: "btn btn-ghost", type: "button", textContent: "Copier la légende" });
+  const tabs = INSTA_SIZES.map((s) => el("button", { className: "edit-toggle", type: "button", textContent: s[1], onclick: () => { size = s; paint(); } }));
+  // L’image est prête avant le toucher sur « Partager » : Safari n’ouvre le partage que dans le geste lui-même.
+  async function paint() {
+    const mine = ++turn;
+    image = null; share.disabled = save.disabled = true; error.textContent = "Touche le visuel pour changer de fond";
+    tabs.forEach((b, i) => { b.ariaPressed = String(INSTA_SIZES[i] === size); });
+    try {
+      const work = document.createElement("canvas");
+      await drawInsta(p, work, size[2], look);
+      const blob = await new Promise((resolve) => work.toBlob(resolve, "image/jpeg", .93));
+      if (mine !== turn) return; // un autre format ou un autre fond a été choisi entre-temps
+      canvas.width = work.width; canvas.height = work.height; canvas.getContext("2d").drawImage(work, 0, 0);
+      image = new File([blob], "pack-" + size[0] + ".jpg", { type: "image/jpeg" });
+      share.disabled = save.disabled = false;
+    } catch (e) { error.textContent = "Le visuel n’a pas pu être créé : " + e.message; }
+  }
+  save.onclick = () => {
+    const a = el("a", { href: URL.createObjectURL(image), download: image.name });
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  };
+  share.onclick = () => {
+    if (navigator.canShare && navigator.canShare({ files: [image] })) navigator.share({ files: [image] }).catch((e) => { if (e.name !== "AbortError") save.onclick(); });
+    else save.onclick();
+  };
+  caption.onclick = async () => {
+    const text = instaCaption(p);
+    try { await navigator.clipboard.writeText(text); caption.textContent = "Légende copiée"; } catch { prompt("Copie cette légende :", text); }
+  };
+  canvas.onclick = () => { look = (look + 1) % 3; paint(); };
+  $("insta").replaceChildren(el("div", { className: "dlg-head" }, el("b", { textContent: "Visuel Instagram" }), el("button", { className: "round", type: "button", ariaLabel: "Fermer", textContent: "✕", onclick: () => $("insta").close() })),
+    el("div", { className: "insta-body" }, el("div", { className: "row" }, ...tabs), canvas, error, el("div", { className: "row" }, share, save, caption)));
+  $("insta").showModal();
+  paint();
+}
+lightClose($("insta"));
+$("pack-insta").onclick = () => openInsta(project());
 
 // ——— Publier ses prods sur YouTube ———
 // Une vidéo par prod (la pochette du pack et le son), titre et description tirés d’un modèle, publiées sur la chaîne du
