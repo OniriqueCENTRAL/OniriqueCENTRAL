@@ -3068,13 +3068,15 @@ const textScale = () => prefs.textSize / 100;
 /** Le style du texte choisi (police des paroles, couleur, contour, lueur, ombre). */
 const textLook = (extra = {}) => ({ font: prefs.lyricFont, color: prefs.textColor, stroke: prefs.stroke, strokeColor: prefs.strokeColor, glow: prefs.glow, glowColor: prefs.glowColor,
   shadowColor: prefs.shadowColor, shadowBlur: prefs.shadowBlur, shadowOffset: prefs.shadowOffset, caps: prefs.caps, pixel: prefs.pixel, maxW: SAFE_W, ...extra });
+/** La casse d’un texte : la police fine de « Phrase étirée » s’écrit toujours en minuscules, les autres suivent MAJUSCULES. */
+const cased = (t, o) => (o.font === "Archivo Narrow" ? t.toLowerCase() : o.caps ? t.toUpperCase() : t);
 /** Des lignes de texte centrées sur cy : ombre, puis lueur, puis contour, puis la couleur. Rend la hauteur utilisée. */
 function paint(lines, cy, o) {
   const c = o.pixel ? lg : g, [family, weight] = fontOf(o.font);
   if (o.pixel) c.clearRect(0, 0, W, H);
   let size = o.size;
   c.font = `${weight} ${size}px "${family}"`;
-  const all = lines.map((l) => (o.caps ? l.toUpperCase() : l)).flatMap((l) => (o.wrap === false ? [l] : wrapText(l, o.maxW, c)));
+  const all = lines.map((l) => cased(l, o)).flatMap((l) => (o.wrap === false ? [l] : wrapText(l, o.maxW, c)));
   // L’encre de chaque ligne (ce qui se voit vraiment), avec le contour et l’ombre portée autour.
   c.textAlign = "center";
   const pad = (o.stroke || 0) + Math.abs(o.shadowOffset || 0), ink = (l) => { const m = c.measureText(l); return { w: m.actualBoundingBoxLeft + m.actualBoundingBoxRight + 2 * pad, mid: (m.actualBoundingBoxRight - m.actualBoundingBoxLeft + (o.shadowOffset || 0)) / 2 }; };
@@ -3238,7 +3240,7 @@ function evenRows(widths, n, gap) {
 console.assert(JSON.stringify(evenRows([3, 3, 2, 2, 2, 3, 3], 3, 1)) === "[[0,1],[2,3,4],[5,6]]" && !evenRows([], 2, 1).length, "phrase étirée");
 /** La phrase étirée : trois mots par ligne environ, écartés d’un bord à l’autre ; un mot seul reste à gauche. Avec now (« Empilées »), chaque mot arrive à son moment, déjà à sa place. */
 function justifiedLine(line, cy, now = Infinity) {
-  const words = timedWords(line, lyrics), o = textLook(), [family, weight] = fontOf(o.font), up = (w) => (o.caps ? w.text.toUpperCase() : w.text.toLowerCase());
+  const words = timedWords(line, lyrics), o = textLook(), [family, weight] = fontOf(o.font), up = (w) => w.text.toLowerCase();
   const c = o.pixel ? lg : g, width = (i) => c.measureText(up(words[i])).width;
   let size = 150 * textScale();
   const setup = () => { c.font = weight + " " + size + 'px "' + family + '"'; if ("letterSpacing" in c) c.letterSpacing = -size * .045 + "px"; };
@@ -3292,7 +3294,7 @@ const introY = (r, height) => {
 function styledSubtitle(text, r, look) {
   const [family, weight] = fontOf(look.font), size = Math.round(46 * look.scale), lh = size * 1.25;
   g.font = `${weight} ${size}px "${family}"`;
-  const lines = wrapText(look.caps ? text.toUpperCase() : text, Math.min(r.w * .82, SAFE_W)), boxH = lines.length * lh + size * .5;
+  const lines = wrapText(cased(text, look), Math.min(r.w * .82, SAFE_W)), boxH = lines.length * lh + size * .5;
   const cy = introY(r, boxH);
   if (prefs.iBox && prefs.iBoxAlpha > 0) {
     const boxW = Math.max(...lines.map((l) => g.measureText(l).width)) + size * .9, hex = prefs.iBoxColor.replace("#", "");
@@ -3333,7 +3335,7 @@ function stackBlocks(words) {
 function stackedLine(words, t, typing, color) {
   let look = introLook() || { font: "Bebas Neue", color: "#ff2525", stroke: 0, strokeColor: "#000000", glow: 0, glowColor: "#ffffff", shadowColor: "#000000", shadowBlur: 34, shadowOffset: 3, caps: true, scale: 1 };
   if (color) look = { ...look, color };
-  const [family, weight] = fontOf(look.font), big = 240 * look.scale * prefs.stackSize / 100, up = (s) => (look.caps ? s.toUpperCase() : s);
+  const [family, weight] = fontOf(look.font), big = 240 * look.scale * prefs.stackSize / 100, up = (s) => cased(s, look);
   const small = (w) => !w.strong && SMALL_WORDS.has(w.text.toLowerCase().replace(/[^\p{L}']/gu, ""));
   // Un petit mot (« ça », « le »…) en petit, les autres en grand ; deux mots courts de même taille partagent une ligne.
   const rows = [];
