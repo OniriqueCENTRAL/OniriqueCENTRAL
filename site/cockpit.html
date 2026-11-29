@@ -15,7 +15,7 @@
 <link rel="stylesheet" href="assets/fonts.css">
 <style>
 /* Le Cockpit : la régularité, le plan, les chiffres et la mémoire de la promo des membres ONIRIQUE. Pensé pour le pouce :
-   5 rubriques en bas de l'écran (une colonne à gauche sur ordinateur), « Posté » toujours sous la main, des cibles de 44 px
+   6 rubriques en bas de l'écran (une colonne à gauche sur ordinateur), « Posté » toujours sous la main, des cibles de 44 px
    au moins, des chiffres en grand et l'état de chaque chose en couleur ET en mots. Couleurs et polices : da.css. */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -44,8 +44,8 @@ header.top .wrap { display: flex; align-items: center; gap: 10px; height: 60px; 
 .spin svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { rotate: 360deg; } }
 
-/* Les 5 rubriques, en bas sous le pouce */
-nav.tabbar { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 2px;
+/* Les 6 rubriques, en bas sous le pouce */
+nav.tabbar { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px;
   padding: 6px max(6px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-right));
   background: rgba(12,9,11,.97); border-top: 1px solid var(--line); }
 nav.tabbar button { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 58px; padding: 6px 2px; border: 0; border-radius: 14px;
@@ -54,6 +54,8 @@ nav.tabbar button svg { width: 24px; height: 24px; }
 nav.tabbar button[aria-current="page"] { color: #fff; background: rgba(var(--acc), .2); }
 nav.tabbar button[aria-current="page"] .ic { color: var(--ember-text); }
 .badge { position: absolute; top: 4px; left: calc(50% + 8px); min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--ember); color: #fff; font: 800 12px/20px var(--f-body); }
+
+@media (max-width: 420px) { nav.tabbar button { font-size: 10.5px; padding-inline: 0; } }
 
 /* « Posté » : toujours là */
 .fab { position: fixed; z-index: 31; right: max(16px, env(safe-area-inset-right)); bottom: calc(86px + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 8px;
@@ -177,6 +179,41 @@ p { margin: 0; }
 .tips { display: grid; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
 .tips li { display: flex; gap: 10px; align-items: baseline; font-size: 15px; }
 .tips b { flex: none; min-width: 44px; color: var(--ok); font: 800 15px/1 var(--f-display); }
+
+/* Campagnes */
+.stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 16px 0 14px; padding: 0; list-style: none; }
+.stages li { padding-top: 10px; border-top: 4px solid rgba(255,255,255,.12); color: var(--haze); font: 600 12px/1.25 var(--f-body); }
+.stages li.past { border-top-color: rgba(var(--acc), .55); }
+.stages li.now { border-top-color: var(--ember); color: var(--mist); }
+@media (max-width: 520px) { .stages li:not(.now) { font-size: 0; } }
+#cp-fold { scroll-margin-top: 76px; }
+.songs { display: grid; gap: 8px; }
+.song { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; padding: 10px 14px 10px 10px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.035); color: var(--mist); text-align: left; text-decoration: none; }
+.song:hover { border-color: rgba(var(--acc-hi), .5); }
+.song b { display: block; font: 700 17px/1.25 var(--f-body); overflow-wrap: anywhere; }
+.song .chips { margin-top: 6px; }
+.song .note { font: 800 22px/1 var(--f-display); text-align: right; } .song .note small { display: block; margin-top: 4px; color: var(--haze); font: 400 12px/1 var(--f-body); }
+.sleeve { display: grid; place-items: center; width: 64px; aspect-ratio: 1; border-radius: 10px; object-fit: cover; background: rgba(255,255,255,.07); color: var(--haze); }
+.sleeve svg { width: 24px; height: 24px; }
+.song-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; }
+.song-head .sleeve { width: 104px; }
+@media (max-width: 420px) { .song { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; } .song .sleeve { width: 52px; } .song-head .sleeve { width: 84px; } }
+.lights { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.lights li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; }
+.lights .ic { margin-top: 2px; color: var(--haze); } .lights li.ok .ic { color: var(--ok); }
+.lights b { display: block; font-weight: 700; color: var(--mist); } .lights span.meta { display: block; }
+.camp h2 { font-size: 20px; }
+.camp .sum { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.camp .sum strong { font: 800 30px/1 var(--f-display); }
+.camp dl { display: grid; grid-template-columns: 92px 1fr; gap: 8px 14px; margin: 14px 0 0; font-size: 15px; }
+.camp dt { color: var(--haze); } .camp dd { margin: 0; overflow-wrap: anywhere; }
+.camp .fold { margin-top: 16px; } .camp .fold > summary { font-size: 15px; }
+.why { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
+.why li { display: grid; grid-template-columns: 20px 1fr; gap: 8px; }
+.why .ic { margin-top: 3px; } .why .yes .ic { color: var(--ok); } .why .no .ic { color: var(--haze); } .why .warn .ic { color: var(--danger); }
+.advice { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(var(--acc), .1); font-size: 15px; }
+.advice b { display: block; margin-bottom: 4px; color: var(--ember-text); font: 700 13px/1.2 var(--f-body); }
+ol.steps { display: grid; gap: 8px; margin: 0; padding-left: 22px; font-size: 15px; }
 
 /* Calendrier */
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 440px; }
@@ -320,6 +357,33 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
     </div>
   </section>
 
+  <!-- ——— Campagnes ——— -->
+  <section class="view" id="v-campagnes" hidden>
+    <div class="sub" id="cp-home">
+    <div class="card" id="cp-hero"></div>
+    <div class="card" id="cp-songs" hidden><div class="hd"><h2>Tes sons</h2><span class="kicker" id="cp-count"></span></div><div id="cp-sort" class="with-aide" data-aide="tri:sons" style="margin-bottom:12px"></div><div class="songs" id="cp-list"></div></div>
+    <div class="card" id="cp-untied" hidden><div class="hd"><h2>Vidéos sans son</h2><span class="kicker" id="cp-untied-count"></span></div>
+      <p class="muted small lead">Le Cockpit n’a pas reconnu leur son. Choisis-le : leurs chiffres compteront pour lui.</p><div class="rows" id="cp-untied-list"></div></div>
+    <details class="card fold" id="cp-fold" hidden><summary>Mon profil de campagne <span class="chip" id="cp-state"></span></summary>
+      <form class="form" id="cp-form">
+        <p class="muted small">Ce que seul toi peux voir. Dans Spotify for Artists (sur ordinateur) : Audience, choisis le pays, puis relève les écoutes des 28 derniers jours et, dans Segments, les auditeurs actifs mensuels.</p>
+        <div class="grid2 stack"><label class="field">Budget du mois (€)<input id="cp-budget" type="number" min="0" inputmode="numeric" placeholder="200"></label><label class="field">Pays visé<input id="cp-market" maxlength="60" placeholder="France"></label></div>
+        <div class="grid2 stack"><label class="field">Écoutes, 28 jours<input id="cp-streams" type="number" min="0" inputmode="numeric"></label><label class="field">Auditeurs actifs mensuels<input id="cp-active" type="number" min="0" inputmode="numeric"></label></div>
+        <label class="switch">J’ai une page de lien avec le pixel Meta<input type="checkbox" id="cp-link"></label>
+        <button class="b main big" type="submit">Enregistrer et recalculer</button>
+      </form></details>
+    <details class="card fold" id="cp-how" hidden><summary>Comment l’agent décide</summary><ul class="rows">
+      <li class="item small">Le catalogue vient de ta page Spotify (Plus, Réglages) : le Cockpit retrouve le même artiste sur Deezer, dont le service public donne toutes les sorties, et le relit chaque jour.</li>
+      <li class="item small">Le son d’une vidéo : celui de sa phrase, sinon de sa vidéo CUT, sinon d’un hashtag (#tontitre) ou d’un titre de plusieurs mots dans la légende. Tu peux toujours le choisir toi-même.</li>
+      <li class="item small">La note d’un son sur 100 : sortie récente ou proche, vidéo très au-dessus de ta médiane, son qui monte (Spotify ou Deezer), enregistrements meilleurs que d’habitude. Un ordre de priorité, pas une prévision.</li>
+      <li class="item small">Les conditions de Spotify (1 000 écoutes sur 28 jours, 5 000 auditeurs actifs et 21 jours après la sortie pour Marquee, 100 $ au moins) viennent de son aide officielle, lue en novembre 2026. Elles changent : Spotify for Artists a toujours le dernier mot.</li>
+      <li class="item small">Une vidéo « qui a fait ses preuves » : publiée il y a 2 à 45 jours, au moins 1,5 fois ta médiane, et pas moins d’enregistrements que d’habitude. Une vidéo avec un extrait de film n’est jamais proposée en publicité.</li>
+      <li class="item small">Les stades, la répartition du budget et les coûts par clic sont des repères, pas des promesses. Rien n’est lancé ni payé d’ici : tu lances tout toi-même.</li>
+      <li class="item small">L’avis de l’agent est écrit par une IA gratuite qui tourne sur le serveur ONIRIQUE : tes chiffres ne partent nulle part ailleurs. Elle ne change ni les verdicts ni les budgets.</li></ul></details>
+    </div>
+    <div class="sub" id="cp-song" hidden></div>
+  </section>
+
   <!-- ——— Contenu ——— -->
   <section class="view" id="v-contenu" hidden>
     <div id="co-seg" class="with-aide" data-aide="seg:contenu"></div>
@@ -389,7 +453,7 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
         <div class="actions"><button class="b" type="button" id="i-install"></button><button class="b" type="button" id="i-csv"></button></div>
         <p class="muted small" id="i-note" style="margin-top:10px"></p></div>
       <div class="card"><div class="hd"><h2>Raccourcis clavier</h2></div>
-        <ul class="rows small"><li><b>N</b> · noter une publication</li><li><b>1</b> à <b>5</b> · changer de rubrique</li><li><b>R</b> · actualiser</li><li><b>/</b> · chercher (Contenu)</li></ul></div>
+        <ul class="rows small"><li><b>N</b> · noter une publication</li><li><b>1</b> à <b>6</b> · changer de rubrique</li><li><b>R</b> · actualiser</li><li><b>/</b> · chercher (Contenu)</li></ul></div>
     </div>
   </section>
 </div>
@@ -404,6 +468,7 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
     <h2 id="p-title">J’ai posté</h2>
     <div id="p-net" class="with-aide" data-aide="reseau"></div>
     <label class="field">Phrase des paroles<select id="p-phrase"></select></label>
+    <label class="field">Son<select id="p-song"></select></label>
     <div class="field" data-aide="#p-format">Format<div class="choice" id="p-formats"></div><input id="p-format" list="formats" maxlength="60" placeholder="ou écris-le" aria-label="Format"></div>
     <label class="field">Accroche (les 2 premières secondes)<input id="p-hook" list="hooks" maxlength="200" placeholder="Spider-Man, « T’as une copine toi ? »"></label>
     <label class="field">Vidéo du cloud CUT<select id="p-video"></select></label>
@@ -445,6 +510,8 @@ const ICONS = {
   jour: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   semaine: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   stats: '<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>',
+  campagnes: '<path d="M4 10v4h4l9 5V5l-9 5H4z"/><path d="M20.5 9.5v5M8 14l1.5 6"/>',
+  disc: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
   contenu: '<path d="M4 6h16M4 12h16M4 18h10"/>',
   plus: '<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>',
   add: '<path d="M12 5v14M5 12h14"/>', refresh: '<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/>', check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
@@ -464,6 +531,7 @@ $("jr-csv").append(icon("download"), "CSV"); $("i-csv").append(icon("download"),
 // ——— Les petits « i » : à quoi sert chaque option (clés expliquées dans assets/aide.js) ———
 const AIDE = {
   "nav:jour": "Ce qu’il y a à faire aujourd’hui", "nav:semaine": "Les points, le mode, le plan et le calendrier", "nav:stats": "Ce qui marche et ton audience",
+  "nav:campagnes": "Où mettre ton budget de promo, selon ton stade",
   "nav:contenu": "Tes phrases et le journal de tes publications", "nav:plus": "Sorties, radar, contacts et réglages",
   // Aujourd'hui
   "Aujourd’hui": "Ton minimum du jour, en 3 points : poster tes TikTok, répondre aux commentaires, noter les chiffres à 48 h. Le cadran se remplit à chaque point fait ; le même compte est toujours affiché en haut de l’écran. Le reste est du bonus.",
@@ -498,9 +566,9 @@ const AIDE = {
   "vidéos mesurées": "Les vidéos de plus de 48 h dont les vues sont connues : ce sont elles que l’analyse utilise.", "formats fiables": "Les formats essayés au moins 5 fois : en dessous, on ne peut rien conclure.",
   "Formats qui s’usent": "Un format dont les 5 dernières vidéos font moins de la moitié de sa meilleure période. Fais-en moins, essaie autre chose.",
   "Ce qui gagne": "Ce qui donne le plus d’enregistrements pour 1 000 vues : à refaire en priorité.",
-  "puce:gagne:Format": "Le type de vidéo qui marche le mieux.", "puce:gagne:Titre": "Le son qui marche le mieux en vidéo.", "puce:gagne:Moment": "Le moment de la journée où poster rapporte le plus.", "puce:gagne:Jour": "Le jour de la semaine où poster rapporte le plus.",
+  "puce:gagne:Format": "Le type de vidéo qui marche le mieux.", "puce:gagne:Son": "Le son qui marche le mieux en vidéo.", "puce:gagne:Moment": "Le moment de la journée où poster rapporte le plus.", "puce:gagne:Jour": "Le jour de la semaine où poster rapporte le plus.",
   "Tests d’accroches": "La même phrase avec plusieurs débuts différents : la gagnante est celle qui fait le plus enregistrer.",
-  "Par format": "Tous tes types de vidéo, comparés.", "Par titre": "Tous tes sons, comparés.", "Par moment de publication": "Matin, midi, après-midi, soir ou nuit.", "Par jour": "Du lundi au dimanche.", "Par réseau": "TikTok, Instagram et YouTube.",
+  "Par format": "Tous tes types de vidéo, comparés.", "Par son": "Tous tes sons, comparés.", "Par moment de publication": "Matin, midi, après-midi, soir ou nuit.", "Par jour": "Du lundi au dimanche.", "Par réseau": "TikTok, Instagram et YouTube.",
   "Tendance par mois": "Les vues médianes de chaque mois : est-ce que ça monte ?", "Comment l’analyse marche": "D’où viennent les chiffres et comment ils sont comparés.",
   "Vid.": "Le nombre de vidéos comptées.", "Vues méd.": "Vues médianes : celles de la vidéo du milieu.", "Enreg./1 000": "Enregistrements pour 1 000 vues.", "Partages/1 000": "Partages pour 1 000 vues : on fait découvrir ta vidéo à quelqu’un.",
   "Auditeurs mensuels Spotify": "Les personnes qui t’ont écouté sur Spotify ces 28 derniers jours. À noter à la main, depuis Spotify for Artists.", "Abonnés Spotify": "Ceux qui suivent ta page artiste. Relevé seul.",
@@ -532,9 +600,21 @@ const AIDE = {
   "Légendes": "La légende est le texte sous ta vidéo. Ici, ce que le Cockpit ajoute après la phrase.", "#g-tags": "Tes hashtags habituels, séparés par des espaces. Gardés sur cet appareil.",
   "Application": "Ajouter à l’écran d’accueil : le Cockpit s’ouvre comme une appli (obligatoire sur iPhone pour les notifications).\nExporter : tout ton journal dans un fichier pour tableur.",
   "Raccourcis clavier": "Sur ordinateur, hors d’un champ de saisie.",
+  // Campagnes
+  "Ton stade": "Où tu en es, d’après tes auditeurs mensuels (ou ta popularité Spotify s’ils ne sont pas notés). C’est lui qui décide quelles campagnes ont du sens.",
+  "Tes sons": "Tous tes sons, trouvés depuis ta page Spotify. Touche un son : ses chiffres, ses vidéos, les campagnes à lancer pour lui et l’avis de l’agent.",
+  "tri:sons": "À pousser : le plus prometteur d’abord, d’après sa note sur 100. Récents : le dernier sorti d’abord. Vidéos : le plus filmé d’abord.",
+  "Vidéos sans son": "Des vidéos des 60 derniers jours qu’aucun hashtag, phrase ou vidéo CUT ne relie à un son. « Aucun » : elle ne parle d’aucun de tes sons.",
+  "Mon profil de campagne": "Les chiffres que le Cockpit ne peut pas lire seul, et ton budget du mois. Relis-les une fois par mois.", "Comment l’agent décide": "D’où viennent les conditions, les notes et les verdicts.",
+  "#cp-budget": "Ce que tu peux dépenser ce mois-ci en promo, tout compris. 0 : l’agent te prépare sans te faire payer.", "#cp-market": "Le pays où tu veux être poussé en premier. Les deux chiffres Spotify doivent venir de ce pays.",
+  "#cp-streams": "Spotify for Artists, Audience, filtre du pays : les écoutes des 28 derniers jours.", "#cp-active": "Spotify for Artists, Audience, Segments, filtre du pays : auditeurs actifs mensuels. Pas les auditeurs mensuels.",
+  "#cp-link": "Une page (Feature.fm, Hypeddit, Linkfire…) entre la pub et Spotify, avec ton pixel Meta : elle dit à Meta qui a vraiment ouvert Spotify.",
+  "Les feux de ce son": "Cinq choses à avoir avant de payer pour ce son. Plus il y en a d’allumés, plus une campagne a de chances de servir.",
+  "L’avis de l’agent": "Une IA lit ce son, ses vidéos, sa place parmi les autres et les recommandations, puis écrit un conseil : quoi faire cette semaine, l’angle de chaque campagne, des accroches. Compte une dizaine de minutes, six demandes par jour. Une notification arrive si elles sont activées.",
+  "Ses meilleures vidéos": "Les vidéos rattachées à ce son, les plus vues d’abord. Changer : la rattacher à un autre son, ou à aucun.",
   // Posté
   "J’ai posté": "Note ce que tu viens de publier. Plus c’est rempli, plus l’analyse est juste ; tout peut se compléter plus tard.", "reseau": "Où tu viens de poster. Un TikTok sort la vidéo du stock ; un Reel ou un Short, non.",
-  "#p-phrase": "La ligne de paroles mise en avant dans la vidéo.", "#p-format": "Le type de vidéo. C’est ce qui permet de savoir quel genre marche le mieux.", "#p-hook": "Ce qu’on voit ou entend dans les 2 premières secondes.",
+  "#p-phrase": "La ligne de paroles mise en avant dans la vidéo.", "#p-format": "Le type de vidéo. C’est ce qui permet de savoir quel genre marche le mieux.", "#p-song": "Le son de la vidéo. « Trouvé seul » : celui de la phrase, de la vidéo CUT ou d’un hashtag de la légende.", "#p-hook": "Ce qu’on voit ou entend dans les 2 premières secondes.",
   "#p-video": "La vidéo de ton cloud que tu viens de poster : elle sort du stock et son rappel s’arrête.", "#p-at": "Le moment de la publication.", "#p-url": "Le lien de la publication, pour la retrouver depuis le journal.",
 };
 const aides = aide(AIDE);
@@ -572,7 +652,7 @@ function sparkline(points) {
 }
 
 // ——— Les rubriques : l'adresse (#stats/audience) suit la rubrique, le bouton retour du téléphone aussi ———
-const VIEWS = [["jour", "Aujourd’hui"], ["semaine", "Semaine"], ["stats", "Stats"], ["contenu", "Contenu"], ["plus", "Plus"]];
+const VIEWS = [["jour", "Aujourd’hui"], ["semaine", "Semaine"], ["stats", "Stats"], ["campagnes", "Campagnes"], ["contenu", "Contenu"], ["plus", "Plus"]];
 const SUBS = { stats: [["marche", "Ce qui marche"], ["audience", "Audience"]], contenu: [["phrases", "Phrases"], ["journal", "Journal"]],
   plus: [["sorties", "Sorties"], ["radar", "Radar"], ["contacts", "Contacts"], ["reglages", "Réglages"]] };
 const PREFIX = { stats: "st", contenu: "co", plus: "pl" };
@@ -583,6 +663,7 @@ function readHash() {
   view = VIEWS.some(([k]) => k === v) ? v : store.get("onirique.cockpit.view", "jour");
   if (!VIEWS.some(([k]) => k === view)) view = "jour";
   if (s && SUBS[view] && SUBS[view].some(([k]) => k === s)) sub[view] = s;
+  if (view === "campagnes") campSong = s || null;
 }
 function go(v, s) { const target = "#" + v + (s ? "/" + s : ""); if (location.hash !== target) location.hash = target; else show(); }
 addEventListener("hashchange", () => { readHash(); show(); scrollTo(0, 0); });
@@ -595,11 +676,13 @@ function show() {
     $(PREFIX[v] + "-seg").replaceChildren(seg(list, current, (k) => go(v, k), list.length > 3 ? "wrapy" : ""));
     for (const [k] of list) $(PREFIX[v] + "-" + k).hidden = k !== current;
   }
+  if (state && view === "campagnes" && campSong && songData?.key !== campSong) loadSong();
+  $("cp-home").hidden = !!campSong; $("cp-song").hidden = !campSong;
   aides();
 }
 
 // ——— Le chargement ———
-let state = null, auto = null, videos = [], devices = 0, loadedAt = 0, eveningOpened = false;
+let state = null, auto = null, camp = null, campSong = null, songData = null, videos = [], devices = 0, loadedAt = 0, eveningOpened = false;
 async function load() {
   $("h-refresh").classList.add("spin");
   try {
@@ -607,6 +690,7 @@ async function load() {
     loadedAt = Date.now();
     $("gate").hidden = true; $("tabbar").hidden = false; $("fab").hidden = false; $("h-progress").hidden = false;
     render();
+    loadCampaigns();
     api("GET", "/cut/library").then((lib) => { videos = lib.videos; devices = lib.devices; $("j-ahead-card").hidden = false; render(); }).catch(() => {});
   } catch (error) {
     if (error.status === 401) gate('<h2>Ta session a expiré</h2><p class="muted" style="margin:8px 0 14px">Reconnecte-toi pour retrouver ton Cockpit.</p><a class="b main big" href="compte?next=cockpit">Se reconnecter</a>');
@@ -639,7 +723,7 @@ function render() {
   $("h-progress").title = "Minimum du jour : " + done + " sur 3";
   $("h-progress").onclick = () => go("jour");
   const untagged = s.posts.filter((p) => p.auto && !p.format).length;
-  const badges = { jour: pause ? 0 : 3 - done, contenu: untagged, plus: s.contacts.filter((c) => c.overdue).length };
+  const badges = { jour: pause ? 0 : 3 - done, campagnes: camp ? camp.songs.filter((x) => x.go.length).length : 0, contenu: untagged, plus: s.contacts.filter((c) => c.overdue).length };
   $("tabbar").replaceChildren(...VIEWS.map(([key, label]) => {
     const b = el("button", { type: "button", title: AIDE["nav:" + key], onclick: () => go(key) }, icon(key), el("span", { textContent: label }), badges[key] ? el("span", { className: "badge", textContent: badges[key] }) : null);
     b.dataset.key = key;
@@ -647,7 +731,7 @@ function render() {
   }));
   $("titles").replaceChildren(...[...new Set(s.phrases.map((p) => p.title))].map((t) => el("option", { value: t })));
   $("hooks").replaceChildren(...[...new Set(s.posts.map((p) => p.hook).filter(Boolean))].slice(0, 60).map((h) => el("option", { value: h })));
-  renderJour(s, tasks, done, pause); renderSemaine(s); renderStats(s); renderAudience(s); renderPhrases(s); renderJournal(s); renderSorties(s); renderRadar(s); renderContacts(s); renderReglages();
+  renderJour(s, tasks, done, pause); renderSemaine(s); renderStats(s); renderAudience(s); renderCampagnes(); renderPhrases(s); renderJournal(s); renderSorties(s); renderRadar(s); renderContacts(s); renderReglages();
   show();
 }
 
@@ -877,13 +961,13 @@ function renderStats(s) {
       el("div", { className: "rows" }, ...s.wear.map((w) => el("div", { className: "item" }, el("b", { textContent: w.format }),
         el("p", { className: "meta", textContent: "De " + n(w.best) + " à " + n(w.now) + " vues médianes sur " + plural(w.n, "vidéo") + ". Garde-le en appoint (une vidéo sur cinq) et relance deux formats-candidats." }))))) : null,
     el("div", { className: "card" }, el("div", { className: "hd" }, el("h2", { textContent: "Ce qui gagne" })),
-      el("div", { className: "kpis" }, win(a.byFormat, "Format"), win(a.byTitle, "Titre"), win(a.byHour, "Moment"), win(a.byWeekday, "Jour"))),
+      el("div", { className: "kpis" }, win(a.byFormat, "Format"), win(a.byTitle, "Son"), win(a.byHour, "Moment"), win(a.byWeekday, "Jour"))),
     a.hooks.length ? el("div", { className: "card" }, el("div", { className: "hd" }, el("h2", { textContent: "Tests d’accroches" })),
       el("p", { className: "muted small lead", textContent: "Même phrase, entrées différentes : la gagnante fait le plus d’enregistrements pour 1 000 vues." }),
       ...a.hooks.map((h) => el("div", {}, el("h3", { textContent: "« " + h.text + " » · " + h.title }), el("div", { className: "rows" },
         ...h.tests.map((x, i) => el("div", { className: "item" + (i === 0 ? " now" : "") }, el("div", { className: "item-top" }, el("b", { textContent: x.hook }), i === 0 ? el("span", { className: "chip ok", textContent: "Gagnante" }) : null),
           el("p", { className: "meta", textContent: plural(x.n, "vidéo") + " · " + n(x.views) + " vues méd. · " + (x.rate == null ? "—" : n(x.rate)) + " enreg./1 000" }))))))) : null,
-    groupTable("Par format", a.byFormat, "Format", true), groupTable("Par titre", a.byTitle, "Titre"), groupTable("Par moment de publication", a.byHour, "Moment"),
+    groupTable("Par format", a.byFormat, "Format", true), groupTable("Par son", a.byTitle, "Son"), groupTable("Par moment de publication", a.byHour, "Moment"),
     groupTable("Par jour", a.byWeekday, "Jour"), groupTable("Par réseau", a.byNetwork.map((r) => ({ ...r, key: NETWORK[r.key] || r.key })), "Réseau"),
     a.months.length > 1 ? el("details", { className: "card fold" }, el("summary", { textContent: "Tendance par mois" }), el("div", { className: "rows" },
       ...a.months.map((m) => el("div", { className: "histo" }, el("span", { className: "muted", textContent: m.key }), el("div", { className: "bar thin" }, el("i", { style: "width:" + Math.round(((m.views || 0) / maxMonth) * 100) + "%" })),
@@ -896,9 +980,10 @@ function renderStats(s) {
 // ——— Stats : audience ———
 const METRICS = [["spotify", "Auditeurs mensuels Spotify", "Auditeurs"], ["spotify_followers", "Abonnés Spotify", "Ab. Spotify"], ["spotify_popularity", "Popularité Spotify", "Pop."],
   ["tiktok", "Abonnés TikTok", "TikTok"], ["tiktok_likes", "J’aime TikTok", "J’aime"], ["instagram", "Abonnés Instagram", "Instagram"], ["youtube", "Abonnés YouTube", "YouTube"]];
-const SOURCES = { spotify: "Spotify", tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
+const SOURCES = { songs: "Catalogue", spotify: "Spotify", tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
 function sourceText(name, r) {
   if (!r.ok) return "échec : " + r.error;
+  if (name === "songs") return plural(r.songs, "son") + " dans ton catalogue";
   if (name === "tiktok") return n(r.followers) + " abonnés · " + plural(r.added, "vidéo ajoutée", "vidéos ajoutées") + ", " + plural(r.linked, "rattachée", "rattachées") + " · " + plural(r.measured, "mesurée", "mesurées") + " en détail";
   if (name === "spotify") return n(r.followers) + " abonnés · popularité " + r.popularity + "/100 · " + plural(r.tracks, "titre");
   if (name === "instagram") return n(r.followers) + " abonnés · " + plural(r.reels, "Reel suivi", "Reels suivis");
@@ -949,6 +1034,127 @@ $("a-form").onsubmit = act(async (event) => {
   await api("PUT", "/cockpit/audience/" + $("a-day").value, { spotify: v("a-spotify"), tiktok: v("a-tiktok"), instagram: v("a-instagram"), youtube: v("a-youtube") });
   for (const id of ["a-spotify", "a-tiktok", "a-instagram", "a-youtube"]) $(id).value = "";
 }, "Chiffres enregistrés");
+
+// ——— Campagnes : les sons, leurs recommandations et l'avis de l'agent ———
+const VERDICT = { lancer: ["Lancer", "ok"], preparer: ["Préparer", "acc"], attendre: ["Attendre", ""] };
+const inTz = "?tz=" + encodeURIComponent(tz);
+let campTimer = 0, songSort = store.get("onirique.cockpit.songs", "score");
+async function loadCampaigns() {
+  try { camp = await api("GET", "/cockpit/campaigns" + inTz); render(); } catch (error) { $("cp-hero").replaceChildren(el("p", { className: "muted", textContent: "Campagnes indisponibles : " + error.message })); }
+  if (campSong) loadSong();
+}
+async function loadSong() {
+  const key = campSong;
+  if (songData?.key !== key) { songData = { key }; $("cp-song").replaceChildren(el("div", { className: "card muted", textContent: "Chargement…" })); }
+  try { const d = await api("GET", "/cockpit/campaigns/" + encodeURIComponent(key) + inTz); if (key === campSong) { songData = d; renderSong(); aides(); } }
+  catch (error) { if (key === campSong) $("cp-song").replaceChildren(el("div", { className: "card" }, el("p", { textContent: error.message }), el("button", { className: "b", type: "button", style: "margin-top:12px", textContent: "Tous mes sons", onclick: () => go("campagnes") }))); }
+}
+const sleeve = (x) => (x.cover ? el("img", { className: "sleeve", src: x.cover, alt: "", loading: "lazy" }) : el("span", { className: "sleeve", innerHTML: svg("disc") }));
+const outOn = (x) => (x.age == null ? "Date inconnue" : x.age < 0 ? "Sort le " + short(x.lastDay) : "Sorti le " + new Date((x.released || x.lastDay) + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }));
+/** Le choix du son d'une publication. empty : le mot de la ligne vide. */
+function songSelect(current, empty) {
+  const pick = el("select", {}, el("option", { value: "", textContent: empty }), el("option", { value: "-", textContent: "Aucun de mes sons" }), ...state.songs.map((x) => el("option", { value: x.key, textContent: x.title })));
+  pick.value = current || "";
+  return pick;
+}
+const setSong = (id, song) => act(() => api("PATCH", "/cockpit/posts/" + id, { song }), "Son noté")();
+function renderCampagnes() {
+  if (!camp) return;
+  const c = camp, p = c.profile;
+  $("cp-hero").replaceChildren(el("div", { className: "hd" }, el("h2", { textContent: "Ton stade" })),
+    el("h1", { textContent: c.stage.label }), el("p", { className: "muted small", style: "margin-top:6px", textContent: c.stage.from }),
+    el("ol", { className: "stages" }, ...c.stages.map((t, i) => el("li", { className: i < c.stage.index ? "past" : i === c.stage.index ? "now" : "", textContent: t, ariaCurrent: i === c.stage.index ? "step" : null }))),
+    el("p", { textContent: c.stage.goal }), c.stage.next ? el("p", { className: "muted small", style: "margin-top:6px", textContent: c.stage.next.label + " à partir de " + c.stage.next.at + "." }) : "",
+    p.budget == null || p.streams28 == null || p.stale ? el("div", { className: "actions", style: "margin-top:16px" }, el("button", { className: "b main", type: "button", textContent: p.stale ? "Relire mes chiffres Spotify" : "Donner mon budget et mes chiffres", onclick: () => { $("cp-fold").open = true; $("cp-fold").scrollIntoView({ behavior: "smooth", block: "start" }); } })) : "");
+  $("cp-songs").hidden = $("cp-fold").hidden = $("cp-how").hidden = false;
+  $("cp-count").textContent = c.songs.length ? plural(c.songs.length, "son") : "";
+  $("cp-sort").replaceChildren(seg([["score", "À pousser"], ["date", "Récents"], ["videos", "Vidéos"]], songSort, (k) => { songSort = k; store.set("onirique.cockpit.songs", k); renderCampagnes(); aides(); }));
+  const sorted = songSort === "date" ? [...c.songs].sort((a, b) => (b.lastDay || "").localeCompare(a.lastDay || "")) : songSort === "videos" ? [...c.songs].sort((a, b) => b.videos28 - a.videos28 || b.videos - a.videos) : c.songs;
+  $("cp-list").replaceChildren(...(sorted.length ? sorted.map((x) => el("a", { className: "song", href: "#campagnes/" + encodeURIComponent(x.key) }, sleeve(x),
+    el("div", {}, el("b", { textContent: x.title }), el("span", { className: "meta", textContent: [outOn(x), plural(x.videos, "vidéo"), x.views != null && n(x.views) + " vues méd.", x.popularity != null && "pop. " + x.popularity].filter(Boolean).join(" · ") }),
+      el("div", { className: "chips" }, x.go.length ? el("span", { className: "chip ok", textContent: x.go.length + " à lancer" }) : null, c.running === x.key ? el("span", { className: "chip acc", textContent: "L’agent lit…" }) : x.advised ? el("span", { className: "chip acc", textContent: "Avis du " + new Date(x.advised).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) }) : null,
+        ...x.reasons.slice(0, 2).map((t) => el("span", { className: "chip", textContent: t })))),
+    el("span", { className: "note", textContent: x.score }, el("small", { textContent: "/ 100" }))))
+    : [el("p", { className: "muted", textContent: "Aucun son encore : colle le lien de ta page artiste Spotify, toutes tes sorties arrivent au prochain relevé." }), el("div", { className: "actions" }, el("button", { className: "b main", type: "button", textContent: "Brancher ma page Spotify", onclick: () => go("plus", "reglages") }))]));
+  const untied = c.songs.length ? c.untied : [];
+  $("cp-untied").hidden = !untied.length; $("cp-untied-count").textContent = untied.length || "";
+  $("cp-untied-list").replaceChildren(...untied.slice(0, 8).map((q) => {
+    const pick = songSelect("", "Choisir le son");
+    pick.setAttribute("aria-label", "Son de cette vidéo");
+    pick.onchange = () => pick.value && setSong(q.id, pick.value);
+    return el("div", { className: "item" }, el("div", { className: "item-top" }, q.url ? el("a", { href: q.url, target: "_blank", rel: "noopener", textContent: q.caption || q.hook || q.format || "Publication" }) : el("b", { textContent: q.caption || q.hook || q.format || "Publication" }), el("span", { className: "net " + q.network, textContent: NETWORK[q.network] })),
+      el("p", { className: "meta", textContent: when(q.postedAt) + (q.views != null ? " · " + n(q.views) + " vues" : "") }), el("div", { className: "field" }, pick));
+  }));
+  $("cp-state").textContent = p.streams28 == null || p.budget == null ? "À remplir" : "Noté le " + new Date(p.updatedAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
+  if (!$("cp-form").contains(document.activeElement)) {
+    for (const [id, v] of [["cp-budget", p.budget], ["cp-market", p.market], ["cp-streams", p.streams28], ["cp-active", p.active28]]) $(id).value = v ?? "";
+    $("cp-link").checked = p.smartlink;
+  }
+}
+const reasons = (cls, name, list) => list.map((t) => el("li", { className: cls }, icon(name), el("span", { textContent: t })));
+const dd = (k, v) => (v ? [el("dt", { textContent: k }), el("dd", {}, v)] : []);
+function campCard(r, tip) {
+  const [word, cls] = VERDICT[r.verdict];
+  const money = r.budget != null ? el("p", { className: "sum" }, el("strong", { textContent: n(r.budget) + " " + r.currency }), el("span", { className: "muted", textContent: "sur " + plural(r.days, "jour") + ", environ " + n(r.perDay) + " " + r.currency + " par jour" }))
+    : el("p", { className: "sum" }, el("span", { className: "muted", textContent: "À partir de " + r.min + " " + r.currency + " sur " + plural(r.days, "jour") }));
+  return el("div", { className: "card camp" }, el("div", { className: "hd" }, el("h2", { textContent: r.name }), el("span", { className: "chip " + cls, textContent: word })), money,
+    el("ul", { className: "why" }, ...reasons("yes", "check", r.why), ...reasons("no", "info", r.missing), ...reasons("warn", "alert", r.caution)),
+    el("dl", {}, ...dd("À promouvoir", r.title), ...dd("Vidéo", r.video && (r.video.url ? el("a", { href: r.video.url, target: "_blank", rel: "noopener", textContent: r.video.name }) : r.video.name)),
+      ...dd("Objectif", r.goal), ...dd("Public", r.target), ...dd("Avant le", r.deadline && dayText(r.deadline))),
+    tip ? el("div", { className: "advice" }, el("b", { textContent: "L’agent" }), tip) : null,
+    el("details", { className: "fold flat" }, el("summary", { textContent: "Comment faire, quoi regarder, quand couper" }),
+      el("ol", { className: "steps" }, ...r.steps.map((t) => el("li", { textContent: t }))),
+      el("h3", { textContent: "Quoi regarder" }), el("p", { className: "small", textContent: r.measure }), el("h3", { textContent: "Quand couper" }), el("p", { className: "small", textContent: r.stop }),
+      r.source ? el("p", { className: "small", style: "margin-top:14px" }, el("a", { href: r.source, target: "_blank", rel: "noopener", textContent: "Les conditions officielles" })) : null));
+}
+function renderSong() {
+  const d = songData, a = d.agent, b = d.baseline;
+  const kpi = (labelText, value, hint, cls = "muted", points = null) => el("div", { className: "kpi" }, el("span", { textContent: labelText }), el("strong", { textContent: value }), el("em", { className: cls, textContent: hint }), points && points.length > 1 ? sparkline(points) : null);
+  const versus = (mine, all) => (mine == null || !all ? ["", "muted"] : ["contre " + n(all) + " tous sons confondus", mine > all ? "ok" : mine < all ? "bad" : "muted"]);
+  const [viewsHint, viewsCls] = versus(d.views, b.views), [rateHint, rateCls] = versus(d.rate, b.rate);
+  const ask = el("button", { className: "b" + (a.diagnostic ? "" : " main"), type: "button", disabled: a.busy, textContent: a.running ? "L’agent étudie « " + d.title + " »…" : a.busy ? "L’agent étudie un autre son…" : a.diagnostic ? "Redemander son avis sur ce son" : "Demander son avis sur ce son" });
+  ask.onclick = async () => { ask.disabled = true; try { await api("POST", "/cockpit/campaigns/" + encodeURIComponent(d.key) + "/agent" + inTz); toast("L’agent s’y met : compte une dizaine de minutes."); } catch (error) { toast(error.message, true); } loadSong(); };
+  const trouble = a.status === "sans-ia" ? "L’IA du serveur n’est pas disponible pour l’instant (" + a.error + "). Les recommandations ci-dessous ne dépendent pas d’elle."
+    : a.status === "erreur" ? "La dernière demande n’a pas abouti (" + a.error + "). Réessaie plus tard." : "";
+  $("cp-song").replaceChildren(...[
+    el("div", { className: "actions" }, el("a", { className: "b small", href: "#campagnes", textContent: "← Tous mes sons" })),
+    el("div", { className: "card" }, el("div", { className: "song-head" }, sleeve(d), el("div", {}, el("h1", { textContent: d.title }), el("p", { className: "muted small", style: "margin-top:6px", textContent: outOn(d) + (d.album && d.album !== d.title ? " · « " + d.album + " »" : "") }),
+      el("div", { className: "chips", style: "margin-top:10px" }, el("span", { className: "chip acc", textContent: d.score + " / 100" }), ...d.reasons.map((t) => el("span", { className: "chip", textContent: t })), d.url ? el("a", { className: "chip", href: d.url, target: "_blank", rel: "noopener", textContent: "Écouter" }) : null))),
+      el("div", { className: "kpis", style: "margin-top:16px" }, kpi("Vidéos sur ce son", n(d.count), d.videos28 + " TikTok en 28 jours"), kpi("Vues médianes", n(d.views), viewsHint, viewsCls), kpi("Enreg. pour 1 000 vues", n(d.rate), rateHint, rateCls),
+        d.popularity != null ? kpi("Popularité Spotify", d.popularity + "/100", (d.change > 0 ? "+" : "") + d.change + " en un mois", d.change > 0 ? "ok" : d.change < 0 ? "bad" : "muted", d.points) : kpi("Rang Deezer", d.rankPct == null ? "—" : (d.rankPct > 0 ? "+" : "") + d.rankPct + " %", d.rankPct == null ? "se suit au prochain relevé" : "en un mois", d.rankPct > 0 ? "ok" : "muted", d.points),
+        d.total ? kpi("Vues au total", n(d.total), plural(d.measured, "vidéo mesurée", "vidéos mesurées")) : null, d.plays != null ? kpi("Écoutes Spotify", n(d.plays), "depuis la sortie") : null)),
+    el("div", { className: "card" }, el("div", { className: "hd" }, el("h2", { textContent: "Les feux de ce son" }), el("span", { className: "kicker", textContent: d.signals.filter((x) => x.ok).length + " sur " + d.signals.length })),
+      el("ul", { className: "lights" }, ...d.signals.map((x) => el("li", { className: x.ok ? "ok" : "" }, icon(x.ok ? "check" : "info"), el("div", {}, el("b", { textContent: x.label }), el("span", { className: "meta", textContent: x.text }))))),
+      el("p", { className: "status-line", style: "margin-top:18px", textContent: d.spend.asked == null ? "Donne ton budget dans « Mon profil de campagne » pour voir les montants." : (d.spend.used ? "Environ " + n(d.spend.used) + " € à mettre sur ce son, sur " + n(d.spend.asked) + " € ce mois-ci." : "Rien à dépenser sur ce son pour l’instant : garde tes " + n(d.spend.asked) + " €.") + (d.spend.cap != null && d.spend.cap < d.spend.asked ? " À ton stade, pas plus de " + n(d.spend.cap) + " €." : "") })),
+    el("div", { className: "card" }, ...[el("div", { className: "hd" }, el("h2", { textContent: "L’avis de l’agent" }), a.at ? el("span", { className: "kicker", textContent: when(a.at) }) : null),
+      trouble && !a.running ? el("p", { className: "bad small lead", textContent: trouble }) : null,
+      a.diagnostic ? el("p", { textContent: a.diagnostic }) : el("p", { className: "muted", textContent: "Il lit les chiffres de ce son, ses vidéos, sa place parmi tes autres sons et les recommandations ci-dessous, puis te dit quoi faire pour lui, à ton stade." }),
+      a.semaine?.length ? el("h3", { textContent: "Cette semaine" }) : null, a.semaine?.length ? el("ol", { className: "steps" }, ...a.semaine.map((t) => el("li", { textContent: t }))) : null,
+      a.accroches?.length ? el("h3", { textContent: "Accroches à essayer" }) : null,
+      a.accroches?.length ? el("div", { className: "rows" }, ...a.accroches.map((t) => el("div", { className: "item" }, el("div", { className: "item-top" }, el("b", { textContent: t }),
+        el("button", { className: "b small", type: "button", ariaLabel: "Copier cette accroche", innerHTML: svg("copy"), onclick: () => copy(t, "Accroche copiée") }))))) : null,
+      a.risques?.length ? el("h3", { textContent: "À éviter" }) : null, a.risques?.length ? el("ul", { className: "why" }, ...reasons("warn", "alert", a.risques)) : null,
+      el("div", { className: "actions", style: "margin-top:16px" }, ask)].filter(Boolean)),
+    ...d.recos.map((r) => campCard(r, a.campagnes?.[r.id])),
+    d.top.length ? el("div", { className: "card" }, el("div", { className: "hd" }, el("h2", { textContent: "Ses meilleures vidéos" })), el("div", { className: "rows" }, ...d.top.map((q) => {
+      const pick = songSelect(d.key, "Trouvé seul");
+      pick.setAttribute("aria-label", "Changer le son de cette vidéo"); pick.className = "num-in"; pick.style.cssText = "width:auto;max-width:200px;min-height:38px";
+      pick.onchange = () => setSong(q.id, pick.value || null);
+      return el("div", { className: "item" }, el("div", { className: "item-top" }, q.url ? el("a", { href: q.url, target: "_blank", rel: "noopener", textContent: q.caption || q.hook || q.format || "Publication" }) : el("b", { textContent: q.caption || q.hook || q.format || "Publication" }), el("span", { className: "net " + q.network, textContent: NETWORK[q.network] })),
+        el("p", { className: "meta", textContent: [when(q.postedAt), q.views != null && n(q.views) + " vues", q.rate != null && q.rate + " enreg./1 000", q.views == null && q.likes != null && n(q.likes) + " j’aime", q.format].filter(Boolean).join(" · ") }), el("div", { className: "tools" }, pick));
+    }))) : null,
+  ].filter(Boolean));
+  clearTimeout(campTimer);
+  if (a.running) campTimer = setTimeout(() => { if (campSong === d.key) loadSong(); }, 20_000);
+}
+$("cp-form").onsubmit = async (event) => {
+  event.preventDefault();
+  document.activeElement.blur();
+  try {
+    camp = await api("PUT", "/cockpit/campaigns" + inTz, { budget: $("cp-budget").value, market: $("cp-market").value, streams28: $("cp-streams").value, active28: $("cp-active").value, smartlink: $("cp-link").checked });
+    songData = null; render(); toast("Recommandations recalculées"); scrollTo({ top: 0, behavior: "smooth" });
+  } catch (error) { toast(error.message, true); }
+};
 
 // ——— Contenu : phrases ———
 let phraseFilter = "all";
@@ -1143,7 +1349,7 @@ $("p-format").oninput = renderFormatChips;
 function openPost(prefill = {}) {
   if (!state) return;
   editing = prefill.post || null;
-  const p = editing ? { phraseId: editing.phraseId, format: editing.format, hook: editing.hook, network: editing.network, cutVideoId: editing.cutVideoId, url: editing.url, at: editing.postedAt } : prefill;
+  const p = editing ? { phraseId: editing.phraseId, format: editing.format, hook: editing.hook, network: editing.network, cutVideoId: editing.cutVideoId, url: editing.url, song: editing.songSet, at: editing.postedAt } : prefill;
   $("p-title").textContent = editing ? "Modifier la publication" : "J’ai posté";
   $("p-save").textContent = editing ? "Enregistrer" : "Noter";
   postNetwork = p.network || store.get("onirique.cockpit.net", "tiktok");
@@ -1155,6 +1361,7 @@ function openPost(prefill = {}) {
   $("p-video").replaceChildren(el("option", { value: "", textContent: "Aucune" }),
     ...[...videos].sort((a, b) => posted.has(a.id) - posted.has(b.id)).map((v) => el("option", { value: v.id, textContent: (posted.has(v.id) ? "(déjà sur TikTok) " : "") + v.name, selected: v.id === p.cutVideoId })));
   $("p-format").value = p.format || ""; renderFormatChips();
+  const song = songSelect(p.song, "Trouvé seul"); $("p-song").replaceChildren(...song.children); $("p-song").value = p.song || "";
   $("p-hook").value = p.hook || ""; $("p-url").value = p.url || "";
   $("p-at").value = localInput(p.at ? new Date(p.at) : new Date());
   $("p-error").textContent = "";
@@ -1168,7 +1375,7 @@ $("p-form").onsubmit = async (event) => {
   $("p-save").disabled = true;
   try {
     const body = { network: postNetwork, cutVideoId: $("p-video").value || null, phraseId: $("p-phrase").value || null, format: $("p-format").value,
-      hook: $("p-hook").value, url: $("p-url").value, postedAt: new Date($("p-at").value).getTime() };
+      hook: $("p-hook").value, song: $("p-song").value || null, url: $("p-url").value, postedAt: new Date($("p-at").value).getTime() };
     if (editing) await api("PATCH", "/cockpit/posts/" + editing.id, body); else await api("POST", "/cockpit/posts", body);
     store.set("onirique.cockpit.net", postNetwork);
     $("post-dlg").close();
@@ -1184,7 +1391,7 @@ addEventListener("keydown", (event) => {
   const k = event.key.toLowerCase();
   if (k === "n") { event.preventDefault(); openPost(); }
   else if (k === "r") { event.preventDefault(); load().then(() => toast("À jour")); }
-  else if (k >= "1" && k <= "5") go(VIEWS[Number(k) - 1][0]);
+  else if (k >= "1" && k <= "6") go(VIEWS[Number(k) - 1][0]);
   else if (k === "/") { event.preventDefault(); go("contenu"); setTimeout(() => $((sub.contenu || "phrases") === "journal" ? "jr-search" : "b-search").focus(), 50); }
 });
 

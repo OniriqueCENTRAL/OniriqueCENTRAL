@@ -8,6 +8,7 @@ import { db, get, all, run, now } from './db.js';
 import { HttpError } from './auth.js';
 import { localNow } from './cut.js';
 import { push } from './push.js';
+import { songsOf, postSongs, songKey } from './cockpitsongs.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_posts (
   id           INTEGER PRIMARY KEY,
@@ -23,6 +24,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS cockpit_posts (
   saves        INTEGER,
   created_at   INTEGER NOT NULL
 )`);
+// Le son choisi à la main pour une publication (clé de cockpitsongs.js) ; « - » : aucun ; vide : trouvé tout seul.
+if (!all('PRAGMA table_info(cockpit_posts)').some((c) => c.name === 'song')) db.exec('ALTER TABLE cockpit_posts ADD COLUMN song TEXT');
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_phrases (
   id         INTEGER PRIMARY KEY,
   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -119,9 +122,9 @@ export const RELEASE_PLAN = [
   { s: 4, target: 3, todo: 'Le titre rejoint le catalogue' },
 ];
 export const CANDIDATES = ['Réplique → drop', 'Univers visuel en série', 'Le son naît dans ONIRIQUE'];
-const norm = (s) => String(s || '').toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ').trim();
+export const norm = (s) => String(s || '').toLowerCase().replace(/[’']/g, "'").replace(/\s+/g, ' ').trim();
 const SPEAK = ['L’histoire d’une phrase', 'Réponse à un commentaire'].map(norm); // les formats qui sont une prise de parole
-const BORROWED = ['Réplique → drop', 'Remix d’un thème connu'].map(norm); // les œuvres des autres : un tiers au plus
+export const BORROWED = ['Réplique → drop', 'Remix d’un thème connu'].map(norm); // les œuvres des autres : un tiers au plus
 const DAY = 86_400_000;
 const DAY_RE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export const shift = (day, n) => new Date(Date.parse(day + 'T12:00:00Z') + n * DAY).toISOString().slice(0, 10);
@@ -248,17 +251,18 @@ export const stockOf = (userId) => get(`SELECT COUNT(*) AS n FROM cut_videos v W
 
 const postView = (p) => ({ id: p.id, network: p.network, cutVideoId: p.cut_video_id, phraseId: p.phrase_id, format: p.format, hook: p.hook, url: p.url,
   postedAt: p.posted_at, views: p.views, saves: p.saves, rate: rate(p), likes: p.likes ?? null, shares: p.shares ?? null, comments: p.comments ?? null,
-  caption: p.caption || '', auto: !!p.ext_id });
+  caption: p.caption || '', auto: !!p.ext_id, song: p.songKey || null, songSet: p.song || null, title: p.title || null });
 
-/** Tout ce que montre la page, vu depuis le fuseau tz. */
-export function cockpitOf(userId, tz, at = now()) {
+/** Tout ce que montre la page, vu depuis le fuseau tz ; maxPosts : combien de publications rendre. */
+export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
   tz = zone(tz);
   const local = (ms) => localNow(ms, tz), today = local(at).day, thisWeek = monday(today), start = shift(thisWeek, -49);
   const phraseRows = all('SELECT * FROM cockpit_phrases WHERE user_id = ? ORDER BY title COLLATE NOCASE, id', userId);
   const phraseById = new Map(phraseRows.map((p) => [p.id, p]));
+  const songs = songsOf(userId), songOf = postSongs(userId, songs);
   const posts = all('SELECT * FROM cockpit_posts WHERE user_id = ? ORDER BY posted_at DESC LIMIT 5000', userId).map((p) => {
-    const l = local(p.posted_at), ph = phraseById.get(p.phrase_id);
-    return { ...p, day: l.day, hour: Math.floor(l.minutes / 60), title: ph ? ph.title : null, text: ph ? ph.text : null };
+    const l = local(p.posted_at), ph = phraseById.get(p.phrase_id), key = songOf.get(p.id);
+    return { ...p, day: l.day, hour: Math.floor(l.minutes / 60), songKey: key, title: songs.get(key)?.title ?? null, text: ph ? ph.text : null };
   });
   const byDay = new Map();
   for (const p of posts) { if (!byDay.has(p.day)) byDay.set(p.day, []); byDay.get(p.day).push(p); }
@@ -334,7 +338,7 @@ export function cockpitOf(userId, tz, at = now()) {
 
   const releasesView = releases.map((r) => ({ id: r.id, title: r.title, day: r.day, weeks: RELEASE_PLAN.map((step) => {
     const week = shift(monday(r.day), step.s * 7), end = shift(week, 6);
-    const done = posts.filter((p) => p.day >= week && p.day <= end && norm(p.title) === norm(r.title)).length;
+    const done = posts.filter((p) => p.day >= week && p.day <= end && p.songKey === songKey(r.title)).length;
     return { ...step, week, done, current: week === thisWeek, past: end < today };
   }) }));
   const audience = all('SELECT * FROM cockpit_audience WHERE user_id = ? ORDER BY day', userId).map(({ user_id: _, ...a }) => a);
@@ -367,7 +371,7 @@ export function cockpitOf(userId, tz, at = now()) {
     week: current, weeks: weeks.map(({ days, ...w }) => w), calendar: allDays,
     level: { count: tiktokTotal, levels: LEVELS, next: LEVELS.find((l) => l > tiktokTotal) || null },
     plan, release: release ? { title: release.title, day: release.day, s: weeksBetween(release.day, thisWeek) } : null,
-    analysis, wear, toFill, posts: posts.slice(0, 150).map(postView), phrases, releases: releasesView, releasePlan: RELEASE_PLAN,
+    analysis, wear, toFill, posts: posts.slice(0, maxPosts).map(postView), songs: [...songs.values()].map((s) => ({ key: s.key, title: s.title })).sort((a, b) => a.title.localeCompare(b.title, 'fr')), phrases, releases: releasesView, releasePlan: RELEASE_PLAN,
     audience, contacts, contactStatuses: CONTACT_STATUSES, events, evenings: evenings.map((e) => ({ day: e.day, best: e.best, lesson: e.lesson })),
   };
 }
@@ -421,6 +425,11 @@ function postFields(body, userId, p = null) {
     if (!row) throw new HttpError(404, `${label} introuvable.`);
     return row.id;
   };
+  const songChoice = (v) => {
+    if (v === null || v === '') return null;
+    if (v !== '-' && !songsOf(userId).has(String(v))) throw new HttpError(404, 'Son introuvable.');
+    return String(v);
+  };
   const postedAt = has('postedAt') ? Number(body.postedAt) : p ? p.posted_at : now();
   if (!(postedAt > now() - 366 * DAY && postedAt < now() + 3600_000)) throw new HttpError(400, 'Date de publication invalide.');
   return {
@@ -431,6 +440,7 @@ function postFields(body, userId, p = null) {
     hook: has('hook') ? text(body.hook, 200) : p ? p.hook : '',
     views: has('views') ? count(body.views, 'Vues') : p ? p.views : null,
     saves: has('saves') ? count(body.saves, 'Enregistrements') : p ? p.saves : null,
+    song: has('song') ? songChoice(body.song) : p ? p.song : null,
   };
 }
 // Une cellule CSV : entre guillemets si besoin ; une formule (= + - @) est désamorcée pour le tableur.
@@ -471,14 +481,14 @@ export function mountCockpit(app, { requireUser }) {
   app.post('/api/cockpit/posts', requireUser, member, (req, res) => {
     if (get('SELECT COUNT(*) AS n FROM cockpit_posts WHERE user_id = ? AND created_at > ?', req.user.id, now() - DAY).n >= 100) throw new HttpError(429, 'Cent publications notées en un jour : c’est le maximum.');
     const f = postFields(req.body, req.user.id);
-    const id = run(`INSERT INTO cockpit_posts (user_id, network, cut_video_id, phrase_id, format, hook, url, posted_at, views, saves, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, req.user.id, f.network, f.cut_video_id, f.phrase_id, f.format, f.hook, f.url, f.posted_at, f.views, f.saves, now()).lastInsertRowid;
+    const id = run(`INSERT INTO cockpit_posts (user_id, network, cut_video_id, phrase_id, format, hook, url, posted_at, views, saves, song, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, req.user.id, f.network, f.cut_video_id, f.phrase_id, f.format, f.hook, f.url, f.posted_at, f.views, f.saves, f.song, now()).lastInsertRowid;
     res.status(201).json(postView(get('SELECT * FROM cockpit_posts WHERE id = ?', id)));
   });
   app.patch('/api/cockpit/posts/:id', requireUser, member, (req, res) => {
     const p = ownPost(req), f = postFields(req.body, req.user.id, p);
-    run(`UPDATE cockpit_posts SET network = ?, cut_video_id = ?, phrase_id = ?, format = ?, hook = ?, url = ?, posted_at = ?, views = ?, saves = ? WHERE id = ?`,
-      f.network, f.cut_video_id, f.phrase_id, f.format, f.hook, f.url, f.posted_at, f.views, f.saves, p.id);
+    run(`UPDATE cockpit_posts SET network = ?, cut_video_id = ?, phrase_id = ?, format = ?, hook = ?, url = ?, posted_at = ?, views = ?, saves = ?, song = ? WHERE id = ?`,
+      f.network, f.cut_video_id, f.phrase_id, f.format, f.hook, f.url, f.posted_at, f.views, f.saves, f.song, p.id);
     res.json(postView(get('SELECT * FROM cockpit_posts WHERE id = ?', p.id)));
   });
   app.delete('/api/cockpit/posts/:id', requireUser, member, (req, res) => {

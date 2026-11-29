@@ -1172,6 +1172,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
       <button class="go wide export" type="button" id="export" disabled>Exporter la vidéo</button>
       <button class="go wide" type="button" id="export-hq" disabled title="1080 × 1920, 60 images par seconde, 50 Mb/s : la vidéo la plus fluide et la plus nette, fichier plus lourd">Export Haute qualité</button>
       <button class="cloud-short" type="button" id="cloud-short" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h7v6H4zM13 5h7v6h-7zM4 13h7v6H4zM13 13h7v6h-7z"/></svg>Mes vidéos CUT</button>
+      <button class="cloud-short" type="button" id="canvas-short"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v18H7zM10 12a2 2 0 1 0 4 0 2 2 0 0 0-4 0"/></svg>Canvas Spotify</button>
       <button class="cloud-short" type="button" id="tree-short" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v4H4zM14 10h6v4h-6zM14 17h6v4h-6zM7 8v11h7M7 12h7"/></svg>Arborescence</button>
       <div class="status" id="status" hidden><span id="status-text"></span><div class="bar"><i id="status-bar"></i></div></div>
       </div>
@@ -1202,6 +1203,8 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
       </header>
       <div class="tree-body" id="tree-body"></div>
     </section>
+
+    <section class="cloud-page" id="canvas-page" hidden aria-label="Canvas Spotify"></section>
 
     <section class="adv" id="adv" hidden aria-label="Timeline des sons">
       <div class="adv-bar">
@@ -6043,6 +6046,14 @@ function start() {
     document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !$("cloud-page").hidden) closeCloud(); });
     document.addEventListener("click", (event) => { if (!event.target.closest(".vmenu, .vmore")) document.querySelectorAll(".vmenu").forEach((m) => { m.remove(); }); });
   }
+  // Le Canvas Spotify (assets/canvas-spotify.js) : chargé à la première ouverture ; cut#canvas l’ouvre directement.
+  let canvasPage = null;
+  const openCanvas = async () => {
+    try { canvasPage ||= (await import("./assets/canvas-spotify.js?v=1")).mountCanvas($("canvas-page"), { upload, save, codecs: AVC, paintRanges }); stop(); canvasPage.open(); }
+    catch (error) { alert("Le Canvas ne s’est pas ouvert : " + error.message); }
+  };
+  $("canvas-short").onclick = openCanvas;
+  if (location.hash === "#canvas") openCanvas();
   if (role === "founder") {
     $("tree-short").hidden = false;
     const openTree = () => { $("tree-page").hidden = false; document.body.style.overflow = "hidden"; renderTree(); };

@@ -17,6 +17,7 @@ import { shift } from './cockpit.js';
 import { popularity } from './popularity.js';
 import { instagramAccess } from './social.js';
 import { youtubeStats } from './youtube.js';
+import { collectSongs, postSongs, songKey } from './cockpitsongs.js';
 
 const addColumn = (table, column, type) => { if (!all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); };
 for (const [column, type] of [['likes', 'INTEGER'], ['shares', 'INTEGER'], ['comments', 'INTEGER'], ['caption', "TEXT NOT NULL DEFAULT ''"], ['stats_at', 'INTEGER'], ['ext_id', 'TEXT']]) addColumn('cockpit_posts', column, type);
@@ -190,8 +191,9 @@ export const settingsOf = (userId) => get('SELECT * FROM cockpit_settings WHERE 
 export async function collectUser(userId, at = now()) {
   const s = settingsOf(userId), day = paris(at), report = {};
   const attempt = async (name, fn) => { try { report[name] = { ok: true, ...(await fn()) }; } catch (error) { report[name] = { ok: false, error: String(error.message || error).slice(0, 200) }; } };
+  let artist = null;
   if (s.spotify_artist) await attempt('spotify', async () => {
-    const p = await popularity(`https://open.spotify.com/artist/${s.spotify_artist}`);
+    const p = artist = await popularity(`https://open.spotify.com/artist/${s.spotify_artist}`);
     audience(userId, day, { spotify_followers: p.followers, spotify_popularity: p.popularity });
     for (const t of p.tracks) {
       const id = /track\/([A-Za-z0-9]+)/.exec(t.url || '')?.[1];
@@ -199,6 +201,7 @@ export async function collectUser(userId, at = now()) {
     }
     return { followers: p.followers, popularity: p.popularity, tracks: p.tracks.length };
   });
+  if (artist) await attempt('songs', () => collectSongs(userId, s.spotify_artist, artist, day, at));
   if (s.tiktok_handle) await attempt('tiktok', async () => {
     const profile = parseEmbed(await page(`${config.tiktokBase}/embed/@${encodeURIComponent(s.tiktok_handle)}`));
     if (!profile) throw new Error('page du profil illisible (TikTok a peut-être changé sa page, ou le compte est privé)');
@@ -274,14 +277,14 @@ export async function collectDue(at = now()) {
 
 /** Ce que la page montre du relevé : réglages, dernier relevé, popularité des titres, effet de la promo, radar. */
 export function autoOf(userId, at = now()) {
-  const s = settingsOf(userId), today = paris(at), norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const s = settingsOf(userId), today = paris(at);
   const history = all('SELECT * FROM cockpit_tracks WHERE user_id = ? AND day >= ? ORDER BY day', userId, shift(today, -60));
   const byTrack = new Map();
   for (const t of history) { if (!byTrack.has(t.track_id)) byTrack.set(t.track_id, { name: t.name, points: [] }); byTrack.get(t.track_id).points.push({ day: t.day, popularity: t.popularity }); }
-  const titles = all('SELECT p.title, COUNT(*) AS n FROM cockpit_posts c JOIN cockpit_phrases p ON p.id = c.phrase_id WHERE c.user_id = ? AND c.posted_at >= ? GROUP BY p.title', userId, at - 28 * DAY);
+  const songOf = postSongs(userId), lately = all('SELECT id FROM cockpit_posts WHERE user_id = ? AND posted_at >= ?', userId, at - 28 * DAY);
   const tracks = [...byTrack.entries()].map(([id, t]) => {
     const last = t.points.at(-1), before = [...t.points].reverse().find((x) => x.day <= shift(today, -28)) || t.points[0];
-    const videos = titles.filter((x) => norm(x.title) === norm(t.name)).reduce((sum, x) => sum + x.n, 0);
+    const videos = lately.filter((x) => songOf.get(x.id) === songKey(t.name)).length;
     return { id, name: t.name, popularity: last.popularity, since: before.day, change: last.popularity - before.popularity, videos28: videos, points: t.points.map((x) => x.popularity) };
   }).sort((a, b) => b.popularity - a.popularity);
   const films = all('SELECT * FROM cockpit_films WHERE day >= ? ORDER BY score DESC, popularity DESC LIMIT 30', shift(today, -3)).map((f) => ({ id: f.id, kind: f.kind, title: f.title, day: f.day,

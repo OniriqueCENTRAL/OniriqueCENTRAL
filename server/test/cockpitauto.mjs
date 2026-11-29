@@ -27,6 +27,15 @@ const fake = http.createServer((req, res) => {
   if (req.url.startsWith('/3/discover/tv')) return send(200, { results: [{ id: 9, name: 'Une série', first_air_date: '2026-12-04', popularity: 150, genre_ids: [18] }] }, 'application/json');
   if (req.url.startsWith('/3/movie/1')) return send(200, { belongs_to_collection: { name: 'Spider-Man' } }, 'application/json');
   if (req.url.startsWith('/3/movie/')) return send(200, {}, 'application/json');
+  // Le catalogue : deux artistes du même nom sur Deezer, le bon est celui qui partage un titre avec la page Spotify.
+  if (req.url.startsWith('/search/artist')) return send(200, { data: [{ id: 7, name: 'EUHZ' }, { id: 9, name: 'euhZ' }, { id: 8, name: 'Priilick' }] }, 'application/json');
+  if (req.url.startsWith('/artist/7/top')) return send(200, { data: [{ id: 70, title: 'Autre chose', rank: 5 }] }, 'application/json');
+  if (req.url.startsWith('/artist/9/top')) return send(200, { data: [{ id: 90, title: 'MGL', rank: 486404 }, { id: 95, title: 'LEAK (feat. euhZ)', rank: 100, album: { title: 'R.A.W' } }] }, 'application/json');
+  if (req.url.startsWith('/artist/9/albums')) return send(200, { data: [{ id: 2, title: 'ENMA', release_date: '2026-11-20' }, { id: 1, title: 'SANS TAIN', release_date: '2026-10-09', cover_medium: 'https://cdn-images.dzcdn.net/images/cover/a/250.jpg' }] }, 'application/json');
+  if (req.url === '/album/1') return send(200, { tracks: { data: [{ id: 91, title: 'SANS TAIN', link: 'https://www.deezer.com/track/91' }] } }, 'application/json');
+  if (req.url === '/album/2') return send(200, { tracks: { data: [{ id: 92, title: 'SANS TAIN (feat. THBW)' }, { id: 93, title: 'DEAD', link: 'javascript:alert(1)' }] } }, 'application/json');
+  if (req.url === '/track/90') return send(200, { release_date: '2026-04-24' }, 'application/json');
+  if (req.url === '/track/95') return send(200, { release_date: '0000-00-00' }, 'application/json');
   send(404, 'non');
 });
 await new Promise((resolve) => fake.listen(0, resolve));
@@ -34,13 +43,14 @@ const src = `http://127.0.0.1:${fake.address().port}`;
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'onirique-central-cockpitauto-'));
 Object.assign(process.env, { DATA_DIR: dataDir, PAYMENTS_MODE: 'demo', PORT: '0', ADMIN_EMAIL: '', ADMIN_PASSWORD: '', SMTP_HOST: 'test', MAIL_FROM: 'support@test.local',
-  SITE_URL: 'https://site.test', TIKTOK_BASE: src, POPULARITY_SOURCE: src + '/pop', TMDB_TOKEN: 'k'.repeat(32), TMDB_API: src });
+  SITE_URL: 'https://site.test', TIKTOK_BASE: src, POPULARITY_SOURCE: src + '/pop', TMDB_TOKEN: 'k'.repeat(32), TMDB_API: src, DEEZER_API: src });
 
 const { createApp } = await import('../src/app.js');
 const { run, get, all } = await import('../src/db.js');
 const { outbox } = await import('../src/mail.js');
 const { parseEmbed, parseVideo, scoreFilm, collectUser, collectDue, autoOf } = await import('../src/cockpitauto.js');
 const { cockpitOf } = await import('../src/cockpit.js');
+const { songsOf, songOfPost } = await import('../src/cockpitsongs.js');
 
 // ——— Les lectures de pages ———
 assert.equal(parseEmbed('<html>rien</html>'), null);
@@ -97,6 +107,21 @@ try {
   assert.equal(aud.tiktok, 4800); assert.equal(aud.spotify_followers, 1877); assert.equal(aud.spotify_popularity, 27);
   assert.equal(get('SELECT popularity FROM cockpit_tracks WHERE user_id = ?', me.id).popularity, 39);
 
+  // Le catalogue : toutes les sorties, une fois chacune ; la première date et la dernière sortie ; une adresse douteuse est écartée.
+  assert.deepEqual(report.songs, { ok: true, songs: 4 });
+  const songs = songsOf(me.id);
+  assert.deepEqual([...songs.keys()].sort(), ['dead', 'leak', 'mgl', 'sans tain']);
+  assert.equal(songs.get('sans tain').released, '2026-10-09'); assert.equal(songs.get('sans tain').last_day, '2026-11-20'); assert.equal(songs.get('sans tain').album, 'ENMA');
+  assert.equal(songs.get('dead').url, null); assert.equal(songs.get('mgl').released, '2026-04-24'); assert.equal(songs.get('leak').released, null);
+  assert.equal(get("SELECT rank FROM cockpit_song_days WHERE key = 'mgl'").rank, 486404);
+  // Le son d'une vidéo : à la main, par sa phrase, par la vidéo CUT, par un hashtag ; jamais un titre d'un mot pris dans une phrase.
+  assert.equal(songOfPost({ caption: 'je suis dead ce soir' }, songs), null);
+  assert.equal(songOfPost({ caption: 'RIEN À VOIR #undergroundmusic #SansTain' }, songs), 'sans tain');
+  assert.equal(songOfPost({ caption: 'mon son sans tain est là' }, songs), 'sans tain');
+  assert.equal(songOfPost({ videoName: 'DEAD v2 - ONIRIQUE CUT', caption: '#mgl' }, songs), 'dead');
+  assert.equal(songOfPost({ song: '-', caption: '#dead' }, songs), null);
+  assert.equal(songOfPost({ phraseTitle: 'MGL', caption: '#dead' }, songs), 'mgl');
+
   // Le Cockpit : une vidéo relevée seule n'est jamais « à noter », et une vidéo de moins de 48 h n'entre pas dans l'analyse.
   const c = cockpitOf(me.id, 'Europe/Paris', at);
   assert.equal(c.toFill.length, 0);
@@ -107,6 +132,7 @@ try {
   // Un second relevé met à jour sans doublon, et ne redemande pas la page d'une vidéo relevée il y a moins de 11 h.
   calls.length = 0;
   await collectUser(me.id, at + 3600_000);
+  assert.ok(!calls.some((u) => u.startsWith('/album/') || u.startsWith('/search/')), 'les sorties ne sont relues qu’une fois par jour');
   assert.equal(all('SELECT 1 FROM cockpit_posts WHERE user_id = ?', me.id).length, 2);
   assert.ok(!calls.some((u) => u.includes('/video/')), 'pas de relevé en boucle');
 
