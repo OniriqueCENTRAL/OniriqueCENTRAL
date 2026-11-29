@@ -1,4 +1,4 @@
-<script src="assets/i18n.js?v=fe0ba2fb"></script>
+<script src="assets/i18n.js?v=ee4b3182"></script>
 <script src="assets/ui.js?v=4"></script>
 <script src="assets/annonce.js?v=7"></script>
 <script src="/api/announce.js" async></script>
@@ -156,7 +156,11 @@ p { margin: 0; }
 .hero-shot small { color: var(--mist); }
 .hero-side { display: grid; gap: 28px; min-width: 0; justify-items: start; }
 .hero-side .lede { margin-top: -4px; }
-/* Raccourci vers ONIRIQUE CLOUD, montré seulement aux membres ONIRIQUE et aux fondateurs */
+/* Raccourcis vers ONIRIQUE CLOUD, CUT et le Cockpit : CLOUD et CUT aux comptes qui y ont droit, le Cockpit aux membres ONIRIQUE */
+.sons-shortcuts { display: flex; flex-wrap: wrap; gap: 10px; width: 100%; max-width: 460px; }
+.sons-shortcuts[hidden] { display: none; }
+.sons-shortcuts > * { flex: 1 1 200px; }
+.sons-shortcuts > :first-child { flex-basis: 100%; }
 .sons-shortcut { display: flex; align-items: center; gap: 14px; max-width: 100%; padding: 12px 18px 12px 12px; border-radius: 22px; border: 1px solid rgba(var(--acc),.45); background: linear-gradient(120deg, rgba(var(--acc-lo),.55), rgba(13,8,9,.6)); color: var(--mist); text-decoration: none; box-shadow: 0 0 40px -14px rgba(var(--acc),.7); transition: transform .2s, border-color .2s; }
 .sons-shortcut:hover { transform: translateY(-2px); border-color: var(--ember); }
 .sons-shortcut[hidden] { display: none; }
@@ -807,11 +811,21 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
     <div class="wrap">
       <div class="hero-grid">
         <div class="hero-side rise">
-          <a class="sons-shortcut" id="sonsShortcut" href="mes-sons" hidden>
+          <div class="sons-shortcuts" id="sonsShortcuts" hidden>
+          <a class="sons-shortcut" href="mes-sons">
             <span class="sigil" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 1.5 13.3 10.7 22.5 12 13.3 13.3 12 22.5 10.7 13.3 1.5 12 10.7 10.7Z" fill="currentColor"/></svg></span>
             <span><b>ONIRIQUE CLOUD</b><small>Tes projets, tes versions et tes liens d’écoute privés</small></span>
             <span class="go" aria-hidden="true">→</span>
           </a>
+          <a class="sons-shortcut" href="cut">
+            <span class="sigil" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg></span>
+            <span><b>ONIRIQUE CUT</b><small>Tes clips sur le beat</small></span>
+          </a>
+          <a class="sons-shortcut" href="cockpit" id="cockpitShortcut" hidden>
+            <span class="sigil" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 18a9 9 0 1 1 15 0M12 13l4-4.5"/><circle cx="12" cy="13.5" r="1.4"/></svg></span>
+            <span><b>COCKPIT</b><small>Ta promo du jour</small></span>
+          </a>
+          </div>
           <span class="eyebrow">Le studio ONIRIQUE</span>
           <h1>Ta musique, de la prise <em class="dream">à la sortie.</em></h1>
           <p class="lede">Des plugins pour la voix, un CLOUD pour tes projets et tes écoutes, CUT pour tes clips, et des outils gratuits pour tout le reste. Un seul compte, et il est gratuit.</p>
@@ -2420,9 +2434,11 @@ $$("[data-buy]").forEach(a => {
 <script src="assets/potards.js?v=1" defer></script>
 <script src="assets/tools-menu.js?v=20" defer></script>
 <script>
-// ONIRIQUE CLOUD : le raccourci n’apparaît qu’aux comptes qui y ont droit, une fois leur compte lu.
+// Raccourcis : CLOUD et CUT (même droit) aux comptes qui y ont droit, le Cockpit aux membres ONIRIQUE, une fois leur compte lu.
 document.addEventListener("onirique:account", (event) => {
-  document.getElementById("sonsShortcut").hidden = !((event.detail && event.detail.rights) || []).includes("sounds");
+  const me = event.detail || {};
+  document.getElementById("sonsShortcuts").hidden = !(me.rights || []).includes("sounds");
+  document.getElementById("cockpitShortcut").hidden = !["vip", "beta", "betaf", "admin", "founder"].includes(me.user && me.user.role);
 });
 </script>
 <script src="assets/account.js?v=19" defer></script>
