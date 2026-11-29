@@ -121,7 +121,8 @@ export function remindCut(at = now()) {
     if (r.last_day === day || late < 0 || late >= 60) continue;
     run('UPDATE cut_reminders SET last_day = ? WHERE user_id = ?', day, r.user_id);
     // La vidéo prévue pour aujourd'hui, s'il y en a une : le rappel la nomme et l'ouvre.
-    const planned = get('SELECT id, name FROM cut_videos WHERE user_id = ? AND scheduled_day = ? ORDER BY created_at LIMIT 1', r.user_id, day);
+    const planned = get(`SELECT id, name FROM cut_videos v WHERE user_id = ? AND scheduled_day = ?
+      AND NOT EXISTS (SELECT 1 FROM cockpit_posts p WHERE p.user_id = v.user_id AND p.cut_video_id = v.id AND p.network = 'tiktok') ORDER BY created_at LIMIT 1`, r.user_id, day);
     // Le stock d'avance (vidéos du cloud pas encore postées sur TikTok, d'après le Cockpit) : sous le minimum, le rappel le dit.
     const stock = stockOf(r.user_id), low = stock < TARGETS.stockMin ? ` Stock bas (${stock}) : monte des vidéos aujourd'hui.` : ` Stock : ${stock} vidéos d'avance.`;
     push(r.user_id, planned
@@ -138,6 +139,9 @@ if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === 'scheduled_day'
 if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === 'caption')) db.exec("ALTER TABLE cut_videos ADD COLUMN caption TEXT NOT NULL DEFAULT ''");
 // La recette du montage (le son, le passage, les réglages, les clips, les coupes retouchées), pour le rééditer plus tard.
 // Les clips eux-mêmes restent sur l'appareil du fondateur : seuls leurs noms et tailles sont ici.
+// La phrase (banque du Cockpit) et le format d'une vidéo montée pour le plan de la semaine.
+if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === 'phrase_id')) db.exec('ALTER TABLE cut_videos ADD COLUMN phrase_id INTEGER');
+if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === 'format')) db.exec("ALTER TABLE cut_videos ADD COLUMN format TEXT NOT NULL DEFAULT ''");
 if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === 'edit')) db.exec('ALTER TABLE cut_videos ADD COLUMN edit TEXT');
 // Le TikTok d'une vidéo gardée, jamais envoyé tout seul : tiktok_at NULL = à l'heure de son Short YouTube, 0 = pas de rappel,
 // sinon l'heure choisie. tiktok_notified : l'heure pour laquelle la notification est déjà partie (une heure changée en renvoie une).
@@ -204,7 +208,7 @@ const videoUrl = (id, download = false) => { const e = now() + 6 * 3600_000, d =
 // L'image d'aperçu : le lien change une fois par jour, pour que le téléphone la garde en cache d'une visite à l'autre.
 const DAY = 86_400_000;
 const posterUrl = (id) => { const e = (Math.floor(now() / DAY) + 2) * DAY; return `/api/cut/poster/${id}?e=${e}&s=${sign(`cutposter.${id}.${e}`)}`; };
-const videoView = (v) => ({ id: v.id, name: v.name, size: v.size, duration: v.duration, createdAt: v.created_at, scheduledDay: v.scheduled_day || null, caption: v.caption || '', hasEdit: !!v.edit,
+const videoView = (v) => ({ id: v.id, name: v.name, size: v.size, duration: v.duration, createdAt: v.created_at, scheduledDay: v.scheduled_day || null, phraseId: v.phrase_id ?? null, format: v.format || '', caption: v.caption || '', hasEdit: !!v.edit,
   url: videoUrl(v.id), downloadUrl: videoUrl(v.id, true), poster: posterUrl(v.id) });
 const shortUrl = (id) => { const e = now() + 6 * 3600_000; return `/api/cut/short/${id}?e=${e}&s=${sign(`cutshort.${id}.${e}`)}`; };
 const reelUrl = (id, hours = 6) => { const e = now() + hours * 3600_000; return `/api/cut/reel/${id}?e=${e}&s=${sign(`cutreel.${id}.${e}`)}`; };
@@ -309,8 +313,12 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
     const name = String(req.query.name || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').trim().slice(0, 100) || 'Vidéo ONIRIQUE CUT';
     const duration = Math.max(0, Math.min(3600, Number(req.query.duration) || 0));
     const caption = String(req.query.caption || '').replace(/[\u0000-\u0009\u000b-\u001f]+/g, '').trim().slice(0, 2200);
-    const id = run('INSERT INTO cut_videos (user_id, name, stored_as, size, duration, caption, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      req.user.id, name, stored.storedAs, stored.size, duration, caption, now()).lastInsertRowid;
+    // Montée pour le plan du Cockpit : sa phrase (à soi), son format et son jour.
+    const phrase = req.query.phrase ? get('SELECT id FROM cockpit_phrases WHERE id = ? AND user_id = ?', Number(req.query.phrase) || 0, req.user.id) : null;
+    const format = phrase ? String(req.query.format || '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, 60) : '';
+    const day = phrase && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(String(req.query.day)) ? String(req.query.day) : null;
+    const id = run('INSERT INTO cut_videos (user_id, name, stored_as, size, duration, caption, phrase_id, format, scheduled_day, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      req.user.id, name, stored.storedAs, stored.size, duration, caption, phrase?.id ?? null, format, day, now()).lastInsertRowid;
     res.status(201).json(videoView(get('SELECT * FROM cut_videos WHERE id = ?', id)));
   }));
   app.get('/api/cut/library', requireUser, member, onirique, (req, res) => {

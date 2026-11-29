@@ -145,6 +145,45 @@ try {
   assert.equal(releasePlan.items.length, 2 + 3, 'samedi (déjà 1 publié) et dimanche');
   assert.equal(releasePlan.items[0].title, 'ENMA', 'pendant une sortie, son titre d’abord');
   assert.deepEqual(planWeek({ today: '2026-12-06', perDay: 0, phrases: phrasesP, formats: [] }).items, [], 'pause : rien à prévoir');
+  // Les vidéos déjà montées : à leur jour, sans dépasser la place, en gardant les règles pour le reste.
+  const ready = [{ videoId: 9, day: '2026-12-02', format: 'Réplique → drop', phraseId: 2, title: 'MGL', text: 'b' }, { videoId: 8, day: '2026-11-20', format: 'Perso', phraseId: 4, title: 'ENMA', text: 'd' }];
+  const withReady = planWeek({ today: '2026-11-30', perDay: 2, phrases: phrasesP, formats: borrowedFirst, ready });
+  assert.equal(withReady.items.length, 14, 'les vidéos prêtes prennent des places, elles n’en ajoutent pas');
+  assert.equal(withReady.items[0].videoId, 8, 'une vidéo en retard passe aujourd’hui');
+  assert.equal(withReady.items.find((i) => i.videoId === 9).day, '2026-12-02');
+  assert.ok(!withReady.items.some((i) => !i.videoId && i.phraseId === 2 && ['2026-12-01', '2026-12-02', '2026-12-03'].includes(i.day)), 'une phrase montée n’est pas reprise la veille, le jour même ni le lendemain');
+  assert.equal(withReady.formats.reduce((s, f) => s + f.count, 0), 14);
+  assert.equal(planWeek({ today: '2026-12-06', perDay: 2, phrases: phrasesP, formats: [], end: '2026-12-12' }).items.length, 14, 'sept jours, semaine suivante comprise');
+  assert.equal(planWeek({ today: '2026-12-06', perDay: 2, phrases: phrasesP, formats: [], end: '2026-12-12', perDayOf: (d) => (d > '2026-12-06' ? 0 : 2) }).items.length, 2, 'une semaine de pause n’a rien à monter');
+  // Monter la semaine : la vidéo gardée pour le plan apporte sa phrase et son format à sa publication, et sort de ce qu'il reste à monter.
+  const planned = (await call(me.token, 'POST', '/cockpit/phrases', { title: 'DEAD', text: 'Je me sens déjà dead' })).data;
+  const readyId = Number(run('INSERT INTO cut_videos (user_id, name, stored_as, size, phrase_id, format, scheduled_day, created_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?)', me.id, 'DEAD', 'dead-plan', planned.id, 'Réplique → drop', null, Date.now()).lastInsertRowid);
+  const seen = (await call(me.token, 'GET', '/cockpit')).data;
+  assert.equal(seen.canMount, true);
+  assert.equal((await call(other.token, 'GET', '/cockpit')).data.canMount, false, 'AUTOMATIQUE est aux fondateurs');
+  assert.ok(seen.toMount.every((i) => !i.videoId) && seen.plan.items.some((i) => i.videoId === readyId || seen.today.tiktoks >= seen.mode.perDay));
+  const inherited = (await call(me.token, 'POST', '/cockpit/posts', { network: 'tiktok', cutVideoId: readyId })).data;
+  assert.equal(inherited.phraseId, planned.id);
+  assert.equal(inherited.format, 'Réplique → drop');
+  assert.ok(!(await call(me.token, 'GET', '/cockpit')).data.plan.items.some((i) => i.videoId === readyId), 'postée : elle quitte le plan');
+  await call(me.token, 'DELETE', '/cockpit/phrases/' + planned.id);
+  assert.equal(get('SELECT phrase_id FROM cut_videos WHERE id = ?', readyId).phrase_id, null, 'phrase retirée : la vidéo reste, sans phrase');
+  run('DELETE FROM cockpit_posts WHERE id = ?', inherited.id); run('DELETE FROM cut_videos WHERE id = ?', readyId);
+  // Du plan aux montages (site/assets/plan-cut.js).
+  const { findPhrase, trackFor, montageOf } = await import('../../site/assets/plan-cut.js');
+  const sung = [{ at: 10, words: [{ at: 10, text: 'Yeah,' }, { at: 10.5, text: 'j’me' }, { at: 11, text: 'sens' }, { at: 11.4, text: 'déjà' }, { at: 11.8, text: '**dead**' }] },
+    { at: 14, words: null, text: 'Les poids sur le cœur' }, { at: 30, words: [{ at: 30, text: 'J’me' }, { at: 30.4, text: 'sens' }, { at: 30.8, text: 'déjà' }, { at: 31, text: 'dead' }] }];
+  assert.equal(findPhrase(sung, "J'me sens déjà DEAD !"), 10.5, 'la première fois, au premier mot de la phrase');
+  assert.equal(findPhrase(sung, 'déjà dead, les poids sur le coeur'), 11.4, 'une phrase à cheval sur deux lignes');
+  assert.equal(findPhrase(sung, 'une phrase qui n’est pas chantée'), null);
+  assert.equal(findPhrase(sung, ''), null);
+  const tracks = [{ t: { id: 1, title: 'DEAD (ft. KANNI)', lyrics: '' } }, { t: { id: 2, title: 'Dead', lyrics: '[00:10.00]<00:10.00>Yeah' } }, { t: { id: 3, title: 'DEADLINE' } }, { t: { id: 4, title: 'ENMA v2' } }];
+  assert.equal(trackFor('DEAD', tracks).t.id, 2, 'celui dont les paroles sont calées');
+  assert.equal(trackFor('enma', tracks).t.id, 4);
+  assert.equal(trackFor('MGL', tracks), null);
+  assert.equal(montageOf('Réplique → drop').replica, true);
+  assert.equal(montageOf('Univers visuel en série').replica, false);
+  assert.equal(montageOf('Le son naît dans ONIRIQUE'), null, 'se tourne');
   const fake = (n, format, views, at0 = 0) => Array.from({ length: n }, (_, i) => ({ format, views, saves: views / 50, posted_at: at0 + i, day: '2026-11-0' + (1 + (i % 9)), hour: 19, network: 'tiktok', phrase_id: null }));
   const measured = [...fake(5, 'Film', 100000), ...fake(5, 'Film', 8000, 100), ...fake(6, '3D', 20000)];
   assert.deepEqual(wearOf(measured).map((x) => x.format), ['Film'], 'le film s’use (100 000 → 8 000)');

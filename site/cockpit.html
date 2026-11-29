@@ -325,7 +325,7 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
       <p class="muted small" id="w-mode-note" style="margin-top:10px"></p>
       <div class="actions" style="margin-top:12px"><button class="b" type="button" id="w-joker"></button></div>
       <p class="muted small" style="margin-top:8px">Un joker par semaine : une journée excusée, sans justification.</p></div>
-    <div class="card"><div class="hd"><h2>Le plan</h2><span class="kicker" id="w-plan-count"></span></div><p class="muted small lead" id="w-formats"></p><div id="w-plan"></div></div>
+    <div class="card"><div class="hd"><h2>Le plan</h2><span class="kicker" id="w-plan-count"></span></div><p class="muted small lead" id="w-formats"></p><a class="b main wide" id="w-mount" href="cut#plan" hidden style="margin-bottom:12px"></a><div id="w-plan"></div></div>
     <div class="card"><div class="hd"><h2>8 semaines</h2><span class="chip" id="w-streak"></span></div><div class="cal" id="cal"></div>
       <div class="legend"><span><i style="background:var(--ok)"></i>minimum fait</span><span><i style="background:rgba(var(--acc),.55)"></i>en partie</span>
         <span><i style="background:repeating-linear-gradient(45deg,rgba(var(--acc),.6) 0 3px,rgba(var(--acc),.2) 3px 6px)"></i>rattrapé</span><span><i style="background:rgba(120,160,255,.55)"></i>joker</span><span><i style="background:rgba(255,255,255,.2)"></i>pause</span><span><i></i>rien</span></div>
@@ -560,7 +560,7 @@ const AIDE = {
   "TikTok publiés": "Les TikTok de la semaine, sur l’objectif du mode choisi.", "journées tenues": "Les jours où les 3 points du minimum sont faits (joker et pause comptent).",
   "vidéos montées": "Les vidéos gardées cette semaine dans ton cloud CUT.", "accroches nouvelles": "Les débuts de vidéo (les 2 premières secondes) essayés pour la première fois cette semaine.",
   "Mode de la semaine": "Combien tu publies cette semaine.\nNormal : 2 TikTok par jour. Sortie : 3 par jour, mis seul de 3 semaines avant une sortie jusqu’à sa semaine. Réduit : 1 par jour, quand c’est trop. Pause annoncée : rien, une fois par trimestre.\nJoker : une journée excusée par semaine.",
-  "Le plan": "Les publications proposées jusqu’à dimanche, en alternant ce qui a déjà marché et ce qui n’a jamais été essayé. Jamais la même phrase deux jours de suite.",
+  "Le plan": "Les publications proposées jusqu’à dimanche, en alternant ce qui a déjà marché et ce qui n’a jamais été essayé. Jamais la même phrase deux jours de suite.\nMonter la semaine : CUT (sur ordinateur) monte d’avance les vidéos des 7 prochains jours ; une vidéo prête prend sa place dans le plan.",
   "8 semaines": "Un carré par jour. Vert : minimum fait. Couleur : en partie. Rayé : manqué puis rattrapé dans les 48 h. Bleu : joker. Touche un jour pour son détail.",
   "Bilan du lundi": "Cinq minutes le lundi pour relire la semaine passée et choisir la suivante. Touche le bouton quand c’est fait : +10 points.",
   "Points, semaine après semaine": "Tes 8 dernières semaines. Une barre verte : 110 points ou plus.",
@@ -775,7 +775,7 @@ function renderAhead() {
       el("p", { className: "meta", textContent: isLate ? "À envoyer depuis le " + slotText(v.tiktokSlot) : v.tiktokSlot ? slotText(v.tiktokSlot) + (v.tiktokChoice ? " (heure choisie)" : " (en même temps que YouTube)")
         : v.tiktokChoice === 0 ? "Pas de rappel" : v.scheduledDay ? "Prévue : " + relDay(v.scheduledDay) : "Sans heure" }),
       el("div", { className: "tools" }, el("a", { className: "b" + (isLate ? " main" : ""), href: "mes-videos?v=" + v.id }, icon("open"), isLate ? "Envoyer sur TikTok" : v.tiktokSlot ? "Ouvrir" : "Choisir l’heure"),
-        el("button", { className: "b", type: "button", onclick: () => openPost({ cutVideoId: v.id, network: "tiktok" }) }, icon("check"), "Posté"))));
+        el("button", { className: "b", type: "button", onclick: () => openPost({ cutVideoId: v.id, network: "tiktok", phraseId: v.phraseId, format: v.format }) }, icon("check"), "Posté"))));
   }));
 }
 $("j-notif-on").onclick = async () => { try { await enablePush(); devices++; renderAhead(); toast("Notifications activées sur cet appareil"); } catch (error) { toast(error.message, true); } };
@@ -784,8 +784,9 @@ function planCard(i, compact) {
     el("p", { className: "quote" + (i.text ? "" : " muted"), textContent: i.text ? "« " + i.text + " »" : "Phrase libre (ajoute des phrases à ta banque)" }),
     el("div", { className: "chips" }, i.title && el("span", { className: "chip", textContent: i.title }), el("span", { className: "chip acc", textContent: i.format }), el("span", { className: "chip", textContent: i.why })),
     el("div", { className: "actions" },
+      i.videoId && el("a", { className: "b" + (compact ? " small" : ""), href: "mes-videos?v=" + i.videoId }, icon("open"), "Envoyer sur TikTok"),
       i.text && el("button", { className: "b" + (compact ? " small" : ""), type: "button", onclick: () => copyCaption(i.text, i.title) }, icon("copy"), "Copier la légende"),
-      el("button", { className: "b main" + (compact ? " small" : ""), type: "button", onclick: () => openPost({ phraseId: i.phraseId, format: i.format }) }, icon("check"), "Posté")));
+      el("button", { className: "b main" + (compact ? " small" : ""), type: "button", onclick: () => openPost({ phraseId: i.phraseId, format: i.format, cutVideoId: i.videoId }) }, icon("check"), "Posté")));
 }
 const quickFormats = () => [...new Set([...state.plan.formats.map((f) => f.format), ...CANDIDATES])].slice(0, 4);
 function renderJour(s, tasks, done, pause) {
@@ -899,6 +900,8 @@ function renderSemaine(s) {
   for (const i of s.plan.items) { if (!byDay.has(i.day)) byDay.set(i.day, []); byDay.get(i.day).push(i); }
   $("w-plan-count").textContent = s.plan.items.length ? plural(s.plan.items.length, "publication") + " d’ici dimanche" : "";
   $("w-formats").textContent = s.plan.formats.length ? "Répartition : " + s.plan.formats.map((x) => x.format + " × " + x.count).join(" · ") : "";
+  $("w-mount").hidden = !s.canMount || !s.toMount.length;
+  $("w-mount").replaceChildren(icon("video"), "Monter la semaine");
   $("w-plan").replaceChildren(...(byDay.size ? [...byDay].map(([d, items]) => el("div", { className: "dayblock" }, el("h3", { textContent: relDay(d) }), el("div", { className: "rows" }, ...items.map((i) => planCard(i, true)))))
     : [el("p", { className: "muted", textContent: "Rien de prévu d’ici dimanche." })]));
 
@@ -1403,6 +1406,12 @@ function openPost(prefill = {}) {
   $("post-dlg").showModal();
 }
 $("fab").onclick = () => openPost();
+// Une vidéo montée pour le plan apporte sa phrase et son format.
+$("p-video").onchange = () => {
+  const v = videos.find((x) => x.id === Number($("p-video").value));
+  if (v && v.phraseId && !$("p-phrase").value) $("p-phrase").value = v.phraseId;
+  if (v && v.format && !$("p-format").value) { $("p-format").value = v.format; renderFormatChips(); }
+};
 $("p-cancel").onclick = () => $("post-dlg").close();
 $("post-dlg").addEventListener("click", (event) => { if (event.target === $("post-dlg")) $("post-dlg").close(); });
 $("p-form").onsubmit = async (event) => {

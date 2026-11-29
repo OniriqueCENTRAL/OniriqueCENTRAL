@@ -56,6 +56,9 @@
 - Campagnes du Cockpit (`server/src/campaigns.js`, `cockpitsongs.js`) : le moteur décide (verdicts, budgets, conditions lues
   sur l'aide de Spotify en novembre 2026, à relire de temps en temps), l'IA du VPS (même file que le superviseur) ne fait que
   conseiller, son par son. Catalogue : page Spotify réglée, puis API publique de Deezer (jamais les pages internes de Spotify).
+- Monter la semaine (`cut#plan`, `site/assets/plan-cut.js`) : le plan du Cockpit (7 jours glissants, `toMount`) passe en file dans AUTOMATIQUE
+  (fondateurs), chaque vidéo partant de sa phrase ; gardée avec phrase, format et jour (`cut_videos`), elle prend sa place dans le
+  plan et les donne à sa publication. Formats montés : réplique → drop, univers visuel en série, clip + paroles.
 - Superviseur (`server/src/cutagent.js`) : une IA gratuite sur le VPS (Ollama + `gemma3:4b`, licence Gemma ; Qwen écarté,
   licence non indiquée), installée par `onirique-superviseur`. Seulement sur le bouton « Demander son avis » ; bridée par
   systemd (3 cœurs, Nice 19, disque en idle, 6 Go, modèle déchargé après chaque réponse, 127.0.0.1 seulement). Une relecture
@@ -66,6 +69,7 @@
   (`--flat-playlist -J` donne vues, j'aime, partages, enregistrements, durée, musique, couverture), télécharge en 480p les 3
   plus vues et la moins vue pour 3 images ffmpeg et leurs sous-titres, puis l'IA du VPS compare (forme de réponse imposée).
   Une analyse à la fois, file commune avec le superviseur, tout en priorité basse ; gardée un an.
+- Piège : `clips.length = 0` sans vider `segments` fait planter l'aperçu de CUT ; passer par `dropClips()`.
 - Pièges : le `fetch` de Node abandonne une requête sans réponse au bout de 5 minutes (délai d'en-têtes d'undici), or
   Ollama ne répond qu'une fois tout calculé : appeler l'IA par `node:http`. Sur le VPS (3 cœurs bridés), gemma3:4b lit
   ~12 jetons de texte par seconde, ~2 minutes par image, écrit ~2 jetons par seconde : peu d'images, réponses courtes.

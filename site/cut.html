@@ -121,6 +121,20 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
 .auto-steps li.on { border-color: var(--ember); color: #fff; }
 .auto-steps li.done { background: rgba(255,255,255,.06); color: var(--mist); }
 .auto-steps li.fail { border-color: var(--ember); background: rgba(var(--acc-lo), .45); color: #fff; }
+/* Monter la semaine (fondateurs) : les vidéos du plan du Cockpit, montées l’une après l’autre */
+.plan-body, #plan-page .cloud-head { max-width: 1080px; margin: 0 auto; }
+#plan-page { animation: none; }
+.plan-body { display: grid; gap: 14px; }
+.plan-rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.plan-rows li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 260px); gap: 8px 16px; align-items: center; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; }
+.plan-rows li.on { border-color: var(--ember); }
+.plan-rows li.done { background: rgba(255,255,255,.06); }
+.plan-rows small { display: block; margin-top: 4px; color: var(--haze); }
+.plan-rows p { grid-column: 1 / -1; margin: 0; }
+.plan-rows .fail { color: var(--ember-text); }
+.plan-body select { width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--deep); color: var(--mist); font: 500 14px var(--f-body); }
+.plan-body label.pick { display: grid; gap: 6px; max-width: 420px; font: 500 14px var(--f-body); letter-spacing: 0; text-transform: none; }
+@media (max-width: 700px) { .plan-rows li { grid-template-columns: 1fr; } }
 /* L’arborescence (fondateurs) : ce que CUT a appris, branche par branche, et comment elle est nourrie */
 .tree-body, #tree-page .cloud-head { max-width: 1080px; margin: 0 auto; }
 .tree-body { display: grid; gap: 14px; }
@@ -665,7 +679,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
             <div class="row" style="gap:6px"><span class="muted">Caler les coupes</span><button class="mini" type="button" id="nudge-minus" title="Coupes un peu plus tôt">−</button><button class="mini" type="button" id="nudge-plus" title="Coupes un peu plus tard">+</button></div>
           </div>
           <div class="auto" id="auto-box" hidden>
-            <div class="row"><button class="go" type="button" id="auto-go">Automatique</button><button class="mini" type="button" id="tree-open">Voir l’arborescence</button></div>
+            <div class="row"><button class="go" type="button" id="auto-go">Automatique</button><button class="mini" type="button" id="tree-open">Voir l’arborescence</button><button class="mini" type="button" id="plan-open">Monter la semaine</button></div>
             <p class="muted">Un TikTok monté tout seul avec ce que l’arborescence a appris : le meilleur passage, les paroles, le style, une réplique de film qui répond au son, puis l’export, gardé dans ton cloud CUT. Corrige ensuite ce qui ne va pas et réexporte : l’arborescence apprend de tes corrections.</p>
             <div class="auto-run" id="auto-run" hidden>
               <ol class="auto-steps" id="auto-steps"></ol>
@@ -1247,6 +1261,23 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
     <div class="row"><button class="round" type="button" id="stem-play" aria-label="Lecture"></button><input type="range" id="stem-pos" min="0" max="1" step="0.1" value="0" aria-label="Moment du morceau à écouter"></div>
     <span class="time" id="stem-time">0:00</span>
   </aside>
+  <section class="cloud-page" id="plan-page" hidden aria-label="Monter la semaine">
+    <header class="cloud-head">
+      <div><h2>Monter la semaine</h2><p class="muted" id="plan-info"></p></div>
+      <button class="mini" type="button" id="plan-close">Fermer ✕</button>
+    </header>
+    <div class="plan-body">
+      <p class="muted">Les vidéos que le plan du Cockpit prévoit pour les 7 prochains jours. Chacune part de sa phrase, se monte comme avec Automatique, et va dans « Mes vidéos CUT » avec sa phrase, son format, son jour et sa légende. Garde cet onglet ouvert sur un ordinateur ; rien n’est publié.</p>
+      <label class="pick" id="plan-folder-box" hidden>Les images des vidéos sans réplique<select id="plan-folder"></select></label>
+      <div class="row"><button class="go" type="button" id="plan-go">Monter</button><button class="go ghost" type="button" id="plan-stop" hidden>Arrêter après celle-ci</button><a class="mini" href="mes-videos" style="text-decoration:none">Mes vidéos</a></div>
+      <div class="auto-run" id="plan-run" hidden>
+        <div class="bar" role="progressbar" aria-label="Montage en cours" aria-valuemin="0" aria-valuemax="100" id="plan-meter"><i id="plan-bar"></i></div>
+        <p class="muted" id="plan-text" aria-live="polite"></p>
+      </div>
+      <ul class="plan-rows" id="plan-rows"></ul>
+      <p class="muted" id="plan-rest"></p>
+    </div>
+  </section>
 </main>
 
 <dialog id="bdlg" aria-labelledby="bdlg-title">
@@ -1992,7 +2023,7 @@ async function loadCloudId(id, keep) {
 }
 /** Le titre CLOUD en cours, gardé pour le retrouver tel quel la prochaine fois (passage et tempo compris). */
 function remember() {
-  if (!cloud || !sound.buffer) return;
+  if (!cloud || !sound.buffer || planJob) return;
   try { localStorage.setItem(LAST, JSON.stringify({ trackId: cloud.trackId, title: cloud.title, start: sound.start, bpm: sound.bpm })); } catch { /* stockage indisponible */ }
 }
 const editedLyrics = () => !!cloud && $("lyrics").value.trim() !== cloud.lyrics.trim();
@@ -2082,7 +2113,7 @@ let keepTimer = 0;
 /** Le montage en cours, gardé pour ce son (un peu après le dernier changement). */
 function keepSet() {
   clearTimeout(keepTimer);
-  if (!sound.buffer || !clips.length) return;
+  if (!sound.buffer || !clips.length || planJob) return;
   keepTimer = setTimeout(() => {
     const snapshot = Object.fromEntries(Object.entries(prefs).filter(([k]) => !["previewVol", "mute", "fastExport", "keepCloud"].includes(k)));
     const set = { key: setKey(), at: Date.now(), title: $("title").value || sound.name, start: sound.start, bpm: sound.bpm, prefs: snapshot,
@@ -2137,7 +2168,7 @@ function editRecipe() {
 function dropClips() {
   stop(); manual = null; overlays = [];
   for (const c of clips) { URL.revokeObjectURL(c.url); if (framesModule) framesModule.then((m) => m && m.forget(c.file)); }
-  clips.length = 0; focus = 0;
+  clips.length = 0; segments = []; focus = 0; // sans quoi l’aperçu chercherait encore les clips retirés
 }
 /** Rouvre le montage d’une vidéo du cloud CUT : sa recette, ou, pour une vidéo plus ancienne, le dernier montage gardé sur
  *  cet appareil pour ce son (retrouvé par son titre). On corrige, puis on réexporte. */
@@ -4061,22 +4092,23 @@ async function exportVideo(series = null, high = false) {
       // Une série change de passage d’une vidéo à l’autre : le son se refait pour chacune.
       const sound_ = series ? await passageWav().catch(() => null) : wav;
       const made = await exportOne(mime, sound_, (message, part) => setStatus(label + message, (n + part) / list.length));
-      const name = fileName("mp4", series ? series[n].suffix : list[n] === null ? "" : " - fond " + (list[n] + 1));
+      const name = fileName("mp4", planJob ? " - " + planJob.text.replace(/[\\/:*?"<>|]+/g, "").slice(0, 32).trim() : series ? series[n].suffix : list[n] === null ? "" : " - fond " + (list[n] + 1));
       if (folder) { const file = await folder.getFileHandle(name, { create: true }), response = await fetch(made.url); if (!response.ok) throw new Error("La vidéo n’a pas pu être téléchargée : relance l’export."); await response.body.pipeTo(await file.createWritable()); }
-      else saveUrl(made.url, name);
+      else if (!planJob) saveUrl(made.url, name); // une vidéo du plan va seulement dans le cloud CUT
       // Fondateurs : la vidéo part aussi dans le cloud CUT.
-      if (isFounder && prefs.keepCloud) {
+      if (isFounder && (prefs.keepCloud || planJob)) {
         try {
           setStatus(label + "Enregistrement dans ton cloud CUT…", (n + .95) / list.length);
           const caption = series ? captionIdea(n) : $("caption").value;
-          const keptVideo = await upload("/api/cut/library?from=" + made.id + "&name=" + encodeURIComponent(name.replace(/\.mp4$/, "")) + "&duration=" + total().toFixed(2) + "&caption=" + encodeURIComponent(caption), null, "json", () => {});
+          const keptVideo = await upload("/api/cut/library?from=" + made.id + "&name=" + encodeURIComponent(name.replace(/\.mp4$/, "")) + "&duration=" + total().toFixed(2) + "&caption=" + encodeURIComponent(caption)
+            + (planJob ? "&phrase=" + planJob.phraseId + "&format=" + encodeURIComponent(planJob.format) + "&day=" + planJob.day : ""), null, "json", () => {});
           savedToCloud++;
           // La recette du montage, pour pouvoir le rééditer depuis « Mes vidéos CUT ».
           fetch("/api/cut/library/" + keptVideo.id + "/edit", { method: "PUT", headers: { Authorization: "Bearer " + TOKEN, "Content-Type": "application/json" },
             body: JSON.stringify(editRecipe()) }).catch(() => {});
           if (prefs.ytAuto) { try { shorts.push(await scheduleShort(keptVideo, caption, montagePhrases())); } catch (error) { shortError = error.message; } }
           if (prefs.igAuto && reelsAllowed) { try { reels.push(await scheduleReel(keptVideo, caption)); } catch (error) { reelError = error.message; } }
-        } catch { cloudFailed = true; }
+        } catch (error) { if (planJob) throw error; cloudFailed = true; }
       }
     }
     setStatus((list.length > 1 ? "C’est prêt : " + list.length + " vidéos " + (folder ? "dans le dossier choisi." : "dans tes téléchargements.") : "C’est prêt : ta vidéo est dans tes téléchargements.")
@@ -4747,6 +4779,7 @@ function openVideo(v, edit, sub) {
 // son, les images ni les textes (case « Aider CUT à apprendre »). ———
 let learnKeys = null; // les réglages que l’arborescence apprend (ses feuilles)
 let autoRunning = false, autoSay = null; // pendant AUTOMATIQUE (messages des IA et de l’export) ou la préparation du film (IA) : ils vont dans sa barre
+let planJob = null; // la vidéo du plan du Cockpit en cours de montage : { text, title, phraseId, format, day, replica, trackId, folder }
 let autoApplied = null; // { sound, values } : ce qu’AUTOMATIQUE a réglé sur ce son ; un export fait ensuite à la main dit ce qui a été corrigé
 /** Ce que l’arbre peut apprendre du contenu d’un montage : le passage (tempo, place, énergie, drop), trois images réduites
  *  (la réplique, le drop, la suite) et leurs couleurs, le rythme des coupes, les noms des fonds, et les textes. */
@@ -4846,10 +4879,12 @@ function stepBar(weights, show) {
 }
 async function autoTikTok() {
   if (!sound.buffer || autoRunning || busy.export) return;
+  const job = planJob;
   autoRunning = true;
   const items = AUTO_STEPS.map(([name]) => node("li", { textContent: name }));
   let k = -1;
   const bar = stepBar(AUTO_STEPS.map((x) => x[1]), (p, message) => {
+    if (job) planShow(p, message);
     $("auto-bar").style.width = p + "%"; $("auto-meter").setAttribute("aria-valuenow", p);
     if (message) $("auto-text").textContent = p + " % · " + message;
   }), paint = bar.paint;
@@ -4870,25 +4905,41 @@ async function autoTikTok() {
     // Le son : les TikToks partent surtout sur un drop ? AUTOMATIQUE prend le passage du drop s’il y en a un.
     const onDrop = seen.drops >= 5 && seen.dropShare >= .6 && bestStarts(3).find((p) => p.drop);
     sound.start = onDrop ? clampStart(onDrop.start) : bestStart(); refresh();
-    paint(1, (onDrop ? "Le passage du drop, comme " + Math.round(seen.dropShare * 100) + " % des TikToks : " : "Le meilleur passage : ") + OniriqueAudio.clock(sound.start) + ", " + learnt.duration + " s.");
+    // Une vidéo du plan part de sa phrase : la mesure où elle commence.
+    const { findPhrase } = job ? await import("./assets/plan-cut.js?v=1") : {};
+    const toPhrase = () => {
+      const at = findPhrase(lyrics, job.text);
+      if (at == null) return false;
+      const start = clampStart(at - .05);
+      sound.start = start > at ? Math.max(0, start - barLength()) : start; refresh();
+      return true;
+    };
+    const timed = !!job && /<\d+:\d/.test($("lyrics").value), placed = timed && toPhrase(), missing = "la phrase n’est pas dans les paroles de « " + $("title").value + " » : vérifie-la, ou choisis un autre son.";
+    if (timed && !placed) throw new Error(missing); // paroles déjà calées mot par mot : l’IA n’y changerait rien
+    paint(1, job ? (placed ? "La phrase commence à " + OniriqueAudio.clock(sound.start) + "." : "La phrase sera cherchée dans les paroles.") : (onDrop ? "Le passage du drop, comme " + Math.round(seen.dropShare * 100) + " % des TikToks : " : "Le meilleur passage : ") + OniriqueAudio.clock(sound.start) + ", " + learnt.duration + " s.");
 
     step("Les paroles…");
-    await autoLyrics();
+    if (!placed) await autoLyrics();
+    else if (!(prefs.songVoiceMap || {})[sound.name]) await songVoicesAI().catch(() => {});
+    else prefs.songVoices = Object.keys(prefs.songVoiceMap[sound.name]).length > 0;
+    if (job && !placed && !toPhrase()) throw new Error(missing);
 
     step("Le style appris…");
-    const preset = PRESETS[learnt.preset] || PRESETS.classic;
-    Object.assign(prefs, TEXT_STYLES[learnt.textStyle] || TEXT_STYLES[preset.textStyle], preset, learnt, { batch: "one", afterClip: -1 });
+    const preset = job && job.replica ? PRESETS.drop : PRESETS[learnt.preset] || PRESETS.classic;
+    Object.assign(prefs, TEXT_STYLES[learnt.textStyle] || TEXT_STYLES[preset.textStyle], preset, learnt, { batch: "one", afterClip: -1 }, job && { introOn: job.replica });
     savePrefs(); syncAll();
     await Promise.all([prefs.lyricFont, prefs.iFont].map((f) => { const [family, weight] = fontOf(f); return document.fonts.load(weight + ' 80px "' + family + '"').catch(() => {}); }));
 
     step(prefs.introOn ? "Des films pour la réplique…" : "Les clips…");
     const fromBank = prefs.introOn ? !clips.some((c) => c.kind === "video") : !clips.length;
     if (fromBank) {
-      const bank = (await bankFetch("/api/cut/backgrounds")).backgrounds, films = bank.filter((b) => b.type.startsWith("video/"));
+      // Pour le plan : les images du dossier choisi quand il n’y a pas de réplique, les autres fonds sinon ; les films déjà pris par la file en dernier.
+      const bank = (await bankFetch("/api/cut/backgrounds")).backgrounds.filter((b) => !job || (!/ONIRIQUE CUT/i.test(b.name) && (!job.folder || (b.folderId === job.folder) !== job.replica)));
+      const films = bank.filter((b) => b.type.startsWith("video/")), taken = (b) => !!job && planFilms.has(b.name);
       // shortcut: les fonds sont tirés au hasard dans la banque (3 films essayés, sinon 4 fonds) ; l’arborescence ne choisit pas encore le film.
       // Les films qui reviennent dans les TikToks (noms des fonds) passent en premier.
       const liked = new Set((seen.films || []).map((f) => f.value)), score = (b) => [...liked].filter((w) => tagOf(b.name).includes(w)).length;
-      const picks = (prefs.introOn && films.length ? shuffled(films) : shuffled(bank)).sort((a, b) => score(b) - score(a)).slice(0, prefs.introOn && films.length ? 3 : 4);
+      const picks = (prefs.introOn && films.length ? shuffled(films) : shuffled(bank)).sort((a, b) => taken(a) - taken(b) || score(b) - score(a)).slice(0, prefs.introOn && films.length ? 3 : 4);
       for (const [i, b] of picks.entries()) await bankAdd(b, (t) => autoSay(t, (i + (Number(/(\d+)\s*%/.exec(t)?.[1]) || 0) / 100) / picks.length));
     }
     if (!clips.length) throw new Error("aucun clip : ajoute des vidéos, ou garde des fonds dans ta banque de fonds.");
@@ -4902,17 +4953,20 @@ async function autoTikTok() {
         autoSay("L’IA écoute « " + c.name + " » (" + (n + 1) + " / " + films.length + ")…", n / films.length);
         await findReplica();
         const phrases = found.get(introKey()), r = phrases && phrases.length ? bestReplica(phrases, c.duration, seen.replicaLen) : null;
+        if (r && job && planFilms.has(c.name)) r.score -= 100; // déjà pris : seulement si rien d’autre ne parle
         if (r && (!pick || r.score > pick.score)) pick = { ...r, i };
       }
       if (pick && fromBank && prefs.filmContinue && clips.length > 1) { const file = clips[pick.i].file; dropClips(); await addClips([file]); pick.i = 0; } // le film continue : les autres films essayés ne servent pas
       if (pick) {
         prefs.introClip = pick.i; savePrefs(); refresh();
+        if (job) planFilms.add(introClip().name);
         await pickReplica(pick.k, false);
         const c = introClip(), end = prefs.introIn + introLen();
         // La recette : une image froide après le drop seulement sur un film clair.
         // shortcut: seuil de 0,25 posé sans mesure ; à régler si un film clair perd son image froide (ou l’inverse).
         if (prefs.coldDrop && c && await lumaOf(c, end, Math.min(c.duration, end + span())) < .25) prefs.coldDrop = false;
-      } else prefs.introOn = false;
+      } else if (job) throw new Error("aucun dialogue entendu dans les films essayés : garde des films avec des répliques dans ta banque de fonds.");
+      else prefs.introOn = false;
       savePrefs(); syncAll(); refresh();
       paint(1, pick ? "Réplique trouvée dans « " + introClip().name + " »." : "Aucun dialogue entendu dans les films : le TikTok se fait sans réplique.");
     }
@@ -4921,22 +4975,108 @@ async function autoTikTok() {
     // La description : les hashtags qui reviennent dans les TikToks, en plus de ceux de CUT.
     const extra = (seen.tags || []).map((t) => t.value).filter((t) => t !== "#fyp" && !$("caption").value.toLowerCase().includes(t)).slice(0, 2);
     if (extra.length && !captionEdited) $("caption").value = captionIdea() + " " + extra.join(" ");
-    autoApplied = { sound: setKey(), values: Object.fromEntries(Object.keys(learnt).map((key) => [key, prefs[key]])) };
+    if (job) { captionEdited = true; $("caption").value = job.caption; }
+    autoApplied = job ? null : { sound: setKey(), values: Object.fromEntries(Object.keys(learnt).map((key) => [key, prefs[key]])) };
     prefs.ytAuto = prefs.igAuto = false; // un TikTok d’AUTOMATIQUE ne part jamais seul sur YouTube ni sur Instagram
     const done = await exportVideo();
     if (!done) throw new Error($("status-text").textContent || "l’export n’a pas abouti.");
     items[k].className = "done";
-    paint(1, "Ton TikTok est prêt : il est dans tes téléchargements" + (done.cloud ? " et dans « Mes vidéos CUT »" : "")
+    paint(1, job ? "Vidéo prête, dans « Mes vidéos CUT »." : "Ton TikTok est prêt : il est dans tes téléchargements" + (done.cloud ? " et dans « Mes vidéos CUT »" : "")
       + ". Regarde-le, corrige ce qui ne va pas, puis réexporte : l’arborescence apprend de tes corrections.");
   } catch (error) {
     if (items[k]) items[k].className = "fail";
     $("auto-text").textContent = "AUTOMATIQUE s’est arrêté : " + error.message;
+    if (job) throw error;
   } finally {
     Object.assign(prefs, keep); savePrefs();
     autoSay = null; autoRunning = false; $("auto-go").disabled = false;
   }
 }
 
+// ——— Monter la semaine (fondateurs) : les vidéos du plan du Cockpit, montées l’une après l’autre par AUTOMATIQUE ———
+const planFilms = new Set(); // les films déjà pris par une vidéo de cette file
+let planItems = [], planTracks = [], planRunning = false, planStopped = false, planTools = null;
+function planShow(p, message) {
+  $("plan-bar").style.width = p + "%"; $("plan-meter").setAttribute("aria-valuenow", p);
+  if (message) $("plan-text").textContent = p + " % · " + message;
+}
+async function openPlan() {
+  $("plan-page").hidden = false; document.body.style.overflow = "hidden";
+  if (planRunning) return;
+  $("plan-info").textContent = "Chargement du plan…";
+  $("plan-rows").replaceChildren(); $("plan-rest").textContent = ""; $("plan-go").disabled = true;
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const [tools, cockpit, tracks, bank] = await Promise.all([import("./assets/plan-cut.js?v=1"), bankFetch("/api/cockpit?tz=" + encodeURIComponent(tz)), cloudTracks(), bankFetch("/api/cut/backgrounds")]);
+    planTools = tools; planTracks = tracks;
+    const todo = cockpit.toMount.map((i) => ({ ...i, montage: tools.montageOf(i.format) }));
+    planItems = todo.filter((i) => i.montage && i.phraseId).map((i) => { const found = tools.trackFor(i.title, tracks); return { ...i, trackId: found ? found.t.id : null, on: !!found, state: "" }; });
+    $("plan-folder-box").hidden = !planItems.some((i) => !i.montage.replica);
+    $("plan-folder").replaceChildren(new Option("Toute la banque de fonds", ""), ...bank.folders.map((f) => new Option(f.name, f.id)));
+    const own = bank.folders.find((f) => String(f.id) === String(prefs.planFolder)) || (prefs.planFolder == null && bank.folders.find((f) => /univers|visuel/i.test(f.name)));
+    $("plan-folder").value = own ? own.id : "";
+    const shoot = new Map(), free = todo.filter((i) => !i.phraseId).length;
+    for (const i of todo) if (i.phraseId && !i.montage) shoot.set(i.format, (shoot.get(i.format) || 0) + 1);
+    $("plan-rest").textContent = [shoot.size ? "À tourner toi-même : " + [...shoot].map(([f, n]) => f + " × " + n).join(" · ") + "." : "",
+      free ? free + (free > 1 ? " publications n’ont" : " publication n’a") + " pas de phrase : ajoute des phrases dans le Cockpit (Contenu, Phrases)." : ""].filter(Boolean).join(" ");
+    renderPlan();
+  } catch (error) { $("plan-info").textContent = error.message; }
+}
+function renderPlan() {
+  const n = planItems.filter((i) => i.on && i.trackId && i.state !== "done").length, done = planItems.filter((i) => i.state === "done").length;
+  $("plan-info").textContent = planItems.length ? planItems.length + (planItems.length > 1 ? " vidéos à monter" : " vidéo à monter") + (done ? " · " + done + (done > 1 ? " prêtes" : " prête") : "") : "Rien à monter : le plan des 7 prochains jours est prêt.";
+  $("plan-go").textContent = n ? "Monter " + n + (n > 1 ? " vidéos" : " vidéo") : "Monter";
+  $("plan-go").disabled = planRunning || !n; $("plan-folder").disabled = planRunning;
+  $("plan-go").hidden = !planItems.length;
+  $("plan-stop").hidden = !planRunning; $("plan-run").hidden = !planRunning;
+  $("plan-close").disabled = planRunning; // le studio ne doit pas changer de son pendant la file
+  $("plan-rows").replaceChildren(...planItems.map((i) => {
+    const check = node("input", { type: "checkbox", checked: i.on, disabled: planRunning || i.state === "done", onchange: () => { i.on = check.checked; renderPlan(); } });
+    const day = new Date(i.day + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    const song = node("select", { ariaLabel: "Le son de cette vidéo", disabled: planRunning || i.state === "done", onchange: () => { i.trackId = Number(song.value) || null; i.on = !!i.trackId; renderPlan(); } },
+      new Option("« " + i.title + " » : choisis le son", ""), ...planTracks.map(({ t, p }) => new Option(t.title + " · " + p.title, t.id)));
+    song.value = i.trackId || "";
+    const li = node("li", { className: i.state }, node("label", { className: "check" }, check, node("span", {}, "« " + i.text + " »", node("small", { textContent: day + " · " + i.format }))), song);
+    if (i.note) li.append(node("p", { className: i.state === "fail" ? "fail" : "muted", textContent: i.note }));
+    return li;
+  }));
+}
+async function runPlan() {
+  // Les vidéos d’un même son à la suite : il n’est téléchargé et préparé qu’une fois.
+  const queue = planItems.filter((i) => i.on && i.trackId && i.state !== "done");
+  if (!queue.length || planRunning || autoRunning || busy.export) return;
+  const order = [...new Set(queue.map((i) => i.trackId))];
+  queue.sort((a, b) => order.indexOf(a.trackId) - order.indexOf(b.trackId) || a.day.localeCompare(b.day));
+  // Le montage gardé de chaque son n’est pas remplacé par ceux du plan (remember, keepSet), et les réglages reviennent à la fin.
+  const saved = { ...prefs }, tags = (() => { try { return (localStorage.getItem("onirique.cut.tags") || "").trim(); } catch { return ""; } })() || "#undergroundmusic #rapfr";
+  planRunning = true; planStopped = false; planFilms.clear();
+  $("plan-stop").disabled = false; $("plan-stop").textContent = "Arrêter après celle-ci";
+  const folder = Number($("plan-folder").value) || null;
+  const wake = navigator.wakeLock ? await navigator.wakeLock.request("screen").catch(() => null) : null; // l’écran ne s’éteint pas pendant la file
+  try {
+    for (const i of queue) {
+      if (planStopped) break;
+      i.state = "on"; i.note = ""; renderPlan(); planShow(0, "Le son…");
+      planJob = { text: i.text, title: i.title, phraseId: i.phraseId, format: i.format, day: i.day, replica: i.montage.replica, trackId: i.trackId, folder,
+        caption: i.text.toUpperCase() + "\n\n" + tags + " #" + tagOf(i.title) };
+      try {
+        if (!cloud || cloud.trackId !== i.trackId || !sound.buffer) await loadCloudId(i.trackId, {});
+        if (!cloud || cloud.trackId !== i.trackId || !sound.buffer) throw new Error($("audio-state").textContent || "ce son n’a pas pu être ouvert.");
+        dropClips();
+        await autoTikTok();
+        i.state = "done"; i.on = false; i.note = "Prête, dans « Mes vidéos CUT ».";
+      } catch (error) { i.state = "fail"; i.note = "Pas montée : " + error.message; }
+      renderPlan();
+    }
+  } finally {
+    planJob = null; planRunning = false;
+    if (wake) wake.release().catch(() => {});
+    renderPlan();
+    dropClips();
+    Object.assign(prefs, saved, { songVoiceMap: prefs.songVoiceMap }); savePrefs(); syncAll();
+    captionEdited = false; refresh(); syncCaption();
+  }
+}
 // ——— Le menu Arborescence (fondateurs) : chaque branche et ses réglages, d’où ils viennent et ce que les TikToks ont choisi ;
 // les propositions à valider ; les leçons ; le journal de ce qui la nourrit ———
 const KINDS = { export: "TikTok fait à la main", correction: "Corrigé après AUTOMATIQUE", auto: "Fait par AUTOMATIQUE", note: "Leçon d’un fondateur" };
@@ -6181,6 +6321,14 @@ function start() {
     $("tree-close").onclick = () => { $("tree-page").hidden = true; document.body.style.overflow = ""; neuralStop(); clearInterval(agentPoll); clearTimeout(accountsPoll); };
     document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !$("tree-page").hidden) $("tree-close").click(); });
     $("auto-go").onclick = autoTikTok;
+    $("plan-open").onclick = openPlan;
+    $("plan-close").onclick = () => { $("plan-page").hidden = true; document.body.style.overflow = ""; };
+    $("plan-go").onclick = runPlan;
+    $("plan-stop").onclick = () => { planStopped = true; $("plan-stop").disabled = true; $("plan-stop").textContent = "Arrêt après celle-ci"; };
+    $("plan-folder").onchange = () => { prefs.planFolder = $("plan-folder").value; savePrefs(); };
+    addEventListener("beforeunload", (event) => { if (planRunning) event.preventDefault(); });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !$("plan-page").hidden && !planRunning) $("plan-close").click(); });
+    if (location.hash === "#plan") openPlan();
   }
   $("learn").checked = prefs.learn !== false;
   $("learn").onchange = () => { prefs.learn = $("learn").checked; savePrefs(); };
@@ -6336,6 +6484,7 @@ function start() {
   // Les raccourcis du studio (hors champ de saisie, hors timeline et synchro) : Espace lit, 1 à 6 changent d’étape, E exporte,
   // ← et → reculent ou avancent d’une seconde.
   document.addEventListener("keydown", (event) => {
+    if (!$("plan-page").hidden) return; // la file du plan : aucun raccourci
     if (adv.open || isync || !$("tree-page").hidden || event.ctrlKey || event.metaKey || event.altKey || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(event.target.tagName) || event.target.isContentEditable) return;
     const tab = ["son", "clips", "style", "texte", "image", "film", "publier"][Number(event.key) - 1];
     if (event.key === " ") { if (!$("play").disabled) { event.preventDefault(); if (!event.repeat) $("play").click(); } }
