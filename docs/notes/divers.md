@@ -62,6 +62,13 @@
 - Monter la semaine (`cut#plan`, `site/assets/plan-cut.js`) : le plan du Cockpit (7 jours glissants, `toMount`) passe en file dans AUTOMATIQUE
   (fondateurs), chaque vidéo partant de sa phrase ; gardée avec phrase, format et jour (`cut_videos`), elle prend sa place dans le
   plan et les donne à sa publication. Formats montés : réplique → drop, univers visuel en série, clip + paroles.
+- Pilote du Cockpit (`server/src/pilote.js`, règles sans base dans `pilotregles.js`) : aucune saisie. `accroches.js` remplit la banque avec les
+  paroles du CLOUD (sons sortis seulement : un inédit n'est jamais proposé), les formats viennent des montages CUT et des hashtags, les TikToks
+  arrivés seuls se relient à leur vidéo. Rendement d'une vidéo = ses vues / médiane de ses 10 voisines dans le temps (jamais une moyenne globale).
+- Atelier (`server/src/atelier.js`) : ffmpeg + ASS sur le VPS (nice 19, un montage à la fois, ~75 s), deux jours d'avance, dans le style des derniers
+  montages CUT. « Réplique → drop » ne reprend que des répliques déjà choisies dans CUT dont le film est dans la banque de fonds (3 fois en 14 jours
+  au plus), sinon le film passe seul. Contrôle avant d'entrer au cloud CUT (durée, son, noir, texte) ; vidéos jamais publiées effacées à 14 jours.
+- Juge : l'IA du VPS note les accroches entre 1 h et 6 h (elle ne choisit que parmi elles). « L'avis franc » n'est que des règles chiffrées.
 - Superviseur (`server/src/cutagent.js`) : une IA gratuite sur le VPS (Ollama + `gemma3:4b`, licence Gemma ; Qwen écarté,
   licence non indiquée), installée par `onirique-superviseur`. Seulement sur le bouton « Demander son avis » ; bridée par
   systemd (3 cœurs, Nice 19, disque en idle, 6 Go, modèle déchargé après chaque réponse, 127.0.0.1 seulement). Une relecture
@@ -72,6 +79,7 @@
   (`--flat-playlist -J` donne vues, j'aime, partages, enregistrements, durée, musique, couverture), télécharge en 480p les 3
   plus vues et la moins vue pour 3 images ffmpeg et leurs sous-titres, puis l'IA du VPS compare (forme de réponse imposée).
   Une analyse à la fois, file commune avec le superviseur, tout en priorité basse ; gardée un an.
+- Piège : les polices de l’atelier (woff2) passent par libass, dont la taille compte la hauteur de ligne : facteur `line` de chaque police.
 - Piège : `clips.length = 0` sans vider `segments` fait planter l'aperçu de CUT ; passer par `dropClips()`.
 - Pièges : le `fetch` de Node abandonne une requête sans réponse au bout de 5 minutes (délai d'en-têtes d'undici), or
   Ollama ne répond qu'une fois tout calculé : appeler l'IA par `node:http`. Sur le VPS (3 cœurs bridés), gemma3:4b lit

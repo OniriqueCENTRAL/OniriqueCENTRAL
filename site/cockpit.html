@@ -134,6 +134,27 @@ p { margin: 0; }
 .ahead img { width: 54px; aspect-ratio: 9 / 16; border-radius: 8px; object-fit: cover; background: #000; }
 .ahead > div { display: grid; gap: 6px; min-width: 0; }
 
+/* La journée : une vidéo à la fois, en grand, avec un seul gros bouton */
+.day-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.day-head h1 { margin-top: 4px; }
+.day-count { font: 800 26px/1 var(--f-display); white-space: nowrap; }
+.now-post { display: grid; gap: 14px; }
+.now-grid { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 12px; }
+.now-grid video { display: block; width: 100%; aspect-ratio: 9 / 16; border-radius: 14px; background: #000; object-fit: cover; }
+.now-grid > div { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+@media (min-width: 680px) { .now-grid { grid-template-columns: 240px minmax(0, 1fr); } }
+.now-to { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid rgba(var(--acc-hi), .5); border-radius: 14px; background: rgba(var(--acc), .1); }
+.now-to { font-size: 14px; } .now-to b { font: 800 17px/1.2 var(--f-display); overflow-wrap: anywhere; }
+.now-post .field { flex: 1; grid-template-rows: auto 1fr; }
+.now-post textarea { width: 100%; min-height: 112px; padding: 10px 12px; border-radius: 14px; font: 500 16px/1.4 var(--f-body); resize: vertical; field-sizing: content; }
+.b.huge { width: 100%; min-height: 64px; font-size: 18px; }
+.now-post .actions > * { flex: 1 1 0; justify-content: center; min-width: 96px; }
+.step { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.035); color: var(--mist); text-align: left; font: inherit; }
+.step img { width: 44px; aspect-ratio: 9 / 16; border-radius: 8px; object-fit: cover; background: #000; }
+.step .ic { justify-self: center; } .step > .actions { grid-column: 2 / -1; } .step > .actions .b { min-height: 44px; } .step.ok .ic { color: var(--ok); } .step b { display: block; overflow-wrap: anywhere; } .step small { color: var(--haze); }
+.over { display: grid; justify-items: center; gap: 10px; padding: 20px 8px; text-align: center; } .over .ic svg { width: 44px; height: 44px; } .over .ic { color: var(--ok); }
+#j-more > .rows { gap: 14px; }
+
 /* Alertes */
 .alerts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .alerts li { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-left: 4px solid var(--haze); border-radius: 12px; background: rgba(255,255,255,.04); font-size: 15px; line-height: 1.4; }
@@ -298,6 +319,9 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
 
   <!-- ——— Aujourd'hui ——— -->
   <section class="view" id="v-jour" hidden>
+    <div class="card" id="p-day"></div>
+    <div class="card" id="p-opinion-card" hidden><div class="hd"><h2>L’avis franc</h2></div><ul class="alerts" id="p-opinion"></ul></div>
+    <details class="fold flat" id="j-more"><summary>Le détail du jour</summary><div class="rows">
     <div class="card" id="j-hero"></div>
     <div class="card" id="j-alerts-card"><div class="hd"><h2>À savoir</h2><span class="kicker" id="j-alerts-count"></span></div><ul class="alerts" id="j-alerts"></ul></div>
     <div class="card"><div class="hd"><h2>À publier aujourd’hui</h2><span class="kicker" id="j-plan-count"></span></div><div class="rows" id="j-plan"></div></div>
@@ -316,6 +340,7 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
         <p class="muted small">Gardé tout seul quand tu quittes un champ.</p>
       </div></details>
     <div class="card" id="j-level"></div>
+    </div></details>
   </section>
 
   <!-- ——— Semaine ——— -->
@@ -447,6 +472,11 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
           <p class="muted small">Leurs vidéos et leurs chiffres arrivent seuls aussi. Les objectifs, les paliers et l’analyse restent ceux du compte principal ; chaque autre compte a sa propre analyse dans Stats.</p>
           <div class="actions"><button class="b" type="submit">Enregistrer</button><button class="b main" type="button" id="s-refresh">Actualiser maintenant</button></div></form>
         <ul class="rows" id="s-report" style="margin-top:12px"></ul></div>
+      <div class="card"><div class="hd"><h2>Pilote</h2></div>
+        <p class="muted small lead">Les accroches viennent des paroles d’ONIRIQUE CLOUD. L’atelier monte d’avance les vidéos du jour et des deux suivants, dans ton style CUT, avec tes fonds. Rien ne part tout seul sur TikTok.</p>
+        <label class="switch">Monter mes vidéos d’avance<input type="checkbox" id="pi-on"></label>
+        <label class="switch">Envoyer aussi en Short YouTube, deux heures après TikTok<input type="checkbox" id="pi-youtube"></label>
+        <p class="muted small" id="pi-note" aria-live="polite" style="margin-top:8px"></p></div>
       <div class="card"><div class="hd"><h2>Rappels sur ce téléphone</h2></div>
         <p class="muted small lead">Une notification à ton heure pour poster, puis celles du Cockpit : 13 h si rien n’est publié, 21 h si le minimum n’est pas fait, lundi 10 h pour le bilan.</p>
         <label class="switch">Me rappeler chaque jour<input type="checkbox" id="r-on"></label>
@@ -486,7 +516,7 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
   </form>
 </dialog>
 <datalist id="formats">
-  <option value="Réplique → drop"><option value="Univers visuel en série"><option value="Le son naît dans ONIRIQUE"><option value="Phrase plein écran">
+  <option value="Réplique → drop"><option value="Univers visuel en série"><option value="Face caméra"><option value="Le son naît dans ONIRIQUE"><option value="Phrase plein écran">
   <option value="Ça sort ou pas ?"><option value="Trois versions, un vote"><option value="Vie quotidienne"><option value="L’histoire d’une phrase">
   <option value="Feat croisé"><option value="Réponse à un commentaire"><option value="Une prise, sans coupe"><option value="Remix d’un thème connu">
   <option value="Clip + paroles"><option value="Coupé → Spotify"><option value="Carrousel Instagram">
@@ -543,6 +573,11 @@ const AIDE = {
   "nav:contenu": "Tes phrases et le journal de tes publications", "nav:plus": "Sorties, radar, contacts et réglages",
   // Aujourd'hui
   "Aujourd’hui": "Ton minimum du jour, en 3 points : poster tes TikTok, répondre aux commentaires, noter les chiffres à 48 h. Le cadran se remplit à chaque point fait ; le même compte est toujours affiché en haut de l’écran. Le reste est du bonus.",
+  "L’avis franc": "Ce que disent tes chiffres, sans politesse : ce qui monte, ce qui s’use, ce qui manque. Que des règles sur tes vraies vidéos, chacune comparée à celles publiées autour d’elle.",
+  "Le détail du jour": "Tout le reste : le minimum, les alertes, le plan, les vidéos en avance. Rien d’obligatoire.",
+  "Pilote": "Ce qui se fait sans toi : les accroches, les montages, l’heure, le compte et la description.",
+  "#pi-on": "L’atelier du serveur monte une à deux vidéos par jour et par compte, deux jours d’avance, contrôlées avant d’arriver ici. Coupé : il ne monte plus rien.",
+  "#pi-youtube": "Quand tu confirmes une publication sur ton compte principal, la même vidéo part sur ta chaîne YouTube deux heures plus tard.",
   "puce:mode": "Le rythme de la semaine : combien de TikTok par jour on te demande. Il se change dans Semaine. « auto » : le Cockpit a baissé le rythme après deux semaines difficiles.",
   "puce:serie": "Le nombre de jours d’affilée où ton minimum est fait. Un joker ou une pause annoncée ne casse pas la série.",
   "puce:sortie": "La sortie en cours et où tu en es : S-3 veut dire trois semaines avant, S+0 la semaine de la sortie.",
@@ -551,6 +586,7 @@ const AIDE = {
   "tuile:Chiffres 48 h": "Deux jours après chaque vidéo, on note ses vues et ses enregistrements : c’est ce qui dit ce qui marche. Touche pour aller aux vidéos qui attendent.",
   "tuile:Stock": "Les vidéos de ton cloud CUT pas encore postées sur TikTok. En dessous de 2, il faut en monter. Touche pour ouvrir ton cloud vidéo.",
   "À savoir": "Les alertes du jour, de la plus urgente à la moins urgente. Rouge : à régler tout de suite. Certaines t’emmènent au bon endroit quand tu les touches.",
+  "Description à coller": "Écrite pour toi : l’accroche ou la réplique, un émoji, quatre hashtags au plus. Tu peux la changer ici : elle est gardée. Elle est copiée quand tu touches « Publier ».",
   "À publier aujourd’hui": "Ce que le Cockpit te propose de poster : une phrase de tes paroles, son titre, un format, et pourquoi ce choix.\nCopier la légende : la phrase et tes hashtags, à coller dans TikTok.\nPosté : note la publication, déjà remplie.",
   "TikTok en avance": "Les vidéos de ton cloud CUT pas encore postées, la plus proche d’abord. Une vidéo programmée en Short YouTube prend la même heure pour TikTok. Rien n’est envoyé à ta place : à l’heure dite, une notification arrive, tu touches et tu envoies.\nOuvrir : la vidéo, son heure et sa légende.\nPosté : la note, la sort de la liste et coupe son rappel.",
   "À étiqueter": "Des vidéos trouvées seules par le relevé. Dis leur format en une touche : sans lui, l’analyse ne peut pas les comparer.",
@@ -669,7 +705,7 @@ let view = "jour", sub = {};
 try { sub = JSON.parse(store.get("onirique.cockpit.sub", "{}")) || {}; } catch { sub = {}; }
 function readHash() {
   const [v, s] = decodeURIComponent(location.hash.slice(1)).split("/");
-  view = VIEWS.some(([k]) => k === v) ? v : store.get("onirique.cockpit.view", "jour");
+  view = VIEWS.some(([k]) => k === v) ? v : /[?&]app=1/.test(location.search) && !state ? "jour" : store.get("onirique.cockpit.view", "jour"); // depuis l’icône : la journée
   if (!VIEWS.some(([k]) => k === view)) view = "jour";
   if (s && SUBS[view] && SUBS[view].some(([k]) => k === s)) sub[view] = s;
   if (view === "campagnes") campSong = s || null;
@@ -686,15 +722,17 @@ function show() {
     for (const [k] of list) $(PREFIX[v] + "-" + k).hidden = k !== current;
   }
   if (state && view === "campagnes" && campSong && songData?.key !== campSong) loadSong();
+  $("fab").hidden = !state || (view === "jour" && !!pilot); // la journée a son propre bouton
   $("cp-home").hidden = !!campSong; $("cp-song").hidden = !campSong;
   aides();
 }
 
 // ——— Le chargement ———
-let state = null, auto = null, camp = null, campSong = null, songData = null, videos = [], devices = 0, loadedAt = 0, eveningOpened = false;
+let state = null, pilot = null, auto = null, camp = null, campSong = null, songData = null, videos = [], devices = 0, loadedAt = 0, eveningOpened = false;
 async function load() {
   $("h-refresh").classList.add("spin");
   try {
+    pilot = await api("GET", "/cockpit/pilot?tz=" + encodeURIComponent(tz)).catch((error) => { if (error.status === 401 || error.status === 403) throw error; return null; }); // d’abord : il range avant qu’on lise
     [state, auto] = await Promise.all([api("GET", "/cockpit?tz=" + encodeURIComponent(tz)), api("GET", "/cockpit/auto").catch(() => null)]);
     loadedAt = Date.now();
     $("gate").hidden = true; $("tabbar").hidden = false; $("fab").hidden = false; $("h-progress").hidden = false;
@@ -731,9 +769,10 @@ function render() {
   $("h-progress").className = "pill" + (done === 3 || pause ? " ok" : "");
   $("h-progress").replaceChildren(el("i"), pause ? "Pause" : done + " / 3");
   $("h-progress").title = "Minimum du jour : " + done + " sur 3";
+  if (pilot) { const left = pilot.items.length + !pilot.replies.done, all = left + pilot.done.length + pilot.replies.done; $("h-progress").className = "pill" + (left ? "" : " ok"); $("h-progress").replaceChildren(el("i"), all - left + " / " + all); $("h-progress").title = "Ta journée"; }
   $("h-progress").onclick = () => go("jour");
   const untagged = s.posts.filter((p) => p.auto && !p.format && recentPost(p)).length;
-  const badges = { jour: pause ? 0 : 3 - done, campagnes: camp ? camp.songs.filter((x) => x.go.length).length : 0, contenu: untagged, plus: s.contacts.filter((c) => c.overdue).length };
+  const badges = { jour: pilot ? pilot.items.filter((i) => i.state === "ready").length : pause ? 0 : 3 - done, campagnes: camp ? camp.songs.filter((x) => x.go.length).length : 0, contenu: untagged, plus: s.contacts.filter((c) => c.overdue).length };
   $("tabbar").replaceChildren(...VIEWS.map(([key, label]) => {
     const b = el("button", { type: "button", title: AIDE["nav:" + key], onclick: () => go(key) }, icon(key), el("span", { textContent: label }), badges[key] ? el("span", { className: "badge", textContent: badges[key] }) : null);
     b.dataset.key = key;
@@ -741,11 +780,114 @@ function render() {
   }));
   $("titles").replaceChildren(...[...new Set(s.phrases.map((p) => p.title))].map((t) => el("option", { value: t })));
   $("hooks").replaceChildren(...[...new Set(s.posts.map((p) => p.hook).filter(Boolean))].slice(0, 60).map((h) => el("option", { value: h })));
-  renderJour(s, tasks, done, pause); renderSemaine(s); renderStats(s); renderAudience(s); renderCampagnes(); renderPhrases(s); renderJournal(s); renderSorties(s); renderRadar(s); renderContacts(s); renderReglages();
+  renderPilot(); renderJour(s, tasks, done, pause); renderSemaine(s); renderStats(s); renderAudience(s); renderCampagnes(); renderPhrases(s); renderJournal(s); renderSorties(s); renderRadar(s); renderContacts(s); renderReglages();
   show();
 }
 
 // ——— Aujourd'hui ———
+// La journée prête à publier (pilote.js) : la vidéo, la description, le compte, un bouton. La vidéo est gardée d’avance sur le téléphone : le
+// menu Partager du téléphone veut le fichier tout de suite, au toucher.
+const STORE = "onirique-cut-videos", files = new Map(), loading = new Map();
+let current = null, asked = null;
+const canShare = (() => { try { return !!navigator.canShare && navigator.canShare({ files: [new File([""], "v.mp4", { type: "video/mp4" })] }); } catch { return false; } })();
+const hm = (ms) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "numeric", minute: "2-digit" }).replace(":", " h ");
+const nameOfFile = (v) => (v.name || "video").replace(/[\\/:*?"<>|]+/g, "").trim() + ".mp4";
+/** La vidéo sur ce téléphone : gardée d’une visite à l’autre (la même réserve que Mes vidéos), sinon téléchargée une fois. */
+function fileOf(v) {
+  if (files.has(v.id)) return Promise.resolve(files.get(v.id));
+  if (!loading.has(v.id)) loading.set(v.id, (async () => {
+    const key = "/cut-video/" + v.id, cache = await caches.open(STORE).catch(() => null), hit = cache && await cache.match(key);
+    let blob = hit && await hit.blob();
+    if (!blob) {
+      const r = await fetch(v.url);
+      if (!r.ok) throw new Error("Téléchargement impossible.");
+      blob = await r.blob();
+      if (cache) cache.put(key, new Response(blob, { headers: { "Content-Type": "video/mp4" } })).catch(() => {});
+    }
+    const file = new File([blob], nameOfFile(v), { type: "video/mp4" });
+    files.set(v.id, file);
+    return file;
+  })().finally(() => loading.delete(v.id)));
+  return loading.get(v.id);
+}
+/** Au toucher : la description est copiée, puis le fichier part vers TikTok (menu Partager) ; sur ordinateur, il se télécharge. */
+async function publish(v, text) {
+  const file = files.get(v.id);
+  if (text) navigator.clipboard.writeText(text).catch(() => {});
+  if (canShare && file) { try { await navigator.share({ files: [file] }); } catch (error) { if (error.name === "AbortError") return; toast("Le partage n’a pas marché : télécharge la vidéo.", true); return; } }
+  else { const a = el("a", { href: v.downloadUrl, download: nameOfFile(v) }); document.body.append(a); a.click(); a.remove(); }
+  asked = v.id;
+  renderPilot();
+  if (text) toast("Description copiée : colle-la dans TikTok.");
+}
+const posted = (v) => act(async () => { const r = await api("POST", "/cockpit/pilot/" + v.id + "/posted"); asked = current = null; if (r.short) toast("Le Short YouTube partira à " + hm(r.short) + "."); }, "Publiée, c’est noté");
+function nowPost(i) {
+  const v = i.video, handle = v.handle ? "@" + v.handle : "ton compte", done = asked === v.id, box = el("div", { className: "now-post" });
+  const text = el("textarea", { value: v.caption, rows: 3, id: "now-caption", placeholder: "Sans description, comme d’habitude sur ce compte" });
+  text.onchange = () => api("PATCH", "/cut/library/" + v.id, { caption: text.value }).then((r) => { v.caption = r.caption; toast("Description gardée"); }).catch((error) => toast(error.message, true));
+  const go_ = el("button", { className: "b main big huge", type: "button", onclick: () => publish(v, text.value.trim()) });
+  const ready = () => { go_.disabled = false; go_.replaceChildren(icon("open"), "Publier sur TikTok"); };
+  if (!canShare || files.has(v.id)) ready();
+  else { go_.disabled = true; go_.textContent = "La vidéo arrive sur ton téléphone…"; fileOf(v).then(ready, () => { go_.disabled = false; go_.textContent = "Réessayer"; go_.onclick = renderPilot; }); }
+  box.append(el("div", { className: "now-grid" }, el("video", { src: v.url, poster: v.poster, controls: true, playsInline: true, preload: "metadata", ariaLabel: "La vidéo à publier" }), el("div", {},
+    el("div", { className: "now-to" }, el("small", { className: "muted", textContent: (v.account ? "Change de compte dans TikTok" : "Sur TikTok") + (v.at ? (v.at > Date.now() ? ", à " + hm(v.at) : ", dès maintenant") : "") }), el("b", { textContent: handle })),
+    el("label", { className: "field" }, "Description à coller", text))));
+  if (done) box.append(el("p", { className: "status-line", textContent: "Publiée sur " + handle + " ?" }), el("button", { className: "b main big huge", type: "button", onclick: posted(v) }, icon("check"), "Oui, c’est publié"),
+    el("button", { className: "b big", type: "button", textContent: "Pas encore", onclick: () => { asked = null; renderPilot(); } }));
+  else box.append(go_, el("div", { className: "actions" },
+    el("button", { className: "b", type: "button", onclick: posted(v) }, icon("check"), "Déjà publiée"),
+    v.made ? el("button", { className: "b", type: "button", textContent: "Pas celle-là", onclick: act(async () => { if (!confirm("Remplacer cette vidéo ? L’atelier en monte une autre, avec une autre phrase.")) return; await api("POST", "/cockpit/pilot/" + v.id + "/replace"); current = null; }) }) : el("a", { className: "b", href: "mes-videos?v=" + v.id, textContent: "Ouvrir" })));
+  box.append(el("p", { className: "muted small", textContent: [v.song, i.format, v.why].filter(Boolean).join(" · ") }));
+  return box;
+}
+function stepRow(i) {
+  const v = i.video, where = (i.video ? v.handle : i.handle) ? "@" + (i.video ? v.handle : i.handle) : "TikTok";
+  if (!v) return el("div", { className: "step" }, icon("refresh"), el("span", {}, el("b", { textContent: "L’atelier monte la vidéo" }), el("small", { textContent: where + (i.text ? " · « " + i.text + " »" : "") })), el("span"));
+  const img = el("img", { src: v.poster, alt: "", loading: "lazy" });
+  img.onerror = () => { img.style.visibility = "hidden"; };
+  return el("button", { className: "step", type: "button", onclick: () => { current = v.id; asked = null; renderPilot(); scrollTo({ top: 0, behavior: "smooth" }); } }, img, el("span", {}, el("b", { textContent: where }), el("small", { textContent: (v.at ? hm(v.at) + " · " : "") + "« " + (v.text || v.name) + " »" })), icon("open"));
+}
+let pollPilot = 0, pilotDrawn = "";
+function renderPilot() {
+  const box = $("p-day");
+  $("pi-on").checked = !!pilot?.on; $("pi-youtube").checked = !!pilot?.youtube; $("pi-youtube").disabled = !pilot?.canYoutube;
+  $("pi-note").textContent = !pilot ? "" : (pilot.phrases ? plural(pilot.phrases, "accroche tirée", "accroches tirées") + " de tes paroles, " + plural(pilot.ahead, "vidéo") + " d’avance." : "Aucune accroche : il faut des sons sortis avec leurs paroles dans ONIRIQUE CLOUD, et ta page Spotify réglée plus haut.") + (pilot.canYoutube ? "" : " Pour les Shorts, relie ta chaîne YouTube dans ton compte.");
+  $("p-day").hidden = !pilot;
+  $("j-more").open ||= !pilot;
+  if (!pilot) return;
+  // Une vidéo en lecture ou une description en cours d’écriture n’est pas redessinée par un rafraîchissement sans nouveauté.
+  const key = JSON.stringify([pilot.items.map((i) => [i.state, i.video?.id]), pilot.done.map((d) => d.id), pilot.replies.done, pilot.busy, pilot.note, current, asked]);
+  if (key !== pilotDrawn || !box.children.length) {
+    pilotDrawn = key;
+    const ready = pilot.items.filter((i) => i.state === "ready"), now = ready.find((i) => i.video.id === current) || ready[0], rest = pilot.items.filter((i) => i !== now);
+    const total = pilot.items.length + pilot.done.length, left = pilot.items.length + !pilot.replies.done;
+    const tick = act(() => api("PUT", "/cockpit/days/" + pilot.day, { replies: !pilot.replies.done }), pilot.replies.done ? "Décoché" : "Commentaires faits");
+    const reply = el("div", { className: "step" + (pilot.replies.done ? " ok" : "") },
+      icon(pilot.replies.done ? "check" : "chat"), el("span", {}, el("b", { textContent: "Répondre aux commentaires" }), el("small", { textContent: pilot.replies.done ? "Fait" : "Une dizaine suffit" })), el("span", { className: "actions" }, pilot.replies.url && !pilot.replies.done ? el("a", { className: "b small", href: pilot.replies.url, target: "_blank", rel: "noopener", textContent: "Ouvrir" }) : null, el("button", { className: "b small", type: "button", textContent: pilot.replies.done ? "Décocher" : "Fait", onclick: tick })));
+    box.replaceChildren(
+      el("div", { className: "day-head" }, el("div", {}, el("p", { className: "kicker", textContent: dayText(pilot.day) }), el("h1", { textContent: "Aujourd’hui" })),
+        el("div", { className: "day-count", ariaLabel: pilot.done.length + " publiées sur " + total }, pilot.done.length + "/" + total)),
+      now ? nowPost(now) : el("div", { className: "over" }, left ? null : icon("check"),
+        el("p", { className: "status-line", textContent: pilot.mode.perDay === 0 ? "Pause annoncée : rien à publier." : pilot.items.length ? "L’atelier prépare tes vidéos : quelques minutes par vidéo." : left ? "Tout est publié. Il reste les commentaires." : "Journée finie." }),
+        pilot.nextAt ? el("p", { className: "muted", textContent: "La prochaine : " + slotText(pilot.nextAt) + "." }) : null),
+      pilot.note && pilot.items.some((i) => i.state === "making") ? el("p", { className: "muted small", style: "margin-top:12px", textContent: "Atelier : " + pilot.note + "." }) : "",
+      !pilot.on ? el("p", { className: "muted small", style: "margin-top:12px", textContent: "L’atelier est coupé (Plus, Réglages, Pilote) : aucune vidéo ne se monte." }) : "",
+      el("div", { className: "rows", style: "margin-top:16px" }, ...rest.map(stepRow), reply,
+        ...pilot.done.map((d) => el("div", { className: "step ok" }, icon("check"), el("span", {}, el("b", { textContent: "Publiée" + (d.handle ? " sur @" + d.handle : "") }), el("small", { textContent: hm(d.at) + (d.text ? " · « " + d.text + " »" : "") + (d.views != null ? " · " + n(d.views) + " vues" : "") })),
+          d.url ? el("span") : el("button", { className: "b small", type: "button", textContent: "Annuler", onclick: act(() => api("DELETE", "/cockpit/posts/" + d.id), "Annulé") })))));
+    if (canShare) ready.slice(0, 3).forEach((i) => fileOf(i.video).catch(() => {}));
+  }
+  $("p-opinion-card").hidden = !pilot.opinion.length;
+  $("p-opinion").replaceChildren(...pilot.opinion.map((o) => el("li", { className: o.level }, icon(o.level === "ok" ? "check" : "info"), el("span", { textContent: o.text }))));
+  clearTimeout(pollPilot);
+  if (pilot.on && pilot.items.some((i) => i.state === "making")) pollPilot = setTimeout(async () => {
+    if (document.visibilityState !== "visible") return;
+    try { pilot = await api("GET", "/cockpit/pilot?tz=" + encodeURIComponent(tz)); renderPilot(); aides(); } catch { /* au prochain passage */ }
+  }, 45_000);
+}
+const savePilot = () => act(async () => { await api("PUT", "/cockpit/pilot?tz=" + encodeURIComponent(tz), { on: $("pi-on").checked, youtube: $("pi-youtube").checked }); }, "Réglage gardé")();
+$("pi-on").onchange = savePilot; $("pi-youtube").onchange = savePilot;
+
 function ring(pct, big, label, ok) {
   const r = 52, c = 2 * Math.PI * r;
   const node = el("div", { className: "ring" + (ok ? " done" : ""), innerHTML: `<svg viewBox="0 0 120 120" aria-hidden="true"><circle class="track" cx="60" cy="60" r="${r}" fill="none" stroke-width="12"/><circle class="fill" cx="60" cy="60" r="${r}" fill="none" stroke-width="12" stroke-linecap="round" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - pct)).toFixed(1)}"/></svg>` });
@@ -784,7 +926,7 @@ function renderAhead() {
 $("j-notif-on").onclick = async () => { try { await enablePush(); devices++; renderAhead(); toast("Notifications activées sur cet appareil"); } catch (error) { toast(error.message, true); } };
 function planCard(i, compact) {
   return el("div", { className: "todo" + (compact ? " compact" : "") },
-    el("p", { className: "quote" + (i.text ? "" : " muted"), textContent: i.text ? "« " + i.text + " »" : "Phrase libre (ajoute des phrases à ta banque)" }),
+    el("p", { className: "quote" + (i.text ? "" : " muted"), textContent: i.text ? "« " + i.text + " »" : "Phrase libre" }),
     el("div", { className: "chips" }, i.title && el("span", { className: "chip", textContent: i.title }), el("span", { className: "chip acc", textContent: i.format }), el("span", { className: "chip", textContent: i.why })),
     el("div", { className: "actions" },
       i.videoId && el("a", { className: "b" + (compact ? " small" : ""), href: "mes-videos?v=" + i.videoId }, icon("open"), "Envoyer sur TikTok"),
@@ -797,7 +939,7 @@ function renderJour(s, tasks, done, pause) {
   const status = pause ? "Pause annoncée : rien à faire aujourd’hui." : done === 3 ? "Minimum fait. Tout le reste est du bonus." : "Il reste : " + tasks.filter((x) => !x.done).map((x) => x.left).join(", ") + ".";
   $("j-hero").replaceChildren(
     el("div", { className: "hero" }, ring(pause ? 1 : done / 3, pause ? "—" : done + "/3", "minimum", done === 3 || pause),
-      el("div", {}, el("p", { className: "kicker", textContent: dayText(t.day) }), el("h1", { textContent: "Aujourd’hui" }),
+      el("div", {}, el("p", { className: "kicker", textContent: dayText(t.day) }), el("h2", { textContent: "Le minimum du jour" }),
         el("div", { className: "chips", style: "margin-top:10px" },
           chip("mode", { className: "chip acc", textContent: "Mode " + s.mode.label + (s.mode.auto ? " (auto)" : "") + " · " + plural(s.mode.perDay, "TikTok", "TikTok") + "/jour" }),
           chip("serie", { className: "chip" + (streak ? " ok" : "") }, icon("flame"), streak ? "Série : " + plural(streak, "jour tenu", "jours tenus") : "Série à lancer aujourd’hui"),
@@ -1218,11 +1360,11 @@ function renderPhrases(s) {
   let list = s.phrases.filter((ph) => !q || plain(ph.text + " " + ph.title).includes(q));
   if (phraseFilter === "unused") list = list.filter((ph) => !ph.uses);
   if (phraseFilter === "best") list = list.filter((ph) => ph.best != null).sort((a, b) => b.best - a.best);
-  if (!s.phrases.length) $("b-add").open = true;
   const groups = new Map();
   for (const ph of list) { const key = phraseFilter === "best" ? "Les meilleures" : ph.title; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(ph); }
   const row = (ph) => el("div", { className: "item" },
     el("b", { textContent: "« " + ph.text + " »" }),
+    ph.auto ? el("p", { className: "meta", textContent: "Tirée des paroles · " + ph.score + "/100" + (ph.note != null ? " · juge " + ph.note + "/10" : "") + (ph.lift != null ? " · ×" + String(ph.lift).replace(".", ",") + " ta normale" : "") + (ph.why ? " · " + ph.why : "") }) : null,
     el("p", { className: "meta" }, (phraseFilter === "best" ? ph.title + " · " : "") + (ph.uses ? plural(ph.uses, "publication") + " · dernière le " + new Date(ph.lastUsed).toLocaleDateString("fr-FR")
       + (ph.best != null ? " · meilleur : " + n(ph.best) + " enreg./1 000" : "") : ""), ph.uses ? null : el("span", { className: "chip acc", textContent: "Jamais utilisée" })),
     el("div", { className: "tools" },
@@ -1232,7 +1374,7 @@ function renderPhrases(s) {
       el("button", { className: "b danger", type: "button", ariaLabel: "Retirer la phrase", onclick: act(async () => { if (confirm("Retirer cette phrase ? Ses publications restent, sans phrase.")) await api("DELETE", "/cockpit/phrases/" + ph.id); }, "Phrase retirée") }, icon("trash"))));
   $("b-list").replaceChildren(...(groups.size ? [...groups].map(([title, items]) => el("details", { className: "card fold", open: groups.size <= 4 || !!q || phraseFilter !== "all" },
     el("summary", {}, el("span", { textContent: title }), el("span", { className: "kicker", style: "margin-left:auto", textContent: plural(items.length, "phrase") })), el("div", { className: "rows" }, ...items.map(row))))
-    : [el("p", { className: "muted card", textContent: s.phrases.length ? "Aucune phrase ne correspond." : "Aucune phrase : ajoute 3 à 5 lignes par titre (une par ligne)." })]));
+    : [el("p", { className: "muted card", textContent: s.phrases.length ? "Aucune phrase ne correspond." : "Aucune phrase : elles viennent seules des paroles de tes sons sortis (ONIRIQUE CLOUD), dès que ta page Spotify est réglée." })]));
   aides();
 }
 $("b-search").oninput = () => renderPhrases(state);

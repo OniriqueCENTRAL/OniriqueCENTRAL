@@ -31,6 +31,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS cockpit_settings (
   last_run       INTEGER,
   last_report    TEXT
 )`);
+addColumn('cockpit_settings', 'lyrics_hash', 'TEXT'); // les paroles déjà lues (accroches.js)
 addColumn('cockpit_settings', 'history', 'TEXT'); // le dernier historique récupéré : { at, report }
 // La popularité Spotify de chaque titre, jour après jour (pour voir si la promo d'un titre le fait monter).
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_tracks (
@@ -155,13 +156,13 @@ function audience(userId, day, values) {
   }
 }
 const plain = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
-/** La phrase de la banque citée dans la légende (la plus longue), si la publication n'en a pas encore. */
+/** La phrase de la banque citée dans la légende (la plus longue), ou celle dont la légende reprend un morceau (4 mots au moins), si la publication n'en a pas encore. */
 export function matchPhrase(userId, postId) {
   const p = get('SELECT * FROM cockpit_posts WHERE id = ?', postId);
   if (!p || p.phrase_id || !p.caption) return null;
-  const caption = ` ${plain(p.caption)} `;
+  const caption = ` ${plain(p.caption)} `, said = plain(p.caption.replace(/[#@][\p{L}\p{N}_.]+/gu, ' ').split(/\ble son\s*:/i)[0]);
   const found = all('SELECT id, text FROM cockpit_phrases WHERE user_id = ?', userId).map((ph) => ({ id: ph.id, text: plain(ph.text) }))
-    .filter((ph) => ph.text.length >= 8 && caption.includes(` ${ph.text} `)).sort((a, b) => b.text.length - a.text.length)[0];
+    .filter((ph) => ph.text.length >= 8 && (caption.includes(` ${ph.text} `) || (said.split(' ').length >= 4 && ` ${ph.text} `.includes(` ${said} `)))).sort((a, b) => b.text.length - a.text.length)[0];
   if (found) run('UPDATE cockpit_posts SET phrase_id = ? WHERE id = ?', found.id, postId);
   return found ? found.id : null;
 }

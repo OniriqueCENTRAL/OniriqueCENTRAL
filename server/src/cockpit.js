@@ -9,6 +9,7 @@ import { HttpError } from './auth.js';
 import { localNow } from './cut.js';
 import { push } from './push.js';
 import { songsOf, postSongs, songKey } from './cockpitsongs.js';
+import { MOUNTED, lifts, rankFormats, orderPhrases } from './pilotregles.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_posts (
   id           INTEGER PRIMARY KEY,
@@ -35,6 +36,12 @@ db.exec(`CREATE TABLE IF NOT EXISTS cockpit_phrases (
   text       TEXT NOT NULL,
   created_at INTEGER NOT NULL
 )`);
+// auto : tirée des paroles ; score : la note des règles ; note : celle de l'IA (0 à 10) ; at : le moment de la phrase dans le titre track_id ;
+// hidden : écartée par le membre (elle ne revient pas) ; rest : mise de côté jusqu'à cette date.
+for (const [column, type] of [['auto', 'INTEGER NOT NULL DEFAULT 0'], ['score', 'REAL'], ['note', 'REAL'], ['why', "TEXT NOT NULL DEFAULT ''"], ['emoji', "TEXT NOT NULL DEFAULT ''"],
+  ['at', 'REAL'], ['track_id', 'INTEGER'], ['hidden', 'INTEGER NOT NULL DEFAULT 0'], ['rest', 'INTEGER']]) {
+  if (!all('PRAGMA table_info(cockpit_phrases)').some((c) => c.name === column)) db.exec(`ALTER TABLE cockpit_phrases ADD COLUMN ${column} ${type}`);
+}
 // Une ligne par jour coché « réponses aux commentaires faites » (jour local AAAA-MM-JJ).
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_days (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -219,17 +226,17 @@ export function wearOf(measured) {
  *  Règles du dossier : une gagnante, puis un test ; jamais la même phrase deux jours de suite ; au plus 40 % sur un format
  *  et un tiers d'œuvres empruntées ; pendant une sortie, une publication sur deux sur son titre. Les vidéos déjà montées pour
  *  le plan (ready) passent d'abord, à leur jour ou au premier libre ensuite. */
-export function planWeek({ today, perDay, postedToday = 0, phrases, formats, releaseTitle = null, ready = [], end = shift(monday(today), 6), perDayOf = () => perDay }) {
+export function planWeek({ today, perDay, postedToday = 0, phrases, formats, releaseTitle = null, ready = [], end = shift(monday(today), 6), perDayOf = () => perDay, candidates = CANDIDATES }) {
   const days = [];
   for (let d = today; d <= end; d = shift(d, 1)) days.push({ day: d, slots: Math.max(0, perDayOf(d) - (d === today ? postedToday : 0)) });
   const total = days.reduce((s, d) => s + d.slots, 0);
   if (!total) return { items: [], formats: [] };
   // Les formats : les 3 meilleurs mesurés (5 vidéos au moins), complétés par les 3 formats-candidats du dossier.
   const top = formats.filter((f) => f.reliable).slice(0, 3).map((f) => f.key);
-  for (const c of CANDIDATES) if (top.length < 3 && !top.some((f) => norm(f) === norm(c))) top.push(c);
+  for (const c of candidates) if (top.length < 3 && !top.some((f) => norm(f) === norm(c))) top.push(c);
   const weights = [0.4, 0.35, 0.25], cap = Math.ceil(total * 0.4), isBorrowed = (f) => BORROWED.includes(norm(f));
   // Les formats-candidats à soi s'ajoutent en réserve, pour recevoir ce que les œuvres empruntées n'ont pas le droit de prendre.
-  const list = [...top, ...CANDIDATES.filter((c) => !isBorrowed(c) && !top.some((f) => norm(f) === norm(c)))];
+  const list = [...top, ...candidates.filter((c) => !isBorrowed(c) && !top.some((f) => norm(f) === norm(c)))];
   const counts = list.map((_, i) => (i < top.length ? Math.floor(total * weights[i]) : 0));
   for (let i = 0; counts.reduce((s, x) => s + x, 0) < total; i = (i + 1) % top.length) counts[i]++;
   // Un tiers au plus d'œuvres empruntées : le surplus passe aux formats à soi, chacun jusqu'à 40 %.
@@ -278,7 +285,7 @@ export function planWeek({ today, perDay, postedToday = 0, phrases, formats, rel
 }
 
 /** Les vidéos du cloud CUT pas encore postées sur TikTok : le stock d'avance. */
-export const stockOf = (userId) => get(`SELECT COUNT(*) AS n FROM cut_videos v WHERE v.user_id = ?
+export const stockOf = (userId) => get(`SELECT COUNT(*) AS n FROM cut_videos v WHERE v.user_id = ? AND v.account = ''
   AND NOT EXISTS (SELECT 1 FROM cockpit_posts p WHERE p.user_id = v.user_id AND p.cut_video_id = v.id AND p.network = 'tiktok')`, userId).n;
 
 const postView = (p) => ({ id: p.id, network: p.network, cutVideoId: p.cut_video_id, phraseId: p.phrase_id, format: p.format, hook: p.hook, url: p.url, account: p.account || '',
@@ -356,15 +363,17 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
     if (need <= 0) { e.status = 'part'; e.caught = true; }
   }
 
-  const usage = new Map();
+  const usage = new Map(), lift = lifts(posts, at);
   for (const p of posts) {
     if (!p.phrase_id) continue;
-    const u = usage.get(p.phrase_id) || { n: 0, last: 0, best: null };
+    const u = usage.get(p.phrase_id) || { n: 0, last: 0, best: null, lifts: [] };
     u.n++; u.last = Math.max(u.last, p.posted_at);
+    if (lift.has(p.id)) u.lifts.push(lift.get(p.id));
     const r = rate(p); if (r != null) u.best = Math.max(u.best ?? 0, r);
     usage.set(p.phrase_id, u);
   }
-  const phrases = phraseRows.map((ph) => { const u = usage.get(ph.id); return { id: ph.id, title: ph.title, text: ph.text, uses: u ? u.n : 0, lastUsed: u ? u.last : null, best: u ? u.best : null }; });
+  const phrases = phraseRows.filter((ph) => !ph.hidden).map((ph) => { const u = usage.get(ph.id); return { id: ph.id, title: ph.title, text: ph.text, uses: u ? u.n : 0, lastUsed: u ? u.last : null, best: u ? u.best : null,
+    auto: !!ph.auto, score: ph.score, note: ph.note, why: ph.why, rest: ph.rest, lift: u && u.lifts.length ? Math.round(median(u.lifts) * 100) / 100 : null }; });
   // Une vidéo de moins de 48 h n'a pas fini sa course : elle n'entre pas dans l'analyse.
   const settled = posts.filter((p) => p.views != null && p.posted_at <= at - 2 * DAY), measured = settled.filter((p) => !p.account);
   const accounts = [...new Set([...tiktokOthers(userId), ...settled.map((p) => p.account)])].filter(Boolean)
@@ -372,10 +381,16 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
   const analysis = analysisOf(measured), wear = wearOf(measured);
   const release = releaseOf(thisWeek);
   // Les vidéos montées pour le plan (« Monter la semaine », CUT) et pas encore sur TikTok.
-  const ready = all(`SELECT v.id, v.phrase_id, v.format, v.scheduled_day FROM cut_videos v WHERE v.user_id = ? AND v.phrase_id IS NOT NULL
+  const ready = all(`SELECT v.id, v.phrase_id, v.format, v.scheduled_day FROM cut_videos v WHERE v.user_id = ? AND v.phrase_id IS NOT NULL AND v.account = ''
     AND NOT EXISTS (SELECT 1 FROM cockpit_posts p WHERE p.user_id = v.user_id AND p.cut_video_id = v.id AND p.network = 'tiktok') ORDER BY v.created_at`, userId)
     .filter((v) => phraseById.has(v.phrase_id)).map((v) => { const ph = phraseById.get(v.phrase_id); return { videoId: v.id, day: v.scheduled_day, format: v.format, phraseId: ph.id, title: ph.title, text: ph.text }; });
-  const planning = { today, perDay: MODES[mode].perDay, postedToday: todayEntry.tiktoks, phrases, formats: analysis.byFormat, releaseTitle: release ? release.title : null, ready };
+  // Les formats qui rendent le mieux en ce moment, parmi ceux qui se montent seuls ; les accroches dans l'ordre où les essayer. Une « gagnante »
+  // fait au moins 1,3 fois le taux d'enregistrements habituel.
+  const mine = posts.filter((p) => p.network === 'tiktok' && !p.account), formats = rankFormats(mine, lift, at).filter((f) => MOUNTED.some((m) => norm(m) === norm(f.key)));
+  const focus = new Set([...songs.values()].filter((s) => s.last_day && s.last_day <= today && s.last_day >= shift(today, -28)).map((s) => s.key)), recent = new Map();
+  for (const p of mine) if (p.songKey && p.posted_at >= at - 7 * DAY) recent.set(p.songKey, (recent.get(p.songKey) || 0) + 1);
+  const ordered = orderPhrases(phrases, { focus, recent, at, keyOf: (p) => songKey(p.title) }).map((p) => ({ ...p, best: p.best != null && p.best >= 1.3 * (analysis.baseline.rate ?? 0) ? p.best : null }));
+  const planning = { today, perDay: MODES[mode].perDay, postedToday: todayEntry.tiktoks, phrases: ordered, formats, candidates: MOUNTED, releaseTitle: release ? release.title : null, ready };
   const plan = planWeek(planning);
   // Ce qu'il reste à monter : les 7 prochains jours, semaine suivante comprise.
   const toMount = planWeek({ ...planning, end: shift(today, 6), perDayOf: (d) => MODES[monday(d) === thisWeek ? mode : modeOf(monday(d))].perDay }).items.filter((i) => !i.videoId);
@@ -475,12 +490,12 @@ function postFields(body, userId, p = null) {
     return String(v);
   };
   const cutVideoId = has('cutVideoId') ? own('cut_videos', body.cutVideoId, 'Vidéo') : p ? p.cut_video_id : null;
-  // Une vidéo montée pour le plan apporte sa phrase et son format à sa publication.
-  const video = !p && cutVideoId ? get('SELECT phrase_id, format FROM cut_videos WHERE id = ?', cutVideoId) : null;
+  // Une vidéo montée pour le plan apporte sa phrase, son format et son compte à sa publication.
+  const video = !p && cutVideoId ? get('SELECT phrase_id, format, account FROM cut_videos WHERE id = ?', cutVideoId) : null;
   const postedAt = has('postedAt') ? Number(body.postedAt) : p ? p.posted_at : now();
   if (!(postedAt > now() - 366 * DAY && postedAt < now() + 3600_000)) throw new HttpError(400, 'Date de publication invalide.');
   return {
-    network, url, posted_at: postedAt,
+    network, url: url || (network === 'tiktok' && video?.account ? `https://www.tiktok.com/@${video.account}` : ''), posted_at: postedAt,
     cut_video_id: cutVideoId,
     phrase_id: has('phraseId') ? own('cockpit_phrases', body.phraseId, 'Phrase') : p ? p.phrase_id : video?.phrase_id ?? null,
     format: has('format') ? text(body.format, 60) : p ? p.format : video?.format || '',
@@ -596,7 +611,9 @@ export function mountCockpit(app, { requireUser }) {
     const ph = own('cockpit_phrases', 'Phrase')(req);
     run('UPDATE cockpit_posts SET phrase_id = NULL WHERE phrase_id = ?', ph.id);
     run('UPDATE cut_videos SET phrase_id = NULL WHERE phrase_id = ?', ph.id);
-    run('DELETE FROM cockpit_phrases WHERE id = ?', ph.id);
+    // Tirée des paroles : elle reste écartée, sinon elle reviendrait à la prochaine lecture.
+    if (ph.auto) run('UPDATE cockpit_phrases SET hidden = 1 WHERE id = ?', ph.id);
+    else run('DELETE FROM cockpit_phrases WHERE id = ?', ph.id);
     res.json({ ok: true });
   });
 

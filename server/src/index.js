@@ -7,6 +7,7 @@ import { sweepMedia } from './sweep.js';
 import { remindCut, remindTiktok, publishDueReels } from './cut.js';
 import { remindCockpit } from './cockpit.js';
 import { collectDue } from './cockpitauto.js';
+import { workshop, judgeDue, remindDay } from './pilote.js';
 import { demarrerRelais } from './vpn.js';
 import { appliquerPrixApres } from './soldes.js';
 import { offrirNoel } from './noel.js';
@@ -44,6 +45,10 @@ setInterval(() => { try { remindTiktok(); } catch (error) { console.error('Rappe
 setInterval(() => { try { remindCockpit(); } catch (error) { console.error('Rappel Cockpit :', error.message); } }, 60_000);
 // Le relevé du Cockpit (abonnés, vidéos, chiffres, radar des films) à 5 h et 17 h, heure de Paris.
 setInterval(() => collectDue().catch((error) => console.error('Relevé du Cockpit :', error.message)), 60_000);
+// Le pilote du Cockpit : un montage à la fois pour les jours qui viennent, les accroches notées la nuit, la journée annoncée à 9 h.
+setInterval(() => workshop().catch((error) => console.error('Atelier du Cockpit :', error.message)), 60_000);
+setInterval(() => judgeDue().catch((error) => console.error('Juge du Cockpit :', error.message)), 60_000);
+setInterval(() => { try { remindDay(); } catch (error) { console.error('Journée du Cockpit :', error.message); } }, 60_000);
 
 // Le ménage de media/ (images et démos que plus rien ne cite), une minute après le démarrage puis chaque jour.
 const sweep = () => { try { const r = sweepMedia(); if (r.files) console.log(`Ménage de media/ : ${r.files} fichiers, ${Math.round(r.bytes / 1048576)} Mo libérés`); } catch (error) { console.error('Ménage de media/ :', error.message); } };

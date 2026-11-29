@@ -143,6 +143,10 @@ if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === 'caption')) db.
 if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === 'phrase_id')) db.exec('ALTER TABLE cut_videos ADD COLUMN phrase_id INTEGER');
 if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === 'format')) db.exec("ALTER TABLE cut_videos ADD COLUMN format TEXT NOT NULL DEFAULT ''");
 if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === 'edit')) db.exec('ALTER TABLE cut_videos ADD COLUMN edit TEXT');
+// Le compte TikTok à qui la vidéo est destinée ('' : le principal) ; made : montée par l'atelier du Cockpit (pilote.js), detail : comment.
+for (const [column, type] of [['account', "TEXT NOT NULL DEFAULT ''"], ['made', 'INTEGER NOT NULL DEFAULT 0'], ['detail', 'TEXT']]) {
+  if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === column)) db.exec(`ALTER TABLE cut_videos ADD COLUMN ${column} ${type}`);
+}
 // Le TikTok d'une vidéo gardée, jamais envoyé tout seul : tiktok_at NULL = à l'heure de son Short YouTube, 0 = pas de rappel,
 // sinon l'heure choisie. tiktok_notified : l'heure pour laquelle la notification est déjà partie (une heure changée en renvoie une).
 for (const column of ['tiktok_at', 'tiktok_notified']) if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === column)) db.exec(`ALTER TABLE cut_videos ADD COLUMN ${column} INTEGER`);
@@ -178,10 +182,10 @@ const tiktokRows = (cols, userId = null) => all(`SELECT ${cols}, (SELECT MAX(p.p
 export function remindTiktok(at = now()) {
   const sent = [];
   const members = new Set(all("SELECT id FROM users WHERE role IN ('vip', 'beta', 'betaf', 'admin', 'founder')").map((u) => u.id));
-  for (const v of tiktokRows('v.id, v.user_id, v.name, v.tiktok_at, v.tiktok_notified')) {
+  for (const v of tiktokRows('v.id, v.user_id, v.name, v.tiktok_at, v.tiktok_notified, v.made, v.account')) {
     if (!v.slot || v.slot > at || at - v.slot >= 3600_000 || v.tiktok_notified === v.slot || v.posted_at || !members.has(v.user_id)) continue;
     run('UPDATE cut_videos SET tiktok_notified = ? WHERE id = ?', v.slot, v.id);
-    push(v.user_id, { title: 'TikTok à publier', body: `« ${v.name} » est prête : touche pour l'envoyer sur TikTok.`, url: '/mes-videos?v=' + v.id });
+    push(v.user_id, { title: 'TikTok à publier', body: `« ${v.name} » est prête${v.account ? ` pour @${v.account}` : ''} : touche pour l'envoyer sur TikTok.`, url: v.made ? '/cockpit#jour' : '/mes-videos?v=' + v.id });
     sent.push(v.id);
   }
   return sent;
@@ -208,7 +212,7 @@ const videoUrl = (id, download = false) => { const e = now() + 6 * 3600_000, d =
 // L'image d'aperçu : le lien change une fois par jour, pour que le téléphone la garde en cache d'une visite à l'autre.
 const DAY = 86_400_000;
 const posterUrl = (id) => { const e = (Math.floor(now() / DAY) + 2) * DAY; return `/api/cut/poster/${id}?e=${e}&s=${sign(`cutposter.${id}.${e}`)}`; };
-const videoView = (v) => ({ id: v.id, name: v.name, size: v.size, duration: v.duration, createdAt: v.created_at, scheduledDay: v.scheduled_day || null, phraseId: v.phrase_id ?? null, format: v.format || '', caption: v.caption || '', hasEdit: !!v.edit,
+export const videoView = (v) => ({ id: v.id, name: v.name, size: v.size, duration: v.duration, createdAt: v.created_at, scheduledDay: v.scheduled_day || null, phraseId: v.phrase_id ?? null, format: v.format || '', caption: v.caption || '', account: v.account || '', made: !!v.made, hasEdit: !!v.edit,
   url: videoUrl(v.id), downloadUrl: videoUrl(v.id, true), poster: posterUrl(v.id) });
 const shortUrl = (id) => { const e = now() + 6 * 3600_000; return `/api/cut/short/${id}?e=${e}&s=${sign(`cutshort.${id}.${e}`)}`; };
 const reelUrl = (id, hours = 6) => { const e = now() + hours * 3600_000; return `/api/cut/reel/${id}?e=${e}&s=${sign(`cutreel.${id}.${e}`)}`; };
@@ -259,6 +263,25 @@ export function shortTitle(name, caption = '') {
   return base.replace(/[<>]/g, '').trim().slice(0, 100) || 'Short';
 }
 
+export const libDir = path.join(config.dataDir, 'cut-library');
+const channelOf = (userId) => get('SELECT channel_title FROM youtube_accounts WHERE user_id = ?', userId)?.channel_title || null;
+/** Programme une vidéo du cloud CUT en Short : elle est copiée vers les Shorts (youtube.js), qui la publie à l'heure dite. */
+export function scheduleShort(v, { title, description, publishAt, tags = '' }) {
+  if (!channelOf(v.user_id)) throw new HttpError(400, 'Relie d\'abord ta chaîne YouTube dans ton compte (Shorts YouTube).');
+  if (get(`SELECT COUNT(*) AS n FROM youtube_videos WHERE user_id = ? AND status != 'published'`, v.user_id).n >= 30) {
+    throw new HttpError(400, 'Trente Shorts attendent déjà : laisse-en partir avant d\'en programmer d\'autres.');
+  }
+  // Déjà en Short (programmé, en attente ou publié) : on ne la renvoie pas. Les Shorts d'avant le lien se reconnaissent à leur nom.
+  if (get('SELECT 1 FROM youtube_videos WHERE user_id = ? AND (cut_video_id = ? OR (cut_video_id IS NULL AND filename = ?))', v.user_id, v.id, v.name + '.mp4')) {
+    throw new HttpError(409, 'Cette vidéo est déjà en Short (programmée ou publiée) : elle ne part pas deux fois.');
+  }
+  const storedAs = crypto.randomBytes(16).toString('hex');
+  fs.mkdirSync(config.videosDir, { recursive: true });
+  fs.copyFileSync(path.join(libDir, v.stored_as), path.join(config.videosDir, storedAs));
+  return run(`INSERT INTO youtube_videos (user_id, stored_as, filename, mime, size, title, description, publish_at, status, tags, cut_video_id, created_at)
+    VALUES (?, ?, ?, 'video/mp4', ?, ?, ?, ?, 'scheduled', ?, ?, ?)`, v.user_id, storedAs, v.name + '.mp4', v.size, title, description, publishAt, tags, v.id, now()).lastInsertRowid;
+}
+
 export function mountCut(app, { requireUser, receiveFile, wrap }) {
   const dir = path.join(config.dataDir, 'cut');
   fs.mkdirSync(dir, { recursive: true });
@@ -281,7 +304,6 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
   const videos = new Map();
 
   // ——— Le cloud CUT des membres ONIRIQUE (vip, admin, fondateurs) ———
-  const libDir = path.join(config.dataDir, 'cut-library');
   fs.mkdirSync(libDir, { recursive: true });
   // Les fichiers dont la vidéo n'existe plus (compte supprimé, par exemple) partent au démarrage.
   const kept = new Set(all('SELECT stored_as FROM cut_videos').map((v) => v.stored_as));
@@ -372,7 +394,6 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
     res.json(videoView(get('SELECT * FROM cut_videos WHERE id = ?', v.id)));
   });
 
-  const channelOf = (userId) => get('SELECT channel_title FROM youtube_accounts WHERE user_id = ?', userId)?.channel_title || null;
   // En Short YouTube programmé : la vidéo est copiée ici vers les Shorts (youtube.js), qui la publie à l'heure dite.
   app.post('/api/cut/library/:id/youtube', requireUser, member, onirique, wrap(async (req, res) => {
     if (!can(req.user, 'youtube')) throw new HttpError(403, "Les Shorts YouTube ne sont pas ouverts à ce compte.");
@@ -384,18 +405,7 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
     // Les mots-clés cachés du Short (« lyrics video », « rap fr »…) : 500 caractères au plus, comme YouTube.
     const tags = (Array.isArray(req.body?.tags) ? req.body.tags : []).map((t) => String(t).replace(/[<>,]/g, '').trim().slice(0, 30)).filter(Boolean).join(',').slice(0, 500);
     if (!(publishAt > now() - 60_000 && publishAt < now() + 366 * 86_400_000)) throw new HttpError(400, "Choisis une date à venir, dans l'année.");
-    if (get(`SELECT COUNT(*) AS n FROM youtube_videos WHERE user_id = ? AND status != 'published'`, req.user.id).n >= 30) {
-      throw new HttpError(400, 'Trente Shorts attendent déjà : laisse-en partir avant d\'en programmer d\'autres.');
-    }
-    // Déjà en Short (programmé, en attente ou publié) : on ne la renvoie pas. Les Shorts d'avant le lien se reconnaissent à leur nom.
-    if (get('SELECT 1 FROM youtube_videos WHERE user_id = ? AND (cut_video_id = ? OR (cut_video_id IS NULL AND filename = ?))', req.user.id, v.id, v.name + '.mp4')) {
-      throw new HttpError(409, 'Cette vidéo est déjà en Short (programmée ou publiée) : elle ne part pas deux fois.');
-    }
-    const storedAs = crypto.randomBytes(16).toString('hex');
-    fs.mkdirSync(config.videosDir, { recursive: true });
-    fs.copyFileSync(path.join(libDir, v.stored_as), path.join(config.videosDir, storedAs));
-    const id = run(`INSERT INTO youtube_videos (user_id, stored_as, filename, mime, size, title, description, publish_at, status, tags, cut_video_id, created_at)
-      VALUES (?, ?, ?, 'video/mp4', ?, ?, ?, ?, 'scheduled', ?, ?, ?)`, req.user.id, storedAs, v.name + '.mp4', v.size, title, description, publishAt, tags, v.id, now()).lastInsertRowid;
+    const id = scheduleShort(v, { title, description, publishAt, tags });
     res.status(201).json({ id, title, publishAt });
   }));
   // Les Shorts déjà programmés (leurs heures), pour trouver le prochain jour libre.
