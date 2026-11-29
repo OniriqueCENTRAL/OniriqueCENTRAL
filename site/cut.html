@@ -4492,7 +4492,9 @@ async function renderLibrary() {
     // Déjà publiées partout où elles étaient prévues : on peut les retirer du cloud pour faire de la place
     // (le Short et le Reel restent en ligne, et leur phrase reste « déjà prise »).
     const slotsOf = (v) => [inShorts.has(v.id) && shortSlots[v.id], inReels.has(v.id) && reelSlots[v.id]].filter((s) => s !== false);
-    const done = videos.filter((v) => { const s = slotsOf(v); return s.length && s.every((x) => x && x.status === "published"); });
+    // Celle que le rappel TikTok vient d’annoncer reste encore deux jours, le temps de l’envoyer.
+    const tiktokDue = (v) => v.tiktokSlot && !v.tiktokAt && Date.now() - v.tiktokSlot < 2 * 864e5;
+    const done = videos.filter((v) => { const s = slotsOf(v); return !tiktokDue(v) && s.length && s.every((x) => x && x.status === "published"); });
     const clean = $("lib-clean"), freed = done.reduce((n, v) => n + v.size, 0);
     clean.hidden = !done.length;
     clean.textContent = "Supprimer les vidéos publiées (" + done.length + " · " + mo(freed) + ")";

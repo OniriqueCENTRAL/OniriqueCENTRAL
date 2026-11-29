@@ -19,6 +19,12 @@ assert.equal(dayStatus({ tiktoks: 3, replies: true, missingStats: 1 }), 'part', 
 assert.equal(dayStatus({ tiktoks: 1, replies: false, missingStats: 0 }), 'part');
 assert.equal(dayStatus({ tiktoks: 0, replies: false, missingStats: 2 }), 'none');
 
+// Chaque titre, chaque champ de la page Cockpit a son « i ».
+const page = fs.readFileSync(new URL('../../site/cockpit.html', import.meta.url), 'utf8'), [html, script] = page.split('const AIDE = {'), known = script.split('\n};')[0];
+const wanted = [...html.matchAll(/<(?:h2|summary)(?: id="[^"]*")?>([^<]+)</g)].map((m) => m[1].trim()).concat([...html.matchAll(/<label class="(?:field|switch)">[^<]*<\w+[^>]*? id="([\w-]+)"/g)].map((m) => '#' + m[1]), [...html.matchAll(/data-aide="([^"]+)"/g)].map((m) => m[1]));
+assert.ok(wanted.length > 60, 'la page a bien été lue');
+assert.deepEqual(wanted.filter((k) => !known.includes(`"${k}": "`)), [], 'options sans explication');
+
 const server = createApp().listen(0);
 const base = `http://127.0.0.1:${server.address().port}`;
 const call = async (token, method, url, body) => {

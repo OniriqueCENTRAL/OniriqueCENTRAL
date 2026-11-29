@@ -4,7 +4,7 @@ import { publishDue } from './youtube.js';
 import { pollComments } from './social.js';
 import { remindReleases, purgeTrash } from './sounds.js';
 import { sweepMedia } from './sweep.js';
-import { remindCut, publishDueReels } from './cut.js';
+import { remindCut, remindTiktok, publishDueReels } from './cut.js';
 import { remindCockpit } from './cockpit.js';
 import { collectDue } from './cockpitauto.js';
 import { demarrerRelais } from './vpn.js';
@@ -38,6 +38,8 @@ setInterval(() => { try { purgeTrash(); } catch (error) { console.error('Corbeil
 
 // Le rappel quotidien « poste ton TikTok » des fondateurs (ONIRIQUE CUT), à leur heure, vérifié chaque minute.
 setInterval(() => { try { remindCut(); } catch (error) { console.error('Rappel CUT :', error.message); } }, 60_000);
+// Le rappel d'une vidéo à envoyer sur TikTok, à l'heure de son Short ou à l'heure choisie (Mes vidéos, Cockpit).
+setInterval(() => { try { remindTiktok(); } catch (error) { console.error('Rappel TikTok :', error.message); } }, 60_000);
 // Les rappels du Cockpit : à 13 h si rien n'est publié, à 21 h si le minimum n'est pas fait, le lundi à 10 h pour le bilan.
 setInterval(() => { try { remindCockpit(); } catch (error) { console.error('Rappel Cockpit :', error.message); } }, 60_000);
 // Le relevé du Cockpit (abonnés, vidéos, chiffres, radar des films) à 5 h et 17 h, heure de Paris.

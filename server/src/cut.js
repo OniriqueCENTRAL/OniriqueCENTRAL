@@ -139,6 +139,9 @@ if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === 'caption')) db.
 // La recette du montage (le son, le passage, les réglages, les clips, les coupes retouchées), pour le rééditer plus tard.
 // Les clips eux-mêmes restent sur l'appareil du fondateur : seuls leurs noms et tailles sont ici.
 if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === 'edit')) db.exec('ALTER TABLE cut_videos ADD COLUMN edit TEXT');
+// Le TikTok d'une vidéo gardée, jamais envoyé tout seul : tiktok_at NULL = à l'heure de son Short YouTube, 0 = pas de rappel,
+// sinon l'heure choisie. tiktok_notified : l'heure pour laquelle la notification est déjà partie (une heure changée en renvoie une).
+for (const column of ['tiktok_at', 'tiktok_notified']) if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === column)) db.exec(`ALTER TABLE cut_videos ADD COLUMN ${column} INTEGER`);
 // La banque de fonds : les clips (vidéos, photos) qu'un fondateur garde pour les réutiliser d'un son à l'autre.
 db.exec(`CREATE TABLE IF NOT EXISTS cut_backgrounds (
   id         INTEGER PRIMARY KEY,
@@ -159,6 +162,26 @@ db.exec(`CREATE TABLE IF NOT EXISTS cut_bg_folders (
 if (!all('PRAGMA table_info(cut_backgrounds)').some((c) => c.name === 'folder_id')) db.exec('ALTER TABLE cut_backgrounds ADD COLUMN folder_id INTEGER');
 // Un Short fait depuis le cloud CUT garde la vidéo d'où il vient : elle ne peut pas partir deux fois.
 if (!all('PRAGMA table_info(youtube_videos)').some((c) => c.name === 'cut_video_id')) db.exec('ALTER TABLE youtube_videos ADD COLUMN cut_video_id INTEGER');
+/** Les vidéos gardées (cols) avec l'heure de leur Short (youtube_at ; les Shorts d'avant le lien se reconnaissent à leur nom) et leur heure
+ *  TikTok (slot, null sans heure). Avec userId : celles d'un membre. */
+const tiktokRows = (cols, userId = null) => all(`SELECT ${cols}, (SELECT MAX(p.posted_at) FROM cockpit_posts p WHERE p.user_id = v.user_id AND p.cut_video_id = v.id AND p.network = 'tiktok') AS posted_at,
+    (SELECT MAX(y.publish_at) FROM youtube_videos y WHERE y.user_id = v.user_id AND y.kind != 'beat' AND y.status != 'draft'
+      AND (y.cut_video_id = v.id OR (y.cut_video_id IS NULL AND y.filename = v.name || '.mp4'))) AS youtube_at
+  FROM cut_videos v WHERE ? IS NULL OR v.user_id = ? ORDER BY v.created_at DESC`, userId, userId)
+  .map((v) => ({ ...v, slot: v.tiktok_at === 0 ? null : v.tiktok_at ?? v.youtube_at }));
+/** Vérifié chaque minute : à l'heure TikTok d'une vidéo pas encore postée, une notification l'ouvre, prête à envoyer (dans
+ *  l'heure qui suit au plus : un serveur redémarré ne la rate pas, et une vieille heure ne sonne pas). */
+export function remindTiktok(at = now()) {
+  const sent = [];
+  const members = new Set(all("SELECT id FROM users WHERE role IN ('vip', 'beta', 'betaf', 'admin', 'founder')").map((u) => u.id));
+  for (const v of tiktokRows('v.id, v.user_id, v.name, v.tiktok_at, v.tiktok_notified')) {
+    if (!v.slot || v.slot > at || at - v.slot >= 3600_000 || v.tiktok_notified === v.slot || v.posted_at || !members.has(v.user_id)) continue;
+    run('UPDATE cut_videos SET tiktok_notified = ? WHERE id = ?', v.slot, v.id);
+    push(v.user_id, { title: 'TikTok à publier', body: `« ${v.name} » est prête : touche pour l'envoyer sur TikTok.`, url: '/mes-videos?v=' + v.id });
+    sent.push(v.id);
+  }
+  return sent;
+}
 const LIBRARY_MAX = 1024 * 1024 * 1024; // une vidéo gardée : 1 Go au plus
 /** Le type d'un fond d'après ses premiers octets (jamais d'après ce qu'annonce le navigateur) ; null si ce n'est ni une vidéo ni une photo. */
 export function backgroundType(head) {
@@ -283,9 +306,10 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
     res.status(201).json(videoView(get('SELECT * FROM cut_videos WHERE id = ?', id)));
   }));
   app.get('/api/cut/library', requireUser, member, onirique, (req, res) => {
-    // Le jour où chaque vidéo est partie sur TikTok, d'après le Cockpit (« J'ai posté sur TikTok »).
-    const posted = new Map(all(`SELECT cut_video_id, MAX(posted_at) AS at FROM cockpit_posts WHERE user_id = ? AND network = 'tiktok' AND cut_video_id IS NOT NULL GROUP BY cut_video_id`, req.user.id).map((p) => [p.cut_video_id, p.at]));
-    res.json({ videos: all('SELECT * FROM cut_videos WHERE user_id = ? ORDER BY created_at DESC', req.user.id).map((v) => ({ ...videoView(v), tiktokAt: posted.get(v.id) || null })), stock: stockOf(req.user.id) });
+    // tiktokAt : le jour où la vidéo est partie sur TikTok, d'après le Cockpit (« J'ai posté sur TikTok ») ; tiktokSlot : l'heure
+    // prévue, tiktokChoice : le réglage (null : comme YouTube, 0 : pas de rappel, sinon l'heure choisie).
+    res.json({ videos: tiktokRows('v.*', req.user.id).map((v) => ({ ...videoView(v), tiktokAt: v.posted_at, tiktokSlot: v.slot, tiktokChoice: v.tiktok_at, youtubeAt: v.youtube_at })),
+      stock: stockOf(req.user.id), devices: get('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?', req.user.id).n });
   });
   app.delete('/api/cut/library/:id', requireUser, member, onirique, (req, res) => {
     const v = ownVideo(req);
@@ -322,6 +346,12 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
       const day = req.body.day ?? null;
       if (day !== null && !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(String(day))) throw new HttpError(400, 'Jour invalide.');
       run('UPDATE cut_videos SET scheduled_day = ? WHERE id = ?', day, v.id);
+    }
+    // Le rappel TikTok : null (à l'heure du Short), 0 (pas de rappel) ou une heure à venir.
+    if ('tiktok' in (req.body || {})) {
+      const t = req.body.tiktok;
+      if (t !== null && t !== 0 && !(Number.isInteger(t) && t > now() - 60_000 && t < now() + 366 * DAY)) throw new HttpError(400, "Choisis une date à venir, dans l'année.");
+      run('UPDATE cut_videos SET tiktok_at = ? WHERE id = ?', t, v.id);
     }
     res.json(videoView(get('SELECT * FROM cut_videos WHERE id = ?', v.id)));
   });

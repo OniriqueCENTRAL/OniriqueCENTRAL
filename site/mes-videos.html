@@ -84,7 +84,7 @@ dialog { padding: 0; border: 1px solid var(--line); color: var(--mist); max-widt
 .day.posted { left: auto; right: 8px; top: 8px; bottom: auto; background: var(--ok); color: #000; }
 #viewer .extra { display: grid; gap: 10px; padding: 12px 16px 0; }
 .field { display: grid; gap: 6px; font: 500 11px/1.2 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--haze); }
-.field input, .field textarea { width: 100%; padding: 10px 12px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--mist);
+.field input, .field textarea, .field select { width: 100%; padding: 10px 12px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--mist);
   font: 500 15px/1.4 var(--f-body); letter-spacing: 0; text-transform: none; resize: vertical; color-scheme: dark; }
 .day { position: absolute; left: 8px; bottom: 8px; padding: 4px 8px; border-radius: 4px; background: rgba(0,0,0,.72); font: 500 11px/1 var(--f-mono); }
 .day.today { background: var(--ember); color: #fff; }
@@ -101,6 +101,7 @@ dialog { padding: 0; border: 1px solid var(--line); color: var(--mist); max-widt
 </style>
 <link rel="stylesheet" href="/assets/da.css?v=9">
 <script src="/assets/accent.js?v=1"></script>
+<script src="/assets/aide.js?v=1"></script>
 <body>
 <header>
   <div class="wrap">
@@ -124,16 +125,21 @@ dialog { padding: 0; border: 1px solid var(--line); color: var(--mist); max-widt
     <div class="row" style="margin-top:10px"><button class="btn btn-ghost" type="button" id="r-test">Envoyer un essai</button></div>
     <p class="muted" id="r-note" aria-live="polite"></p>
   </details>
+  <div class="panel" id="notif" hidden>
+    <p class="muted" style="margin:0 0 10px">Les notifications ne sont pas activées sur cet appareil : les rappels TikTok n’y arriveront pas.</p>
+    <button class="btn btn-primary" type="button" id="notif-on">Activer les notifications</button>
+    <p class="muted" id="notif-note" aria-live="polite"></p>
+  </div>
   <div class="panel" id="gate" hidden></div>
   <p class="muted" id="status" aria-live="polite"></p>
-  <div class="row bulk" id="bulk" hidden><button class="btn btn-ghost" type="button" id="plan">Planifier : une par jour</button><button class="btn btn-ghost" type="button" id="all">Tout télécharger</button><span class="muted" id="all-note" aria-live="polite"></span></div>
+  <div class="row bulk" id="bulk" hidden><button class="btn btn-ghost" type="button" id="plan">Planifier : une par jour</button><button class="btn btn-ghost" type="button" id="all">Tout télécharger</button><span data-aide="lot"></span><span class="muted" id="all-note" aria-live="polite"></span></div>
   <div class="grid" id="list"></div>
 </main>
 
 <dialog id="viewer" aria-labelledby="v-name">
   <div class="dlg-head"><b id="v-name"></b><button class="x" type="button" aria-label="Fermer" onclick="this.closest('dialog').close()"><svg class="ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
   <video id="player" controls playsinline preload="metadata"></video>
-  <p class="meta muted" id="v-meta"></p>
+  <p class="meta muted" data-aide="actions"><span id="v-meta"></span></p>
   <div class="actions">
     <button class="btn btn-primary" type="button" id="v-share">Envoyer vers TikTok</button>
     <a class="btn btn-ghost" id="v-download" download>Télécharger</a>
@@ -141,7 +147,10 @@ dialog { padding: 0; border: 1px solid var(--line); color: var(--mist); max-widt
     <button class="btn btn-ghost" type="button" id="v-posted">J’ai posté sur TikTok</button>
   </div>
   <div class="extra">
-    <label class="field">Prévue le<input type="date" id="v-day"></label>
+    <label class="field">Rappel TikTok<select id="v-tiktok"><option value="auto"></option><option value="at">À une autre heure</option><option value="off">Pas de rappel</option></select></label>
+    <label class="field" id="v-at-box">Quand<input type="datetime-local" id="v-at"></label>
+    <label class="field" id="v-day-box">Jour prévu, sans heure<input type="date" id="v-day"></label>
+    <span class="muted" id="v-tiktok-note" aria-live="polite" style="font-size:13px"></span>
     <label class="field">Légende TikTok<textarea id="v-caption" rows="3"></textarea></label>
     <label class="field">Mes hashtags (pour toutes mes vidéos)<input type="text" id="v-tags" placeholder="#rap #rapfr #nouveauson"></label>
     <div class="row"><button class="btn btn-ghost" type="button" id="v-copy">Copier la légende</button><span class="muted" id="v-copied" aria-live="polite"></span></div>
@@ -249,15 +258,16 @@ function gate(html) { $("gate").hidden = false; $("gate").innerHTML = html; $("l
 async function load() {
   $("reload").disabled = true;
   try {
-    const { videos, stock } = await api("GET", "/cut/library");
+    const { videos, stock, devices } = await api("GET", "/cut/library");
     loadedAt = Date.now();
     videosNow = videos;
     await syncStore(videos);
     $("gate").hidden = true; $("reload").hidden = false;
     loadReminder();
+    $("notif").hidden = !videos.length || (devices > 0 && (!canPush || Notification.permission === "granted"));
     $("status").textContent = videos.length ? "Stock : " + stock + (stock > 1 ? " vidéos" : " vidéo") + " pas encore postée" + (stock > 1 ? "s" : "") + " sur TikTok." + (stock < 2 ? " Monte des vidéos aujourd’hui." : "") : "Aucune vidéo pour l’instant. Dans ONIRIQUE CUT, sur ton ordinateur, coche « Garder aussi dans mon cloud CUT » avant d’exporter : la vidéo arrivera ici.";
     $("list").replaceChildren(...videos.map((v) => card(v, stored.has(v.id))));
-    allButton();
+    allButton(); aides();
     const wanted = Number(new URLSearchParams(location.search).get("v")), open = wanted && videos.find((v) => v.id === wanted);
     if (open) { history.replaceState(null, "", location.pathname); openVideo(open); }
   } catch (error) {
@@ -269,7 +279,9 @@ async function load() {
 // ——— Le planning : le jour où chaque vidéo doit partir ; le rappel du jour la nomme et l’ouvre ———
 const ymd = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const dayText = (day) => (day === ymd(new Date()) ? "Aujourd’hui" : new Date(day + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }));
-const dayBadge = (v) => (v.scheduledDay ? el("span", { className: "day" + (v.scheduledDay === ymd(new Date()) ? " today" : ""), textContent: dayText(v.scheduledDay) }) : null);
+const slotText = (ms) => new Date(ms).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const dayBadge = (v) => v.tiktokAt ? null : v.tiktokSlot ? el("span", { className: "day" + (v.tiktokSlot <= Date.now() || ymd(new Date(v.tiktokSlot)) === ymd(new Date()) ? " today" : ""),
+  textContent: v.tiktokSlot <= Date.now() ? (Date.now() - v.tiktokSlot < 2 * 864e5 ? "TikTok : à envoyer" : "TikTok : pas envoyée") : "TikTok " + slotText(v.tiktokSlot) }) : (v.scheduledDay ? el("span", { className: "day" + (v.scheduledDay === ymd(new Date()) ? " today" : ""), textContent: dayText(v.scheduledDay) }) : null);
 async function planDay(v, day) {
   const saved = await api("PATCH", "/cut/library/" + v.id, { day: day || null });
   v.scheduledDay = saved.scheduledDay;
@@ -278,8 +290,8 @@ async function planDay(v, day) {
 }
 /** Les vidéos sans jour prennent chacune le prochain jour libre, à partir d’aujourd’hui (les plus anciennes d’abord). */
 $("plan").onclick = async () => {
-  const taken = new Set(videosNow.map((v) => v.scheduledDay).filter(Boolean)), todo = videosNow.filter((v) => !v.scheduledDay).reverse();
-  if (!todo.length) return alert("Toutes tes vidéos ont déjà un jour.");
+  const taken = new Set(videosNow.flatMap((v) => [v.scheduledDay, v.tiktokSlot && ymd(new Date(v.tiktokSlot))]).filter(Boolean)), todo = videosNow.filter((v) => !v.scheduledDay && !v.tiktokSlot && !v.tiktokAt).reverse();
+  if (!todo.length) return alert("Toutes tes vidéos ont déjà un jour ou une heure TikTok.");
   const d = new Date();
   $("plan").disabled = true;
   try {
@@ -290,6 +302,35 @@ $("plan").onclick = async () => {
     }
   } catch (error) { alert(error.message); } finally { $("plan").disabled = false; }
 };
+
+// ——— Le rappel TikTok d’une vidéo : à l’heure de son Short, à une heure choisie, ou pas du tout. Rien ne part tout seul ———
+const localInput = (ms) => new Date(ms - new Date(ms).getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+function showTiktok(v) {
+  const choice = v.tiktokChoice === 0 ? "off" : v.tiktokChoice ? "at" : "auto";
+  $("v-tiktok").options[0].textContent = v.youtubeAt ? "Avec YouTube : " + slotText(v.youtubeAt) : "Avec YouTube (pas encore programmée)";
+  $("v-tiktok").value = choice;
+  $("v-at-box").hidden = choice !== "at"; $("v-at").value = v.tiktokChoice ? localInput(v.tiktokChoice) : "";
+  $("v-day-box").hidden = !!v.tiktokSlot;
+  $("v-tiktok-note").textContent = v.tiktokAt ? "Déjà postée sur TikTok : plus de rappel." : v.tiktokSlot > Date.now() ? "Une notification te préviendra le " + slotText(v.tiktokSlot) + ". Rien ne part tout seul : c’est toi qui l’envoies."
+    : v.tiktokSlot ? "L’heure prévue est passée : elle attend que tu l’envoies." : "";
+}
+async function saveTiktok(v, value) {
+  try {
+    await api("PATCH", "/cut/library/" + v.id, { tiktok: value });
+    v.tiktokChoice = value; v.tiktokSlot = value === 0 ? null : value ?? v.youtubeAt;
+    if (job && job.v === v) showTiktok(v);
+    const old = document.querySelector('.vid[data-id="' + v.id + '"]');
+    if (old) old.replaceWith(card(v, stored.has(v.id)));
+  } catch (error) { if (job && job.v === v) { showTiktok(v); $("v-tiktok-note").textContent = error.message; } }
+}
+$("v-tiktok").onchange = () => {
+  const v = job && job.v, choice = $("v-tiktok").value;
+  if (!v) return;
+  if (choice !== "at") return saveTiktok(v, choice === "off" ? 0 : null);
+  // Une première proposition : l’heure du Short si elle est à venir, sinon dans une heure.
+  saveTiktok(v, v.youtubeAt > Date.now() ? v.youtubeAt : Math.ceil(Date.now() / 60_000) * 60_000 + 3600_000);
+};
+$("v-at").onchange = () => { const at = new Date($("v-at").value).getTime(); if (job && at) saveTiktok(job.v, at); };
 
 // ——— La légende TikTok : le titre, l’artiste et tes hashtags, prête à copier ———
 const TAGS = "onirique.cut.tags", CAPTIONS = "onirique.cut.captions";
@@ -323,7 +364,7 @@ function card(v, here) {
   const button = el("button", { type: "button", className: "vid", onclick: () => openVideo(v) },
     el("span", { className: "thumb" }, thumb, here ? hereBadge() : null, el("span", { className: "dur", textContent: clock(v.duration) }), dayBadge(v),
       v.tiktokAt ? el("span", { className: "day posted", textContent: "Sur TikTok" }) : null),
-    el("b", { textContent: v.name }), el("small", { textContent: when(v.createdAt) + " · " + size(v.size) }));
+    el("b", { textContent: v.name }), el("small", { textContent: v.youtubeAt ? "YouTube : " + slotText(v.youtubeAt) : when(v.createdAt) + " · " + size(v.size) }));
   button.dataset.id = v.id;
   return button;
 }
@@ -386,6 +427,7 @@ function openVideo(v) {
   if (!phone) $("v-hint").append(" Depuis un ordinateur : télécharge-la, puis ", el("a", { href: "https://www.tiktok.com/upload", target: "_blank", rel: "noopener", textContent: "tiktok.com/upload" }), ".");
   $("v-posted").disabled = false;
   $("v-posted").textContent = v.tiktokAt ? "Postée sur TikTok le " + new Date(v.tiktokAt).toLocaleDateString("fr-FR") + " · la noter encore" : "J’ai posté sur TikTok";
+  showTiktok(v);
   $("v-day").value = v.scheduledDay || ""; $("v-caption").value = captionOf(v); $("v-copied").textContent = "";
   try { $("v-tags").value = localStorage.getItem(TAGS) || ""; } catch { /* stockage indisponible */ }
   $("viewer").showModal();
@@ -465,6 +507,10 @@ async function enablePush() {
   const sub = (await r.pushManager.getSubscription()) || await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
   await api("POST", "/me/push", sub.toJSON());
 }
+$("notif-on").onclick = async () => {
+  try { await enablePush(); $("notif-note").textContent = "Notifications activées sur cet appareil."; $("notif-on").hidden = true; }
+  catch (error) { $("notif-note").textContent = error.message; }
+};
 const hourText = (time) => time.replace(":", " h ");
 let reminderShown = false;
 async function loadReminder() {
@@ -514,6 +560,19 @@ $("install").onclick = async () => {
     : "<li><span>Ouvre le menu du navigateur (⋮ en haut à droite).</span></li><li><span>Touche « Ajouter à l’écran d’accueil » ou « Installer l’application ».</span></li><li><span>Confirme : l’icône ONIRIQUE CUT apparaît sur ton écran d’accueil.</span></li>";
   $("install-help").showModal();
 };
+
+// ——— Les petits « i » : à quoi sert chaque option ———
+const aides = aide({
+  "Rappel TikTok": "Une notification générale chaque jour, à l’heure que tu choisis, pour ne pas oublier de poster. Elle s’ajoute aux rappels de chaque vidéo, réglés en ouvrant la vidéo.",
+  "lot": "Planifier : donne un jour à chaque vidéo qui n’en a pas, une par jour à partir d’aujourd’hui. Les vidéos déjà calées sur YouTube gardent leur heure.\nTout télécharger : met toutes les vidéos sur cet appareil, prêtes sans réseau.",
+  "actions": "Envoyer vers TikTok : ouvre le menu Partager avec la vidéo, et copie la légende. C’est toi qui publies.\nTélécharger : enregistre le fichier.\nSupprimer : retire la vidéo de ton cloud CUT (elle reste en ligne là où elle est publiée).\nJ’ai posté sur TikTok : la note dans le Cockpit, la sort du stock et coupe son rappel.",
+  "#v-tiktok": "À quelle heure te prévenir pour envoyer cette vidéo sur TikTok. « Avec YouTube » suit l’heure de son Short, même si tu le déplaces. Rien n’est envoyé sur TikTok à ta place : tu reçois une notification, tu touches, et tu publies.",
+  "#v-at": "L’heure de la notification. Elle remplace celle du Short YouTube pour cette vidéo seulement.",
+  "#v-day": "Pour une vidéo sans Short ni heure : le jour où tu comptes la poster. Le rappel quotidien la nomme ce jour-là.",
+  "#v-caption": "Le texte à coller sous la vidéo dans TikTok. Modifiable, gardé sur cet appareil.",
+  "#v-tags": "Tes hashtags habituels, ajoutés aux légendes proposées. Les mêmes que dans le Cockpit.",
+});
+aides();
 
 if (!token) gate('<p>Connecte-toi d\'abord à ton compte.</p><a class="btn btn-primary" href="compte?next=mes-videos">Se connecter</a>');
 else load();
