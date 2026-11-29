@@ -8,6 +8,7 @@ import path from 'node:path';
 const DAY = 86_400_000, at = Date.parse('2026-12-02T16:30:00Z'); // 17 h 30 à Paris
 // Des identifiants de vidéos TikTok dont la date est lisible (les 32 bits de poids fort = la seconde de publication).
 const tiktokId = (ms) => ((BigInt(Math.floor(ms / 1000)) << 32n) + 12345n).toString();
+const spamOld = tiktokId(at - 3 * DAY + 60_000), spamFresh = tiktokId(at - 4 * 3600_000);
 const old = tiktokId(at - 3 * DAY), fresh = tiktokId(at - 5 * 3600_000);
 const embed = (videos) => `<html><script id="__FRONTITY_CONNECT_STATE__" type="application/json">${JSON.stringify({ source: { data: { '/embed/@euhz': {
   userInfo: { uniqueId: 'euhz', followerCount: 4800, heartCount: 280000 }, videoList: videos } } } })}</script></html>`;
@@ -17,6 +18,8 @@ const fake = http.createServer((req, res) => {
   calls.push(req.url);
   const send = (code, body, type = 'text/html') => { res.writeHead(code, { 'content-type': type }); res.end(typeof body === 'string' ? body : JSON.stringify(body)); };
   if (req.url.startsWith('/embed/@euhz')) return send(200, embed([{ id: old, desc: 'MGL c’est juste une go', playCount: 52000 }, { id: fresh, desc: 'Nouveau', playCount: 900 }, { id: 'pas-un-id', playCount: 1 }]));
+  if (req.url.startsWith('/embed/@spam.euhz')) return send(200, embed([{ id: spamOld, desc: 'spam', playCount: 300 }, { id: spamFresh, desc: 'spam 2', playCount: 20 }]).replace('4800', '90'));
+  if (req.url === `/@spam.euhz/video/${spamOld}`) return send(200, videoPage({ playCount: 400, diggCount: 3, commentCount: 0, shareCount: 1, collectCount: '8' }));
   if (req.url === `/@euhz/video/${old}`) return send(200, videoPage({ playCount: 61000, diggCount: 7000, commentCount: 120, shareCount: 900, collectCount: '1830' }));
   // La source de la page Popularité renvoie parfois son JSON encodé deux fois : c'est ce cas qui est servi ici.
   if (req.url.startsWith('/pop')) return send(200, JSON.stringify(JSON.stringify({ type: 'artist', id: '0KoKY2dWeXHbTEKf5Uwmlr', name: 'euhZ', followers: 1877, popularity: 27,
@@ -84,7 +87,7 @@ try {
   assert.equal((await call(me.token, 'PUT', '/cockpit/settings', { spotifyArtist: 'pas un lien' })).status, 400);
   assert.equal((await call(me.token, 'PUT', '/cockpit/settings', { tiktokHandle: 'eu hz!' })).status, 400);
   const saved = (await call(me.token, 'PUT', '/cockpit/settings', { spotifyArtist: 'https://open.spotify.com/intl-fr/artist/0KoKY2dWeXHbTEKf5Uwmlr?si=x', tiktokHandle: 'https://www.tiktok.com/@euhz' })).data;
-  assert.deepEqual(saved, { spotifyArtist: '0KoKY2dWeXHbTEKf5Uwmlr', tiktokHandle: 'euhz' });
+  assert.deepEqual(saved, { spotifyArtist: '0KoKY2dWeXHbTEKf5Uwmlr', tiktokHandle: 'euhz', tiktokOthers: [] });
 
   // La légende de la vidéo cite une phrase de la banque (apostrophe typographique, sans accent près) : elle s'y rattache seule.
   const ph = (await call(me.token, 'POST', '/cockpit/phrases', { title: 'MGL', text: "c'est juste une go" })).data;
@@ -178,6 +181,40 @@ try {
   // « Actualiser maintenant » : six fois par heure au plus.
   for (let k = 0; k < 6; k++) assert.equal((await call(me.token, 'POST', '/cockpit/refresh')).status, 200);
   assert.equal((await call(me.token, 'POST', '/cockpit/refresh')).status, 429);
+
+  // Plusieurs comptes TikTok : les autres (comptes spam) sont relevés à part, sans toucher aux objectifs ni à l'analyse du principal.
+  const put = (body) => call(me.token, 'PUT', '/cockpit/settings', { spotifyArtist: '0KoKY2dWeXHbTEKf5Uwmlr', tiktokHandle: '@euhz', ...body });
+  assert.equal((await put({ tiktokOthers: ['pas bon !'] })).status, 400);
+  assert.equal((await put({ tiktokOthers: Array.from({ length: 21 }, (_, k) => 'compte' + k) })).status, 400);
+  assert.deepEqual((await put({ tiktokOthers: ['https://www.tiktok.com/@Spam.euhz?lang=fr', '@euhz', 'spam.euhz', 'absent'] })).data.tiktokOthers, ['spam.euhz', 'absent'], 'ni doublon, ni le principal');
+  assert.deepEqual((await put({})).data.tiktokOthers, ['spam.euhz', 'absent'], 'une ancienne page ne les efface pas');
+  const before = cockpitOf(me.id, 'Europe/Paris', at);
+  // Notée à la main sans compte, à l'heure de la vidéo spam : elle reste au principal ; celle du compte spam s'y rattache.
+  run("INSERT INTO cockpit_posts (user_id, network, posted_at, created_at) VALUES (?, 'tiktok', ?, ?)", me.id, at - 4 * 3600_000, at);
+  const noted = (await call(me.token, 'POST', '/cockpit/posts', { url: 'https://www.tiktok.com/@spam.euhz' })).data;
+  assert.equal(noted.account, 'spam.euhz');
+  run('UPDATE cockpit_posts SET posted_at = ? WHERE id = ?', at - 4 * 3600_000, noted.id);
+  run('DELETE FROM cockpit_posts WHERE ext_id = ?', 'tiktok:' + fresh);
+  const many = await collectUser(me.id, at);
+  assert.equal(many.tiktok.linked, 1, 'la publication sans compte va au principal');
+  assert.deepEqual(many['tiktok @spam.euhz'], { ok: true, followers: 90, added: 1, linked: 1, updated: 0, measured: 1, due: 1 });
+  assert.equal(many['tiktok @absent'].ok, false, 'un compte illisible n’empêche pas les autres');
+  assert.equal(get('SELECT saves FROM cockpit_posts WHERE ext_id = ?', 'tiktok:' + spamOld).saves, 8);
+  assert.equal(get('SELECT tiktok FROM cockpit_audience WHERE user_id = ? AND day = ?', me.id, '2026-12-02').tiktok, 4800, 'la courbe reste celle du principal');
+  const multi = cockpitOf(me.id, 'Europe/Paris', at);
+  assert.equal(multi.level.count, before.level.count); assert.equal(multi.today.tiktoks, before.today.tiktoks); assert.equal(multi.today.others, 1);
+  assert.equal(multi.analysis.baseline.n, before.analysis.baseline.n);
+  assert.deepEqual(multi.accounts.map((a) => [a.handle, a.analysis.baseline.n]), [['spam.euhz', 1], ['absent', 0]]);
+  assert.equal(multi.posts.filter((x) => x.account === 'spam.euhz').length, 2);
+  const read = [];
+  h = await collectHistory(me.id, at, async (handle) => { read.push(handle); return []; });
+  assert.deepEqual(read, ['euhz', 'spam.euhz', 'absent']); assert.ok(h['tiktok @spam.euhz'].ok);
+  // Retiré : plus relevé, mais ses vidéos ne deviennent pas celles du principal.
+  assert.deepEqual((await put({ tiktokOthers: [] })).data.tiktokOthers, []);
+  assert.equal(cockpitOf(me.id, 'Europe/Paris', at).level.count, before.level.count);
+  // Le principal vidé : le premier autre compte prend sa place.
+  assert.deepEqual((await put({ tiktokHandle: '', tiktokOthers: ['spam.euhz', 'absent'] })).data, { spotifyArtist: '0KoKY2dWeXHbTEKf5Uwmlr', tiktokHandle: 'spam.euhz', tiktokOthers: ['absent'] });
+  await put({ tiktokOthers: [] });
 
   // Une source en panne n'empêche pas les autres.
   run('UPDATE cockpit_settings SET tiktok_handle = ? WHERE user_id = ?', 'inconnu', me.id);

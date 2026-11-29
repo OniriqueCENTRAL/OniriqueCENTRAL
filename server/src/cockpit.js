@@ -102,6 +102,22 @@ db.exec(`CREATE TABLE IF NOT EXISTS cockpit_alerts (
   PRIMARY KEY (user_id, kind, day)
 )`);
 
+// Les comptes TikTok en plus du principal (comptes spam…). Un compte retiré garde sa ligne (active = 0) : ses vidéos ne passent
+// pas pour celles du compte principal.
+db.exec(`CREATE TABLE IF NOT EXISTS cockpit_tiktok (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  handle  TEXT NOT NULL,
+  active  INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (user_id, handle)
+)`);
+/** Les autres comptes TikTok relevés. */
+export const tiktokOthers = (userId) => all('SELECT handle FROM cockpit_tiktok WHERE user_id = ? AND active = 1 ORDER BY rowid', userId).map((r) => r.handle);
+/** Rend la fonction qui dit, d'après son lien, de quel autre compte TikTok vient une publication ('' : compte principal ou autre réseau). */
+export function accountsOf(userId) {
+  const others = new Set(all('SELECT handle FROM cockpit_tiktok WHERE user_id = ?', userId).map((r) => r.handle));
+  return (url) => { const h = /tiktok\.com\/@([A-Za-z0-9._]+)/.exec(url || '')?.[1].toLowerCase(); return others.has(h) ? h : ''; };
+}
+
 export const NETWORKS = ['tiktok', 'instagram', 'youtube'];
 export const MODES = {
   normal: { label: 'Normal', perDay: 2, perWeek: 14 },
@@ -265,7 +281,7 @@ export function planWeek({ today, perDay, postedToday = 0, phrases, formats, rel
 export const stockOf = (userId) => get(`SELECT COUNT(*) AS n FROM cut_videos v WHERE v.user_id = ?
   AND NOT EXISTS (SELECT 1 FROM cockpit_posts p WHERE p.user_id = v.user_id AND p.cut_video_id = v.id AND p.network = 'tiktok')`, userId).n;
 
-const postView = (p) => ({ id: p.id, network: p.network, cutVideoId: p.cut_video_id, phraseId: p.phrase_id, format: p.format, hook: p.hook, url: p.url,
+const postView = (p) => ({ id: p.id, network: p.network, cutVideoId: p.cut_video_id, phraseId: p.phrase_id, format: p.format, hook: p.hook, url: p.url, account: p.account || '',
   postedAt: p.posted_at, views: p.views, saves: p.saves, rate: rate(p), likes: p.likes ?? null, shares: p.shares ?? null, comments: p.comments ?? null,
   caption: p.caption || '', auto: !!p.ext_id, song: p.songKey || null, songSet: p.song || null, title: p.title || null });
 
@@ -276,13 +292,15 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
   const phraseRows = all('SELECT * FROM cockpit_phrases WHERE user_id = ? ORDER BY title COLLATE NOCASE, id', userId);
   const phraseById = new Map(phraseRows.map((p) => [p.id, p]));
   const songs = songsOf(userId), songOf = postSongs(userId, songs);
+  const accountOf = accountsOf(userId);
   const posts = all('SELECT * FROM cockpit_posts WHERE user_id = ? ORDER BY posted_at DESC LIMIT 5000', userId).map((p) => {
     const l = local(p.posted_at), ph = phraseById.get(p.phrase_id), key = songOf.get(p.id);
-    return { ...p, day: l.day, hour: Math.floor(l.minutes / 60), songKey: key, title: songs.get(key)?.title ?? null, text: ph ? ph.text : null };
+    return { ...p, account: accountOf(p.url), day: l.day, hour: Math.floor(l.minutes / 60), songKey: key, title: songs.get(key)?.title ?? null, text: ph ? ph.text : null };
   });
   const byDay = new Map();
   for (const p of posts) { if (!byDay.has(p.day)) byDay.set(p.day, []); byDay.get(p.day).push(p); }
-  const tiktoksOn = (d) => (byDay.get(d) || []).filter((p) => p.network === 'tiktok').length;
+  // Objectifs et analyse : le compte principal seul (un compte spam n'a ni le même rythme ni les mêmes vues).
+  const tiktoksOn = (d, others = false) => (byDay.get(d) || []).filter((p) => p.network === 'tiktok' && !!p.account === others).length;
   const replied = new Set(all('SELECT day FROM cockpit_days WHERE user_id = ? AND day >= ?', userId, shift(start, -7)).map((r) => r.day));
   const weekRows = new Map(all('SELECT * FROM cockpit_weeks WHERE user_id = ?', userId).map((w) => [w.week, w]));
   const releases = all('SELECT * FROM cockpit_releases WHERE user_id = ? ORDER BY day', userId);
@@ -348,7 +366,9 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
   }
   const phrases = phraseRows.map((ph) => { const u = usage.get(ph.id); return { id: ph.id, title: ph.title, text: ph.text, uses: u ? u.n : 0, lastUsed: u ? u.last : null, best: u ? u.best : null }; });
   // Une vidéo de moins de 48 h n'a pas fini sa course : elle n'entre pas dans l'analyse.
-  const measured = posts.filter((p) => p.views != null && p.posted_at <= at - 2 * DAY);
+  const settled = posts.filter((p) => p.views != null && p.posted_at <= at - 2 * DAY), measured = settled.filter((p) => !p.account);
+  const accounts = [...new Set([...tiktokOthers(userId), ...settled.map((p) => p.account)])].filter(Boolean)
+    .map((handle) => ({ handle, analysis: analysisOf(settled.filter((p) => p.account === handle)) }));
   const analysis = analysisOf(measured), wear = wearOf(measured);
   const release = releaseOf(thisWeek);
   // Les vidéos montées pour le plan (« Monter la semaine », CUT) et pas encore sur TikTok.
@@ -362,7 +382,7 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
 
   const releasesView = releases.map((r) => ({ id: r.id, title: r.title, day: r.day, weeks: RELEASE_PLAN.map((step) => {
     const week = shift(monday(r.day), step.s * 7), end = shift(week, 6);
-    const done = posts.filter((p) => p.day >= week && p.day <= end && p.songKey === songKey(r.title)).length;
+    const done = posts.filter((p) => p.day >= week && p.day <= end && !p.account && p.songKey === songKey(r.title)).length;
     return { ...step, week, done, current: week === thisWeek, past: end < today };
   }) }));
   const audience = all('SELECT * FROM cockpit_audience WHERE user_id = ? ORDER BY day', userId).map(({ user_id: _, ...a }) => a);
@@ -373,7 +393,7 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
     inDays: Math.round((Date.parse(e.day) - Date.parse(today)) / DAY) }));
   const evenings = all('SELECT * FROM cockpit_evenings WHERE user_id = ? ORDER BY day DESC LIMIT 14', userId);
   const toFill = posts.filter((p) => p.views == null && !p.ext_id && p.posted_at <= at - 2 * DAY).reverse().map(postView);
-  const tiktokTotal = posts.filter((p) => p.network === 'tiktok').length;
+  const tiktokTotal = posts.filter((p) => p.network === 'tiktok' && !p.account).length;
 
   // Les alertes du jour, de la plus urgente à la moins urgente.
   const alerts = [], dayAt = (d) => allDays.find((e) => e.day === d);
@@ -391,11 +411,11 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
   if (overdue) alerts.push({ level: 'low', text: `${overdue} contact${overdue > 1 ? 's' : ''} à relancer (plus de 30 jours).` });
 
   return {
-    tz, today: todayEntry, mode: { key: mode, ...MODES[mode], auto: autoReduced }, modes: MODES, targets: TARGETS, stock, alerts,
+    tz, today: { ...todayEntry, others: tiktoksOn(today, true) }, mode: { key: mode, ...MODES[mode], auto: autoReduced }, modes: MODES, targets: TARGETS, stock, alerts,
     week: current, weeks: weeks.map(({ days, ...w }) => w), calendar: allDays,
     level: { count: tiktokTotal, levels: LEVELS, next: LEVELS.find((l) => l > tiktokTotal) || null },
     plan, toMount, release: release ? { title: release.title, day: release.day, s: weeksBetween(release.day, thisWeek) } : null,
-    analysis, wear, toFill, posts: posts.slice(0, maxPosts).map(postView), songs: [...songs.values()].map((s) => ({ key: s.key, title: s.title })).sort((a, b) => a.title.localeCompare(b.title, 'fr')), phrases, releases: releasesView, releasePlan: RELEASE_PLAN,
+    analysis, accounts, wear, toFill, posts: posts.slice(0, maxPosts * (1 + accounts.length)).map(postView), songs: [...songs.values()].map((s) => ({ key: s.key, title: s.title })).sort((a, b) => a.title.localeCompare(b.title, 'fr')), phrases, releases: releasesView, releasePlan: RELEASE_PLAN,
     audience, contacts, contactStatuses: CONTACT_STATUSES, events, evenings: evenings.map((e) => ({ day: e.day, best: e.best, lesson: e.lesson })),
   };
 }
@@ -485,6 +505,7 @@ export function mountCockpit(app, { requireUser }) {
     if (!row) throw new HttpError(404, `${label} introuvable.`);
     return row;
   };
+  const viewOf = (id) => { const p = get('SELECT * FROM cockpit_posts WHERE id = ?', id); return postView({ ...p, account: accountsOf(p.user_id)(p.url) }); };
   const ownPost = own('cockpit_posts', 'Publication'), ownContact = own('cockpit_contacts', 'Contact');
   const limit = (table, userId, max, label) => { if (get(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`, userId).n >= max) throw new HttpError(400, `${label} : ${max} au plus.`); };
   const dayParam = (req) => { const day = dayOrNull(req.params.day, 'Jour'); if (!day) throw new HttpError(400, 'Jour invalide.'); return day; };
@@ -510,13 +531,13 @@ export function mountCockpit(app, { requireUser }) {
     const f = postFields(req.body, req.user.id);
     const id = run(`INSERT INTO cockpit_posts (user_id, network, cut_video_id, phrase_id, format, hook, url, posted_at, views, saves, song, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, req.user.id, f.network, f.cut_video_id, f.phrase_id, f.format, f.hook, f.url, f.posted_at, f.views, f.saves, f.song, now()).lastInsertRowid;
-    res.status(201).json(postView(get('SELECT * FROM cockpit_posts WHERE id = ?', id)));
+    res.status(201).json(viewOf(id));
   });
   app.patch('/api/cockpit/posts/:id', requireUser, member, (req, res) => {
     const p = ownPost(req), f = postFields(req.body, req.user.id, p);
     run(`UPDATE cockpit_posts SET network = ?, cut_video_id = ?, phrase_id = ?, format = ?, hook = ?, url = ?, posted_at = ?, views = ?, saves = ?, song = ? WHERE id = ?`,
       f.network, f.cut_video_id, f.phrase_id, f.format, f.hook, f.url, f.posted_at, f.views, f.saves, f.song, p.id);
-    res.json(postView(get('SELECT * FROM cockpit_posts WHERE id = ?', p.id)));
+    res.json(viewOf(p.id));
   });
   app.delete('/api/cockpit/posts/:id', requireUser, member, (req, res) => {
     run('DELETE FROM cockpit_posts WHERE id = ?', ownPost(req).id);

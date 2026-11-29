@@ -13,7 +13,7 @@ import { HttpError, rateLimit } from './auth.js';
 import { config } from './config.js';
 import { testing } from './mail.js';
 import { localNow } from './cut.js';
-import { shift } from './cockpit.js';
+import { shift, accountsOf, tiktokOthers } from './cockpit.js';
 import { popularity } from './popularity.js';
 import { instagramAccess } from './social.js';
 import { youtubeStats, youtubeHistory } from './youtube.js';
@@ -176,8 +176,9 @@ function upsertPost(userId, network, extId, fields) {
     details(known.id, fields);
     return 'updated';
   }
-  const manual = get(`SELECT * FROM cockpit_posts WHERE user_id = ? AND network = ? AND ext_id IS NULL AND posted_at BETWEEN ? AND ?
-    ORDER BY ABS(posted_at - ?) LIMIT 1`, userId, network, fields.at - 12 * HOUR, fields.at + 12 * HOUR, fields.at);
+  const accountOf = accountsOf(userId);
+  const manual = all(`SELECT * FROM cockpit_posts WHERE user_id = ? AND network = ? AND ext_id IS NULL AND posted_at BETWEEN ? AND ?
+    ORDER BY ABS(posted_at - ?)`, userId, network, fields.at - 12 * HOUR, fields.at + 12 * HOUR, fields.at).find((p) => accountOf(p.url) === accountOf(fields.url));
   if (manual) {
     run(`UPDATE cockpit_posts SET ext_id = ?, url = ?, posted_at = ?, caption = ?, views = COALESCE(?, views), likes = COALESCE(?, likes), comments = COALESCE(?, comments),
       cut_video_id = COALESCE(cut_video_id, ?) WHERE id = ?`, extId, fields.url, fields.at, fields.caption || '', fields.views ?? null, fields.likes ?? null, fields.comments ?? null, fields.cutVideoId ?? null, manual.id);
@@ -192,10 +193,16 @@ function upsertPost(userId, network, extId, fields) {
   return 'added';
 }
 
+/** Les comptes TikTok à relever : le principal d'abord. */
+const handlesOf = (s) => (s.tiktok_handle ? [s.tiktok_handle, ...tiktokOthers(s.user_id)] : []);
+/** Le nom d'un compte dans les comptes rendus : 'tiktok' pour le principal, 'tiktok @pseudo' pour les autres. */
+const reportName = (handle, i) => (i ? `tiktok @${handle}` : 'tiktok');
+
 export const settingsOf = (userId) => get('SELECT * FROM cockpit_settings WHERE user_id = ?', userId) || { user_id: userId };
 
-/** Le relevé d'un membre : chaque source à part (une source en panne n'empêche pas les autres). Rend le compte rendu. */
-export async function collectUser(userId, at = now()) {
+/** Le relevé d'un membre : chaque source à part (une source en panne n'empêche pas les autres). Rend le compte rendu.
+ *  quick : demandé depuis la page, les 12 vidéos relues en détail se partagent entre les comptes pour ne pas faire attendre. */
+export async function collectUser(userId, at = now(), quick = false) {
   const s = settingsOf(userId), day = paris(at), report = {};
   const attempt = async (name, fn) => { try { report[name] = { ok: true, ...(await fn()) }; } catch (error) { report[name] = { ok: false, error: String(error.message || error).slice(0, 200) }; } };
   let artist = null;
@@ -209,21 +216,23 @@ export async function collectUser(userId, at = now()) {
     return { followers: p.followers, popularity: p.popularity, tracks: p.tracks.length };
   });
   if (artist) await attempt('songs', () => collectSongs(userId, s.spotify_artist, artist, day, at));
-  if (s.tiktok_handle) await attempt('tiktok', async () => {
-    const profile = parseEmbed(await page(`${config.tiktokBase}/embed/@${encodeURIComponent(s.tiktok_handle)}`));
+  const handles = handlesOf(s), accountOf = accountsOf(userId);
+  for (const [i, handle] of handles.entries()) await attempt(reportName(handle, i), async () => {
+    const profile = parseEmbed(await page(`${config.tiktokBase}/embed/@${encodeURIComponent(handle)}`));
     if (!profile) throw new Error('page du profil illisible (TikTok a peut-être changé sa page, ou le compte est privé)');
-    audience(userId, day, { tiktok: profile.followers, tiktok_likes: profile.likes });
+    if (!i) audience(userId, day, { tiktok: profile.followers, tiktok_likes: profile.likes }); // la courbe suit le compte principal
     const counts = { added: 0, linked: 0, updated: 0 };
     for (const v of profile.videos) {
-      counts[upsertPost(userId, 'tiktok', 'tiktok:' + v.id, { at: v.at, url: `https://www.tiktok.com/@${s.tiktok_handle}/video/${v.id}`, caption: v.caption, views: v.views })]++;
+      counts[upsertPost(userId, 'tiktok', 'tiktok:' + v.id, { at: v.at, url: `https://www.tiktok.com/@${handle}/video/${v.id}`, caption: v.caption, views: v.views })]++;
     }
     // Les chiffres complets (enregistrements…) à partir de 46 h, puis deux fois par jour la première semaine.
     const due = all(`SELECT * FROM cockpit_posts WHERE user_id = ? AND ext_id LIKE 'tiktok:%' AND posted_at <= ? AND posted_at >= ?
-      AND (saves IS NULL OR (posted_at >= ? AND (stats_at IS NULL OR stats_at < ?))) ORDER BY posted_at DESC LIMIT 12`, userId, at - 46 * HOUR, at - 30 * DAY, at - 8 * DAY, at - 11 * HOUR);
+      AND (saves IS NULL OR (posted_at >= ? AND (stats_at IS NULL OR stats_at < ?))) ORDER BY posted_at DESC`, userId, at - 46 * HOUR, at - 30 * DAY, at - 8 * DAY, at - 11 * HOUR)
+      .filter((p) => accountOf(p.url) === (i ? handle : '')).slice(0, quick ? Math.ceil(12 / handles.length) : 12);
     let measured = 0;
     for (const p of due) {
       await pause(1500);
-      const stats = parseVideo(await page(`${config.tiktokBase}/@${encodeURIComponent(s.tiktok_handle)}/video/${p.ext_id.slice(7)}`).catch(() => ''));
+      const stats = parseVideo(await page(`${config.tiktokBase}/@${encodeURIComponent(handle)}/video/${p.ext_id.slice(7)}`).catch(() => ''));
       if (!stats) continue;
       run('UPDATE cockpit_posts SET views = ?, likes = ?, comments = ?, shares = ?, saves = ?, stats_at = ? WHERE id = ?', stats.views, stats.likes, stats.comments, stats.shares, stats.saves, at, p.id);
       measured++;
@@ -286,7 +295,7 @@ export async function collectHistory(userId, at = now(), readTiktok = tiktokHist
     } catch (error) { report[name] = { ok: false, error: String(error.message || error).slice(0, 200) }; }
   };
   const clean = (t) => String(t || '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, 300);
-  if (s.tiktok_handle) await attempt('tiktok', async () => (await readTiktok(s.tiktok_handle)).map((v) => ['tiktok', v.id, { at: v.date || idTime(v.id), url: `https://www.tiktok.com/@${s.tiktok_handle}/video/${v.id}`,
+  for (const [i, handle] of handlesOf(s).entries()) await attempt(reportName(handle, i), async () => (await readTiktok(handle)).map((v) => ['tiktok', v.id, { at: v.date || idTime(v.id), url: `https://www.tiktok.com/@${handle}/video/${v.id}`,
     caption: clean(v.text), views: num(v.views), likes: num(v.likes), comments: num(v.comments), shares: num(v.shares), saves: num(v.saves), music: v.track }]));
   const ig = await instagramAccess(userId).catch(() => null);
   if (ig) await attempt('instagram', async () => (await instagramHistory(ig)).map((m) => ['instagram', String(m.id), { at: Date.parse(m.timestamp), url: String(m.permalink || ''), caption: clean(m.caption), likes: num(m.like_count), comments: num(m.comments_count) }]));
@@ -347,7 +356,7 @@ export function autoOf(userId, at = now()) {
     score: f.score, reasons: JSON.parse(f.reasons), genres: f.genres, saga: f.saga, overview: f.overview, poster: f.poster ? `https://image.tmdb.org/t/p/w185${f.poster}` : null,
     followed: !!get('SELECT 1 FROM cockpit_events WHERE user_id = ? AND title = ? AND day = ?', userId, f.title, f.day) }));
   return {
-    settings: { spotifyArtist: s.spotify_artist || '', tiktokHandle: s.tiktok_handle || '' },
+    settings: { spotifyArtist: s.spotify_artist || '', tiktokHandle: s.tiktok_handle || '', tiktokOthers: tiktokOthers(userId) },
     lastRun: s.last_run || null, report: s.last_report ? JSON.parse(s.last_report) : null, next: '5 h et 17 h (heure de Paris)',
     linked: { instagram: !!get("SELECT 1 FROM social_accounts WHERE user_id = ? AND platform IN ('instagram', 'instagram_reels')", userId), youtube: !!get('SELECT 1 FROM youtube_accounts WHERE user_id = ?', userId) },
     tracks, films, filmsReady: !!config.tmdbToken, filmsAt: Number(setting('cockpit_films_at', '')) || null,
@@ -358,16 +367,25 @@ export function mountCockpitAuto(app, { requireUser, wrap }) {
   const member = (req, _res, next) => (['vip', 'beta', 'betaf', 'admin', 'founder'].includes(req.user.role) ? next()
     : next(new HttpError(403, 'Le Cockpit est réservé aux membres ONIRIQUE.')));
   app.get('/api/cockpit/auto', requireUser, member, (req, res) => res.json(autoOf(req.user.id)));
-  // Le lien (ou l'identifiant) de l'artiste Spotify et le pseudo TikTok ; vides : la source n'est plus relevée.
+  // Le lien (ou l'identifiant) de l'artiste Spotify et les pseudos TikTok (le principal, puis les autres) ; vides : la source n'est plus relevée.
   app.put('/api/cockpit/settings', requireUser, member, (req, res) => {
     const rawSpotify = String(req.body?.spotifyArtist ?? '').trim(), rawTiktok = String(req.body?.tiktokHandle ?? '').trim();
     const spotify = rawSpotify ? (/artist\/([A-Za-z0-9]{22})/.exec(rawSpotify)?.[1] || (/^[A-Za-z0-9]{22}$/.test(rawSpotify) ? rawSpotify : null)) : '';
     if (spotify === null) throw new HttpError(400, 'Colle le lien de ta page artiste Spotify (open.spotify.com/artist/…).');
-    const tiktok = rawTiktok ? (/tiktok\.com\/@([A-Za-z0-9._]+)/.exec(rawTiktok)?.[1] || rawTiktok.replace(/^@/, '')) : '';
-    if (tiktok && !/^[A-Za-z0-9._]{2,24}$/.test(tiktok)) throw new HttpError(400, 'Pseudo TikTok invalide (lettres, chiffres, points et _).');
+    const handleOf = (value) => {
+      const raw = String(value ?? '').trim(), h = (/tiktok\.com\/@([A-Za-z0-9._]+)/.exec(raw)?.[1] || raw.replace(/^@/, '')).toLowerCase();
+      if (h && !/^[a-z0-9._]{2,24}$/.test(h)) throw new HttpError(400, `Pseudo TikTok invalide : « ${raw.slice(0, 40)} » (lettres, chiffres, points et _).`);
+      return h;
+    };
+    const given = Array.isArray(req.body?.tiktokOthers) ? req.body.tiktokOthers : tiktokOthers(req.user.id); // une page ouverte avant cette version ne les envoie pas
+    const [tiktok = '', ...others] = [...new Set([handleOf(rawTiktok), ...given.map(handleOf)])].filter(Boolean);
+    if (others.length > 20) throw new HttpError(400, 'Vingt autres comptes TikTok au plus.');
     run(`INSERT INTO cockpit_settings (user_id, spotify_artist, tiktok_handle) VALUES (?, ?, ?)
       ON CONFLICT (user_id) DO UPDATE SET spotify_artist = excluded.spotify_artist, tiktok_handle = excluded.tiktok_handle`, req.user.id, spotify || null, tiktok || null);
-    res.json({ spotifyArtist: spotify || '', tiktokHandle: tiktok || '' });
+    run('UPDATE cockpit_tiktok SET active = 0 WHERE user_id = ?', req.user.id);
+    run('DELETE FROM cockpit_tiktok WHERE user_id = ? AND handle = ?', req.user.id, tiktok); // devenu le principal
+    for (const h of others) run('INSERT INTO cockpit_tiktok (user_id, handle) VALUES (?, ?) ON CONFLICT (user_id, handle) DO UPDATE SET active = 1', req.user.id, h);
+    res.json({ spotifyArtist: spotify || '', tiktokHandle: tiktok, tiktokOthers: others });
   });
   // « Récupérer l'historique » : en arrière-plan (une à quelques minutes), quatre fois par jour au plus.
   app.post('/api/cockpit/history', requireUser, member, (req, res) => {
@@ -382,6 +400,6 @@ export function mountCockpitAuto(app, { requireUser, wrap }) {
   app.post('/api/cockpit/refresh', requireUser, member, wrap(async (req, res) => {
     rateLimit(`cockpit-refresh:${req.user.id}`, 6, 3600_000);
     if (!get('SELECT 1 FROM cockpit_settings WHERE user_id = ?', req.user.id)) run('INSERT INTO cockpit_settings (user_id) VALUES (?)', req.user.id);
-    res.json(await collectUser(req.user.id));
+    res.json(await collectUser(req.user.id, now(), true));
   }));
 }

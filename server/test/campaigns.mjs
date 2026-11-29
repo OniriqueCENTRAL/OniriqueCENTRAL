@@ -41,6 +41,10 @@ assert.equal(proofOf([post(9000), post(100)], 'tiktok', at).best, null, 'trop pe
 const list = [post(9000, 'Réplique → drop'), post(3000, 'Phrase plein écran'), post(1000), post(900), post(800), post(700)];
 assert.equal(proofOf(list, 'tiktok', at).best.score, 3000, 'une vidéo avec un film n’est jamais payée');
 assert.equal(proofOf(list, 'tiktok', at).borrowed, 1);
+// Un compte spam a sa propre médiane : il ne fait ni monter ni baisser celle du principal.
+const spam = [...Array(6).fill(100), 400].map((v) => ({ ...post(v), account: 'spam' }));
+assert.equal(proofOf([...list, ...spam], 'tiktok', at).base, proofOf(list, 'tiktok', at).base);
+assert.equal(proofOf(spam, 'tiktok', at).best.times, 4);
 assert.equal(proofOf(list.map((p) => ({ ...p, postedAt: at - DAY })), 'tiktok', at).measured, 0, 'moins de 48 h : pas finie');
 assert.deepEqual(cleanAdvice(null).semaine, []);
 const two = list.map((p, i) => ({ ...p, song: i < 2 ? 'dead' : 'mgl' }));

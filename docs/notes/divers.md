@@ -53,6 +53,9 @@
 - Avant de monter un TikTok soi-même pour un fondateur : lire l'arbre (`/api/cut/brain`, session fondateur).
 - Canvas Spotify (`site/assets/canvas-spotify.js`, bouton dans CUT, `cut#canvas`) : un shader WebGL 2 par style (`canvas-styles.js`), chaque mouvement
   revient à son départ (boucle sans raccord) ; 237 images pour « 8 s » (Spotify refuse ce qui dépasse 8 s).
+- Cockpit, plusieurs comptes TikTok (table `cockpit_tiktok`, les autres que le principal) : le compte d'une publication se lit dans son
+  lien ; objectifs, paliers, plan, usure et courbe d'abonnés = compte principal seul ; une analyse par autre compte, une médiane par compte
+  dans Campagnes. Un compte retiré garde sa ligne (active = 0), sinon ses vidéos passeraient pour celles du principal.
 - Campagnes du Cockpit (`server/src/campaigns.js`, `cockpitsongs.js`) : le moteur décide (verdicts, budgets, conditions lues
   sur l'aide de Spotify en novembre 2026, à relire de temps en temps), l'IA du VPS (même file que le superviseur) ne fait que
   conseiller, son par son. Catalogue : page Spotify réglée, puis API publique de Deezer (jamais les pages internes de Spotify).

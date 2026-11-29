@@ -442,7 +442,9 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
       <div class="card"><div class="hd"><h2>Relevé automatique</h2></div>
         <p class="muted small lead">À 5 h et 17 h, le Cockpit lit seul tes pages : TikTok (abonnés, vidéos, vues, enregistrements, partages), Spotify (abonnés, popularité de l’artiste et de chaque titre), Instagram et YouTube s’ils sont reliés dans ton compte.</p>
         <form class="form" id="s-form"><div class="grid2 stack"><label class="field">Page artiste Spotify<input id="s-spotify" maxlength="200" placeholder="https://open.spotify.com/artist/…"></label>
-          <label class="field">Pseudo TikTok<input id="s-tiktok" maxlength="80" placeholder="@tjrseuhz"></label></div>
+          <label class="field">Compte TikTok principal<input id="s-tiktok" maxlength="80" placeholder="@tjrseuhz"></label></div>
+          <label class="field">Autres comptes TikTok (comptes spam…), un par ligne<textarea id="s-others" rows="3" maxlength="1600" autocapitalize="none" spellcheck="false" placeholder="@moncomptespam"></textarea></label>
+          <p class="muted small">Leurs vidéos et leurs chiffres arrivent seuls aussi. Les objectifs, les paliers et l’analyse restent ceux du compte principal ; chaque autre compte a sa propre analyse dans Stats.</p>
           <div class="actions"><button class="b" type="submit">Enregistrer</button><button class="b main" type="button" id="s-refresh">Actualiser maintenant</button></div></form>
         <ul class="rows" id="s-report" style="margin-top:12px"></ul></div>
       <div class="card"><div class="hd"><h2>Rappels sur ce téléphone</h2></div>
@@ -472,6 +474,7 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
     <span class="grab" aria-hidden="true"></span>
     <h2 id="p-title">J’ai posté</h2>
     <div id="p-net" class="with-aide" data-aide="reseau"></div>
+    <label class="field" id="p-account-field" hidden>Compte TikTok<select id="p-account"></select></label>
     <label class="field">Phrase des paroles<select id="p-phrase"></select></label>
     <label class="field">Son<select id="p-song"></select></label>
     <div class="field" data-aide="#p-format">Format<div class="choice" id="p-formats"></div><input id="p-format" list="formats" maxlength="60" placeholder="ou écris-le" aria-label="Format"></div>
@@ -573,7 +576,7 @@ const AIDE = {
   "Ce qui gagne": "Ce qui donne le plus d’enregistrements pour 1 000 vues : à refaire en priorité.",
   "puce:gagne:Format": "Le type de vidéo qui marche le mieux.", "puce:gagne:Son": "Le son qui marche le mieux en vidéo.", "puce:gagne:Moment": "Le moment de la journée où poster rapporte le plus.", "puce:gagne:Jour": "Le jour de la semaine où poster rapporte le plus.",
   "Tests d’accroches": "La même phrase avec plusieurs débuts différents : la gagnante est celle qui fait le plus enregistrer.",
-  "Par format": "Tous tes types de vidéo, comparés.", "Par son": "Tous tes sons, comparés.", "Par moment de publication": "Matin, midi, après-midi, soir ou nuit.", "Par jour": "Du lundi au dimanche.", "Par réseau": "TikTok, Instagram et YouTube.",
+  "Par format": "Tous tes types de vidéo, comparés.", "Par son": "Tous tes sons, comparés.", "Par moment de publication": "Matin, midi, après-midi, soir ou nuit.", "Par jour": "Du lundi au dimanche.", "Par compte": "Tes comptes TikTok, comparés.", "Par réseau": "TikTok, Instagram et YouTube.",
   "Tendance par mois": "Les vues médianes de chaque mois : est-ce que ça monte ?", "Comment l’analyse marche": "D’où viennent les chiffres et comment ils sont comparés.",
   "Vid.": "Le nombre de vidéos comptées.", "Vues méd.": "Vues médianes : celles de la vidéo du milieu.", "Enreg./1 000": "Enregistrements pour 1 000 vues.", "Partages/1 000": "Partages pour 1 000 vues : on fait découvrir ta vidéo à quelqu’un.",
   "Auditeurs mensuels Spotify": "Les personnes qui t’ont écouté sur Spotify ces 28 derniers jours. À noter à la main, depuis Spotify for Artists.", "Abonnés Spotify": "Ceux qui suivent ta page artiste. Relevé seul.",
@@ -599,7 +602,7 @@ const AIDE = {
   "Ajouter un contact": "Les gens avec qui travailler. Sans nouvelles depuis 30 jours, le contact passe « À relancer ».\nContacté aujourd’hui : remet le compteur à zéro. Action : change la prochaine chose à faire.",
   "#c-name": "Son nom ou son pseudo.", "#c-role": "Ce que cette personne fait : feat, monteur, graphiste…", "#c-next": "La prochaine chose à faire avec cette personne.",
   "Relevé automatique": "Le Cockpit va lire seul tes pages deux fois par jour, sans mot de passe. Actualiser maintenant le fait tout de suite. Le rapport dit ce qui a marché ou non.",
-  "#s-spotify": "Le lien de ta page artiste : Spotify, Partager, Copier le lien.", "#s-tiktok": "Ton pseudo TikTok, avec ou sans @.",
+  "#s-spotify": "Le lien de ta page artiste : Spotify, Partager, Copier le lien.", "#s-tiktok": "Le pseudo de ton compte principal, avec ou sans @.", "#s-others": "Tes autres comptes TikTok, 20 au plus, avec ou sans @. Un compte retiré n’est plus relevé ; ses vidéos restent dans le journal.", "#p-account": "Le compte où tu viens de poster. Si tu donnes le lien de la vidéo, c’est lui qui compte.", "filtre:compte": "Les chiffres d’un seul compte TikTok. Le principal comprend aussi Instagram et YouTube.",
   "Rappels sur ce téléphone": "Les notifications générales du Cockpit. Celles de chaque vidéo en avance partent aussi, à leur heure, dès que les notifications sont activées. Envoyer un essai vérifie qu’elles arrivent.",
   "#r-on": "Coché : un rappel chaque jour, plus ceux de 13 h, 21 h et du lundi. L’appareil demande l’autorisation.", "#r-time": "L’heure du rappel quotidien pour poster.",
   "Légendes": "La légende est le texte sous ta vidéo. Ici, ce que le Cockpit ajoute après la phrase.", "#g-tags": "Tes hashtags habituels, séparés par des espaces. Gardés sur cet appareil.",
@@ -801,14 +804,14 @@ function renderJour(s, tasks, done, pause) {
           s.release && chip("sortie", { className: "chip", textContent: "Sortie « " + s.release.title + " » · S" + (s.release.s >= 0 ? "+" : "") + s.release.s })))),
     el("p", { className: "status-line " + (done === 3 || pause ? "ok" : ""), textContent: status }),
     el("div", { className: "tiles" },
-      tile(t.tiktoks >= t.perDay ? "ok" : "", "video", "TikTok", t.tiktoks + " / " + t.perDay, t.tiktoks >= t.perDay ? "publiés, c’est fait" : "touche pour noter", () => openPost()),
+      tile(t.tiktoks >= t.perDay ? "ok" : "", "video", "TikTok", t.tiktoks + " / " + t.perDay, t.tiktoks >= t.perDay ? ("publiés, c’est fait" + (t.others ? " · +" + t.others + " autres comptes" : "")) : t.others ? "+" + t.others + " sur tes autres comptes" : "touche pour noter", () => openPost()),
       tile(t.replies ? "ok" : "", "chat", "Commentaires", t.replies ? "Fait" : "À faire", t.replies ? "touche pour annuler" : "une vingtaine de réponses", act(() => api("PUT", "/cockpit/days/" + t.day, { replies: !t.replies }), t.replies ? "Décoché" : "Commentaires faits")),
       tile(s.toFill.length ? "bad" : "ok", "num", "Chiffres 48 h", s.toFill.length ? String(s.toFill.length) : "À jour", s.toFill.length ? "vidéos à noter" : "rien à noter", () => { if (s.toFill.length) $("fill-card").scrollIntoView({ behavior: "smooth", block: "start" }); else toast("Aucun chiffre à noter."); }),
       tile(s.stock < s.targets.stockMin ? "bad" : "ok", "box", "Stock", String(s.stock), s.stock < s.targets.stockMin ? "trop bas : monte des vidéos" : "vidéos d’avance", null, "mes-videos")));
 
   const extra = [];
   if (auto && !auto.settings.tiktokHandle) extra.push({ level: "mid", text: "Branche ton TikTok (Plus → Réglages) : tes vidéos et leurs chiffres arriveront seuls, deux fois par jour.", go: ["plus", "reglages"] });
-  if (auto && auto.report && auto.report.tiktok && !auto.report.tiktok.ok) extra.push({ level: "mid", text: "Le dernier relevé TikTok a échoué : " + auto.report.tiktok.error + ".", go: ["plus", "reglages"] });
+  for (const [name, r] of Object.entries(auto && auto.report || {})) if (name.startsWith("tiktok") && !r.ok) extra.push({ level: "mid", text: "Le dernier relevé " + sourceName(name) + " a échoué : " + r.error + ".", go: ["plus", "reglages"] });
   for (const f of (auto ? auto.films : []).filter((x) => !x.followed && x.score >= 70)) {
     const k = between(t.day, f.day);
     if (k >= 0 && k <= 10) extra.push({ level: "low", text: "Radar : « " + f.title + " » (" + f.score + "/100) sort " + (k ? "dans " + plural(k, "jour") : "aujourd’hui") + ". Prépare 2 ou 3 répliques.", go: ["plus", "radar"] });
@@ -831,7 +834,7 @@ function renderJour(s, tasks, done, pause) {
   $("j-tag-count").textContent = untagged.length ? String(untagged.length) : "";
   $("j-tag").replaceChildren(...untagged.map((p) => el("div", { className: "item" },
     el("div", { className: "item-top" }, el("b", { textContent: label(p) }), el("span", { className: "net " + p.network, textContent: NETWORK[p.network] })),
-    el("p", { className: "meta", textContent: when(p.postedAt) + (p.views != null ? " · " + n(p.views) + " vues" : "") }),
+    el("p", { className: "meta", textContent: when(p.postedAt) + (p.account ? " · @" + p.account : "") + (p.views != null ? " · " + n(p.views) + " vues" : "") }),
     el("div", { className: "choice" }, ...quickFormats().map((f) => el("button", { className: "b small", type: "button", textContent: f, onclick: act(() => api("PATCH", "/cockpit/posts/" + p.id, { format: f }), "Format noté : " + f) })),
       el("button", { className: "b small", type: "button", textContent: "Autre…", onclick: () => openPost({ post: p }) })))));
 
@@ -947,11 +950,16 @@ function groupTable(title, rows, keyLabel, open) {
     el("tbody", {}, ...rows.map((r) => el("tr", {}, el("td", {}, el("span", { textContent: r.key }), r.reliable ? null : el("span", { className: "muted small", textContent: " · peu de données" }), el("span", { className: "cellbar", style: "width:" + Math.max(4, Math.round(((r.views || 0) / max) * 100)) + "%" })),
       el("td", { className: "n", textContent: r.n }), el("td", { className: "n", textContent: n(r.views) }), el("td", { className: "n", textContent: r.rate == null ? "—" : n(r.rate) }), el("td", { className: "n", textContent: r.shares == null ? "—" : n(r.shares) })))))));
 }
+let statAccount = ""; // le compte TikTok regardé ("" : le principal)
+const mainName = () => (auto && auto.settings.tiktokHandle ? "@" + auto.settings.tiktokHandle : "Principal");
 function renderStats(s) {
-  const a = s.analysis;
+  const other = s.accounts.find((x) => x.handle === statAccount), a = (other || s).analysis;
+  const pick = s.accounts.length ? el("div", { className: "card" }, el("div", { className: "with-aide" }, seg([["", mainName()], ...s.accounts.map((x) => [x.handle, "@" + x.handle])], other ? statAccount : "", (k) => { statAccount = k; renderStats(state); aides(); }, "wrapy"))) : null;
+  if (pick) pick.firstChild.dataset.aide = "filtre:compte";
   const how = el("details", { className: "card fold" }, el("summary", { textContent: "Comment l’analyse marche" }), el("ul", { className: "rows" }, ...HOW.map((t) => el("li", { className: "item small", textContent: t }))));
   if (!a.baseline.n) {
-    $("st-marche").replaceChildren(el("div", { className: "card" }, el("h2", { textContent: "Pas encore de vidéo mesurée" }),
+    $("st-marche").replaceChildren(...[pick].filter(Boolean), other ? el("div", { className: "card" }, el("h2", { textContent: "Pas encore de vidéo mesurée" }),
+      el("p", { className: "muted", style: "margin-top:8px", textContent: "Les vidéos de @" + other.handle + " entrent ici 48 h après leur publication." })) : el("div", { className: "card" }, el("h2", { textContent: "Pas encore de vidéo mesurée" }),
       el("p", { className: "muted", style: "margin:8px 0 14px", textContent: "Branche ton TikTok : tes vidéos et leurs chiffres arrivent seuls, et l’analyse se remplit toute seule." }),
       el("button", { className: "b main big", type: "button", textContent: "Brancher le relevé", onclick: () => go("plus", "reglages") })), how);
     return;
@@ -965,9 +973,10 @@ function renderStats(s) {
   const kpi = (value, labelText) => el("div", { className: "kpi" }, el("span", { textContent: labelText }), el("strong", { textContent: value }));
   const maxMonth = Math.max(1, ...a.months.map((m) => m.views || 0));
   $("st-marche").replaceChildren(...[
+    pick,
     el("div", { className: "kpis" }, kpi(n(a.baseline.views), "vues médianes"), kpi(a.baseline.rate == null ? "—" : n(a.baseline.rate), "enreg. pour 1 000 vues"),
-      kpi(String(a.baseline.n), "vidéos mesurées"), kpi(String(s.analysis.byFormat.filter((f) => f.reliable).length), "formats fiables")),
-    s.wear.length ? el("div", { className: "card" }, el("div", { className: "hd" }, el("h2", { textContent: "Formats qui s’usent" }), el("span", { className: "chip bad", textContent: String(s.wear.length) })),
+      kpi(String(a.baseline.n), "vidéos mesurées"), kpi(String(a.byFormat.filter((f) => f.reliable).length), "formats fiables")),
+    s.wear.length && !other ? el("div", { className: "card" }, el("div", { className: "hd" }, el("h2", { textContent: "Formats qui s’usent" }), el("span", { className: "chip bad", textContent: String(s.wear.length) })),
       el("div", { className: "rows" }, ...s.wear.map((w) => el("div", { className: "item" }, el("b", { textContent: w.format }),
         el("p", { className: "meta", textContent: "De " + n(w.best) + " à " + n(w.now) + " vues médianes sur " + plural(w.n, "vidéo") + ". Garde-le en appoint (une vidéo sur cinq) et relance deux formats-candidats." }))))) : null,
     el("div", { className: "card" }, el("div", { className: "hd" }, el("h2", { textContent: "Ce qui gagne" })),
@@ -977,6 +986,7 @@ function renderStats(s) {
       ...a.hooks.map((h) => el("div", {}, el("h3", { textContent: "« " + h.text + " » · " + h.title }), el("div", { className: "rows" },
         ...h.tests.map((x, i) => el("div", { className: "item" + (i === 0 ? " now" : "") }, el("div", { className: "item-top" }, el("b", { textContent: x.hook }), i === 0 ? el("span", { className: "chip ok", textContent: "Gagnante" }) : null),
           el("p", { className: "meta", textContent: plural(x.n, "vidéo") + " · " + n(x.views) + " vues méd. · " + (x.rate == null ? "—" : n(x.rate)) + " enreg./1 000" }))))))) : null,
+    s.accounts.length ? groupTable("Par compte", [["", s.analysis], ...s.accounts.map((x) => [x.handle, x.analysis])].map(([h, x]) => ({ ...(h ? x.baseline : x.byNetwork.find((k) => k.key === "tiktok") || { n: 0 }), key: h ? "@" + h : mainName() })).filter((r) => r.n).map((r) => ({ ...r, reliable: r.n >= s.targets.reliable })), "Compte", true) : null,
     groupTable("Par format", a.byFormat, "Format", true), groupTable("Par son", a.byTitle, "Son"), groupTable("Par moment de publication", a.byHour, "Moment"),
     groupTable("Par jour", a.byWeekday, "Jour"), groupTable("Par réseau", a.byNetwork.map((r) => ({ ...r, key: NETWORK[r.key] || r.key })), "Réseau"),
     a.months.length > 1 ? el("details", { className: "card fold" }, el("summary", { textContent: "Tendance par mois" }), el("div", { className: "rows" },
@@ -991,10 +1001,11 @@ function renderStats(s) {
 const METRICS = [["spotify", "Auditeurs mensuels Spotify", "Auditeurs"], ["spotify_followers", "Abonnés Spotify", "Ab. Spotify"], ["spotify_popularity", "Popularité Spotify", "Pop."],
   ["tiktok", "Abonnés TikTok", "TikTok"], ["tiktok_likes", "J’aime TikTok", "J’aime"], ["instagram", "Abonnés Instagram", "Instagram"], ["youtube", "Abonnés YouTube", "YouTube"]];
 const SOURCES = { songs: "Catalogue", spotify: "Spotify", tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
+const sourceName = (name) => SOURCES[name] || name.replace("tiktok", "TikTok"); // « tiktok @pseudo » : un autre compte
 function sourceText(name, r) {
   if (!r.ok) return "échec : " + r.error;
   if (name === "songs") return plural(r.songs, "son") + " dans ton catalogue";
-  if (name === "tiktok") return n(r.followers) + " abonnés · " + plural(r.added, "vidéo ajoutée", "vidéos ajoutées") + ", " + plural(r.linked, "rattachée", "rattachées") + " · " + plural(r.measured, "mesurée", "mesurées") + " en détail";
+  if (name.startsWith("tiktok")) return n(r.followers) + " abonnés · " + plural(r.added, "vidéo ajoutée", "vidéos ajoutées") + ", " + plural(r.linked, "rattachée", "rattachées") + " · " + plural(r.measured, "mesurée", "mesurées") + " en détail";
   if (name === "spotify") return n(r.followers) + " abonnés · popularité " + r.popularity + "/100 · " + plural(r.tracks, "titre");
   if (name === "instagram") return n(r.followers) + " abonnés · " + plural(r.reels, "Reel suivi", "Reels suivis");
   return n(r.subscribers) + " abonnés · " + plural(r.shorts, "Short suivi", "Shorts suivis");
@@ -1002,14 +1013,14 @@ function sourceText(name, r) {
 function runReport(target) {
   if (!auto) return target.replaceChildren(el("li", { className: "item small", textContent: "Relevé indisponible pour l’instant." }));
   const lines = [el("li", { className: "item small", textContent: auto.lastRun ? "Dernier relevé : " + when(auto.lastRun) + ". Les suivants : " + auto.next + "." : "Aucun relevé encore : renseigne tes pages, puis « Actualiser maintenant »." })];
-  for (const [name, r] of Object.entries(auto.report || {})) lines.push(el("li", { className: "item small" }, el("div", { className: "item-top" }, el("b", { textContent: SOURCES[name] }), el("span", { className: "chip " + (r.ok ? "ok" : "bad"), textContent: r.ok ? "OK" : "Échec" })), el("span", { className: "meta", textContent: sourceText(name, r) })));
+  for (const [name, r] of Object.entries(auto.report || {})) lines.push(el("li", { className: "item small" }, el("div", { className: "item-top" }, el("b", { textContent: sourceName(name) }), el("span", { className: "chip " + (r.ok ? "ok" : "bad"), textContent: r.ok ? "OK" : "Échec" })), el("span", { className: "meta", textContent: sourceText(name, r) })));
   if (!auto.linked.instagram) lines.push(el("li", { className: "item small line" }, "Instagram n’est pas relié : ", el("a", { href: "compte", textContent: "le relier dans ton compte" }), " (Reels Instagram)."));
   if (!auto.linked.youtube) lines.push(el("li", { className: "item small line" }, "YouTube n’est pas relié : ", el("a", { href: "compte", textContent: "relier ta chaîne" }), " (Shorts YouTube)."));
   target.replaceChildren(...lines);
 }
 async function refreshNow(button) {
   button.disabled = true; const old = button.textContent; button.textContent = "Relevé en cours…";
-  try { await api("PUT", "/cockpit/settings", { spotifyArtist: $("s-spotify").value, tiktokHandle: $("s-tiktok").value }); await api("POST", "/cockpit/refresh"); await load(); toast("Relevé terminé"); }
+  try { await saveSettings(); await api("POST", "/cockpit/refresh"); await load(); toast("Relevé terminé"); }
   catch (error) { toast(error.message, true); }
   finally { button.disabled = false; button.textContent = old; }
 }
@@ -1065,7 +1076,7 @@ function renderPast() {
   b.disabled = h.running; b.className = "b" + (h.at ? "" : " main");
   b.textContent = h.running ? "Lecture de tes anciennes vidéos…" : h.at ? "Récupérer à nouveau" : "Récupérer l’historique";
   $("cp-past-at").textContent = h.at && !h.running ? when(h.at) : "";
-  $("cp-past-report").replaceChildren(...(h.running ? [] : Object.entries(h.report || {}).map(([name, r]) => el("li", { className: "item small" }, el("div", { className: "item-top" }, el("b", { textContent: SOURCES[name] }), el("span", { className: "chip " + (r.ok ? "ok" : "bad"), textContent: r.ok ? "OK" : "Échec" })),
+  $("cp-past-report").replaceChildren(...(h.running ? [] : Object.entries(h.report || {}).map(([name, r]) => el("li", { className: "item small" }, el("div", { className: "item-top" }, el("b", { textContent: sourceName(name) }), el("span", { className: "chip " + (r.ok ? "ok" : "bad"), textContent: r.ok ? "OK" : "Échec" })),
     el("span", { className: "meta", textContent: r.ok ? plural(r.added + r.linked, "vidéo ajoutée", "vidéos ajoutées") + ", " + plural(r.updated, "déjà là, mise à jour", "déjà là, mises à jour") : r.error })))));
   $("cp-past-sort").hidden = h.running || !camp.untied.length || !camp.songs.length;
   $("cp-past-sort").textContent = "Ranger " + plural(camp.untied.length, "vidéo") + " sans son";
@@ -1237,9 +1248,9 @@ $("b-form").onsubmit = act(async (event) => {
 // ——— Contenu : journal ———
 let journalFilter = "all";
 function renderJournal(s) {
-  $("jr-filter").replaceChildren(seg([["all", "Tout"], ["tiktok", "TikTok"], ["instagram", "Insta"], ["youtube", "YouTube"], ["untagged", "Sans format"]], journalFilter, (k) => { journalFilter = k; renderJournal(state); }, "wrapy"));
+  $("jr-filter").replaceChildren(seg([["all", "Tout"], ["tiktok", "TikTok"], ["instagram", "Insta"], ["youtube", "YouTube"], ["untagged", "Sans format"], ...s.accounts.map((x) => ["@" + x.handle, "@" + x.handle])], journalFilter, (k) => { journalFilter = k; renderJournal(state); }, "wrapy"));
   const q = plain($("jr-search").value.trim());
-  const list = s.posts.filter((p) => (journalFilter === "all" || (journalFilter === "untagged" ? !p.format : p.network === journalFilter))
+  const list = s.posts.filter((p) => (journalFilter === "all" || (journalFilter === "untagged" ? !p.format : journalFilter[0] === "@" ? "@" + p.account === journalFilter : p.network === journalFilter))
     && (!q || plain([label(p), p.hook, p.caption].join(" ")).includes(q)));
   $("jr-count").textContent = plural(list.length, "publication");
   $("jr-list").replaceChildren(...(list.length ? list.map((p) => {
@@ -1247,7 +1258,7 @@ function renderJournal(s) {
       : [n(p.views) + " vues", p.saves != null && n(p.saves) + " enreg.", p.shares != null && n(p.shares) + " partages", p.likes != null && n(p.likes) + " j’aime", p.rate != null && p.rate + " enreg./1 000"].filter(Boolean).join(" · ");
     return el("div", { className: "item" },
       el("div", { className: "item-top" }, el("b", { textContent: label(p) }), el("span", { className: "net " + p.network, textContent: NETWORK[p.network] })),
-      el("p", { className: "meta", textContent: when(p.postedAt) + (p.auto ? " · relevé auto" : "") + (p.hook ? " · " + p.hook : "") }),
+      el("p", { className: "meta", textContent: when(p.postedAt) + (p.account ? " · @" + p.account : "") + (p.auto ? " · relevé auto" : "") + (p.hook ? " · " + p.hook : "") }),
       el("p", { className: p.views == null ? "meta" : "", style: "font-weight:600", textContent: stats }),
       el("div", { className: "tools" },
         el("button", { className: "b", type: "button", onclick: () => openPost({ post: p }) }, icon("edit"), "Modifier"),
@@ -1326,11 +1337,13 @@ function renderReglages() {
   if (auto) {
     if (document.activeElement !== $("s-spotify")) $("s-spotify").value = auto.settings.spotifyArtist ? "https://open.spotify.com/artist/" + auto.settings.spotifyArtist : "";
     if (document.activeElement !== $("s-tiktok")) $("s-tiktok").value = auto.settings.tiktokHandle ? "@" + auto.settings.tiktokHandle : "";
+    if (document.activeElement !== $("s-others")) $("s-others").value = auto.settings.tiktokOthers.map((h) => "@" + h).join("\n");
   }
   runReport($("s-report"));
   if (document.activeElement !== $("g-tags")) $("g-tags").value = store.get(TAGS, "");
 }
-$("s-form").onsubmit = act(async (event) => { event.preventDefault(); await api("PUT", "/cockpit/settings", { spotifyArtist: $("s-spotify").value, tiktokHandle: $("s-tiktok").value }); }, "Réglages enregistrés");
+const saveSettings = () => api("PUT", "/cockpit/settings", { spotifyArtist: $("s-spotify").value, tiktokHandle: $("s-tiktok").value, tiktokOthers: $("s-others").value.split(/[\s,;]+/).filter(Boolean) });
+$("s-form").onsubmit = act(async (event) => { event.preventDefault(); await saveSettings(); }, "Réglages enregistrés");
 $("s-refresh").onclick = () => refreshNow($("s-refresh"));
 $("g-tags").onchange = () => { store.set(TAGS, $("g-tags").value.trim()); toast("Hashtags gardés"); };
 
@@ -1377,7 +1390,8 @@ $("i-install").onclick = async () => {
 // ——— « Posté » : la feuille qui note une publication (ou la modifie) ———
 let editing = null, postNetwork = "tiktok";
 const localInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-function renderNet() { $("p-net").replaceChildren(seg(Object.entries(NETWORK), postNetwork, (k) => { postNetwork = k; renderNet(); })); aides(); }
+function renderNet() { $("p-net").replaceChildren(seg(Object.entries(NETWORK), postNetwork, (k) => { postNetwork = k; renderNet(); })); $("p-account-field").hidden = postNetwork !== "tiktok" || !!(editing && editing.auto) || $("p-account").options.length < 2; aides(); }
+const PROFILE = /^https:\/\/www\.tiktok\.com\/@[\w.]+$/; // une publication notée à la main garde son compte dans son lien
 function renderFormatChips() {
   const current = $("p-format").value.trim();
   $("p-formats").replaceChildren(...[...new Set([...quickFormats(), "L’histoire d’une phrase", "Réponse à un commentaire"])].map((f) =>
@@ -1391,6 +1405,9 @@ function openPost(prefill = {}) {
   $("p-title").textContent = editing ? "Modifier la publication" : "J’ai posté";
   $("p-save").textContent = editing ? "Enregistrer" : "Noter";
   postNetwork = p.network || store.get("onirique.cockpit.net", "tiktok");
+  const accounts = [...new Set([...(auto ? auto.settings.tiktokOthers : []), ...(editing && editing.account ? [editing.account] : [])])];
+  $("p-account").replaceChildren(el("option", { value: "", textContent: mainName() }), ...accounts.map((h) => el("option", { value: h, textContent: "@" + h })));
+  $("p-account").value = editing ? editing.account : "";
   renderNet();
   const groups = new Map();
   for (const ph of state.phrases) { if (!groups.has(ph.title)) groups.set(ph.title, []); groups.get(ph.title).push(ph); }
@@ -1400,7 +1417,7 @@ function openPost(prefill = {}) {
     ...[...videos].sort((a, b) => posted.has(a.id) - posted.has(b.id)).map((v) => el("option", { value: v.id, textContent: (posted.has(v.id) ? "(déjà sur TikTok) " : "") + v.name, selected: v.id === p.cutVideoId })));
   $("p-format").value = p.format || ""; renderFormatChips();
   const song = songSelect(p.song, "Trouvé seul"); $("p-song").replaceChildren(...song.children); $("p-song").value = p.song || "";
-  $("p-hook").value = p.hook || ""; $("p-url").value = p.url || "";
+  $("p-hook").value = p.hook || ""; $("p-url").value = PROFILE.test(p.url || "") ? "" : p.url || "";
   $("p-at").value = localInput(p.at ? new Date(p.at) : new Date());
   $("p-error").textContent = "";
   $("post-dlg").showModal();
@@ -1418,8 +1435,9 @@ $("p-form").onsubmit = async (event) => {
   event.preventDefault();
   $("p-save").disabled = true;
   try {
+    const account = $("p-account-field").hidden ? "" : $("p-account").value;
     const body = { network: postNetwork, cutVideoId: $("p-video").value || null, phraseId: $("p-phrase").value || null, format: $("p-format").value,
-      hook: $("p-hook").value, song: $("p-song").value || null, url: $("p-url").value, postedAt: new Date($("p-at").value).getTime() };
+      hook: $("p-hook").value, song: $("p-song").value || null, url: $("p-url").value || (account ? "https://www.tiktok.com/@" + account : ""), postedAt: new Date($("p-at").value).getTime() };
     if (editing) await api("PATCH", "/cockpit/posts/" + editing.id, body); else await api("POST", "/cockpit/posts", body);
     store.set("onirique.cockpit.net", postNetwork);
     $("post-dlg").close();

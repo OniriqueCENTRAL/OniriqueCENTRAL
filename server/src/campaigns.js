@@ -70,19 +70,24 @@ export function stageOf(listeners, popularity) {
     next: next ? { label: next.label, at: by[0] === 'listeners' ? `${n(next.listeners)} auditeurs mensuels` : `popularité ${next.popularity}` } : null };
 }
 
-/** Les vidéos d'un son assez fortes pour être payées : nettement au-dessus de la médiane du réseau (tous sons confondus),
+/** Les vidéos d'un son assez fortes pour être payées : nettement au-dessus de la médiane de leur compte (tous sons confondus),
  *  publiées il y a 2 à 45 jours. borrowed : celles qui reprennent l'œuvre d'un autre (film, thème), inutilisables en publicité. */
 export function proofOf(posts, network, at, key = undefined) {
   const score = network === 'instagram' ? (p) => (p.likes == null ? null : p.likes + 3 * (p.comments || 0)) : (p) => p.views;
   const ready = posts.filter((p) => p.network === network && p.postedAt <= at - 2 * DAY && score(p) != null);
   // La médiane des 6 derniers mois : un vieux succès (ou un vieux départ) ne doit pas fausser ce qui sort du lot aujourd'hui.
-  const half = ready.filter((p) => p.postedAt >= at - 180 * DAY), list = half.length >= TARGETS.reliable ? half : ready;
-  const base = median(list.map(score)), baseRate = median(list.map((p) => p.rate)), enough = list.length >= TARGETS.reliable;
-  const mine = (key === undefined ? ready : ready.filter((p) => p.song === key)), record = [...mine].sort((a, b) => score(b) - score(a))[0];
-  const strong = enough ? mine.filter((p) => p.postedAt >= at - 45 * DAY && score(p) > 0 && score(p) >= 1.5 * base && (p.rate == null || baseRate == null || p.rate >= baseRate))
-    .sort((a, b) => score(b) - score(a)) : [];
-  const usable = strong.filter((p) => !BORROWED.includes(norm(p.format))), top = usable[0];
-  return { network, all: list.length, measured: mine.length, enough, base, record: record && enough && score(record) >= 1.5 * base ? { score: score(record), at: record.postedAt } : null, borrowed: strong.length - usable.length,
+  const levelOf = (group) => {
+    const half = group.filter((p) => p.postedAt >= at - 180 * DAY), list = half.length >= TARGETS.reliable ? half : group;
+    return { all: list.length, base: median(list.map(score)), baseRate: median(list.map((p) => p.rate)), enough: list.length >= TARGETS.reliable };
+  };
+  // Chaque compte a sa médiane : une vidéo de compte spam n'est comparée qu'à celles de son compte.
+  const account = (p) => p.account || '', levels = new Map([...new Set(['', ...ready.map(account)])].map((a) => [a, levelOf(ready.filter((p) => account(p) === a))]));
+  const level = (p) => levels.get(account(p));
+  const mine = (key === undefined ? ready : ready.filter((p) => p.song === key));
+  const good = mine.filter((p) => level(p).enough && score(p) > 0 && score(p) >= 1.5 * level(p).base).sort((a, b) => score(b) - score(a)), record = good[0];
+  const strong = good.filter((p) => p.postedAt >= at - 45 * DAY && (p.rate == null || level(p).baseRate == null || p.rate >= level(p).baseRate));
+  const usable = strong.filter((p) => !BORROWED.includes(norm(p.format))), top = usable[0], { all: count, enough, base } = top ? level(top) : levels.get('');
+  return { network, all: count, measured: mine.length, enough, base, record: record ? { score: score(record), at: record.postedAt } : null, borrowed: strong.length - usable.length,
     best: top ? { network, url: top.url, name: (top.caption || top.hook || top.format || 'Publication').slice(0, 90), format: top.format, score: score(top), times: base ? Math.round((score(top) / base) * 10) / 10 : null, rate: top.rate } : null };
 }
 
@@ -131,7 +136,9 @@ function songView(x, song) {
   const tiktok = proofOf(x.posts, 'tiktok', x.at, song.key), reels = proofOf(x.posts, 'instagram', x.at, song.key), proof = tiktok.best || reels.best;
   const fresh = age != null && age >= 0 && age < SPOTIFY.marqueeDays, coming = age != null && age < 0 && age >= -45, recent = age != null && age >= SPOTIFY.marqueeDays && age <= 56;
   const change = track?.change ?? null, rising = (change ?? 0) >= 2 ? `+${change} de popularité Spotify` : (rankPct ?? 0) >= 10 ? `+${rankPct} % sur Deezer` : null;
-  const rate = median(measured.map((q) => q.rate)), videos28 = posts.filter((q) => q.network === 'tiktok' && q.postedAt >= x.at - 28 * DAY).length;
+  // Les médianes du son se comparent à celles du compte principal : ses vidéos d'abord, les autres comptes s'il n'y a qu'eux.
+  const main = measured.filter((q) => !q.account), typical = main.length ? main : measured;
+  const rate = median(typical.map((q) => q.rate)), videos28 = posts.filter((q) => q.network === 'tiktok' && q.postedAt >= x.at - 28 * DAY).length;
   let score = 0;
   const reasons = [], plus = (k, why) => { score += k; reasons.push(why); };
   const again = fresh && song.released && song.released < lastDay; // déjà sorti avant, repris sur une sortie récente
@@ -142,7 +149,7 @@ function songView(x, song) {
   if (track && x.best) score += Math.round((track.popularity / x.best) * 10);
   return { key: song.key, title: song.title, album: song.album, cover: song.cover, url: track ? `https://open.spotify.com/track/${track.id}` : song.url, released: song.released, lastDay, age, fresh, coming, recent,
     popularity: track?.popularity ?? null, change, points: track?.points ?? ranks.map((r) => r.rank), rankPct, plays: x.plays.get(song.key) ?? null, rising,
-    videos: posts.length, videos28, measured: measured.length, views: measured.length ? median(measured.map((q) => q.views)) : null, total: measured.reduce((t, q) => t + q.views, 0), rate,
+    videos: posts.length, videos28, measured: measured.length, views: measured.length ? median(typical.map((q) => q.views)) : null, total: measured.reduce((t, q) => t + q.views, 0), rate,
     score: Math.min(100, score), reasons, tiktok, reels };
 }
 
