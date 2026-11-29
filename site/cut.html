@@ -3238,6 +3238,8 @@ function evenRows(widths, n, gap) {
   return tries.map(fill).find((rows) => rows.length <= n) || [];
 }
 console.assert(JSON.stringify(evenRows([3, 3, 2, 2, 2, 3, 3], 3, 1)) === "[[0,1],[2,3,4],[5,6]]" && !evenRows([], 2, 1).length, "phrase étirée");
+/** « Empilées » se propose en « Mot par mot » et en « Phrase étirée ». */
+const stackable = () => prefs.lyricsMode === "word" || prefs.lyricsMode === "justify";
 /** La phrase étirée : trois mots par ligne environ, écartés d’un bord à l’autre ; un mot seul reste à gauche. Avec now (« Empilées »), chaque mot arrive à son moment, déjà à sa place. */
 function justifiedLine(line, cy, now = Infinity) {
   const words = timedWords(line, lyrics), o = textLook(), [family, weight] = fontOf(o.font), up = (w) => w.text.toLowerCase();
@@ -3579,7 +3581,7 @@ function drawMusic(t, playing) {
   const wordY = { top: r.y + r.h * .24, middle: r.y + r.h / 2, bottom: r.y + r.h * .78 }[prefs.lyricsPlace] ?? r.y + r.h / 2;
   const lineY = { top: prefs.place === "top" ? H * .3 : H * .18, middle: H * .5, bottom: prefs.place === "bottom" ? H * .62 : H * .8 }[prefs.lyricsPlace] ?? H * .8;
   // « Empilées » : la phrase reste jusqu’à la suivante, au plus longtemps 8 s, sauf si elle se chante encore.
-  if (prefs.lyricsMode === "word" && prefs.wordStack) { if (line && now < Math.max(line.at + 8, lineEnd(line, lyrics))) justifiedLine(line, wordY, now); }
+  if (prefs.wordStack && stackable()) { if (line && now < Math.max(line.at + 8, lineEnd(line, lyrics))) justifiedLine(line, wordY, now); }
   else if (prefs.lyricsMode === "word") { const word = wordAt(now), color = word && sungColor(word, line); if (word) bigWord(color ? { ...word, color } : word, wordY, Math.min(r.w * .86, SAFE_W), now); }
   else if (prefs.lyricsMode === "justify") { if (line && now - line.at < 8) justifiedLine(line, wordY); }
   else if (prefs.lyricsMode === "card") lyricCard(line && now - line.at < 8 ? line.text : "", r, prefs.place === "none" ? "" : title, prefs.place === "none" ? "" : artist);
@@ -6093,7 +6095,7 @@ function start() {
   chips("order", "order", () => { manual = null; restyle(true); }); chips("cadence", "cadence", () => { manual = null; restyle(true); }); chips("place", "place", () => restyle());
   chips("lyricsPlace", "lyricsPlace", () => restyle());
   chips("batch", "batch", () => { focus = 0; restyle(true); });
-  const redraw = () => { $("word-row").hidden = $("word-stack-row").hidden = prefs.lyricsMode !== "word"; $("sign-row").hidden = prefs.lyricsMode !== "card"; restyle(); };
+  const redraw = () => { $("word-row").hidden = prefs.lyricsMode !== "word"; $("word-stack-row").hidden = !stackable(); $("sign-row").hidden = prefs.lyricsMode !== "card"; restyle(); };
   chips("frame", "frame", redraw); chips("lyricsMode", "lyricsMode", redraw);
   // Le style du texte : polices, couleurs, contour, lueur, ombre, mots forts.
   const STYLE_INPUTS = ["lyricFont", "titleFont", "strongFont", "textColor", "textSize", "strokeColor", "stroke", "glowColor", "glow", "shadowColor", "shadowBlur", "shadowOffset",
@@ -6166,7 +6168,7 @@ function start() {
       savePrefs(); if (!playing) draw(position, false);
     };
   }
-  $("word-row").hidden = $("word-stack-row").hidden = prefs.lyricsMode !== "word"; $("sign-row").hidden = prefs.lyricsMode !== "card";
+  $("word-row").hidden = prefs.lyricsMode !== "word"; $("word-stack-row").hidden = !stackable(); $("sign-row").hidden = prefs.lyricsMode !== "card";
   $("artist").value = prefs.artist || "";
   $("artist").oninput = () => { prefs.artist = $("artist").value; savePrefs(); if (!playing) draw(position, false); };
   $("title").oninput = () => { if (!playing) draw(position, false); };
