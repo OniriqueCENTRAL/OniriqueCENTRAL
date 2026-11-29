@@ -113,6 +113,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
 .auto .go { padding: 15px 26px; font-size: 14px; }
 .auto-run { display: grid; gap: 10px; }
 .auto-run p { margin: 0; }
+/* Pendant la préparation du film, la barre seule : les réglages reviennent quand elle a fini. */
+#prep-run.busy:not([hidden]) ~ * { display: none !important; }
 .auto-run .bar { height: 10px; }
 .auto-steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .auto-steps li { padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; font: 500 11px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--haze); }
@@ -2589,13 +2591,16 @@ async function separateFilm(a, alive, say) {
   }
   const fv = filmVoice;
   while (fv.ready < fv.length && alive()) {
+    if (fv.job) { await fv.job.catch(() => {}); continue; } // une tranche lancée avant un « Arrêter » : on la reprend
     const t0 = fv.ready, t1 = Math.min(fv.length, t0 + FILM_CHUNK), p0 = Math.max(0, t0 - FILM_EDGE), from = Math.floor((fv.off + p0) * a.sampleRate);
     say(0, t0, t1, fv.length);
-    const out = await aiStems(from, Math.min(a.length - from, Math.ceil((t1 + FILM_EDGE - p0) * a.sampleRate)), "la voix du film", a, "dialog-status", (x) => say(x, t0, t1, fv.length));
-    const at = Math.round(t0 * AI_RATE), skip = Math.round((t0 - p0) * AI_RATE), n = Math.round((t1 - t0) * AI_RATE);
-    for (const c of [0, 1]) for (let i = 0; i < n && at + i < fv.parts[c].length; i++) fv.parts[c][at + i] = Math.max(-1, Math.min(1, out.parts.vocals[c][skip + i] || 0)) * 32767;
-    fv.ready = t1;
-    if (out.device !== "gpu") break; // sur le processeur, tout un film prendrait trop longtemps
+    fv.job = aiStems(from, Math.min(a.length - from, Math.ceil((t1 + FILM_EDGE - p0) * a.sampleRate)), "la voix du film", a, "dialog-status", (x) => say(x, t0, t1, fv.length)).then((out) => {
+      const at = Math.round(t0 * AI_RATE), skip = Math.round((t0 - p0) * AI_RATE), n = Math.round((t1 - t0) * AI_RATE);
+      for (const c of [0, 1]) for (let i = 0; i < n && at + i < fv.parts[c].length; i++) fv.parts[c][at + i] = Math.max(-1, Math.min(1, out.parts.vocals[c][skip + i] || 0)) * 32767;
+      fv.ready = t1;
+      return out.device;
+    }).finally(() => { fv.job = null; });
+    if (await fv.job !== "gpu") break; // sur le processeur, tout un film prendrait trop longtemps
   }
   return fv.ready >= fv.length;
 }
@@ -3645,21 +3650,21 @@ let ctx = null, source = null, startedAt = 0, position = 0, playing = false, fra
 // Tout le son de la page sort par ici : coupé pendant l’export et pendant que l’IA travaille, si la case est cochée
 // (l’enregistrement de l’export, lui, se branche avant : la vidéo garde son son).
 let master = null;
-const busy = { export: false, ai: 0 };
+const busy = { export: false, ai: 0, free: false }; // free : l’IA en cours ne sert plus à rien (préparation arrêtée), le son revient tout de suite
 function pageOut() {
   ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
   if (!master) { master = ctx.createGain(); master.connect(ctx.destination); applyMute(); }
   return master;
 }
 function applyMute() {
-  const quiet = !!prefs.mute && (busy.export || busy.ai > 0);
+  const quiet = !!prefs.mute && (busy.export || (busy.ai > 0 && !busy.free));
   if (master) master.gain.setTargetAtTime(quiet ? 0 : 1, ctx.currentTime, .03);
   isyncPlayer.muted = quiet;
 }
 /** Un travail d’IA : le son de la page se coupe pendant ce temps (si la case est cochée). */
 async function aiWork(fn) {
   busy.ai++; applyMute();
-  try { return await fn(); } finally { busy.ai--; applyMute(); }
+  try { return await fn(); } finally { busy.ai--; if (!busy.ai) busy.free = false; applyMute(); }
 }
 const now = () => (playing ? Math.min(total(), ctx.currentTime - startedAt) : position);
 /** Le son de la vidéo à partir de from (s), lancé à when (horloge du son), avec un fondu d’entrée de fadeIn s. */
@@ -5717,6 +5722,12 @@ function heardInReplica() {
 // Dès qu’on choisit un extrait de film, l’IA prépare tout d’avance : les dialogues écrits, les voix du film séparées de sa musique,
 // les pistes du morceau, les voix reconnues, puis le mixage. Ensuite, changer de réplique ou de réglage ne recharge plus rien.
 let prep = null, prepAsk = false; // prepAsk : demandé, dès qu’il y a un son et un clip
+/** La préparation s’arrête (bouton, case décochée, autre film) : la barre laisse la place aux réglages et le son revient. */
+function endPrep() {
+  if (prep && busy.ai) { busy.free = true; applyMute(); }
+  prep = null; $("prep-run").hidden = true;
+  drawIntroWave(); drawAfterWave(); // cachées jusque-là : leur largeur n’est connue que maintenant
+}
 async function prepFilm() {
   const key = introKey(), b = sound.buffer, c = introClip();
   if (prep && prep.key === key && prep.b === b) return;
@@ -5726,7 +5737,8 @@ async function prepFilm() {
   // Une étape qui rate n’arrête pas les autres : elle se refera au moment où on en a besoin.
   const step = async (message, fn) => { if (!alive()) return; bar.step(message); await fn().catch(() => missing.push(message.replace("…", "").toLowerCase())); };
   const need = (ok) => { if (!ok && alive()) throw new Error(); };
-  $("prep-run").hidden = false; $("prep-stop").hidden = false;
+  $("prep-run").hidden = $("prep-stop").hidden = false; $("prep-run").classList.add("busy");
+  busy.free = false; applyMute();
   autoSay = bar.say;
   try {
     let a = null;
@@ -5746,11 +5758,12 @@ async function prepFilm() {
     await step("Les voix de la réplique…", async () => { if (prefs.introVoices || /^\s*\[/.test(prefs.introLyrics)) await introVoicesAI((text) => autoSay === bar.say && bar.say(text)); });
     await step("Le mixage…", () => ensureMix());
     if (!alive()) return;
-    $("prep-stop").hidden = true;
+    $("prep-stop").hidden = true; $("prep-run").classList.remove("busy");
+    drawIntroWave(); drawAfterWave();
     show(100, missing.length ? "Prêt, sauf : " + missing.join(", ") + ". Ce sera refait quand tu en auras besoin." : "Tout est prêt : plus rien à charger pour ce film.");
   } finally {
     if (autoSay === bar.say) autoSay = null;
-    if (prep === me && !alive()) { prep = null; $("prep-run").hidden = true; }
+    if (prep === me && !alive()) endPrep();
   }
 }
 /** Les phrases trouvées : « Répondent à ton son » (8 au plus), puis tout le clip dans l’ordre. */
@@ -5853,8 +5866,8 @@ function filmUi() {
   $("afterClip").disabled = !!prefs.filmContinue; // « la suite de l’extrait » garde le clip de la réplique
   drawAfterWave();
   $("introOn").checked = !!prefs.introOn; $("intro-box").hidden = !prefs.introOn;
-  if (!prefs.introOn) { prepAsk = false; prep = null; $("prep-run").hidden = true; }
-  if (prep && (prep.key !== key || prep.b !== sound.buffer)) { prep = null; prepAsk = true; $("prep-run").hidden = true; } // un autre film ou un autre son
+  if (!prefs.introOn) { prepAsk = false; endPrep(); }
+  if (prep && (prep.key !== key || prep.b !== sound.buffer)) { endPrep(); prepAsk = true; } // un autre film ou un autre son
   if (prepAsk && !autoRunning && key && sound.buffer) { prepAsk = false; prepFilm(); }
   for (const id of ["filmVol", "dialogVol", "musicVol", "clipVol", "stackSize"]) $(id).value = prefs[id];
   for (const id of ["introFade", "introGaps", "introType", "dropGap", "coldDrop", "filmContinue", "filmDialog"]) $(id).checked = !!prefs[id];
@@ -6062,7 +6075,7 @@ function start() {
   $("isync-ai").onclick = () => aiIsync(false);
   $("isync-write").onclick = () => aiIsync(true);
   $("find-go").onclick = findReplica;
-  $("prep-stop").onclick = () => { prep = null; $("prep-run").hidden = true; };
+  $("prep-stop").onclick = endPrep;
   $("isync-done").onclick = finishIsync;
   document.querySelectorAll("[data-rate]").forEach((b) => { b.onclick = () => { if (!isync) return; isync.rate = Number(b.dataset.rate); isyncPlayer.playbackRate = isync.rate; renderIsync(); }; });
   isyncPlayer.addEventListener("play", renderIsync); isyncPlayer.addEventListener("pause", () => isync && renderIsync());
