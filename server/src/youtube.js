@@ -153,6 +153,27 @@ export async function publishDue() {
   }
 }
 
+/** Toutes les vidéos publiques de la chaîne (500 au plus, les plus récentes), avec leurs chiffres : l'historique du Cockpit. */
+export async function youtubeHistory(userId) {
+  const account = accountOf(userId);
+  if (!account) return [];
+  const headers = { Authorization: `Bearer ${await accessToken(account)}` };
+  const uploads = (await google(`${API}/channels?part=contentDetails&mine=true`, { headers })).items?.[0]?.contentDetails?.relatedPlaylists?.uploads;
+  if (!uploads) return [];
+  const ids = [], videos = [];
+  for (let token = '', k = 0; k < 10; k++) {
+    const page = await google(`${API}/playlistItems?${new URLSearchParams({ part: 'contentDetails', maxResults: '50', playlistId: uploads, ...(token ? { pageToken: token } : {}) })}`, { headers });
+    ids.push(...(page.items || []).map((i) => i.contentDetails?.videoId).filter(Boolean));
+    token = page.nextPageToken;
+    if (!token) break;
+  }
+  for (let i = 0; i < ids.length; i += 50) {
+    for (const v of (await google(`${API}/videos?part=snippet,statistics,status&id=${ids.slice(i, i + 50).join(',')}`, { headers })).items || []) {
+      if (v.status?.privacyStatus === 'public') videos.push({ id: v.id, title: String(v.snippet?.title || ''), at: Date.parse(v.snippet?.publishedAt), views: Number(v.statistics?.viewCount) || 0, likes: Number(v.statistics?.likeCount) || 0, comments: Number(v.statistics?.commentCount) || 0 });
+    }
+  }
+  return videos.filter((v) => Number.isFinite(v.at));
+}
 /** Les chiffres de la chaîne et de ses vidéos, pour le relevé du Cockpit : abonnés, et vues de chaque vidéo demandée.
  *  null sans chaîne reliée. */
 export async function youtubeStats(userId, ids = []) {

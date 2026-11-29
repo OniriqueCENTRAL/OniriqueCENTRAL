@@ -16,7 +16,8 @@ import { localNow } from './cut.js';
 import { shift } from './cockpit.js';
 import { popularity } from './popularity.js';
 import { instagramAccess } from './social.js';
-import { youtubeStats } from './youtube.js';
+import { youtubeStats, youtubeHistory } from './youtube.js';
+import { ytdlp, videoOf } from './cutaccount.js';
 import { collectSongs, postSongs, songKey } from './cockpitsongs.js';
 
 const addColumn = (table, column, type) => { if (!all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); };
@@ -30,6 +31,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS cockpit_settings (
   last_run       INTEGER,
   last_report    TEXT
 )`);
+addColumn('cockpit_settings', 'history', 'TEXT'); // le dernier historique récupéré : { at, report }
 // La popularité Spotify de chaque titre, jour après jour (pour voir si la promo d'un titre le fait monter).
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_tracks (
   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -163,12 +165,15 @@ export function matchPhrase(userId, postId) {
   if (found) run('UPDATE cockpit_posts SET phrase_id = ? WHERE id = ?', found.id, postId);
   return found ? found.id : null;
 }
+/** Ce que seul l'historique donne d'un coup : partages, enregistrements, musique. */
+const details = (id, f) => run('UPDATE cockpit_posts SET shares = COALESCE(?, shares), saves = COALESCE(?, saves), music = COALESCE(?, music) WHERE id = ?', f.shares ?? null, f.saves ?? null, f.music || null, id);
 /** Une publication venue d'un réseau (ext_id unique) : créée, ou rattachée à celle notée à la main dans les 12 h, ou mise à jour. */
 function upsertPost(userId, network, extId, fields) {
   const known = get('SELECT * FROM cockpit_posts WHERE user_id = ? AND ext_id = ?', userId, extId);
   if (known) {
     run(`UPDATE cockpit_posts SET url = ?, caption = CASE WHEN ? != '' THEN ? ELSE caption END, views = COALESCE(?, views), likes = COALESCE(?, likes), comments = COALESCE(?, comments),
       cut_video_id = COALESCE(cut_video_id, ?) WHERE id = ?`, fields.url, fields.caption || '', fields.caption || '', fields.views ?? null, fields.likes ?? null, fields.comments ?? null, fields.cutVideoId ?? null, known.id);
+    details(known.id, fields);
     return 'updated';
   }
   const manual = get(`SELECT * FROM cockpit_posts WHERE user_id = ? AND network = ? AND ext_id IS NULL AND posted_at BETWEEN ? AND ?
@@ -176,11 +181,13 @@ function upsertPost(userId, network, extId, fields) {
   if (manual) {
     run(`UPDATE cockpit_posts SET ext_id = ?, url = ?, posted_at = ?, caption = ?, views = COALESCE(?, views), likes = COALESCE(?, likes), comments = COALESCE(?, comments),
       cut_video_id = COALESCE(cut_video_id, ?) WHERE id = ?`, extId, fields.url, fields.at, fields.caption || '', fields.views ?? null, fields.likes ?? null, fields.comments ?? null, fields.cutVideoId ?? null, manual.id);
+    details(manual.id, fields);
     matchPhrase(userId, manual.id);
     return 'linked';
   }
   const id = run(`INSERT INTO cockpit_posts (user_id, network, cut_video_id, url, posted_at, caption, views, likes, comments, ext_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     userId, network, fields.cutVideoId ?? null, fields.url, fields.at, fields.caption || '', fields.views ?? null, fields.likes ?? null, fields.comments ?? null, extId, now()).lastInsertRowid;
+  details(id, fields);
   matchPhrase(userId, id);
   return 'added';
 }
@@ -251,6 +258,55 @@ export async function collectUser(userId, at = now()) {
   return report;
 }
 
+// ——— L'historique : tout ce qui a été publié avant que le Cockpit soit réglé ———
+/** Toutes les vidéos publiques d'un compte TikTok, avec leurs chiffres (yt-dlp, comme l'analyse de compte de CUT). */
+async function tiktokHistory(handle) {
+  const out = await ytdlp(['--flat-playlist', '-J', '--playlist-end', '1000', `https://www.tiktok.com/@${handle}`], 8 * 60_000)
+    .catch(() => { throw new Error(`TikTok n’a pas donné la liste des vidéos de @${handle} (compte privé, ou lecture bloquée) : réessaie plus tard`); });
+  return (JSON.parse(out).entries || []).map(videoOf).filter((v) => /^\d{15,25}$/.test(v.id));
+}
+async function instagramHistory(ig) {
+  const posts = [];
+  for (let after = '', k = 0; k < 10; k++) {
+    const { data = [], paging } = await ig.call(`${ig.graph}/me/media?${new URLSearchParams({ fields: 'id,caption,media_type,permalink,timestamp,like_count,comments_count', limit: '100', access_token: ig.token, ...(after ? { after } : {}) })}`);
+    posts.push(...data.filter((m) => m.media_type === 'VIDEO' && Number.isFinite(Date.parse(m.timestamp))));
+    after = paging?.next ? paging.cursors?.after : '';
+    if (!after) break;
+  }
+  return posts;
+}
+/** L'historique d'un membre, chaque réseau à part ; readTiktok : remplacé dans les tests. */
+export async function collectHistory(userId, at = now(), readTiktok = tiktokHistory) {
+  const s = settingsOf(userId), report = {};
+  const attempt = async (name, read) => {
+    try {
+      const counts = { added: 0, linked: 0, updated: 0 };
+      for (const [network, id, fields] of await read()) counts[upsertPost(userId, network, `${network}:${id}`, fields)]++;
+      report[name] = { ok: true, ...counts };
+    } catch (error) { report[name] = { ok: false, error: String(error.message || error).slice(0, 200) }; }
+  };
+  const clean = (t) => String(t || '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, 300);
+  if (s.tiktok_handle) await attempt('tiktok', async () => (await readTiktok(s.tiktok_handle)).map((v) => ['tiktok', v.id, { at: v.date || idTime(v.id), url: `https://www.tiktok.com/@${s.tiktok_handle}/video/${v.id}`,
+    caption: clean(v.text), views: num(v.views), likes: num(v.likes), comments: num(v.comments), shares: num(v.shares), saves: num(v.saves), music: v.track }]));
+  const ig = await instagramAccess(userId).catch(() => null);
+  if (ig) await attempt('instagram', async () => (await instagramHistory(ig)).map((m) => ['instagram', String(m.id), { at: Date.parse(m.timestamp), url: String(m.permalink || ''), caption: clean(m.caption), likes: num(m.like_count), comments: num(m.comments_count) }]));
+  if (get('SELECT 1 FROM youtube_accounts WHERE user_id = ?', userId)) await attempt('youtube', async () => {
+    const beats = new Set(all("SELECT youtube_id FROM youtube_videos WHERE user_id = ? AND kind = 'beat'", userId).map((v) => v.youtube_id));
+    return (await youtubeHistory(userId)).filter((v) => !beats.has(v.id)).map((v) => ['youtube', v.id, { at: v.at, url: `https://www.youtube.com/watch?v=${v.id}`, caption: clean(v.title), views: v.views, likes: v.likes, comments: v.comments }]);
+  });
+  run(`INSERT INTO cockpit_settings (user_id, history) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET history = excluded.history`, userId, JSON.stringify({ at, report }));
+  return report;
+}
+const histories = new Set(); // les membres dont l'historique est en cours
+let historyQueue = Promise.resolve(); // un à la fois : yt-dlp est lourd
+export const historyOf = (userId) => { const s = settingsOf(userId); return { ...(s.history ? JSON.parse(s.history) : { at: null, report: null }), running: histories.has(userId), tiktok: !!s.tiktok_handle }; };
+export function startHistory(userId) {
+  if (histories.has(userId)) return;
+  histories.add(userId);
+  // Le relevé d'abord : le catalogue des sons doit être là pour y rattacher les vidéos.
+  historyQueue = historyQueue.then(() => collectUser(userId)).then(() => collectHistory(userId)).catch((error) => console.error('Historique du Cockpit :', error.message)).finally(() => histories.delete(userId));
+}
+
 let busy = false;
 /** Vérifié chaque minute : un relevé à 5 h et un à 17 h (heure de Paris), rattrapé au démarrage s'il a été manqué. */
 export async function collectDue(at = now()) {
@@ -312,6 +368,15 @@ export function mountCockpitAuto(app, { requireUser, wrap }) {
     run(`INSERT INTO cockpit_settings (user_id, spotify_artist, tiktok_handle) VALUES (?, ?, ?)
       ON CONFLICT (user_id) DO UPDATE SET spotify_artist = excluded.spotify_artist, tiktok_handle = excluded.tiktok_handle`, req.user.id, spotify || null, tiktok || null);
     res.json({ spotifyArtist: spotify || '', tiktokHandle: tiktok || '' });
+  });
+  // « Récupérer l'historique » : en arrière-plan (une à quelques minutes), quatre fois par jour au plus.
+  app.post('/api/cockpit/history', requireUser, member, (req, res) => {
+    const s = settingsOf(req.user.id);
+    if (!s.tiktok_handle && !get("SELECT 1 FROM social_accounts WHERE user_id = ? AND platform IN ('instagram', 'instagram_reels')", req.user.id) && !get('SELECT 1 FROM youtube_accounts WHERE user_id = ?', req.user.id)) {
+      throw new HttpError(400, 'Branche d’abord ton TikTok (Plus, Réglages), ou relie Instagram ou YouTube dans ton compte.');
+    }
+    if (!histories.has(req.user.id)) { rateLimit(`cockpit-history:${req.user.id}`, 4, DAY); startHistory(req.user.id); }
+    res.status(202).json({ running: true });
   });
   // « Actualiser maintenant » : six fois par heure au plus (les pages publiques ne doivent pas être demandées en boucle).
   app.post('/api/cockpit/refresh', requireUser, member, wrap(async (req, res) => {

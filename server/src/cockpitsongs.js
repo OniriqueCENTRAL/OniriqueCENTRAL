@@ -100,20 +100,59 @@ export function songsOf(userId) {
   return songs;
 }
 
-/** Le son d'une publication : choisi à la main, sinon celui de sa phrase, de sa vidéo CUT, d'un hashtag, ou d'un titre de
- *  plusieurs mots écrit dans la légende (un titre d'un seul mot, « BRILLER », se confondrait avec une phrase). */
+/** Le son d'une publication, lu directement : choisi à la main, sinon celui de sa phrase, de sa vidéo CUT, de la musique TikTok,
+ *  d'un hashtag, d'un « artiste - titre » ou d'un titre entre guillemets, ou d'un titre de plusieurs mots écrit dans la légende
+ *  (un titre d'un seul mot, « BRILLER », se confondrait avec une phrase). */
 export function songOfPost(p, songs) {
   if (p.song) return p.song === '-' ? null : p.song;
   if (p.phraseTitle) return songKey(p.phraseTitle) || null;
-  const keys = [...songs.keys()].sort((a, b) => b.length - a.length);
+  const keys = [...songs.keys()].sort((a, b) => b.length - a.length), caption = String(p.caption || '');
   const inside = (text, list) => { const t = ` ${fold(text)} `; return list.find((k) => k.length >= 3 && t.includes(` ${k} `)) || null; };
   const fromVideo = p.videoName ? inside(p.videoName.replace(/\s*-\s*ONIRIQUE CUT.*$/i, ''), keys) : null;
   if (fromVideo) return fromVideo;
-  const tags = new Set([...String(p.caption || '').matchAll(/#([\p{L}\p{N}_]+)/gu)].map((m) => fold(m[1]).replaceAll(' ', '')));
-  return keys.find((k) => tags.has(k.replaceAll(' ', ''))) || inside(p.caption, keys.filter((k) => k.includes(' ')));
+  if (p.music && songs.has(songKey(p.music))) return songKey(p.music);
+  const tags = new Set([...caption.matchAll(/#([\p{L}\p{N}_]+)/gu)].map((m) => fold(m[1]).replaceAll(' ', '')));
+  const tagged = keys.find((k) => tags.has(k.replaceAll(' ', '')));
+  if (tagged) return tagged;
+  // « euhZ - DEAD (ft. …) » : ce qui suit un tiret entouré d'espaces commence par le titre.
+  for (const part of caption.split(/\s[-–—]\s/).slice(1)) { const t = fold(part) + ' ', k = keys.find((x) => t.startsWith(x + ' ')); if (k) return k; }
+  // « PAS LES RÉPONSES ft. … » entre guillemets.
+  for (const m of caption.matchAll(/[«“"]\s*([^»”"]{2,80}?)\s*[»”"]/g)) { const t = fold(m[1]), k = keys.find((x) => t === x || t.startsWith(x + ' ft ') || t.startsWith(x + ' feat ')); if (k) return k; }
+  // Un titre de plusieurs mots ; court (« A DEUX »), il doit être écrit en capitales.
+  const long = inside(caption, keys.filter((k) => k.includes(' ') && k.length >= 8));
+  return long || inside(caption.replace(/\p{Ll}/gu, '·'), keys.filter((k) => k.includes(' ') && k.length < 8));
 }
-/** Le son de chaque publication d'un membre (id → clé ou null). */
+
+/** Les suites de 4 mots d'une légende (sans hashtags, mentions ni « le son : … »), assez longues pour désigner des paroles. */
+function grams(text) {
+  const words = fold(String(text || '').replace(/[#@][\p{L}\p{N}_.]+|https?:\S+/gu, ' ').split(/\b(?:le\s+)?(?:son|visu|visuel)\s*:/i)[0]).split(' ').filter(Boolean);
+  return words.slice(3).map((_, i) => words.slice(i, i + 4).join(' ')).filter((g) => g.length >= 12);
+}
+/** Le son de chaque publication d'un membre (id → clé ou null). Une légende qui ne dit pas son titre est rapprochée des paroles
+ *  (celles d'ONIRIQUE CLOUD, la banque de phrases), puis des légendes jumelles déjà rattachées : en choisir une à la main suffit. */
 export function postSongs(userId, songs = songsOf(userId)) {
-  return new Map(all(`SELECT c.id, c.song, c.caption, p.title AS phraseTitle, v.name AS videoName FROM cockpit_posts c LEFT JOIN cockpit_phrases p ON p.id = c.phrase_id
-    LEFT JOIN cut_videos v ON v.id = c.cut_video_id AND v.user_id = c.user_id WHERE c.user_id = ?`, userId).map((p) => [p.id, songOfPost(p, songs)]));
+  const rows = all(`SELECT c.id, c.song, c.caption, c.music, p.title AS phraseTitle, v.name AS videoName FROM cockpit_posts c LEFT JOIN cockpit_phrases p ON p.id = c.phrase_id
+    LEFT JOIN cut_videos v ON v.id = c.cut_video_id AND v.user_id = c.user_id WHERE c.user_id = ?`, userId);
+  const found = new Map(rows.map((p) => [p.id, songOfPost(p, songs)]));
+  const learn = (index, text, key) => { for (const g of grams(text)) index.set(g, index.has(g) && index.get(g) !== key ? null : key); };
+  const guess = (index) => {
+    for (const p of rows) {
+      if (found.get(p.id) || p.song === '-') continue;
+      const votes = new Map();
+      for (const g of grams(p.caption)) { const k = index.get(g); if (k) votes.set(k, (votes.get(k) || 0) + 1); }
+      const best = [...votes].sort((a, b) => b[1] - a[1]);
+      if (best.length && (best.length === 1 || best[0][1] > best[1][1])) found.set(p.id, best[0][0]);
+    }
+  };
+  const lyrics = new Map();
+  for (const t of all("SELECT t.title, t.lyrics FROM sound_tracks t JOIN sound_projects p ON p.id = t.project_id WHERE p.user_id = ? AND t.lyrics != ''", userId)) {
+    const title = songKey(t.title), key = songs.has(title) ? title : [...songs.keys()].find((k) => title.startsWith(k + ' '));
+    if (key) learn(lyrics, t.lyrics.replace(/\[[^\]]*\]/g, ' '), key);
+  }
+  for (const p of all('SELECT title, text FROM cockpit_phrases WHERE user_id = ?', userId)) learn(lyrics, p.text, songKey(p.title));
+  guess(lyrics);
+  const twins = new Map();
+  for (const p of rows) if (found.get(p.id)) learn(twins, p.caption, found.get(p.id));
+  guess(twins);
+  return found;
 }

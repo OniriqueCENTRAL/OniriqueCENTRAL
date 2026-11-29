@@ -48,9 +48,9 @@ Object.assign(process.env, { DATA_DIR: dataDir, PAYMENTS_MODE: 'demo', PORT: '0'
 const { createApp } = await import('../src/app.js');
 const { run, get, all } = await import('../src/db.js');
 const { outbox } = await import('../src/mail.js');
-const { parseEmbed, parseVideo, scoreFilm, collectUser, collectDue, autoOf } = await import('../src/cockpitauto.js');
+const { parseEmbed, parseVideo, scoreFilm, collectUser, collectHistory, collectDue, autoOf } = await import('../src/cockpitauto.js');
 const { cockpitOf } = await import('../src/cockpit.js');
-const { songsOf, songOfPost } = await import('../src/cockpitsongs.js');
+const { songsOf, songOfPost, postSongs } = await import('../src/cockpitsongs.js');
 
 // ——— Les lectures de pages ———
 assert.equal(parseEmbed('<html>rien</html>'), null);
@@ -120,6 +120,9 @@ try {
   assert.equal(songOfPost({ caption: 'mon son sans tain est là' }, songs), 'sans tain');
   assert.equal(songOfPost({ videoName: 'DEAD v2 - ONIRIQUE CUT', caption: '#mgl' }, songs), 'dead');
   assert.equal(songOfPost({ song: '-', caption: '#dead' }, songs), null);
+  assert.equal(songOfPost({ caption: '« ça fait si mal » le son : euhZ - DEAD (ft. GRY) #rapfr' }, songs), 'dead');
+  assert.equal(songOfPost({ caption: 'le burn-out - jamais' }, songs), null);
+  assert.equal(songOfPost({ caption: '« MGL ft. @quelqu’un » dispo' }, songs), 'mgl');
   assert.equal(songOfPost({ phraseTitle: 'MGL', caption: '#dead' }, songs), 'mgl');
 
   // Le Cockpit : une vidéo relevée seule n'est jamais « à noter », et une vidéo de moins de 48 h n'entre pas dans l'analyse.
@@ -149,6 +152,28 @@ try {
   assert.ok(auto.films.some((f) => f.kind === 'série'));
   assert.equal(auto.tracks[0].name, 'MGL');
   assert.equal(auto.settings.tiktokHandle, 'euhz');
+
+  // L'historique : toutes les vidéos d'avant, avec leurs enregistrements ; sans doublon ; chaque réseau à part.
+  const past = [{ id: tiktokId(at - 200 * DAY), date: at - 200 * DAY, text: '« euhZ - MGL » on change pas le thème #rapfr', views: 464900, likes: 9, comments: 2, shares: 3, saves: 9193, track: 'son original' },
+    { id: tiktokId(at - 190 * DAY), date: at - 190 * DAY, text: 'ON CHANGE PAS LE THÈME 🏃 #lowpoly', views: 500, track: 'son original' }, { id: tiktokId(at - 180 * DAY), date: at - 180 * DAY, text: 'sans rien', views: 100, track: 'DEAD' },
+    { id: tiktokId(at - 170 * DAY), date: at - 170 * DAY, text: 'une autre ligne de paroles encore', views: 80, track: '' }];
+  let h = await collectHistory(me.id, at, async () => past);
+  assert.deepEqual(h, { tiktok: { ok: true, added: 4, linked: 0, updated: 0 } });
+  h = await collectHistory(me.id, at, async () => past);
+  assert.equal(h.tiktok.updated, 4, 'relancé : rien en double');
+  const big = get('SELECT * FROM cockpit_posts WHERE views = 464900');
+  assert.equal(big.saves, 9193); assert.equal(big.shares, 3); assert.equal(big.posted_at, at - 200 * DAY);
+  const of = (views) => postSongs(me.id).get(get('SELECT id FROM cockpit_posts WHERE views = ?', views).id);
+  assert.equal(of(464900), 'mgl', '« artiste - titre » entre guillemets'); assert.equal(of(500), 'mgl', 'légende jumelle'); assert.equal(of(100), 'dead', 'musique TikTok'); assert.equal(of(80), null);
+  // Les paroles d'ONIRIQUE CLOUD rattachent une légende qui n'en cite qu'une ligne.
+  run("INSERT INTO sound_projects (user_id, title, created_at) VALUES (?, 'P', 1)", me.id);
+  run("INSERT INTO sound_tracks (project_id, title, lyrics, created_at) VALUES (?, 'SANS TAIN (master)', '[00:10.00]Une autre ligne\n[00:12.00]de paroles encore', 1)", get('SELECT MAX(id) AS id FROM sound_projects').id);
+  assert.equal(of(80), 'sans tain');
+  h = await collectHistory(me.id, at, async () => { throw new Error('bloqué'); });
+  assert.deepEqual(h.tiktok, { ok: false, error: 'bloqué' });
+  // Ces vieilles vidéos ne font pas passer le Cockpit en mode Réduit (le journal commence au jour où elles sont arrivées).
+  assert.equal(cockpitOf(me.id, 'Europe/Paris', Date.now()).mode.auto, false);
+  assert.equal((await call(simple.token, 'POST', '/cockpit/history')).status, 403);
 
   // « Actualiser maintenant » : six fois par heure au plus.
   for (let k = 0; k < 6; k++) assert.equal((await call(me.token, 'POST', '/cockpit/refresh')).status, 200);

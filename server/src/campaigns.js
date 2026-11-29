@@ -11,7 +11,7 @@
 import { db, get, all, run, now } from './db.js';
 import { HttpError, rateLimit } from './auth.js';
 import { cockpitOf, shift, median, norm, BORROWED, TARGETS } from './cockpit.js';
-import { autoOf } from './cockpitauto.js';
+import { autoOf, historyOf } from './cockpitauto.js';
 import { songsOf, songKey } from './cockpitsongs.js';
 import { askLocal, NoAI } from './cutagent.js';
 import { push } from './push.js';
@@ -74,13 +74,15 @@ export function stageOf(listeners, popularity) {
  *  publiées il y a 2 à 45 jours. borrowed : celles qui reprennent l'œuvre d'un autre (film, thème), inutilisables en publicité. */
 export function proofOf(posts, network, at, key = undefined) {
   const score = network === 'instagram' ? (p) => (p.likes == null ? null : p.likes + 3 * (p.comments || 0)) : (p) => p.views;
-  const list = posts.filter((p) => p.network === network && p.postedAt <= at - 2 * DAY && score(p) != null);
+  const ready = posts.filter((p) => p.network === network && p.postedAt <= at - 2 * DAY && score(p) != null);
+  // La médiane des 6 derniers mois : un vieux succès (ou un vieux départ) ne doit pas fausser ce qui sort du lot aujourd'hui.
+  const half = ready.filter((p) => p.postedAt >= at - 180 * DAY), list = half.length >= TARGETS.reliable ? half : ready;
   const base = median(list.map(score)), baseRate = median(list.map((p) => p.rate)), enough = list.length >= TARGETS.reliable;
-  const mine = key === undefined ? list : list.filter((p) => p.song === key);
+  const mine = (key === undefined ? ready : ready.filter((p) => p.song === key)), record = [...mine].sort((a, b) => score(b) - score(a))[0];
   const strong = enough ? mine.filter((p) => p.postedAt >= at - 45 * DAY && score(p) > 0 && score(p) >= 1.5 * base && (p.rate == null || baseRate == null || p.rate >= baseRate))
     .sort((a, b) => score(b) - score(a)) : [];
   const usable = strong.filter((p) => !BORROWED.includes(norm(p.format))), top = usable[0];
-  return { network, all: list.length, measured: mine.length, enough, base, borrowed: strong.length - usable.length,
+  return { network, all: list.length, measured: mine.length, enough, base, record: record && enough && score(record) >= 1.5 * base ? { score: score(record), at: record.postedAt } : null, borrowed: strong.length - usable.length,
     best: top ? { network, url: top.url, name: (top.caption || top.hook || top.format || 'Publication').slice(0, 90), format: top.format, score: score(top), times: base ? Math.round((score(top) / base) * 10) / 10 : null, rate: top.rate } : null };
 }
 
@@ -151,6 +153,7 @@ function recosOf(x, v) {
   const noProof = (proof, one) => (!proof.enough ? `Il faut au moins ${TARGETS.reliable} ${one}s mesurés, tous sons confondus, pour savoir ce qui sort du lot (${proof.all} pour l’instant).`
     : !proof.measured ? `Aucun ${one} mesuré sur ce son : publies-en 3 ou 4 avant de payer quoi que ce soit.`
       : proof.borrowed ? `Tes ${one}s les plus forts sur ce son reprennent un film ou un thème connu : une publicité avec l’œuvre d’un autre peut être refusée, ou réclamée. Il en faut un à toi.`
+        : proof.record && proof.record.at < x.at - 45 * DAY ? `Ton meilleur ${one} de ce son (${n(proof.record.score)} ${proof.network === 'instagram' ? 'interactions' : 'vues'}, le ${new Date(proof.record.at).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long' })}) a plus de 45 jours : refais la même accroche, et paie la nouvelle version si elle prend.`
         : `Aucun ${one} récent de ce son ne dépasse nettement ta médiane : continue à publier, paie seulement le prochain qui décolle.`);
   const untagged = (w) => (w && !w.format ? ['Cette vidéo n’a pas de format noté : vérifie qu’elle ne contient pas d’extrait de film avant de la payer.'] : []);
   const reco = (id, more) => ({ id, name: NAMES[id], verdict: 'lancer', why: [], missing: [], caution: [], min: MIN[id], days: DAYS[id], currency: id === 'marquee' || id === 'showcase' ? '$' : '€', ...more });
@@ -251,6 +254,12 @@ function recosOf(x, v) {
 const adviceOf = (userId, key) => { const row = get('SELECT advice FROM cockpit_advice WHERE user_id = ? AND song = ?', userId, key); return row ? JSON.parse(row.advice) : { status: 'jamais' }; };
 const lean = ({ tiktok: _t, reels: _r, ...v }) => v;
 
+/** Les sons les plus probables d'une vidéo sans son : ceux des vidéos voisines dans le temps, et ceux qui sortaient alors (3 au plus). */
+function guessOf(x, at) {
+  const near = x.posts.filter((q) => q.song && Math.abs(q.postedAt - at) <= 21 * DAY).sort((a, b) => Math.abs(a.postedAt - at) - Math.abs(b.postedAt - at)).map((q) => q.song);
+  const out = [...x.songs.values()].filter((s) => s.released && Math.abs(Date.parse(s.released) - at) <= 25 * DAY).sort((a, b) => Math.abs(Date.parse(a.released) - at) - Math.abs(Date.parse(b.released) - at)).map((s) => s.key);
+  return [...new Set([near[0], out[0], ...near, ...out].filter(Boolean))].slice(0, 3);
+}
 /** La liste : le stade, le profil, les sons notés (le plus prometteur d'abord), les vidéos récentes sans son. */
 export function campaignsOf(userId, tz, at = now()) {
   const x = contextOf(userId, tz, at);
@@ -259,7 +268,8 @@ export function campaignsOf(userId, tz, at = now()) {
     return { ...lean(v), go: recos.filter((r) => r.verdict === 'lancer').map((r) => r.id), advised: adviceOf(userId, song.key).at || null };
   }).sort((a, b) => b.score - a.score || (b.lastDay || '').localeCompare(a.lastDay || '') || a.title.localeCompare(b.title, 'fr'));
   return { stage: x.stage, stages: STAGES.map((k) => k.label), songs, running: running.get(userId) ?? null,
-    untied: x.posts.filter((q) => !q.song && q.postedAt >= at - 60 * DAY).map(({ id, network, caption, hook, format, postedAt, views, url }) => ({ id, network, caption, hook, format, postedAt, views, url })),
+    history: historyOf(userId),
+    untied: x.posts.filter((q) => !q.song && !q.songSet).sort((a, b) => (b.views ?? 0) - (a.views ?? 0)).slice(0, 200).map(({ id, network, caption, hook, format, postedAt, views, url }) => ({ id, network, caption, hook, format, postedAt, views, url, guess: guessOf(x, postedAt) })),
     profile: { budget: x.p.budget, market: x.p.market, streams28: x.p.streams28, active28: x.p.active28, smartlink: !!x.p.smartlink, updatedAt: x.p.updated_at, stale: x.stale } };
 }
 

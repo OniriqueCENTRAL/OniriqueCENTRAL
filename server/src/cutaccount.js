@@ -61,15 +61,15 @@ export function targetOf(raw) {
 
 const sh = (cmd, args, timeout) => new Promise((resolve, reject) => execFile(process.platform === 'win32' ? cmd : 'nice',
   process.platform === 'win32' ? args : ['-n', '19', cmd, ...args], { timeout, maxBuffer: 80e6 }, (error, stdout) => (error ? reject(error) : resolve(stdout))));
-async function ytdlp(args, timeout) {
+export async function ytdlp(args, timeout) {
   const [cmd, extra] = await ytdlpCommand();
   return sh(cmd, [...extra, '--no-warnings', '--socket-timeout', '20', ...args], timeout);
 }
 /** Une vidéo telle que yt-dlp la décrit, ramenée à ce qui sert. */
-const videoOf = (e) => ({
+export const videoOf = (e) => ({
   id: String(e.id || ''), url: e.webpage_url || e.url || '', text: str(e.description || e.title, 600), views: num(e.view_count), likes: num(e.like_count),
   comments: num(e.comment_count), shares: num(e.repost_count), saves: num(e.save_count), duration: num(e.duration),
-  music: str([...(e.artists || [e.artist]).filter(Boolean)].join(', ') + (e.track ? ' - ' + e.track : ''), 160), date: e.timestamp ? e.timestamp * 1000 : null,
+  track: str(e.track, 160), music: str([...(e.artists || [e.artist]).filter(Boolean)].join(', ') + (e.track ? ' - ' + e.track : ''), 160), date: e.timestamp ? e.timestamp * 1000 : null,
   cover: (e.thumbnails || []).map((t) => t.url).filter((u) => /^https:\/\//.test(u || '')).at(-1) || e.thumbnail || '',
   hashtags: [...new Set((String(e.description || '').toLowerCase().match(/#[\p{L}\p{N}_]+/gu) || []))].slice(0, 15),
 });

@@ -24,6 +24,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS cockpit_posts (
   saves        INTEGER,
   created_at   INTEGER NOT NULL
 )`);
+// La musique TikTok de la publication (son titre), quand elle est connue.
+if (!all('PRAGMA table_info(cockpit_posts)').some((c) => c.name === 'music')) db.exec('ALTER TABLE cockpit_posts ADD COLUMN music TEXT');
 // Le son choisi à la main pour une publication (clé de cockpitsongs.js) ; « - » : aucun ; vide : trouvé tout seul.
 if (!all('PRAGMA table_info(cockpit_posts)').some((c) => c.name === 'song')) db.exec('ALTER TABLE cockpit_posts ADD COLUMN song TEXT');
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_phrases (
@@ -298,7 +300,8 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
   };
   // Mode Réduit automatique : deux semaines d'affilée sous 110 points (après 3 semaines de journal), sauf mode choisi.
   let mode = modeOf(thisWeek), autoReduced = false;
-  const oldest = posts.length ? posts.at(-1).day : today;
+  // Depuis quand le journal est tenu : l'historique récupéré d'avant le Cockpit n'est pas une semaine manquée.
+  const oldest = posts.length ? local(Math.min(...posts.map((p) => Math.max(p.posted_at, p.ext_id ? p.created_at : 0)))).day : today;
   if (!weekRows.get(thisWeek)?.mode && mode === 'normal' && oldest <= shift(thisWeek, -14)) {
     const low = [-7, -14].every((k) => { const w = shift(thisWeek, k); return weekOf(w, modeOf(w)).points < TARGETS.weekKept; });
     if (low) { mode = 'reduit'; autoReduced = true; }
