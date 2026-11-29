@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
-<script src="assets/i18n.js?v=5d5ac7a7"></script>
+<script src="assets/i18n.js?v=fe0ba2fb"></script>
 <script src="assets/ui.js?v=4"></script>
 <script src="assets/annonce.js?v=7"></script>
 <script src="/api/announce.js" async></script>
@@ -4031,6 +4031,8 @@ function setStatus(message, part) {
   if (autoRunning && autoSay && message) autoSay(message, part || 0);
 }
 const fileName = (ext, suffix = "") => (($("title").value.trim() || sound.name || "video").replace(/[\\/:*?"<>|]+/g, "").slice(0, 60) + " - ONIRIQUE CUT" + suffix + "." + ext);
+/** Télécharge une vidéo prête sur le serveur : elle va droit dans les téléchargements, sans passer par la mémoire de la page. */
+function saveUrl(url, name) { Object.assign(document.createElement("a"), { href: url + "&name=" + encodeURIComponent(name.replace(/\.mp4$/, "")), download: name }).click(); }
 function save(blob, name) { const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000); }
 
 /** L’export : une vidéo, ou une par fond (« Une vidéo par fond ») rangées dans un dossier choisi quand le navigateur le permet.
@@ -4058,16 +4060,16 @@ async function exportVideo(series = null, high = false) {
       const label = list.length > 1 ? "Vidéo " + (n + 1) + " / " + list.length + " · " : "";
       // Une série change de passage d’une vidéo à l’autre : le son se refait pour chacune.
       const sound_ = series ? await passageWav().catch(() => null) : wav;
-      const blob = await exportOne(mime, sound_, (message, part) => setStatus(label + message, (n + part) / list.length));
+      const made = await exportOne(mime, sound_, (message, part) => setStatus(label + message, (n + part) / list.length));
       const name = fileName("mp4", series ? series[n].suffix : list[n] === null ? "" : " - fond " + (list[n] + 1));
-      if (folder) { const file = await folder.getFileHandle(name, { create: true }), w = await file.createWritable(); await w.write(blob); await w.close(); }
-      else save(blob, name);
+      if (folder) { const file = await folder.getFileHandle(name, { create: true }), response = await fetch(made.url); if (!response.ok) throw new Error("La vidéo n’a pas pu être téléchargée : relance l’export."); await response.body.pipeTo(await file.createWritable()); }
+      else saveUrl(made.url, name);
       // Fondateurs : la vidéo part aussi dans le cloud CUT.
-      if (isFounder && prefs.keepCloud && blob.type === "video/mp4") {
+      if (isFounder && prefs.keepCloud) {
         try {
+          setStatus(label + "Enregistrement dans ton cloud CUT…", (n + .95) / list.length);
           const caption = series ? captionIdea(n) : $("caption").value;
-          const keptVideo = await upload("/api/cut/library?name=" + encodeURIComponent(name.replace(/\.mp4$/, "")) + "&duration=" + total().toFixed(2) + "&caption=" + encodeURIComponent(caption), blob, "json",
-            (p) => setStatus(label + "Enregistrement dans ton cloud CUT…", (n + .92 + .08 * p) / list.length));
+          const keptVideo = await upload("/api/cut/library?from=" + made.id + "&name=" + encodeURIComponent(name.replace(/\.mp4$/, "")) + "&duration=" + total().toFixed(2) + "&caption=" + encodeURIComponent(caption), null, "json", () => {});
           savedToCloud++;
           // La recette du montage, pour pouvoir le rééditer depuis « Mes vidéos CUT ».
           fetch("/api/cut/library/" + keptVideo.id + "/edit", { method: "PUT", headers: { Authorization: "Bearer " + TOKEN, "Content-Type": "application/json" },
@@ -4169,10 +4171,10 @@ async function exportOne(mime, wav, progress) {
           audioId = (await upload("/api/cut/audio", wav, "json", () => {})).id;
           query = query.replace(/audio=[^&]*/, "audio=" + audioId);
         }
-        return await upload("/api/cut/mp4" + query, raw, "blob", (p) => progress("Préparation du MP4 en haute qualité…", .72 + .2 * p));
+        return await upload("/api/cut/mp4" + query + (query ? "&" : "?") + "link=1", raw, "json", (p) => progress("Préparation du MP4 en haute qualité…", .72 + .2 * p));
       } catch (error) {
         if (attempt > 3 || !(error.status === 0 || error.status === 400 || error.status >= 502)) throw error;
-        progress("Le serveur redémarre : nouvel essai dans quelques secondes…", .72);
+        progress(error.status === 0 ? "Connexion coupée : nouvel essai dans quelques secondes…" : "Le serveur redémarre : nouvel essai dans quelques secondes…", .72);
         await new Promise((resolve) => setTimeout(resolve, 5000 * attempt));
         return toMp4(attempt + 1);
       }

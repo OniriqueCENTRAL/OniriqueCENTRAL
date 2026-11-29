@@ -219,6 +219,7 @@ const makePoster = (video, poster, duration) => (posterQueue = posterQueue.then(
 
 const MAX_BYTES = 600 * 1024 * 1024; // une minute en 1080p tient largement dedans
 const AUDIO_MAX = 300 * 1024 * 1024; // trois minutes en WAV 24 bits stéréo 48 kHz : 52 Mo
+const VIDEO_TTL = 60 * 60_000; // une vidéo prête se télécharge pendant une heure
 const AUDIO_TTL = 30 * 60_000; // un son envoyé sans vidéo derrière est effacé au bout d'une demi-heure
 
 /** offset : de combien de secondes le son démarre après le début de la vidéo (négatif : avant). */
@@ -272,6 +273,9 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
     audios.delete(id);
   };
 
+  // Les vidéos prêtes, à télécharger par lien signé (?link=1) : id → { userId, file, size }.
+  const videos = new Map();
+
   // ——— Le cloud CUT des membres ONIRIQUE (vip, admin, fondateurs) ———
   const libDir = path.join(config.dataDir, 'cut-library');
   fs.mkdirSync(libDir, { recursive: true });
@@ -288,12 +292,16 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
 
   app.post('/api/cut/library', requireUser, member, onirique, wrap(async (req, res) => {
     rateLimit(`cut-library:${req.user.id}`, 120, 3600_000);
-    const length = Number(req.headers['content-length']);
+    // ?from= : une vidéo que l'export vient de préparer (déjà sur le serveur, pas renvoyée par le navigateur).
+    const from = req.query.from ? videos.get(String(req.query.from)) : null;
+    if (req.query.from && (!from || from.userId !== req.user.id)) throw new HttpError(404, "La vidéo de l'export n'est plus sur le serveur : relance l'export.");
+    const length = from ? from.size : Number(req.headers['content-length']);
     if (!Number.isFinite(length) || length <= 0) throw new HttpError(411, 'Taille de la vidéo inconnue.');
     // Le même seuil que les sons de ONIRIQUE CLOUD : le disque ne se remplit jamais au-delà.
     const disk = fs.statfsSync(config.dataDir), total = disk.blocks * disk.bsize, used = total - disk.bavail * disk.bsize;
     if ((used + length) / total > setting('sounds_disk_max', 0.8)) throw new HttpError(507, "Le disque du serveur est presque plein : la vidéo n'a pas été gardée.");
-    const stored = await receiveFile(req, libDir, LIBRARY_MAX), file = path.join(libDir, stored.storedAs);
+    const stored = from ? { storedAs: crypto.randomBytes(16).toString('hex'), size: from.size } : await receiveFile(req, libDir, LIBRARY_MAX), file = path.join(libDir, stored.storedAs);
+    if (from) await fs.promises.copyFile(from.file, file);
     const head = Buffer.alloc(12), fd = fs.openSync(file, 'r');
     fs.readSync(fd, head, 0, 12, 0);
     fs.closeSync(fd);
@@ -615,9 +623,25 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
     const clean = () => { fs.rmSync(input, { force: true }); fs.rmSync(output, { force: true }); };
     // Le son ne sert qu'une fois : effacé dès que le MP4 est fait (ou raté).
     try { await toMp4(input, output, audio?.file, offset, req.query.raw === 'h264', req.query.reorder === '1', req.query.fast === '1', req.query.hq === '1'); } catch (error) { clean(); throw error; } finally { if (audio) forget(audioId); }
+    // ?link=1 : la vidéo reste une heure ici et le navigateur la télécharge par un lien. La recevoir dans la page la coupait
+    // dès le début quand le navigateur manquait de place (disque presque plein).
+    if (req.query.link === '1') {
+      fs.rmSync(input, { force: true });
+      const id = file.storedAs, size = fs.statSync(output).size, e = now() + VIDEO_TTL;
+      videos.set(id, { userId: req.user.id, file: output, size });
+      setTimeout(() => { videos.delete(id); fs.rmSync(output, { force: true }); }, VIDEO_TTL).unref?.();
+      return res.status(201).json({ id, size, url: `/api/cut/mp4/${id}?e=${e}&s=${sign(`cutmp4.${id}.${e}`)}` });
+    }
     res.set({ 'Content-Type': 'video/mp4', 'Content-Length': fs.statSync(output).size, 'Cache-Control': 'no-store' });
     const stream = fs.createReadStream(output);
     stream.on('close', clean);
     stream.pipe(res);
   }));
+  app.get('/api/cut/mp4/:id', (req, res) => {
+    const id = String(req.params.id), e = Number(req.query.e), v = videos.get(id);
+    if (!(e > now()) || !same(String(req.query.s || ''), sign(`cutmp4.${id}.${e}`))) throw new HttpError(403, "Ce lien a expiré : relance l'export.");
+    if (!v) throw new HttpError(404, "La vidéo de l'export n'est plus sur le serveur : relance l'export.");
+    res.attachment((String(req.query.name || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').trim().slice(0, 120) || 'ONIRIQUE CUT') + '.mp4');
+    res.sendFile(v.file, { headers: { 'Content-Type': 'video/mp4', 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
+  });
 }

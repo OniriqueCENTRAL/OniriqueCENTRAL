@@ -82,6 +82,8 @@
   Krumhansl ; 9 sessions sur 12 justes quand tous les stems jouent ensemble (8 avec Temperley). Appris sur la chroma
   simple, un profil ne gagnait rien : c'est la saillance qui le rend utile. Le jeu d'essai (prods nommées d'un PC de
   studio, décodées en 22 050 Hz mono) n'est pas dans le dépôt.
+- Pièges (export de CUT) : une grosse vidéo reçue en `blob` dans la page est coupée au bout de 6 Mo au plus quand le navigateur
+  manque de place (journal nginx : 200 mais taille tronquée) ; l'export passe par un lien signé (`?link=1`).
 - Pièges : compter 3 temps pour choisir le battement fait lire un tempo aux deux tiers (164 → 109) ; un MP3 garde
   25 ms de blanc (retard de l'encodeur) dans les logiciels qui ignorent son en-tête LAME : le WAV est exact partout.
   Les MP3 exportés par FL Studio n'ont pas cet en-tête (~29 ms de blanc au début).
