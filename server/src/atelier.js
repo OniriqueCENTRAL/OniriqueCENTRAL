@@ -119,7 +119,7 @@ export function cutsOf(passage) {
 }
 const frac = (x) => x - Math.floor(x);
 /** Une image qui se montre : ni presque noire, ni presque blanche (le texte blanc s'y perd), ni vide (logo, carton de fin). */
-export const goodFrame = ({ y, e }) => y >= 26 && y <= 200 && e >= .5;
+export const goodFrame = ({ y, e }) => y >= 34 && y <= 200 && e >= .5;
 /** Les débuts possibles d'un plan de len secondes dans un clip : là où toutes les images relevées (scan) se montrent ; à défaut, le milieu. */
 export function goodStarts(clip, len) {
   const last = Math.max(0, clip.duration - len - .15), out = [];
@@ -129,6 +129,8 @@ export function goodStarts(clip, len) {
   }
   return out.length ? out : [last / 2];
 }
+/** La luminosité moyenne d'un clip entre from et to (0-255) ; null sans relevé. */
+export function lightOf(clip, from, to) { const ys = (clip.scan || []).filter((f) => f.at >= from - 1 && f.at <= to + 1).map((f) => f.y); return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : null; }
 /** Les images d'un clip, deux par seconde (les images clés d'un film long) : { at, y (luminosité 0-255), e (richesse 0-1) }. */
 export async function scanClip(file, duration) {
   const { out } = await quiet('ffmpeg', ['-v', 'error', '-threads', '2', ...(duration > 90 ? ['-skip_frame', 'nokey'] : []), '-i', file, '-an', '-vf',
@@ -157,7 +159,7 @@ export function renderArgs({ shots, audio, passage, ass, output, style, replica 
   shots.forEach((s) => {
     const i = s.clip.image ? add('-loop', '1', '-t', s.len.toFixed(3), '-i', s.clip.file) : add('-ss', s.in.toFixed(3), '-t', (s.len + .1).toFixed(3), '-i', s.clip.file), name = `[v${parts.length}]`;
     const move = s.clip.image ? `scale=${W * 1.3}:-2,zoompan=z='1+0.0012*on':d=${Math.ceil(s.len * 30)}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${W}x${W}:fps=30,` : '';
-    const look = s.clip.cold ? 'colorchannelmixer=rr=.70:gg=.78:bb=.88' : 'eq=brightness=-0.05:contrast=1.04';
+    const look = s.clip.dark ? 'eq=gamma=1.35:contrast=1.05' : s.clip.cold ? 'colorchannelmixer=rr=.70:gg=.78:bb=.88' : 'eq=brightness=-0.05:contrast=1.04';
     filters.push(`[${i}:v]${move}${fit},${look},tpad=stop_mode=clone:stop_duration=1,trim=duration=${s.len.toFixed(3)},setpts=PTS-STARTPTS${name}`);
     parts.push(name);
   });

@@ -43,6 +43,14 @@ function grouped(posts, lift, keyOf) {
 /** Les formats du meilleur au moins bon, sur les 120 derniers jours. */
 export const rankFormats = (posts, lift, at) => grouped(posts.filter((p) => p.posted_at >= at - 120 * DAY), lift, (p) => p.format);
 
+/** Le format de la prochaine vidéo : la moitié pour celui qui rend le mieux en ce moment, trois sur dix pour le deuxième, le reste pour le troisième,
+ *  d'après ce qui a été publié ou monté dernièrement (recent : les formats, le dernier d'abord). */
+export function nextFormat(ranked, recent) {
+  const order = [...MOUNTED].sort((a, b) => (ranked.find((f) => f.key === b)?.lift ?? 1) - (ranked.find((f) => f.key === a)?.lift ?? 1)), last = recent.filter((f) => MOUNTED.includes(f)).slice(0, 9);
+  const owed = order.map((f, i) => [.5, .3, .2][i] * (last.length + 1) - last.filter((x) => x === f).length);
+  return order[owed.indexOf(Math.max(...owed))];
+}
+
 /** Les heures de publication d'un compte (minutes de la journée) : n créneaux, espacés d'au moins 2 h 30 tant que la journée le permet, entre
  *  11 h 30 et 22 h 30. Les heures qui ont le mieux rendu ; au départ, la fin d'après-midi et le soir. */
 export function bestTimes(posts, lift, n) {
@@ -79,7 +87,7 @@ export function nicheTags(posts, lift, avoid = []) {
  *  s'enchaîne pas. focus : clés des sons sortis depuis moins de 28 jours ; recent : clé → publications des 7 derniers jours. */
 export function orderPhrases(phrases, { focus = new Set(), recent = new Map(), at = 0, keyOf }) {
   const value = (p) => (p.score ?? 60) + (p.note != null ? 4 * (p.note - 5) : 0) + (p.lift != null ? Math.max(-25, Math.min(25, (p.lift - 1) * 15)) : 0)
-    + (focus.has(keyOf(p)) ? 15 : 0) - 3 * Math.min(5, recent.get(keyOf(p)) || 0);
+    + (focus.has(keyOf(p)) ? 15 : 0) - (p.lastUsed && at - p.lastUsed < 21 * DAY ? 45 : 0) - 3 * Math.min(5, recent.get(keyOf(p)) || 0);
   const left = phrases.filter((p) => !(p.rest > at)).map((p) => ({ p, v: value(p), k: keyOf(p) })), out = [], last = [];
   while (left.length) {
     let best = 0, top = -Infinity;

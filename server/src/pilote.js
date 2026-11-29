@@ -17,8 +17,8 @@ import { postSongs, songsOf, songKey } from './cockpitsongs.js';
 import { settingsOf, matchPhrase } from './cockpitauto.js';
 import { askLocal } from './cutagent.js';
 import { syncPhrases, promotable, parseLyrics, plain } from './accroches.js';
-import { MOUNTED, detectFormat, lifts, bestTimes, jitter, captionFor, nicheTags, orderPhrases, frankOpinion, EMOJIS } from './pilotregles.js';
-import { passageOf, cutsOf, shotsOf, scanClip, goodStarts, sceneStart, probe, render } from './atelier.js';
+import { MOUNTED, detectFormat, lifts, rankFormats, nextFormat, bestTimes, jitter, captionFor, nicheTags, orderPhrases, frankOpinion, EMOJIS } from './pilotregles.js';
+import { passageOf, cutsOf, shotsOf, scanClip, goodStarts, lightOf, sceneStart, probe, render } from './atelier.js';
 
 const addColumn = (table, column, type) => { if (!all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); };
 addColumn('cockpit_posts', 'format_auto', 'INTEGER NOT NULL DEFAULT 0');
@@ -118,7 +118,8 @@ export function wantsCaption(posts, lift) {
 /** Ce qu'il reste à monter pour aujourd'hui et les deux jours suivants, le plus pressé d'abord. */
 export function needsOf(userId, at = now()) {
   const x = contextOf(userId, at), c = cockpitOf(userId, x.tz, at), last = shift(x.today, AHEAD), late = localNow(at, x.tz).minutes > 22 * 60 + 30;
-  const main = c.toMount.filter((i) => i.phraseId && i.day <= last && !(i.day === x.today && late)).map((i) => ({ account: '', day: i.day, format: i.format, phraseId: i.phraseId }));
+  const ranked = rankFormats(x.of(''), x.lift, at), recent = [...all(`SELECT v.format FROM cut_videos v WHERE v.user_id = ? AND v.account = '' AND v.made = 1 AND NOT ${postedOnTiktok} ORDER BY v.id DESC`, userId), ...x.of('')].map((v) => v.format);
+  const main = c.toMount.filter((i) => i.phraseId && i.day <= last && !(i.day === x.today && late)).map((i) => { const format = nextFormat(ranked, recent); recent.unshift(format); return { account: '', day: i.day, format, phraseId: i.phraseId }; });
   const taken = new Set([...c.plan.items, ...c.toMount].map((i) => i.phraseId)), spare = [];
   const focus = new Set([...x.songs.values()].filter((s) => s.last_day && s.last_day <= x.today && s.last_day >= shift(x.today, -28)).map((s) => s.key));
   const list = c.mode.perDay ? orderPhrases(c.phrases, { focus, at, keyOf: (p) => songKey(p.title) }) : [];
@@ -150,7 +151,8 @@ async function backgroundsOf(userId) {
 export function styleOf(edits, intro, turn) {
   const mine = edits.filter((e) => !!e.prefs?.introOn === intro && ['word', 'justify'].includes(e.prefs?.lyricsMode)), modes = [...new Map(mine.slice(0, 8).map((e) => [e.prefs.lyricsMode, e])).values()];
   const p = modes.length ? modes[turn % modes.length].prefs : turn % 2 && !intro ? { lyricsMode: 'justify', lyricFont: 'Archivo Narrow', wordStack: true } : { lyricsMode: 'word', lyricFont: 'Press Start 2P', caps: true };
-  return { mode: p.lyricsMode, font: p.lyricFont, frame: p.frame || '43', place: p.lyricsPlace || 'middle', size: Math.max(.6, Math.min(1.4, (Number(p.textSize) || 100) / 100)), color: p.textColor || '#ffffff', caps: !!p.caps, stack: p.wordStack !== false };
+  const [r, g, b] = (/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(p.textColor || '') || ['', 'ff', 'ff', 'ff']).slice(1).map((h) => parseInt(h, 16) / 255), light = .2126 * r + .7152 * g + .0722 * b >= .35;
+  return { mode: p.lyricsMode, font: p.lyricFont, frame: p.frame || '43', place: p.lyricsPlace || 'middle', size: Math.max(.6, Math.min(1.4, (Number(p.textSize) || 100) / 100)), color: light && p.textColor || '#ffffff' /* un texte foncé ne se lit pas sur une image qu'on ne choisit pas */, caps: !!p.caps, stack: p.wordStack !== false };
 }
 /** Les répliques déjà choisies dans CUT dont le film est dans la banque de fonds : { key, film, in, len, lines, quote, color, volume }. */
 export function replicasOf(edits, films) {
@@ -193,7 +195,7 @@ export async function make(userId, need, at = now()) {
     else format = MOUNTED[2]; // plus de réplique à soi : le film seul, sous les paroles
   }
   if (!clips && format === MOUNTED[2] && films.length) {
-    const film = films[turn % films.length], len = passage.end - passage.start, known = edits.flatMap((e) => (e.clips || []).filter((c) => c.zone && plain(c.name) === plain(film.name)).map((c) => Number(c.zone[0]))).filter((z) => z + len < film.duration);
+    const film = films[turn % films.length], len = passage.end - passage.start, known = edits.flatMap((e) => (e.clips || []).filter((c) => c.zone && plain(c.name) === plain(film.name)).map((c) => Number(c.zone[0]))).filter((z) => z + len < film.duration && (lightOf(film, z, z + len) ?? 60) >= 40);
     const free = goodStarts({ ...film, duration: film.duration * .92 }, len), from = known.length && turn % 2 ? known[turn % known.length] : free[Math.floor((turn * .618 % 1) * free.length)];
     clips = [{ ...film, zone: Math.min(known.includes(from) ? from : await sceneStart(film.file, from), film.duration - len - .5) }]; topic = film.folder;
   }
@@ -211,6 +213,7 @@ export async function make(userId, need, at = now()) {
     clips = [{ file, image: true, duration: 0, name: 'pochette' }]; format = MOUNTED[2];
   }
 
+  for (const c of clips) if (c.zone != null && (lightOf(c, c.zone, c.zone + passage.end - passage.start) ?? 60) < 55) c.dark = true;
   const x = contextOf(userId, at), name = 'atelier-' + crypto.randomBytes(8).toString('hex'), style = styleOf(edits, !!replica, turn);
   const bpm = Number(edits.find((e) => Number(e.cloudTrack) === track.id)?.bpm) || 0, dark = replica && bpm ? Math.min(1.4, 120 / bpm) : 0;
   const hookBase = String(edits.find((e) => Number(e.cloudTrack) === track.id && e.prefs?.hookOn)?.prefs?.hook || `${x.artist} - ${track.title}`).slice(0, 80);
@@ -254,6 +257,7 @@ export async function workshop(at = now(), build = make) {
     try {
       tidy(userId, at);
       purge(userId, at);
+      reject(userId);
       need = needsOf(userId, at)[0];
       if (!need) continue;
       making = { userId, day: need.day, account: need.account };
@@ -281,6 +285,13 @@ export function purge(userId, at = now()) {
   const old = all(`SELECT v.* FROM cut_videos v WHERE v.user_id = ? AND v.made = 1 AND ((v.created_at < ? AND NOT ${postedOnTiktok}) OR v.created_at < ?)`, userId, at - 14 * DAY, at - 45 * DAY);
   old.forEach(dropVideo);
   return old.length;
+}
+
+/** Le juge a noté après coup la phrase d'une vidéo pas encore publiée, et elle ne tient pas (3 sur 10 ou moins) : la vidéo est remplacée. */
+export function reject(userId) {
+  const bad = all(`SELECT v.*, p.id AS pid FROM cut_videos v JOIN cockpit_phrases p ON p.id = v.phrase_id WHERE v.user_id = ? AND v.made = 1 AND p.note <= 3 AND json_extract(v.detail, '$.note') IS NULL AND NOT ${postedOnTiktok}`, userId);
+  for (const v of bad) { run('UPDATE cockpit_phrases SET rest = ? WHERE id = ?', now() + 60 * DAY, v.pid); dropVideo(v); }
+  return bad.length;
 }
 
 // ——— Le juge : l'IA du VPS note les accroches, la nuit, un son à la fois ———

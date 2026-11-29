@@ -385,11 +385,11 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
     AND NOT EXISTS (SELECT 1 FROM cockpit_posts p WHERE p.user_id = v.user_id AND p.cut_video_id = v.id AND p.network = 'tiktok') ORDER BY v.created_at`, userId)
     .filter((v) => phraseById.has(v.phrase_id)).map((v) => { const ph = phraseById.get(v.phrase_id); return { videoId: v.id, day: v.scheduled_day, format: v.format, phraseId: ph.id, title: ph.title, text: ph.text }; });
   // Les formats qui rendent le mieux en ce moment, parmi ceux qui se montent seuls ; les accroches dans l'ordre où les essayer. Une « gagnante »
-  // fait au moins 1,3 fois le taux d'enregistrements habituel.
+  // fait au moins 1,3 fois le taux d'enregistrements habituel ; une accroche des paroles attend trois semaines avant de revenir.
   const mine = posts.filter((p) => p.network === 'tiktok' && !p.account), formats = rankFormats(mine, lift, at).filter((f) => MOUNTED.some((m) => norm(m) === norm(f.key)));
   const focus = new Set([...songs.values()].filter((s) => s.last_day && s.last_day <= today && s.last_day >= shift(today, -28)).map((s) => s.key)), recent = new Map();
   for (const p of mine) if (p.songKey && p.posted_at >= at - 7 * DAY) recent.set(p.songKey, (recent.get(p.songKey) || 0) + 1);
-  const ordered = orderPhrases(phrases, { focus, recent, at, keyOf: (p) => songKey(p.title) }).map((p) => ({ ...p, best: p.best != null && p.best >= 1.3 * (analysis.baseline.rate ?? 0) ? p.best : null }));
+  const ordered = orderPhrases(phrases, { focus, recent, at, keyOf: (p) => songKey(p.title) }).map((p) => ({ ...p, best: p.best != null && p.best >= 1.3 * (analysis.baseline.rate ?? 0) && !(p.auto && at - p.lastUsed < 21 * DAY) ? p.best : null }));
   const planning = { today, perDay: MODES[mode].perDay, postedToday: todayEntry.tiktoks, phrases: ordered, formats, candidates: MOUNTED, releaseTitle: release ? release.title : null, ready };
   const plan = planWeek(planning);
   // Ce qu'il reste à monter : les 7 prochains jours, semaine suivante comprise.

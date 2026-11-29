@@ -45,6 +45,9 @@ const lift = R.lifts(posts, t0);
 assert.equal(lift.get(4), 5, 'cinq fois ses voisines'); assert.equal(lift.get(1), 1);
 assert.equal(R.lifts(posts.slice(0, 4), t0).size, 0, 'pas assez de voisines');
 assert.equal(R.rankFormats(posts, lift, t0).length, 2);
+const ranked = [{ key: 'Réplique → drop', lift: 1.7 }, { key: 'Univers visuel en série', lift: .9 }], row = [];
+for (let k = 0; k < 10; k++) row.unshift(R.nextFormat(ranked, row));
+assert.deepEqual([row.at(-1), row.filter((f) => f === 'Réplique → drop').length >= 4, new Set(row).size], ['Réplique → drop', true, 3], 'le meilleur format d’abord, les autres gardent leur part');
 const two = R.bestTimes(posts, lift, 2);
 assert.ok(two.length === 2 && two[1] - two[0] >= 150, 'deux créneaux espacés');
 assert.equal(R.bestTimes([], new Map(), 8).length, 8);
@@ -57,6 +60,8 @@ const ph = [{ id: 1, title: 'A', score: 80 }, { id: 2, title: 'A', score: 79 }, 
 const order = R.orderPhrases(ph, { at: t0, keyOf: (p) => p.title }).map((p) => p.id);
 assert.deepEqual(order, [1, 4, 2, 3].sort((a, b) => order.indexOf(a) - order.indexOf(b)), 'la phrase au repos ne sort pas');
 assert.equal(order[1], 4, 'un autre son passe avant de redonner le même');
+assert.equal(R.orderPhrases([{ id: 1, title: 'A', score: 90, lastUsed: t0 - 5 * D }, { id: 2, title: 'B', score: 60 }], { at: t0, keyOf: (p) => p.title })[0].id, 2, 'une phrase qui vient de servir attend');
+assert.equal(P.styleOf([{ prefs: { introOn: false, lyricsMode: 'word', textColor: '#ff0000' } }], false, 0).color, '#ffffff');
 const opinion = R.frankOpinion({ posts: Array.from({ length: 45 }, (_, i) => ({ id: i, network: 'tiktok', account: '', views: i < 10 ? 100 : 1000, posted_at: t0 - (i + 3) * D, title: 'DEAD', format: '' })), lift: new Map(), at: t0, perWeek: 14 });
 assert.ok(opinion.some((o) => /100 vues de médiane, contre 1/.test(o.text)) && opinion.some((o) => /10 de tes 10/.test(o.text)) && opinion.some((o) => /5 vidéos en 7 jours pour 14/.test(o.text)));
 assert.deepEqual(P.cleanNotes({ notes: [{ id: 1, note: 14, raison: '**bien**', emoji: '💩' }, { id: 9, note: 3 }] }, new Set([1])), [{ id: 1, note: 10, why: 'bien', emoji: '' }]);
@@ -167,6 +172,11 @@ try {
   const seenPost = post('https://www.tiktok.com/@euhz/video/9', 'ça fait si mal..', Date.now() - 1800_000);
   P.linkPosts(me.id);
   assert.equal(get('SELECT cut_video_id FROM cockpit_posts WHERE id = ?', seenPost).cut_video_id, lone);
+  // Une vidéo déjà montée dont le juge refuse la phrase est remplacée.
+  const weak = get('SELECT id, phrase_id FROM cut_videos WHERE user_id = ? AND made = 1 AND id NOT IN (SELECT cut_video_id FROM cockpit_posts WHERE cut_video_id IS NOT NULL) LIMIT 1', me.id);
+  run('UPDATE cockpit_phrases SET note = 2 WHERE id = ?', weak.phrase_id);
+  assert.ok(P.reject(me.id) >= 1 && !get('SELECT 1 FROM cut_videos WHERE id = ?', weak.id));
+  run('UPDATE cockpit_phrases SET note = NULL WHERE id = ?', weak.phrase_id);
   // Un montage impossible repose sa phrase et le dit.
   run('DELETE FROM cut_videos WHERE user_id = ?', me.id); P.wake(me.id);
   const bad = await P.workshop(Date.now(), async () => { throw Object.assign(new Error('banque vide'), { plain: true }); });
