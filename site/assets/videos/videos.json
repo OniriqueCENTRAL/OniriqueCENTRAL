@@ -2274,5 +2274,90 @@
    "fr": "FL Studio, Pro Tools et LUNA, une couleur par famille, un dossier par client. Gratuite, et aussi dans ONIRIQUE CENTRAL, rubrique SESSION.",
    "en": "FL Studio, Pro Tools and LUNA, one colour per family, one folder per client. Free, and also inside ONIRIQUE CENTRAL, in the SESSION section."
   }
+ },
+ "onirique-vertige": {
+  "replace": true,
+  "items": [
+   {
+    "src": "vertige-stutter-60.mp4",
+    "fr": {
+     "kicker": "Seize pas, huit genres",
+     "title": "STUTTER",
+     "text": [
+      "Seize pas autour du hublot, un tour par mesure. Tu choisis un genre, tu le poses sur un pas : Répète, Envers, Bande (l'arrêt de bande), Relance, Scratch, Étire, Hasard ou Coupe.",
+      "Chaque pas a sa division, sa hauteur, son niveau, son panoramique, son filtre et sa chance de partir, de 1/2 à 1/64, triolets et pointées compris. Le DÉ tire une scène au sort quand tu cherches une idée."
+     ]
+    },
+    "en": {
+     "kicker": "Sixteen steps, eight kinds",
+     "title": "STUTTER",
+     "text": [
+      "Sixteen steps around the porthole, one turn per bar. Pick a kind and drop it on a step: Repeat, Reverse, Tape (tape stop), Restart, Scratch, Stretch, Random or Cut.",
+      "Each step has its own division, pitch, level, pan, filter and chance to fire, from 1/2 to 1/64, triplets and dotted included. The DICE rolls a random scene when you need an idea."
+     ]
+    }
+   },
+   {
+    "src": "vertige-jouer-60.mp4",
+    "fr": {
+     "kicker": "Joue-le en direct",
+     "title": "JOUER",
+     "text": [
+      "Huit scènes de A à H pour passer d'un motif à l'autre, quatorze pads de division à tenir, et le hublot lui-même, à tenir du doigt.",
+      "Les départs tombent toujours sur la grille du tempo, et tes gestes s'enregistrent en automation. Au clavier MIDI, les notes 36 à 43 tiennent les scènes et les notes 48 à 61 les divisions."
+     ]
+    },
+    "en": {
+     "kicker": "Play it live",
+     "title": "PLAY",
+     "text": [
+      "Eight scenes from A to H to jump between patterns, fourteen division pads to hold, and the porthole itself, to hold down with your finger.",
+      "Every start lands on the tempo grid, and your moves are recorded as automation. On a MIDI keyboard, notes 36 to 43 hold the scenes and notes 48 to 61 the divisions."
+     ]
+    }
+   },
+   {
+    "src": "vertige-poussiere-60.mp4",
+    "fr": {
+     "kicker": "Le son en grains",
+     "title": "POUSSIÈRE",
+     "text": [
+      "POUSSIÈRE découpe le son en grains, libres ou calés sur le tempo. Taille, densité, retard et étalement donnent la matière ; la hauteur et le hasard, ramené à une gamme, lui donnent sa couleur.",
+      "Inversion, largeur, retour en cascade et trois fenêtres finissent le travail, et GELER fige le nuage de grains pendant que le morceau continue."
+     ]
+    },
+    "en": {
+     "kicker": "Sound into grains",
+     "title": "DUST",
+     "text": [
+      "DUST cuts the sound into grains, free or locked to the tempo. Size, density, delay and spread shape the texture; pitch and randomness, snapped to a scale, give it its colour.",
+      "Reverse, width, cascading feedback and three windows finish the job, and FREEZE holds the grain cloud while the track keeps playing."
+     ]
+    }
+   },
+   {
+    "src": "vertige-courbes-60.mp4",
+    "fr": {
+     "kicker": "Des courbes au tempo",
+     "title": "COURBES",
+     "text": [
+      "Six pistes à dessiner : filtre, volume, panoramique, saturation, écho et réverbe. Chacune suit sa propre courbe, de la double croche à huit mesures.",
+      "Douze motifs pour démarrer (sinus, triangle, pompe, escalier…), puis une phase, un sens et un lissage pour les faire tourner exactement comme tu veux."
+     ]
+    },
+    "en": {
+     "kicker": "Curves on the beat",
+     "title": "CURVES",
+     "text": [
+      "Six lanes to draw: filter, volume, pan, saturation, echo and reverb. Each follows its own curve, from a sixteenth note to eight bars.",
+      "Twelve patterns to start from (sine, triangle, pump, steps…), then a phase, a direction and smoothing to make them move exactly the way you want."
+     ]
+    }
+   }
+  ],
+  "foot": {
+   "fr": "Presets d'usine et presets personnels, tout calé sur le tempo de ton DAW et sans latence. VST3 pour Windows, en mono ou en stéréo.",
+   "en": "Factory and user presets, everything locked to your DAW's tempo with zero latency. VST3 for Windows, mono or stereo."
+  }
  }
 }
