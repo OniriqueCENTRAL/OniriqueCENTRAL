@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
-<script src="assets/i18n.js?v=73c5e1d5"></script>
+<script src="assets/i18n.js?v=5d5ac7a7"></script>
 <script src="assets/ui.js?v=4"></script>
 <script src="assets/annonce.js?v=7"></script>
 <script src="/api/announce.js" async></script>
@@ -921,6 +921,10 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
           <p class="muted">Pour les montages à partir d’extraits de films : une réplique du film avec son vrai son, sous-titrée, puis la musique qui tombe au drop.</p>
           <p class="sub-title">Réplique d’ouverture</p>
           <label class="check"><input type="checkbox" id="introOn"> Commencer par une réplique du film (avec son son), puis la musique tombe</label>
+          <div class="auto-run" id="prep-run" hidden>
+            <div class="bar" role="progressbar" aria-label="Préparation du film par l’IA" aria-valuemin="0" aria-valuemax="100" id="prep-meter"><i id="prep-bar"></i></div>
+            <div class="row"><p class="muted" id="prep-text" aria-live="polite" style="margin:0"></p><button class="mini" type="button" id="prep-stop">Arrêter</button></div>
+          </div>
           <div class="stack" id="intro-box" style="padding:0">
             <label>Clip de la réplique<select id="introClip"></select></label>
             <div class="wave small" id="intro-wave" title="Le son du clip : fais glisser la zone, ou ses bords, pour choisir la réplique"><canvas></canvas></div>
@@ -2364,7 +2368,9 @@ async function addClips(files) {
 // ——— L’extrait de chaque clip vidéo (étape Clips) ———
 let zoneIndex = 0;
 const zoneClip = () => { const c = clips[zoneIndex]; return c && c.kind === "video" ? c : null; };
-const zoneOf = () => { const c = zoneClip(); return c.zone || [0, c.duration]; };
+/** Le passage d’un clip montré en « une vidéo par fond » : long comme la vidéo, là où on l’a posé. */
+const holdZone = (c) => { const len = Math.min(c.duration, span() * slow()), a = Math.max(0, Math.min(c.zone ? c.zone[0] : 0, c.duration - len)); return [a, a + len]; };
+const zoneOf = () => { const c = zoneClip(); return oneEach() ? holdZone(c) : c.zone || [0, c.duration]; };
 function drawZoneBox() {
   const videos = clips.map((c, i) => [c, i]).filter(([c]) => c.kind === "video"), mmss = (t) => Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0");
   $("zone-box").hidden = !videos.length;
@@ -2373,8 +2379,9 @@ function drawZoneBox() {
   $("zone-clip").replaceChildren(...videos.map(([c, i]) => new Option((i + 1) + ". " + c.name + (c.zone ? " (extrait)" : ""), i)));
   $("zone-clip").value = String(zoneIndex);
   const [a, b] = zoneOf();
-  $("zone-range").textContent = zoneClip().zone ? "Les coupes prennent de " + mmss(a) + " à " + mmss(b) + "." : "Tout le clip est utilisé : fais glisser la zone pour n’en garder qu’un passage.";
-  $("zone-all").hidden = !zoneClip().zone;
+  $("zone-range").textContent = oneEach() ? (b - a < zoneClip().duration - .05 ? "Le fond montre de " + mmss(a) + " à " + mmss(b) + " : fais glisser la zone pour choisir l’extrait." : "Le clip est plus court que la vidéo : il tourne en boucle.")
+    : zoneClip().zone ? "Les coupes prennent de " + mmss(a) + " à " + mmss(b) + "." : "Tout le clip est utilisé : fais glisser la zone pour n’en garder qu’un passage.";
+  $("zone-all").hidden = !zoneClip().zone; $("zone-all").textContent = oneEach() ? "Depuis le début" : "Tout le clip";
   drawClipWave($("zone-wave"), zoneClip, zoneOf);
 }
 function renderClips() {
@@ -2388,7 +2395,7 @@ function renderClips() {
       refresh(); };
     // En « une vidéo par fond » : toucher un clip le montre dans l’aperçu.
     d.classList.toggle("focus", prefs.batch === "each" && i === focus);
-    d.onclick = () => { if (prefs.batch === "each" && focus !== i) { focus = i; restyle(true); } };
+    d.onclick = () => { if (prefs.batch === "each" && focus !== i) { focus = i; if (c.kind === "video") zoneIndex = i; restyle(true); drawZoneBox(); } };
     d.append(Object.assign(document.createElement("span"), { textContent: c.kind === "image" ? "Photo" : c.analyzing ? "Analyse…" : OniriqueAudio.clock(c.duration) }), remove);
     return d;
   }), $("clips-add"));
@@ -2488,7 +2495,7 @@ async function buildMix(key, full) {
     const c = clips[x.clip];
     if (c.kind !== "video") continue;
     const a = await audioOf(c);
-    if (a) add(a, intro + x.t0, x.hold ? 0 : x.from, x.t1 - x.t0, vol("clips", prefs.clipVol), trackFade("clips", "in", .008), trackFade("clips", "out", .008), !!x.hold);
+    if (a) add(a, intro + x.t0, x.from, x.t1 - x.t0, vol("clips", prefs.clipVol), trackFade("clips", "in", .008), trackFade("clips", "out", .008), !!x.hold);
   }
   // Les sons ajoutés dans la timeline, superposés au reste.
   for (const e of extras) if (e.at < T && !mutedTracks.has("extra" + e.track)) add(e.buffer, e.at, e.offset, Math.min(e.length, T - e.at), e.vol / 100, Math.max(.005, e.fadeIn), Math.max(.005, e.fadeOut), false);
@@ -2528,7 +2535,7 @@ async function at44k(a, n, b = sound.buffer) {
 }
 const pct = (x) => Math.round(x * 100) + " %";
 /** Les pistes des échantillons [a, a + n[ par IA ({ device, parts } à 44 100 Hz, chaque piste en [gauche, droite]) ; une à la fois. */
-function aiStems(a, n, what, b = sound.buffer, status = "stem-status") {
+function aiStems(a, n, what, b = sound.buffer, status = "stem-status", onPart = null) {
   clearTimeout(demucsIdle);
   const job = demucsQueue.then(() => aiWork(async () => {
     const [L, R] = await at44k(a, n, b);
@@ -2542,7 +2549,8 @@ function aiStems(a, n, what, b = sound.buffer, status = "stem-status") {
           ? "Téléchargement de l’IA de séparation (172 Mo, une seule fois sur cet appareil)… " + pct(data.value)
           : data.phase === "load" ? "IA de séparation déjà sur cet appareil : chargement…"
           : "Séparation par IA de " + what + "… " + pct(data.value);
-        if (autoSay && data.type !== "done" && data.type !== "error") autoSay($(status).textContent);
+        if (data.type === "done" || data.type === "error") return;
+        if (onPart && data.phase === "separate") onPart(data.value); else if (autoSay) autoSay($(status).textContent);
       };
       demucs.onerror = (event) => reject(new Error(event.message || "L’IA de séparation n’a pas pu démarrer."));
       demucs.postMessage({ L, R }, [L.buffer, R.buffer]);
@@ -2569,6 +2577,40 @@ const FAST_NOTE = " L’IA n’a pas pu tourner dans ce navigateur : séparation
 // séparé une fois par l’IA, { vocals, rest } calés sur le début de la réplique ; null si l’IA n’a pas pu tourner.
 let dialog = null, dialogJob = null, dialogFail = null; // dialogFail : le passage où l’IA a échoué (pas retenté à chaque lecture)
 const dialogKey = () => JSON.stringify([introClip()?.url, prefs.introIn, introLen()]);
+// Les voix de tout le clip de la réplique, séparées d’avance (prepFilm) : { key, off, length, ready (secondes faites), parts }, en 16 bits.
+let filmVoice = null;
+const FILM_MAX = 600, FILM_CHUNK = 60, FILM_EDGE = 1; // secondes ; une seconde de marge autour de chaque tranche, retirée ensuite
+/** Sépare les voix du clip tranche par tranche, tant que alive() ; vrai si tout le clip (10 minutes au plus) est fait. */
+async function separateFilm(a, alive, say) {
+  const key = introKey();
+  if (!filmVoice || filmVoice.key !== key) {
+    const off = a.duration > FILM_MAX ? Math.floor(Math.min(prefs.introIn, a.duration - FILM_MAX)) : 0, length = Math.min(a.duration - off, FILM_MAX);
+    filmVoice = { key, off, length, ready: 0, parts: [0, 1].map(() => new Int16Array(Math.ceil(length * AI_RATE))) };
+  }
+  const fv = filmVoice;
+  while (fv.ready < fv.length && alive()) {
+    const t0 = fv.ready, t1 = Math.min(fv.length, t0 + FILM_CHUNK), p0 = Math.max(0, t0 - FILM_EDGE), from = Math.floor((fv.off + p0) * a.sampleRate);
+    say(0, t0, t1, fv.length);
+    const out = await aiStems(from, Math.min(a.length - from, Math.ceil((t1 + FILM_EDGE - p0) * a.sampleRate)), "la voix du film", a, "dialog-status", (x) => say(x, t0, t1, fv.length));
+    const at = Math.round(t0 * AI_RATE), skip = Math.round((t0 - p0) * AI_RATE), n = Math.round((t1 - t0) * AI_RATE);
+    for (const c of [0, 1]) for (let i = 0; i < n && at + i < fv.parts[c].length; i++) fv.parts[c][at + i] = Math.max(-1, Math.min(1, out.parts.vocals[c][skip + i] || 0)) * 32767;
+    fv.ready = t1;
+    if (out.device !== "gpu") break; // sur le processeur, tout un film prendrait trop longtemps
+  }
+  return fv.ready >= fv.length;
+}
+/** Le passage de la réplique pris dans les voix déjà séparées (même forme que aiStems), ou null s’il n’y est pas. */
+function dialogFromFilm(a) {
+  const fv = filmVoice, end = Math.min(a.duration, prefs.introIn + introLen() + .3);
+  if (!fv || fv.key !== introKey() || prefs.introIn < fv.off || end > fv.off + fv.ready + .01) return null;
+  return (async () => {
+    // Depuis une seconde entière, comme les tranches : le film et ses voix restent calés à l’échantillon près.
+    const s0 = Math.floor(prefs.introIn), from = s0 * a.sampleRate, skip = Math.round((prefs.introIn - s0) * AI_RATE), at = Math.round((prefs.introIn - fv.off) * AI_RATE);
+    const all = (await at44k(from, Math.min(a.length - from, Math.ceil((end - s0) * a.sampleRate)), a)).map((x) => x.subarray(skip));
+    const vocals = all.map((x, c) => x.map((_, i) => (fv.parts[c][at + i] || 0) / 32767));
+    return { device: "gpu", parts: { vocals, prod: all.map((x, c) => x.map((v, i) => v - vocals[c][i])) } };
+  })();
+}
 const dialogWanted = () => introLen() > 0 && (prefs.filmDialog || prefs.dialogVol !== 100);
 /** Les dialogues s’ils sont déjà séparés ; sinon la séparation part en fond (le mixage se refait à la fin) et c’est null. */
 function readyDialog(a) {
@@ -2583,7 +2625,7 @@ function ensureDialog(a) {
   if (!dialogJob || dialogJob.key !== key) {
     const job = dialogJob = { key };
     const from = Math.floor(prefs.introIn * a.sampleRate), n = Math.min(a.length - from, Math.ceil((introLen() + .3) * a.sampleRate));
-    job.done = (n > 0 ? aiStems(from, n, "la réplique", a, "dialog-status") : Promise.reject(new Error("vide"))).then((out) => {
+    job.done = (dialogFromFilm(a) || (n > 0 ? aiStems(from, n, "la réplique", a, "dialog-status") : Promise.reject(new Error("vide")))).then((out) => {
       const buf = ([l, r]) => { const x = new AudioBuffer({ length: l.length, numberOfChannels: 2, sampleRate: AI_RATE }); x.copyToChannel(l, 0); x.copyToChannel(r, 1); return x; };
       $("dialog-status").textContent = "Dialogues séparés de la musique par l’IA SPLIT (Demucs" + (out.device === "gpu" ? ", sur la carte graphique)." : ", sur le processeur).");
       if (dialogJob === job) dialog = { key, vocals: buf(out.parts.vocals), rest: buf(out.parts.prod) };
@@ -2765,10 +2807,10 @@ function build() {
     segments = [{ t0: 0, t1: span(), clip: prefs.introClip, from: prefs.introIn + introLen(), cont: true }];
     return;
   }
-  // Une vidéo par fond : un seul plan sur tout le passage, le clip choisi (qui repart du début s’il est plus court).
+  // Une vidéo par fond : un seul plan sur tout le passage, l’extrait choisi du clip (qui repart du début s’il est plus court que la vidéo).
   if (oneEach()) {
     focus = Math.max(0, Math.min(focus, clips.length - 1));
-    segments = [{ t0: 0, t1: span(), clip: focus, from: 0, hold: true }];
+    segments = [{ t0: 0, t1: span(), clip: focus, from: clips[focus].kind === "video" ? holdZone(clips[focus])[0] : 0, hold: true }];
     return;
   }
   const beat = beatLength(), end = span(), pattern = prefs.cadence === "mix" ? VARIED : [Number(prefs.cadence)];
@@ -3537,7 +3579,7 @@ function drawMusic(t, playing) {
   let src = clip.kind === "image" ? clip.img : pool[i % 3];
   if (clip.kind === "video") {
     const v = src, rate = slow(), want = s.cont ? Math.min(s.from + t * rate, clip.duration - .05)
-      : s.hold ? (t * rate) % Math.max(.1, clip.duration - .05) : s.from + (t - s.t0) * rate;
+      : s.hold ? Math.min(s.from + (t * rate) % Math.max(.1, clip.duration - .05), clip.duration - .05) : s.from + (t - s.t0) * rate;
     if (v.playbackRate !== rate) v.playbackRate = rate;
     // Pas lancée à l’avance (posée avant son début) : elle part du bon instant.
     if (playing) { if (v.paused) { if (Math.abs(v.currentTime - want) > .05) v.currentTime = want; v.play().catch(() => {}); } if (drift(v, want, .25)) v.currentTime = want; }
@@ -3981,7 +4023,7 @@ function setStatus(message, part) {
   $("status").hidden = !message;
   $("status-text").textContent = message || "";
   $("status-bar").style.width = Math.round((part || 0) * 100) + "%";
-  if (autoSay && message) autoSay(message, part || 0);
+  if (autoRunning && autoSay && message) autoSay(message, part || 0);
 }
 const fileName = (ext, suffix = "") => (($("title").value.trim() || sound.name || "video").replace(/[\\/:*?"<>|]+/g, "").slice(0, 60) + " - ONIRIQUE CUT" + suffix + "." + ext);
 function save(blob, name) { const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60_000); }
@@ -4223,7 +4265,7 @@ function audioModel() {
       buffer: prefs.underPart === "full" ? sound.buffer : stems && stems.parts[prefs.underPart], offset: prefs.underPart === "full" ? sound.start - under : 0 }] });
   rows.push({ id: "music", name: "Musique", color: "#ef6a55", vol: "musicVol", clips: [{ key: "music", start: intro, len: span(), label: sound.name, buffer: sound.buffer, offset: sound.start }] });
   if (clips.some((c) => c.kind === "video")) rows.push({ id: "clips", name: "Son des clips", color: "#a46bd8", vol: "clipVol",
-    clips: segments.map((x, i) => [x, i]).filter(([x]) => clips[x.clip].kind === "video").map(([x, i]) => ({ key: "a" + i, start: intro + x.t0, len: x.t1 - x.t0, label: clips[x.clip].name, buffer: clips[x.clip].audio, offset: x.hold ? 0 : x.from })) });
+    clips: segments.map((x, i) => [x, i]).filter(([x]) => clips[x.clip].kind === "video").map(([x, i]) => ({ key: "a" + i, start: intro + x.t0, len: x.t1 - x.t0, label: clips[x.clip].name, buffer: clips[x.clip].audio, offset: x.from })) });
   for (let k = 0; k < adv.tracks; k++) rows.push({ id: "extra" + k, name: "Sons ajoutés " + (k + 1), color: "#d65fa8", extra: k,
     clips: extras.filter((e) => e.track === k).map((e) => ({ key: e.id, start: e.at, len: Math.min(e.length, Math.max(.05, T - e.at)), label: e.name, buffer: e.buffer, offset: e.offset, extra: e })) });
   return rows;
@@ -4697,7 +4739,7 @@ function openVideo(v, edit, sub) {
 // corrections après AUTOMATIQUE et des leçons des fondateurs. Chaque export lui envoie les réglages du montage, jamais le
 // son, les images ni les textes (case « Aider CUT à apprendre »). ———
 let learnKeys = null; // les réglages que l’arborescence apprend (ses feuilles)
-let autoRunning = false, autoSay = null; // pendant AUTOMATIQUE : les messages des IA et de l’export vont dans sa barre
+let autoRunning = false, autoSay = null; // pendant AUTOMATIQUE (messages des IA et de l’export) ou la préparation du film (IA) : ils vont dans sa barre
 let autoApplied = null; // { sound, values } : ce qu’AUTOMATIQUE a réglé sur ce son ; un export fait ensuite à la main dit ce qui a été corrigé
 /** Ce que l’arbre peut apprendre du contenu d’un montage : le passage (tempo, place, énergie, drop), trois images réduites
  *  (la réplique, le drop, la suite) et leurs couleurs, le rythme des coupes, les noms des fonds, et les textes. */
@@ -4780,29 +4822,36 @@ function bestReplica(phrases, duration, target = null) {
   return best;
 }
 const shuffled = (list) => list.map((x) => [Math.random(), x]).sort((a, b) => a[0] - b[0]).map(([, x]) => x);
-async function autoTikTok() {
-  if (!sound.buffer || autoRunning || busy.export) return;
-  autoRunning = true;
-  const sum = AUTO_STEPS.reduce((s, x) => s + x[1], 0), items = AUTO_STEPS.map(([name]) => node("li", { textContent: name }));
+/** Une barre de plusieurs étapes (weights : la part de chacune) ; show(pour cent, message) l’affiche, elle ne recule jamais. */
+function stepBar(weights, show) {
+  const sum = weights.reduce((a, b) => a + b, 0);
   let k = -1, from = 0, reached = 0, subDone = 0, subLast = 0, subPart = 0;
-  const paint = (part, message) => {
-    reached = Math.max(reached, from + AUTO_STEPS[k][1] * Math.min(1, Math.max(0, part)));
-    const p = Math.round((reached / sum) * 100);
-    $("auto-bar").style.width = p + "%"; $("auto-meter").setAttribute("aria-valuenow", p);
-    if (message) $("auto-text").textContent = p + " % · " + message;
-  };
-  const step = (message) => {
-    if (k >= 0) { items[k].className = "done"; from += AUTO_STEPS[k][1]; }
-    items[++k].className = "on"; subDone = subLast = subPart = 0;
-    paint(0, message);
-  };
+  const paint = (part, message) => { reached = Math.max(reached, from + weights[k] * Math.min(1, Math.max(0, part))); show(Math.round(reached / sum * 100), message); };
+  const step = (message) => { if (k >= 0) from += weights[k]; k++; subDone = subLast = subPart = 0; paint(0, message); };
   // Une étape d’IA enchaîne plusieurs phases de 0 à 100 % (téléchargement, puis calcul…) : chacune remplit 60 % de ce qui reste.
-  autoSay = (message, part) => {
+  const say = (message, part) => {
     if (part != null) return paint(part, message);
     const p = Number(/(\d+)\s*%/.exec(message)?.[1]) / 100;
     if (Number.isFinite(p)) { if (p < subLast) subDone = subPart; subLast = p; subPart = subDone + (1 - subDone) * .6 * p; }
     paint(subPart, message);
   };
+  return { paint, step, say };
+}
+async function autoTikTok() {
+  if (!sound.buffer || autoRunning || busy.export) return;
+  autoRunning = true;
+  const items = AUTO_STEPS.map(([name]) => node("li", { textContent: name }));
+  let k = -1;
+  const bar = stepBar(AUTO_STEPS.map((x) => x[1]), (p, message) => {
+    $("auto-bar").style.width = p + "%"; $("auto-meter").setAttribute("aria-valuenow", p);
+    if (message) $("auto-text").textContent = p + " % · " + message;
+  }), paint = bar.paint;
+  const step = (message) => {
+    if (k >= 0) items[k].className = "done";
+    items[++k].className = "on";
+    bar.step(message);
+  };
+  autoSay = bar.say;
   $("auto-steps").replaceChildren(...items);
   $("auto-run").hidden = false; $("auto-go").disabled = true;
   const keep = { ytAuto: prefs.ytAuto, igAuto: prefs.igAuto };
@@ -5487,12 +5536,12 @@ function dragIntro() {
     $("introIn").value = prefs.introIn.toString().replace(".", ","); $("introLen").value = introLen().toFixed(2).replace(".", ",");
     drawIntroWave();
   });
-  dragZone($("after-wave"), afterClip, afterZone, (a) => { prefs.afterIn = a; drawAfterWave(); }, 1, true);
+  dragZone($("after-wave"), afterClip, afterZone, (a) => { prefs.afterIn = a; drawAfterWave(); }, 1, () => true);
   $("after-in").onchange = () => { prefs.afterIn = Math.max(0, Number(String($("after-in").value).replace(",", ".")) || 0); savePrefs(); position = 0; refresh(); drawAfterWave(); };
 }
 /** Une zone sur l’onde d’un clip : on la déplace, ou on tire son début ou sa fin (min secondes au moins). */
-/** fixed : la zone garde sa longueur, on la fait seulement glisser. */
-function dragZone(box, clipOf, zone, set, min = .5, fixed = false) {
+/** fixed() vrai : la zone garde sa longueur, on la fait seulement glisser. */
+function dragZone(box, clipOf, zone, set, min = .5, fixed = () => false) {
   let grab = null;
   const at = (event) => { const r = box.getBoundingClientRect(), c = clipOf(); return Math.max(0, Math.min(1, (event.clientX - r.left) / r.width)) * (c ? c.duration : 0); };
   const edge = (event) => {
@@ -5505,13 +5554,13 @@ function dragZone(box, clipOf, zone, set, min = .5, fixed = false) {
   box.addEventListener("pointerdown", (event) => {
     if (!clipOf()) return;
     const [a, b] = zone();
-    grab = { kind: (!fixed && edge(event)) || "move", offset: at(event) - a, start: a, end: b };
+    grab = { kind: (!fixed() && edge(event)) || "move", offset: at(event) - a, start: a, end: b };
     box.setPointerCapture(event.pointerId);
   });
   box.addEventListener("pointermove", (event) => {
     const c = clipOf();
     if (!c) return;
-    if (!grab) { box.style.cursor = !fixed && edge(event) ? "ew-resize" : "grab"; return; }
+    if (!grab) { box.style.cursor = !fixed() && edge(event) ? "ew-resize" : "grab"; return; }
     const t = at(event), len = grab.end - grab.start;
     if (grab.kind === "start") set(round(Math.max(0, Math.min(t, grab.end - min))), grab.end);
     else if (grab.kind === "end") set(grab.start, round(Math.max(grab.start + min, Math.min(t, c.duration))));
@@ -5573,6 +5622,12 @@ function undoIsync() {
  *  (ou l’écrit s’il n’y en a pas). Seule la partie choisie est écoutée. */
 async function aiIsync(write = false) {
   const c = introClip(), status = (text) => { $("isync-ai-status").hidden = false; $("isync-ai-status").textContent = text; };
+  // Le clip est déjà transcrit : le texte du passage arrive tout de suite (redemandé tel quel, l’IA réécoute vraiment).
+  const heard = write ? replicaLrc(heardInReplica(), prefs.introIn) : "";
+  if (heard && introLen() && prefs.introLyrics.replace(/\{[23]\} /g, "") !== heard) {
+    prefs.introLyrics = $("introLyrics").value = heard; savePrefs(); restyle(); renderVoices();
+    return introVoicesAI(status).catch(() => {});
+  }
   if (!c || !introLen()) return alert("Choisis d’abord le clip et le passage de la réplique.");
   $("isync-ai").disabled = $("isync-write").disabled = true;
   try {
@@ -5652,6 +5707,51 @@ async function findReplica() {
     } catch (error) { return findStatus("L’IA n’a pas marché : " + error.message); } finally { $("find-go").disabled = false; }
   }
   renderFound();
+}
+/** Les phrases entendues dans le passage de la réplique, si le clip est déjà transcrit. */
+function heardInReplica() {
+  const a = prefs.introIn, b = a + introLen();
+  return (found.get(introKey()) || []).map((p) => ({ ...p, words: p.words.filter((w) => w.start >= a - .1 && w.start < b - .1) })).filter((p) => p.words.length)
+    .map((p) => ({ ...p, start: p.words[0].start, end: Math.min(p.end, b) }));
+}
+// Dès qu’on choisit un extrait de film, l’IA prépare tout d’avance : les dialogues écrits, les voix du film séparées de sa musique,
+// les pistes du morceau, les voix reconnues, puis le mixage. Ensuite, changer de réplique ou de réglage ne recharge plus rien.
+let prep = null, prepAsk = false; // prepAsk : demandé, dès qu’il y a un son et un clip
+async function prepFilm() {
+  const key = introKey(), b = sound.buffer, c = introClip();
+  if (prep && prep.key === key && prep.b === b) return;
+  const me = prep = { key, b }, alive = () => prep === me && !autoRunning && prefs.introOn && introKey() === key && sound.buffer === b;
+  const show = (p, message) => { if (prep !== me) return; $("prep-bar").style.width = p + "%"; $("prep-meter").setAttribute("aria-valuenow", p); const text = p + " % · " + message; if (message && $("prep-text").textContent !== text) $("prep-text").textContent = text; };
+  const bar = stepBar([4, 36, 35, 20, 4, 1], show), missing = [];
+  // Une étape qui rate n’arrête pas les autres : elle se refera au moment où on en a besoin.
+  const step = async (message, fn) => { if (!alive()) return; bar.step(message); await fn().catch(() => missing.push(message.replace("…", "").toLowerCase())); };
+  const need = (ok) => { if (!ok && alive()) throw new Error(); };
+  $("prep-run").hidden = false; $("prep-stop").hidden = false;
+  autoSay = bar.say;
+  try {
+    let a = null;
+    const gpu = !!(navigator.gpu && await navigator.gpu.requestAdapter().catch(() => null));
+    await step("Le son du film…", async () => { a = await clipAudio(c); need(a); });
+    await step("Les dialogues…", async () => {
+      need(a); await findReplica(); need(found.has(key));
+      if (!alive() || prefs.introLyrics.trim()) return;
+      prefs.introLyrics = $("introLyrics").value = replicaLrc(heardInReplica(), prefs.introIn); savePrefs(); restyle(); renderVoices();
+    });
+    await step("Les voix du film…", async () => {
+      need(a);
+      if (gpu) need(await separateFilm(a, alive, (x, t0, t1, T) => bar.say("Voix du film séparées de sa musique… " + OniriqueAudio.clock(t0) + " / " + OniriqueAudio.clock(T), (t0 + (t1 - t0) * x) / T)));
+      else need(introLen() && await ensureDialog(a)); // sans carte graphique : seulement le passage choisi
+    });
+    await step("Les pistes du morceau…", async () => { need(gpu); need(!/rapide/.test((await separateAll()).note)); });
+    await step("Les voix de la réplique…", async () => { if (prefs.introVoices || /^\s*\[/.test(prefs.introLyrics)) await introVoicesAI((text) => autoSay === bar.say && bar.say(text)); });
+    await step("Le mixage…", () => ensureMix());
+    if (!alive()) return;
+    $("prep-stop").hidden = true;
+    show(100, missing.length ? "Prêt, sauf : " + missing.join(", ") + ". Ce sera refait quand tu en auras besoin." : "Tout est prêt : plus rien à charger pour ce film.");
+  } finally {
+    if (autoSay === bar.say) autoSay = null;
+    if (prep === me && !alive()) { prep = null; $("prep-run").hidden = true; }
+  }
 }
 /** Les phrases trouvées : « Répondent à ton son » (8 au plus), puis tout le clip dans l’ordre. */
 function renderFound() {
@@ -5753,6 +5853,9 @@ function filmUi() {
   $("afterClip").disabled = !!prefs.filmContinue; // « la suite de l’extrait » garde le clip de la réplique
   drawAfterWave();
   $("introOn").checked = !!prefs.introOn; $("intro-box").hidden = !prefs.introOn;
+  if (!prefs.introOn) { prepAsk = false; prep = null; $("prep-run").hidden = true; }
+  if (prep && (prep.key !== key || prep.b !== sound.buffer)) { prep = null; prepAsk = true; $("prep-run").hidden = true; } // un autre film ou un autre son
+  if (prepAsk && !autoRunning && key && sound.buffer) { prepAsk = false; prepFilm(); }
   for (const id of ["filmVol", "dialogVol", "musicVol", "clipVol", "stackSize"]) $(id).value = prefs[id];
   for (const id of ["introFade", "introGaps", "introType", "dropGap", "coldDrop", "filmContinue", "filmDialog"]) $(id).checked = !!prefs[id];
   $("underVol").value = prefs.underVol;
@@ -5877,6 +5980,7 @@ function start() {
       prefs[id] = el.type === "checkbox" ? el.checked : el.type === "range" || el.tagName === "SELECT" ? Number(el.value) : el.value;
       if (id === "afterClip") prefs.afterIn = prefs.afterLen = 0; // un autre clip : tout le clip
       savePrefs();
+      if (id === "introOn") prepAsk = prefs.introOn;
       if (id === "introOn" || id === "introClip" || id === "afterClip" || id === "filmContinue") { position = 0; refresh(); } else { scheduleMix(); restyle(); }
       if (id === "introClip") drawIntroWave();
       if (id === "afterClip" || id === "filmContinue" || id === "introOn") drawAfterWave();
@@ -5958,6 +6062,7 @@ function start() {
   $("isync-ai").onclick = () => aiIsync(false);
   $("isync-write").onclick = () => aiIsync(true);
   $("find-go").onclick = findReplica;
+  $("prep-stop").onclick = () => { prep = null; $("prep-run").hidden = true; };
   $("isync-done").onclick = finishIsync;
   document.querySelectorAll("[data-rate]").forEach((b) => { b.onclick = () => { if (!isync) return; isync.rate = Number(b.dataset.rate); isyncPlayer.playbackRate = isync.rate; renderIsync(); }; });
   isyncPlayer.addEventListener("play", renderIsync); isyncPlayer.addEventListener("pause", () => isync && renderIsync());
@@ -5976,8 +6081,8 @@ function start() {
     hearing = setTimeout(() => { hearing = 0; if (playing) { stop(); position = 0; seek(0); } }, (introLen() + 1.5) * 1000);
   };
   dragIntro();
-  dragZone($("zone-wave"), zoneClip, zoneOf, (a, b) => { zoneClip().zone = [a, b]; drawZoneBox(); }, 1);
-  $("zone-clip").onchange = () => { zoneIndex = Number($("zone-clip").value); drawZoneBox(); };
+  dragZone($("zone-wave"), zoneClip, zoneOf, (a, b) => { zoneClip().zone = [a, b]; drawZoneBox(); }, 1, oneEach);
+  $("zone-clip").onchange = () => { zoneIndex = Number($("zone-clip").value); if (oneEach()) { focus = zoneIndex; restyle(true); } drawZoneBox(); };
   $("zone-all").onclick = () => { delete zoneClip().zone; position = 0; refresh(); };
   $("export").onclick = () => exportVideo();
   $("export-hq").onclick = () => exportVideo(null, true);
@@ -6105,7 +6210,7 @@ function start() {
   };
   chips("order", "order", () => { manual = null; restyle(true); }); chips("cadence", "cadence", () => { manual = null; restyle(true); }); chips("place", "place", () => restyle());
   chips("lyricsPlace", "lyricsPlace", () => restyle());
-  chips("batch", "batch", () => { focus = 0; restyle(true); });
+  chips("batch", "batch", () => { focus = oneEach() && zoneClip() ? zoneIndex : 0; restyle(true); drawZoneBox(); });
   const redraw = () => { $("word-row").hidden = prefs.lyricsMode !== "word"; $("word-stack-row").hidden = !stackable(); $("sign-row").hidden = prefs.lyricsMode !== "card"; restyle(); };
   chips("frame", "frame", redraw); chips("lyricsMode", "lyricsMode", redraw);
   // Le style du texte : polices, couleurs, contour, lueur, ombre, mots forts.
@@ -6141,7 +6246,7 @@ function start() {
   chips("textStyle", "textStyle", () => { Object.assign(prefs, TEXT_STYLES[prefs.textStyle]); savePrefs(); loadFont(prefs.lyricFont); syncControls(); restyle(); });
   chips("preset", "preset", () => {
     Object.assign(prefs, TEXT_STYLES[PRESETS[prefs.preset].textStyle], PRESETS[prefs.preset]); savePrefs(); // le style rapide peut retoucher son style de texte (lueur…)
-    if (PRESETS[prefs.preset].introOn) { position = 0; refresh(); showTab("film"); } // l’extrait de film : on va choisir la réplique
+    if (PRESETS[prefs.preset].introOn) { prepAsk = true; position = 0; refresh(); showTab("film"); } // l’extrait de film : on va choisir la réplique
     renderIntroStrong();
     [prefs.lyricFont, prefs.iFont].forEach(loadFont); syncControls(); // iFont : « Réplique → drop » règle aussi la police de la réplique
     redraw();

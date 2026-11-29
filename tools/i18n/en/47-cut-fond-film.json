@@ -1,0 +1,15 @@
+{
+ "Le fond montre de {} à {} : fais glisser la zone pour choisir l'extrait.": "The background shows {} to {}: drag the area to choose the excerpt.",
+ "Le clip est plus court que la vidéo : il tourne en boucle.": "The clip is shorter than the video: it loops.",
+ "Depuis le début": "From the start",
+ "Préparation du film par l'IA": "The AI is preparing the film",
+ "{} % · Le son du film…": "{}% · The film's sound…",
+ "{} % · Les dialogues…": "{}% · The dialogue…",
+ "{} % · Les voix du film…": "{}% · The film's voices…",
+ "{} % · Voix du film séparées de sa musique… {} / {}": "{}% · Separating the film's voices from its music… {} / {}",
+ "{} % · Les pistes du morceau…": "{}% · The track's stems…",
+ "{} % · Les voix de la réplique…": "{}% · The voices in the line…",
+ "{} % · Le mixage…": "{}% · The mix…",
+ "{} % · Tout est prêt : plus rien à charger pour ce film.": "{}% · All ready: nothing left to load for this film.",
+ "{} % · Prêt, sauf : {}. Ce sera refait quand tu en auras besoin.": "{}% · Ready, except: {}. It will be redone when you need it."
+}
