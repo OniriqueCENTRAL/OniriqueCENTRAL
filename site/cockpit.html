@@ -5,7 +5,7 @@
 <title>Cockpit — ONIRIQUE</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#09080A">
-<link rel="manifest" href="assets/cockpit.json?v=2">
+<link rel="manifest" href="assets/cockpit.json?v=3">
 <link rel="apple-touch-icon" href="assets/cockpit-icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -19,11 +19,17 @@
    au moins, des chiffres en grand et l'état de chaque chose en couleur ET en mots. Couleurs et polices : da.css. */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; background: var(--night); }
 body { margin: 0; min-height: 100dvh; color: var(--mist); font: 400 16px/1.5 var(--f-body); -webkit-font-smoothing: antialiased; background: var(--night); }
 a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+button, a, summary, label { touch-action: manipulation; } /* pas de zoom au double toucher */
+a { -webkit-tap-highlight-color: transparent; }
+/* Ouvert depuis l'icône : les gestes d'une application (ni rebond de page, ni menu de lien, ni texte surligné sur les boutons). */
+html.app { overscroll-behavior-y: none; }
+html.app main > .wrap { animation: none; }
+html.app :is(nav.tabbar, header.top, button, .b, .fab, summary) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 :focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; border-radius: 8px; }
 .wrap { width: 100%; max-width: 820px; margin-inline: auto; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
 .ic { display: inline-grid; place-items: center; flex: none; }
@@ -45,7 +51,7 @@ header.top .wrap { display: flex; align-items: center; gap: 10px; height: 60px; 
 @keyframes spin { to { rotate: 360deg; } }
 
 /* Les 6 rubriques, en bas sous le pouce */
-nav.tabbar { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px;
+nav.tabbar { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px;
   padding: 6px max(6px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-right));
   background: rgba(12,9,11,.97); border-top: 1px solid var(--line); }
 nav.tabbar button { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 58px; padding: 6px 2px; border: 0; border-radius: 14px;
@@ -113,7 +119,7 @@ p { margin: 0; }
 @media (max-width: 420px) { .ring { width: 96px; height: 96px; } .ring b { font-size: 26px; } h1 { font-size: 22px; } }
 
 /* Les tuiles à toucher */
-.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+.tiles { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 18px; }
 .tile { display: grid; align-content: start; gap: 6px; min-height: 100px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.04);
   color: var(--mist); text-align: left; text-decoration: none; }
 .tile .k { display: flex; align-items: center; gap: 8px; font: 600 14px/1.2 var(--f-body); color: var(--label); }
@@ -124,7 +130,7 @@ p { margin: 0; }
 @media (min-width: 680px) { .tiles { grid-template-columns: repeat(4, 1fr); } }
 
 /* Une tuile et son « i » ; les rubriques du haut et leur « i » */
-.tile-box { position: relative; display: grid; }
+.tile-box { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
 .tile-box > .aide { position: absolute; right: 12px; top: 12px; margin: 0; }
 .tile-box .k { padding-right: 24px; }
 .with-aide { display: flex; align-items: center; }
@@ -154,6 +160,17 @@ p { margin: 0; }
 .step .ic { justify-self: center; } .step > .actions { grid-column: 2 / -1; } .step > .actions .b { min-height: 44px; } .step.ok .ic { color: var(--ok); } .step b { display: block; overflow-wrap: anywhere; } .step small { color: var(--haze); }
 .over { display: grid; justify-items: center; gap: 10px; padding: 20px 8px; text-align: center; } .over .ic svg { width: 44px; height: 44px; } .over .ic { color: var(--ok); }
 #j-more > .rows { gap: 14px; }
+
+/* L'application : la poser sur l'écran d'accueil, les notifications, le travail hors connexion */
+.app-card { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; margin-bottom: 14px; padding: 12px 14px; border: 1px solid rgba(var(--acc-hi), .5); border-radius: var(--r-card); background: rgba(var(--acc), .1); color: var(--mist); text-align: left; font: inherit; }
+.app-card img { width: 52px; height: 52px; border-radius: 12px; }
+.app-card b { display: block; font: 700 16px/1.25 var(--f-body); } .app-card small { display: block; margin-top: 2px; color: var(--haze); font-size: 13.5px; line-height: 1.35; }
+.app-card .ic svg { width: 24px; height: 24px; }
+.offline { margin-bottom: 14px; padding: 12px 14px; border-left: 4px solid var(--ember); border-radius: 12px; background: rgba(var(--acc), .08); font-size: 15px; }
+ol.how { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; counter-reset: how; }
+ol.how li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
+ol.how li::before { counter-increment: how; content: counter(how); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(var(--acc), .28); font: 700 14px/1 var(--f-body); }
+ol.how svg { width: 20px; height: 20px; vertical-align: -4px; }
 
 /* Alertes */
 .alerts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -268,11 +285,11 @@ th { font: 500 11px/1.2 var(--f-mono); letter-spacing: .1em; text-transform: upp
 .toolbar { display: grid; gap: 10px; }
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; font-weight: 600; }
 .switch input { width: 26px; height: 26px; }
-details.fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 30px; list-style: none; cursor: pointer; font: 700 17px/1.2 var(--f-display); }
+details.fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-block: -7px; list-style: none; cursor: pointer; font: 700 17px/1.2 var(--f-display); }
 details.fold > summary::-webkit-details-marker { display: none; }
 details.fold > summary::after { content: "+"; flex: none; color: var(--haze); font: 400 26px/1 var(--f-body); }
 details.fold[open] > summary::after { content: "–"; }
-details.fold[open] > summary { margin-bottom: 14px; }
+details.fold[open] > summary { margin-bottom: 7px; }
 details.fold.flat { padding: 0; border: 0; background: none; }
 
 /* La feuille « Posté » : en bas de l'écran sur téléphone */
@@ -288,6 +305,10 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
 .toast.err { border-color: rgba(255,122,133,.6); color: #ffd6da; }
 @keyframes toast { from { opacity: 0; translate: 0 10px; } }
 @media (prefers-reduced-motion: reduce) { .toast, .spin svg { animation: none; } .bar > i, .ring .fill { transition: none; } }
+
+/* Petits téléphones, ou affichage agrandi */
+@media (max-width: 360px) { nav.tabbar button { font-size: 9px; } nav.tabbar button svg { width: 22px; height: 22px; } header.top .wrap { gap: 6px; } .brand { font-size: 12px; letter-spacing: .06em; } .brand img { width: 26px; } .pill { padding: 0 10px; }
+  .card { padding: 14px; } .now-grid { grid-template-columns: minmax(0, 1fr); } .tile { padding: 12px; } .tile strong { font-size: 18px; } .tile .k { font-size: 13px; } .now-grid video { width: 60%; margin-inline: auto; } }
 
 /* Ordinateur : les rubriques passent dans une colonne à gauche */
 @media (min-width: 1000px) {
@@ -315,6 +336,8 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
 
 <main>
 <div class="wrap">
+  <button class="app-card" id="app-card" type="button" hidden><img src="assets/cockpit-icon-180.png" alt="" width="180" height="180"><span><b id="app-title"></b><small id="app-text"></small></span></button>
+  <p class="offline" id="offline" role="status" hidden></p>
   <div class="card" id="gate" hidden></div>
 
   <!-- ——— Aujourd'hui ——— -->
@@ -515,6 +538,21 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
     <div class="grid2 sheet-actions"><button class="b big" type="button" id="p-cancel">Annuler</button><button class="b main big" type="submit" id="p-save">Noter</button></div>
   </form>
 </dialog>
+<dialog class="sheet" id="ask-dlg" aria-labelledby="ask-title">
+  <form id="ask-form" method="dialog">
+    <span class="grab" aria-hidden="true"></span>
+    <h2 id="ask-title"></h2><p class="muted" id="ask-text"></p><div class="form" id="ask-fields"></div>
+    <div class="grid2 sheet-actions"><button class="b big" type="button" id="ask-no">Annuler</button><button class="b main big" type="submit" id="ask-ok"></button></div>
+  </form>
+</dialog>
+<dialog class="sheet" id="app-dlg" aria-labelledby="app-dlg-title">
+  <form method="dialog">
+    <span class="grab" aria-hidden="true"></span>
+    <h2 id="app-dlg-title">Le Cockpit sur ton écran d’accueil</h2><p class="muted">Une icône COCKPIT, en plein écran, avec les notifications.</p>
+    <ol class="how" id="app-steps"></ol>
+    <button class="b main big" type="submit">Compris</button>
+  </form>
+</dialog>
 <datalist id="formats">
   <option value="Réplique → drop"><option value="Univers visuel en série"><option value="Face caméra"><option value="Le son naît dans ONIRIQUE"><option value="Phrase plein écran">
   <option value="Ça sort ou pas ?"><option value="Trois versions, un vote"><option value="Vie quotidienne"><option value="L’histoire d’une phrase">
@@ -529,6 +567,10 @@ const $ = (id) => document.getElementById(id);
 const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* stockage indisponible */ } } };
 const token = (() => { try { return sessionStorage.getItem("onirique.token") || localStorage.getItem("onirique.token"); } catch { return null; } })();
 const el = (tag, props = {}, ...children) => { const node = Object.assign(document.createElement(tag), props); node.append(...children.filter((c) => c != null && c !== false)); return node; };
+const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+document.documentElement.classList.toggle("app", standalone);
+if (standalone) document.querySelector(".brand").href = "#jour"; // l’accueil du site n’a pas de bouton retour dans l’application
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const NETWORK = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
 const CANDIDATES = ["Réplique → drop", "Univers visuel en série", "Le son naît dans ONIRIQUE", "Phrase plein écran"];
@@ -558,7 +600,7 @@ const ICONS = {
   video: '<rect x="3" y="5" width="14" height="14" rx="2"/><path d="M17 10l4-3v10l-4-3"/>', chat: '<path d="M4 5h16v11H9l-5 4V5z"/>',
   box: '<path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>', num: '<path d="M4 20V11M10 20V5M16 20v-6M21 20H3"/>',
   alert: '<path d="M12 3l10 18H2L12 3z"/><path d="M12 10v4M12 17.5v.5"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
-  flame: '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 1.5 1 2 2 3 4 0-3-1-5 0-7z"/>', download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  flame: '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 1.5 1 2 2 3 4 0-3-1-5 0-7z"/>', download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', share: '<path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/>', bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z"/><path d="M10 21h4"/>',
 };
 const svg = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 const icon = (name) => el("span", { className: "ic", innerHTML: svg(name) });
@@ -665,7 +707,7 @@ const AIDE = {
 const aides = aide(AIDE);
 
 async function api(method, path, body) {
-  const response = await fetch("/api" + path, { method, body: body && JSON.stringify(body),
+  const response = await fetch("/api" + path, { method, body: body && JSON.stringify(body), signal: method === "GET" ? AbortSignal.timeout?.(30_000) : undefined, // un réseau qui traîne ne bloque pas l’application
     headers: { Authorization: "Bearer " + token, ...(body ? { "Content-Type": "application/json" } : {}) } })
     .catch(() => { throw new Error("Serveur injoignable. Réessaie dans un instant."); });
   const data = await response.json().catch(() => ({}));
@@ -677,12 +719,27 @@ function toast(text, error = false) {
   $("toasts").append(t);
   setTimeout(() => t.remove(), error ? 6000 : 2600);
 }
-/** Une action, puis la page relue et un mot de confirmation ; une erreur s'affiche sans rien casser. */
-const act = (fn, done) => async (...args) => { try { await fn(...args); await load(); if (done) toast(done); } catch (error) { toast(error.message, true); } };
+/** Une action, puis la page relue et un mot de confirmation ; une erreur s'affiche sans rien casser, « false » (annulé) ne fait rien. */
+const act = (fn, done) => async (...args) => { try { if (await fn(...args) === false) return; await load(); if (done) toast(done); } catch (error) { toast(error.message, true); } };
 async function copy(text, what = "Copié") {
   try { await navigator.clipboard.writeText(text); toast(what + " : colle-le dans TikTok."); }
-  catch { prompt("Copie ce texte :", text); }
+  catch { await ask("Copie ce texte", { fields: [["Texte", text]], ok: "Fermer" }); }
 }
+/** Une question dans la feuille du bas (pas dans la boîte du navigateur) : les textes écrits, ou null si la personne annule. */
+let asking = null; // la question en cours
+function ask(title, { text = "", fields = [], ok = "OK" } = {}) {
+  asking?.(null);
+  const inputs = fields.map(([label, value, type]) => el("input", { type: type || "text", value: value ?? "", ...(type === "number" ? { min: 0, inputMode: "numeric" } : {}), ariaLabel: label }));
+  $("ask-title").textContent = title; $("ask-text").textContent = text; $("ask-text").hidden = !text; $("ask-ok").textContent = ok;
+  $("ask-fields").hidden = !fields.length;
+  $("ask-fields").replaceChildren(...inputs.map((input) => el("label", { className: "field" }, input.ariaLabel, input)));
+  $("ask-dlg").showModal();
+  return new Promise((done) => { asking = (values) => { asking = null; $("ask-dlg").close(); done(values); }; $("ask-form").onsubmit = (event) => { event.preventDefault(); asking?.(inputs.map((i) => i.value)); }; });
+}
+$("ask-no").onclick = () => asking?.(null);
+$("ask-dlg").addEventListener("close", () => asking?.(null)); // Échap, ou le bouton retour d’Android
+$("ask-dlg").addEventListener("click", (event) => { if (event.target === $("ask-dlg")) asking?.(null); });
+$("app-dlg").addEventListener("click", (event) => { if (event.target === $("app-dlg")) $("app-dlg").close(); });
 /** La légende façon dossier : la phrase en capitales, puis tes hashtags et celui du titre. */
 const captionOf = (text, title) => text.toUpperCase() + "\n\n" + [(store.get(TAGS, "") || "#undergroundmusic #rapfr").trim(), title && "#" + tagOf(title)].filter(Boolean).join(" ");
 const copyCaption = (text, title) => copy(captionOf(text, title), "Légende copiée");
@@ -722,6 +779,7 @@ function show() {
     for (const [k] of list) $(PREFIX[v] + "-" + k).hidden = k !== current;
   }
   if (state && view === "campagnes" && campSong && songData?.key !== campSong) loadSong();
+  drawApp();
   $("fab").hidden = !state || (view === "jour" && !!pilot); // la journée a son propre bouton
   $("cp-home").hidden = !!campSong; $("cp-song").hidden = !campSong;
   aides();
@@ -729,25 +787,45 @@ function show() {
 
 // ——— Le chargement ———
 let state = null, pilot = null, auto = null, camp = null, campSong = null, songData = null, videos = [], devices = 0, loadedAt = 0, eveningOpened = false;
+const LAST = "onirique.cockpit.last", who = (token || "").slice(-12);
+let loads = 0, typed = false;
+const openedAt = Date.now();
+function offline(at) { $("offline").hidden = !at; if (at) $("offline").textContent = "Hors connexion : ce que tu vois date de " + when(at) + ". Tout revient à jour dès que le réseau est là."; }
+/** La dernière journée lue sur cet appareil, tant que c’est le même compte. */
+function lastSeen() { try { const kept = JSON.parse(store.get(LAST, "null")); return kept && kept.who === who ? kept : null; } catch { return null; } }
+function open_() { $("gate").hidden = true; $("tabbar").hidden = false; $("h-progress").hidden = false; render(); }
 async function load() {
+  const turn = ++loads;
   $("h-refresh").classList.add("spin");
   try {
-    pilot = await api("GET", "/cockpit/pilot?tz=" + encodeURIComponent(tz)).catch((error) => { if (error.status === 401 || error.status === 403) throw error; return null; }); // d’abord : il range avant qu’on lise
-    [state, auto] = await Promise.all([api("GET", "/cockpit?tz=" + encodeURIComponent(tz)), api("GET", "/cockpit/auto").catch(() => null)]);
-    loadedAt = Date.now();
-    $("gate").hidden = true; $("tabbar").hidden = false; $("fab").hidden = false; $("h-progress").hidden = false;
-    render();
+    const day = await api("GET", "/cockpit/pilot?tz=" + encodeURIComponent(tz)).catch((error) => { if (!error.status || error.status === 401 || error.status === 403) throw error; return null; }); // d’abord : il range avant qu’on lise
+    const [read, settings] = await Promise.all([api("GET", "/cockpit?tz=" + encodeURIComponent(tz)), api("GET", "/cockpit/auto").catch(() => null)]);
+    if (turn !== loads) return; // une lecture plus récente est en route
+    pilot = day; state = read; auto = settings; loadedAt = Date.now(); typed = false;
+    store.set(LAST, JSON.stringify({ who, at: loadedAt, pilot, state, auto }));
+    offline(0);
+    open_();
     loadCampaigns();
-    api("GET", "/cut/library").then((lib) => { videos = lib.videos; devices = lib.devices; $("j-ahead-card").hidden = false; render(); }).catch(() => {});
+    api("GET", "/cut/library").then((lib) => { videos = lib.videos; devices = lib.devices; $("j-ahead-card").hidden = false; render(); dropOld(new Set(videos.map((v) => v.id))); }).catch(() => {});
   } catch (error) {
-    if (error.status === 401) gate('<h2>Ta session a expiré</h2><p class="muted" style="margin:8px 0 14px">Reconnecte-toi pour retrouver ton Cockpit.</p><a class="b main big" href="compte?next=cockpit">Se reconnecter</a>');
+    if (turn !== loads) return;
+    const kept = (!error.status || error.status >= 500) && lastSeen();
+    if (kept) { if (!state) ({ pilot, state, auto } = kept); offline(kept.at); open_(); }
+    else if (error.status === 401) { store.set(LAST, "null"); gate('<h2>Ta session a expiré</h2><p class="muted" style="margin:8px 0 14px">Reconnecte-toi pour retrouver ton Cockpit.</p><a class="b main big" href="compte?next=cockpit">Se reconnecter</a>'); }
     else if (error.status === 403) gate('<h2>Réservé aux membres ONIRIQUE</h2><p class="muted" style="margin-top:8px">Le Cockpit suit la promo des membres ONIRIQUE.</p>');
     else { gate(""); $("gate").append(el("p", { textContent: error.message }), el("button", { className: "b main big", type: "button", textContent: "Réessayer", onclick: load, style: "margin-top:14px" })); }
-  } finally { $("h-refresh").classList.remove("spin"); }
+  } finally { if (turn === loads) $("h-refresh").classList.remove("spin"); }
 }
-function gate(html) { $("gate").hidden = false; $("gate").innerHTML = html; }
-$("h-refresh").onclick = () => load().then(() => toast("À jour"));
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && token && loadedAt && Date.now() - loadedAt > 60_000 && !$("post-dlg").open) load(); });
+function gate(html) { offline(0); state = null; for (const id of ["tabbar", "h-progress", "fab"]) $(id).hidden = true; show();  $("gate").hidden = false; $("gate").innerHTML = html; }
+$("h-refresh").onclick = () => load().then(() => $("offline").hidden && state && toast("À jour"));
+// Retour dans l’application : relue, sauf pendant une saisie. Ouverte depuis plusieurs heures, elle se recharge pour prendre la dernière version.
+document.querySelector("main").addEventListener("input", (event) => { if (event.target.type !== "search" && event.target.type !== "checkbox" && event.target.id !== "now-caption") typed = true; });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible" || !token || typed || document.querySelector("dialog[open]") || document.activeElement?.matches("main textarea, main input")) return;
+  if (Date.now() - openedAt > 3 * 3600_000 && navigator.onLine) location.reload();
+  else if (Date.now() - loadedAt > 60_000) load();
+});
+addEventListener("online", () => { if (token && !typed) load(); });
 
 const KEPT = ["ok", "joker", "pause"];
 const recentPost = (p) => Date.now() - p.postedAt < 45 * 864e5; // l’historique d’avant n’est pas à étiqueter
@@ -787,8 +865,13 @@ function render() {
 // ——— Aujourd'hui ———
 // La journée prête à publier (pilote.js) : la vidéo, la description, le compte, un bouton. La vidéo est gardée d’avance sur le téléphone : le
 // menu Partager du téléphone veut le fichier tout de suite, au toucher.
-const STORE = "onirique-cut-videos", files = new Map(), loading = new Map();
-let current = null, asked = null;
+const STORE = "onirique-cut-videos", files = new Map(), loading = new Map(), local = new Map();
+// « Publiée ? » survit au passage par TikTok, même si le téléphone ferme l’application entre-temps.
+const ASKED = "onirique.cockpit.asked";
+let asked = (() => { try { const a = JSON.parse(store.get(ASKED, "null")); return a && Date.now() - a.at < 12 * 3600_000 ? a.id : null; } catch { return null; } })(), current = asked;
+function askPosted(id) { asked = id; store.set(ASKED, JSON.stringify(id && { id, at: Date.now() })); }
+/** Les vidéos effacées du cloud libèrent la place du téléphone. */
+async function dropOld(alive) { try { const cache = await caches.open(STORE); for (const r of await cache.keys()) if (!alive.has(Number(new URL(r.url).pathname.split("/").pop()))) await cache.delete(r); } catch { /* pas de réserve ici */ } }
 const canShare = (() => { try { return !!navigator.canShare && navigator.canShare({ files: [new File([""], "v.mp4", { type: "video/mp4" })] }); } catch { return false; } })();
 const hm = (ms) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "numeric", minute: "2-digit" }).replace(":", " h ");
 const nameOfFile = (v) => (v.name || "video").replace(/[\\/:*?"<>|]+/g, "").trim() + ".mp4";
@@ -810,17 +893,22 @@ function fileOf(v) {
   })().finally(() => loading.delete(v.id)));
   return loading.get(v.id);
 }
+/** La vidéo déjà sur le téléphone se lit de là : ni second téléchargement, ni lien expiré, ni réseau. */
+function localUrl(v) {
+  if (!local.has(v.id) && files.has(v.id)) local.set(v.id, URL.createObjectURL(files.get(v.id)));
+  return local.get(v.id) || v.url;
+}
 /** Au toucher : la description est copiée, puis le fichier part vers TikTok (menu Partager) ; sur ordinateur, il se télécharge. */
 async function publish(v, text) {
   const file = files.get(v.id);
   if (text) navigator.clipboard.writeText(text).catch(() => {});
-  if (canShare && file) { try { await navigator.share({ files: [file] }); } catch (error) { if (error.name === "AbortError") return; toast("Le partage n’a pas marché : télécharge la vidéo.", true); return; } }
+  if (canShare && file) { askPosted(v.id); try { await navigator.share({ files: [file] }); } catch (error) { askPosted(null); if (error.name === "AbortError") return; toast("Le partage n’a pas marché : télécharge la vidéo.", true); return; } }
   else { const a = el("a", { href: v.downloadUrl, download: nameOfFile(v) }); document.body.append(a); a.click(); a.remove(); }
-  asked = v.id;
+  askPosted(v.id);
   renderPilot();
   if (text) toast("Description copiée : colle-la dans TikTok.");
 }
-const posted = (v) => act(async () => { const r = await api("POST", "/cockpit/pilot/" + v.id + "/posted"); asked = current = null; if (r.short) toast("Le Short YouTube partira à " + hm(r.short) + "."); }, "Publiée, c’est noté");
+const posted = (v) => act(async () => { const r = await api("POST", "/cockpit/pilot/" + v.id + "/posted"); askPosted(current = null); if (r.short) toast("Le Short YouTube partira à " + hm(r.short) + "."); }, "Publiée, c’est noté");
 function nowPost(i) {
   const v = i.video, handle = v.handle ? "@" + v.handle : "ton compte", done = asked === v.id, box = el("div", { className: "now-post" });
   const text = el("textarea", { value: v.caption, rows: 3, id: "now-caption", placeholder: "Sans description, comme d’habitude sur ce compte" });
@@ -829,14 +917,14 @@ function nowPost(i) {
   const ready = () => { go_.disabled = false; go_.replaceChildren(icon("open"), "Publier sur TikTok"); };
   if (!canShare || files.has(v.id)) ready();
   else { go_.disabled = true; go_.textContent = "La vidéo arrive sur ton téléphone…"; fileOf(v).then(ready, () => { go_.disabled = false; go_.textContent = "Réessayer"; go_.onclick = renderPilot; }); }
-  box.append(el("div", { className: "now-grid" }, el("video", { src: v.url, poster: v.poster, controls: true, playsInline: true, preload: "metadata", ariaLabel: "La vidéo à publier" }), el("div", {},
+  box.append(el("div", { className: "now-grid" }, el("video", { src: localUrl(v), poster: v.poster, controls: true, playsInline: true, preload: "metadata", ariaLabel: "La vidéo à publier" }), el("div", {},
     el("div", { className: "now-to" }, el("small", { className: "muted", textContent: (v.account ? "Change de compte dans TikTok" : "Sur TikTok") + (v.at ? (v.at > Date.now() ? ", à " + hm(v.at) : ", dès maintenant") : "") }), el("b", { textContent: handle })),
     el("label", { className: "field" }, "Description à coller", text))));
   if (done) box.append(el("p", { className: "status-line", textContent: "Publiée sur " + handle + " ?" }), el("button", { className: "b main big huge", type: "button", onclick: posted(v) }, icon("check"), "Oui, c’est publié"),
-    el("button", { className: "b big", type: "button", textContent: "Pas encore", onclick: () => { asked = null; renderPilot(); } }));
+    el("button", { className: "b big", type: "button", textContent: "Pas encore", onclick: () => { askPosted(null); renderPilot(); } }));
   else box.append(go_, el("div", { className: "actions" },
     el("button", { className: "b", type: "button", onclick: posted(v) }, icon("check"), "Déjà publiée"),
-    v.made ? el("button", { className: "b", type: "button", textContent: "Pas celle-là", onclick: act(async () => { if (!confirm("Remplacer cette vidéo ? L’atelier en monte une autre, avec une autre phrase.")) return; await api("POST", "/cockpit/pilot/" + v.id + "/replace"); current = null; }) }) : el("a", { className: "b", href: "mes-videos?v=" + v.id, textContent: "Ouvrir" })));
+    v.made ? el("button", { className: "b", type: "button", textContent: "Pas celle-là", onclick: act(async () => { if (!await ask("Remplacer cette vidéo ?", { text: "L’atelier en monte une autre, avec une autre phrase.", ok: "Remplacer" })) return false; await api("POST", "/cockpit/pilot/" + v.id + "/replace"); current = null; }) }) : el("a", { className: "b", href: "mes-videos?v=" + v.id, textContent: "Ouvrir" })));
   box.append(el("p", { className: "muted small", textContent: [v.song, i.format, v.why].filter(Boolean).join(" · ") }));
   return box;
 }
@@ -845,7 +933,7 @@ function stepRow(i) {
   if (!v) return el("div", { className: "step" }, icon("refresh"), el("span", {}, el("b", { textContent: "L’atelier monte la vidéo" }), el("small", { textContent: where + (i.text ? " · « " + i.text + " »" : "") })), el("span"));
   const img = el("img", { src: v.poster, alt: "", loading: "lazy" });
   img.onerror = () => { img.style.visibility = "hidden"; };
-  return el("button", { className: "step", type: "button", onclick: () => { current = v.id; asked = null; renderPilot(); scrollTo({ top: 0, behavior: "smooth" }); } }, img, el("span", {}, el("b", { textContent: where }), el("small", { textContent: (v.at ? hm(v.at) + " · " : "") + "« " + (v.text || v.name) + " »" })), icon("open"));
+  return el("button", { className: "step", type: "button", onclick: () => { current = v.id; askPosted(null); renderPilot(); scrollTo({ top: 0, behavior: "smooth" }); } }, img, el("span", {}, el("b", { textContent: where }), el("small", { textContent: (v.at ? hm(v.at) + " · " : "") + "« " + (v.text || v.name) + " »" })), icon("open"));
 }
 let pollPilot = 0, pilotDrawn = "";
 function renderPilot() {
@@ -881,7 +969,7 @@ function renderPilot() {
   $("p-opinion").replaceChildren(...pilot.opinion.map((o) => el("li", { className: o.level }, icon(o.level === "ok" ? "check" : "info"), el("span", { textContent: o.text }))));
   clearTimeout(pollPilot);
   if (pilot.on && pilot.items.some((i) => i.state === "making")) pollPilot = setTimeout(async () => {
-    if (document.visibilityState !== "visible") return;
+    if (document.visibilityState !== "visible") return renderPilot(); // repris au retour
     try { pilot = await api("GET", "/cockpit/pilot?tz=" + encodeURIComponent(tz)); renderPilot(); aides(); } catch { /* au prochain passage */ }
   }, 45_000);
 }
@@ -1156,8 +1244,8 @@ function runReport(target) {
   if (!auto) return target.replaceChildren(el("li", { className: "item small", textContent: "Relevé indisponible pour l’instant." }));
   const lines = [el("li", { className: "item small", textContent: auto.lastRun ? "Dernier relevé : " + when(auto.lastRun) + ". Les suivants : " + auto.next + "." : "Aucun relevé encore : renseigne tes pages, puis « Actualiser maintenant »." })];
   for (const [name, r] of Object.entries(auto.report || {})) lines.push(el("li", { className: "item small" }, el("div", { className: "item-top" }, el("b", { textContent: sourceName(name) }), el("span", { className: "chip " + (r.ok ? "ok" : "bad"), textContent: r.ok ? "OK" : "Échec" })), el("span", { className: "meta", textContent: sourceText(name, r) })));
-  if (!auto.linked.instagram) lines.push(el("li", { className: "item small line" }, "Instagram n’est pas relié : ", el("a", { href: "compte", textContent: "le relier dans ton compte" }), " (Reels Instagram)."));
-  if (!auto.linked.youtube) lines.push(el("li", { className: "item small line" }, "YouTube n’est pas relié : ", el("a", { href: "compte", textContent: "relier ta chaîne" }), " (Shorts YouTube)."));
+  if (!auto.linked.instagram) lines.push(el("li", { className: "item small line" }, "Instagram n’est pas relié : ", el("a", { href: "compte?de=cockpit", textContent: "le relier dans ton compte" }), " (Reels Instagram)."));
+  if (!auto.linked.youtube) lines.push(el("li", { className: "item small line" }, "YouTube n’est pas relié : ", el("a", { href: "compte?de=cockpit", textContent: "relier ta chaîne" }), " (Shorts YouTube)."));
   target.replaceChildren(...lines);
 }
 async function refreshNow(button) {
@@ -1189,7 +1277,7 @@ function renderAudience(s) {
   if (!$("a-day").value) $("a-day").value = s.today.day;
   $("a-table").replaceChildren(el("thead", {}, el("tr", {}, el("th", { textContent: "Jour" }), ...METRICS.map(([, , sh]) => el("th", { className: "n", textContent: sh })), el("th"))),
     el("tbody", {}, ...[...s.audience].reverse().map((a) => el("tr", {}, el("td", { textContent: short(a.day) }), ...METRICS.map(([k]) => el("td", { className: "n", textContent: n(a[k]) })),
-      el("td", { className: "n" }, el("button", { className: "b small danger", type: "button", ariaLabel: "Retirer cette ligne", innerHTML: svg("trash"), onclick: act(async () => { if (confirm("Retirer les chiffres du " + short(a.day) + " ?")) await api("DELETE", "/cockpit/audience/" + a.day); }, "Ligne retirée") }))))));
+      el("td", { className: "n" }, el("button", { className: "b small danger", type: "button", ariaLabel: "Retirer cette ligne", innerHTML: svg("trash"), onclick: act(async () => { if (!await ask("Retirer les chiffres du " + short(a.day) + " ?", { ok: "Retirer" })) return false; await api("DELETE", "/cockpit/audience/" + a.day); }, "Ligne retirée") }))))));
 }
 $("a-form").onsubmit = act(async (event) => {
   event.preventDefault();
@@ -1370,8 +1458,8 @@ function renderPhrases(s) {
     el("div", { className: "tools" },
       el("button", { className: "b main", type: "button", onclick: () => openPost({ phraseId: ph.id }) }, icon("check"), "Posté"),
       el("button", { className: "b", type: "button", onclick: () => copyCaption(ph.text, ph.title) }, icon("copy"), "Légende"),
-      el("button", { className: "b", type: "button", onclick: act(async () => { const t = prompt("Corriger la phrase :", ph.text); if (t !== null && t.trim()) await api("PATCH", "/cockpit/phrases/" + ph.id, { text: t }); }, "Phrase corrigée") }, icon("edit"), "Modifier"),
-      el("button", { className: "b danger", type: "button", ariaLabel: "Retirer la phrase", onclick: act(async () => { if (confirm("Retirer cette phrase ? Ses publications restent, sans phrase.")) await api("DELETE", "/cockpit/phrases/" + ph.id); }, "Phrase retirée") }, icon("trash"))));
+      el("button", { className: "b", type: "button", onclick: act(async () => { const [t] = await ask("Corriger la phrase", { fields: [["Phrase", ph.text]], ok: "Enregistrer" }) || []; if (!t?.trim()) return false; await api("PATCH", "/cockpit/phrases/" + ph.id, { text: t }); }, "Phrase corrigée") }, icon("edit"), "Modifier"),
+      el("button", { className: "b danger", type: "button", ariaLabel: "Retirer la phrase", onclick: act(async () => { if (!await ask("Retirer cette phrase ?", { text: "Ses publications restent, sans phrase.", ok: "Retirer" })) return false; await api("DELETE", "/cockpit/phrases/" + ph.id); }, "Phrase retirée") }, icon("trash"))));
   $("b-list").replaceChildren(...(groups.size ? [...groups].map(([title, items]) => el("details", { className: "card fold", open: groups.size <= 4 || !!q || phraseFilter !== "all" },
     el("summary", {}, el("span", { textContent: title }), el("span", { className: "kicker", style: "margin-left:auto", textContent: plural(items.length, "phrase") })), el("div", { className: "rows" }, ...items.map(row))))
     : [el("p", { className: "muted card", textContent: s.phrases.length ? "Aucune phrase ne correspond." : "Aucune phrase : elles viennent seules des paroles de tes sons sortis (ONIRIQUE CLOUD), dès que ta page Spotify est réglée." })]));
@@ -1405,13 +1493,15 @@ function renderJournal(s) {
       el("div", { className: "tools" },
         el("button", { className: "b", type: "button", onclick: () => openPost({ post: p }) }, icon("edit"), "Modifier"),
         el("button", { className: "b", type: "button", onclick: act(async () => {
-          const views = prompt("Vues :", p.views ?? ""); if (views === null) return;
-          const saves = prompt("Enregistrements :", p.saves ?? ""); if (saves === null) return;
+          const answer = await ask("Les chiffres", { fields: [["Vues", p.views, "number"], ["Enregistrements", p.saves, "number"]], ok: "Enregistrer" });
+          if (!answer) return false;
+          const [views, saves] = answer;
           await api("PATCH", "/cockpit/posts/" + p.id, { views: views.trim() === "" ? null : views.trim(), saves: saves.trim() === "" ? null : saves.trim() });
         }, "Chiffres notés") }, icon("num"), "Chiffres"),
         p.url ? el("a", { className: "b", href: p.url, target: "_blank", rel: "noopener" }, icon("open"), "Voir") : null,
         el("button", { className: "b danger", type: "button", ariaLabel: "Retirer du journal", onclick: act(async () => {
-          if (confirm("Retirer cette publication du journal ?" + (p.auto ? " Elle reviendra au prochain relevé tant qu’elle est sur ton profil." : ""))) await api("DELETE", "/cockpit/posts/" + p.id);
+          if (!await ask("Retirer cette publication du journal ?", { text: p.auto ? "Elle reviendra au prochain relevé tant qu’elle est sur ton profil." : "", ok: "Retirer" })) return false;
+          await api("DELETE", "/cockpit/posts/" + p.id);
         }, "Publication retirée") }, icon("trash"))));
   }) : [el("p", { className: "muted card", textContent: s.posts.length ? "Aucune publication ne correspond." : "Rien de noté : touche « Posté » après chaque publication, ou branche le relevé TikTok." })]));
   aides();
@@ -1421,7 +1511,11 @@ async function downloadCsv() {
   try {
     const response = await fetch("/api/cockpit/export.csv", { headers: { Authorization: "Bearer " + token } });
     if (!response.ok) throw new Error("Export impossible.");
-    const url = URL.createObjectURL(await response.blob()), a = el("a", { href: url, download: "cockpit-journal.csv" });
+    const blob = await response.blob(), file = new File([blob], "cockpit-journal.csv", { type: "text/csv" });
+    if (standalone && navigator.canShare?.({ files: [file] })) { // dans l’application, un téléchargement n’a nulle part où aller : le menu Partager
+      try { await navigator.share({ files: [file] }); return; } catch (error) { if (error.name === "AbortError") return; }
+    }
+    const url = URL.createObjectURL(blob), a = el("a", { href: url, download: "cockpit-journal.csv" });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
     toast("Journal exporté");
   } catch (error) { toast(error.message, true); }
@@ -1433,7 +1527,7 @@ function renderSorties(s) {
   if (!s.releases.length) $("r-add").open = true;
   $("r-list").replaceChildren(...(s.releases.length ? [...s.releases].reverse().map((r) => el("div", { className: "card" },
     el("div", { className: "hd" }, el("div", {}, el("p", { className: "kicker", textContent: "Sortie · " + dayText(r.day) }), el("h2", { textContent: r.title })),
-      el("button", { className: "b small danger", type: "button", ariaLabel: "Retirer la sortie", innerHTML: svg("trash"), onclick: act(async () => { if (confirm("Retirer la sortie de « " + r.title + " » ?")) await api("DELETE", "/cockpit/releases/" + r.id); }, "Sortie retirée") })),
+      el("button", { className: "b small danger", type: "button", ariaLabel: "Retirer la sortie", innerHTML: svg("trash"), onclick: act(async () => { if (!await ask("Retirer la sortie de « " + r.title + " » ?", { ok: "Retirer" })) return false; await api("DELETE", "/cockpit/releases/" + r.id); }, "Sortie retirée") })),
     el("div", { className: "rows" }, ...r.weeks.map((w) => el("div", { className: "item" + (w.current ? " now" : "") },
       el("div", { className: "item-top" }, el("b", { textContent: "S" + (w.s > 0 ? "+" : "") + w.s + " · " + (w.current ? "cette semaine" : "semaine du " + short(w.week)) }),
         el("span", { className: "chip " + (w.done >= w.target ? "ok" : w.past ? "bad" : "acc"), textContent: w.done + " / " + w.target })),
@@ -1468,8 +1562,8 @@ function renderContacts(s) {
       el("p", { className: "meta", textContent: (c.nextAction ? "Prochaine action : " + c.nextAction + " · " : "") + (c.lastContact ? "dernier contact le " + short(c.lastContact) : "jamais contacté") }),
       el("div", { className: "tools" }, status,
         el("button", { className: "b main", type: "button", onclick: act(() => api("PATCH", "/cockpit/contacts/" + c.id, { lastContact: s.today.day, status: c.status === "à contacter" ? "en discussion" : c.status }), "Contact noté") }, icon("check"), "Contacté aujourd’hui"),
-        el("button", { className: "b", type: "button", onclick: act(async () => { const x = prompt("Prochaine action :", c.nextAction); if (x !== null) await api("PATCH", "/cockpit/contacts/" + c.id, { nextAction: x }); }, "Action notée") }, icon("edit"), "Action"),
-        el("button", { className: "b danger", type: "button", ariaLabel: "Retirer " + c.name, onclick: act(async () => { if (confirm("Retirer " + c.name + " ?")) await api("DELETE", "/cockpit/contacts/" + c.id); }, "Contact retiré") }, icon("trash"))));
+        el("button", { className: "b", type: "button", onclick: act(async () => { const [x] = await ask("Prochaine action", { fields: [["Avec " + c.name, c.nextAction]], ok: "Enregistrer" }) || []; if (x == null) return false; await api("PATCH", "/cockpit/contacts/" + c.id, { nextAction: x }); }, "Action notée") }, icon("edit"), "Action"),
+        el("button", { className: "b danger", type: "button", ariaLabel: "Retirer " + c.name, onclick: act(async () => { if (!await ask("Retirer " + c.name + " ?", { ok: "Retirer" })) return false; await api("DELETE", "/cockpit/contacts/" + c.id); }, "Contact retiré") }, icon("trash"))));
   }) : [el("p", { className: "muted card", textContent: "Aucun contact : un feat ou un graphiste par mois change la portée." })]));
 }
 $("c-form").onsubmit = act(async (event) => { event.preventDefault(); await api("POST", "/cockpit/contacts", { name: $("c-name").value, role: $("c-role").value, nextAction: $("c-next").value }); $("c-form").reset(); }, "Contact ajouté");
@@ -1490,8 +1584,6 @@ $("s-refresh").onclick = () => refreshNow($("s-refresh"));
 $("g-tags").onchange = () => { store.set(TAGS, $("g-tags").value.trim()); toast("Hashtags gardés"); };
 
 // Les rappels : les notifications passent par sw.js (comme Mes vidéos) ; sur iPhone, seulement depuis l'icône de l'écran d'accueil.
-const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 const canPush = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const keyBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
 async function enablePush() {
@@ -1520,14 +1612,45 @@ $("r-time").onchange = () => { if ($("r-on").checked) saveReminder(); };
 $("r-test").onclick = async () => { try { await enablePush(); await api("POST", "/me/push/test"); toast("Essai envoyé : la notification arrive."); } catch (error) { toast(error.message, true); } };
 
 // Sur l'écran d'accueil, comme une application.
-let installEvent = null;
+let installEvent = null, installed = standalone;
 addEventListener("beforeinstallprompt", (event) => { event.preventDefault(); installEvent = event; });
+addEventListener("appinstalled", () => { installed = true; drawApp(); toast("Le Cockpit est sur ton écran d’accueil"); });
 $("i-install").append(icon("download"), standalone ? "Déjà sur l’écran d’accueil" : "Ajouter à l’écran d’accueil");
 $("i-install").disabled = standalone;
-$("i-install").onclick = async () => {
-  if (installEvent) { installEvent.prompt(); await installEvent.userChoice.catch(() => {}); installEvent = null; return; }
-  $("i-note").textContent = ios ? "Dans Safari : bouton Partager, puis « Sur l’écran d’accueil »." : "Menu du navigateur (⋮), puis « Ajouter à l’écran d’accueil » ou « Installer l’application ».";
-};
+$("app-card").append(icon("add"));
+/** La carte du haut : dans un navigateur, poser le Cockpit sur l’écran d’accueil ; ouvert depuis l’icône, allumer les notifications. */
+function drawApp() {
+  const bell = standalone && canPush && Notification.permission === "default" && state;
+  $("app-card").hidden = !!window.oniriqueApp || (state && view !== "jour") || (installed && !bell);
+  $("app-title").textContent = bell ? "Active les notifications" : "Mets le Cockpit sur ton écran d’accueil";
+  $("app-text").textContent = bell ? "Le matin, ta journée ; puis chaque vidéo à son heure." : "Il s’ouvre comme une appli, en plein écran, avec les rappels.";
+  $("app-card").lastChild.innerHTML = svg(bell ? "bell" : "add");
+  $("app-card").onclick = bell ? async () => { try { await enablePush(); devices++; toast("Notifications activées"); } catch (error) { toast(error.message, true); } drawApp(); } : install;
+}
+async function install() {
+  if (installEvent) { const event = installEvent; installEvent = null; event.prompt(); await event.userChoice.catch(() => {}); return; }
+  const agent = navigator.userAgent, inside = /Instagram|FBAN|FBAV|musical_ly|Bytedance|TikTok|Snapchat/i.test(agent), phone = ios || /Android/i.test(agent);
+  const steps = inside ? ["Tu es dans le navigateur d’une autre appli : touche « ⋯ » puis « Ouvrir dans " + (ios ? "Safari" : "Chrome") + " ».", "Reviens sur cette page et touche « Mets le Cockpit sur ton écran d’accueil »."]
+    : ios ? ["Touche le bouton Partager " + svg("share") + " (sur les iPhone récents, il est derrière « ••• »).", "Fais défiler et touche « Sur l’écran d’accueil », puis « Ajouter ».", "Ouvre l’icône COCKPIT et connecte-toi une fois."]
+    : phone ? ["Ouvre le menu du navigateur (⋮, en haut à droite).", "Touche « Ajouter à l’écran d’accueil », puis « Installer ».", "Ouvre l’icône COCKPIT."]
+    : ["Dans Chrome ou Edge, clique sur l’icône d’installation à droite de la barre d’adresse (ou menu, « Installer »).", "Sur ton téléphone : ouvre onirique.store/cockpit et touche la même carte."];
+  $("app-steps").innerHTML = steps.map((t) => "<li><span>" + t + "</span></li>").join("");
+  $("app-dlg").showModal();
+}
+$("i-install").onclick = install;
+// La page sans réseau (cockpit-sw.js) : gardée dès la première visite, quand tout est chargé.
+async function keepPage() {
+  try {
+    await navigator.serviceWorker.register("/cockpit-sw.js", { scope: "/cockpit" });
+    const cache = await caches.open("onirique-cockpit-page");
+    if (await cache.match("/cockpit")) return;
+    await document.fonts.ready;
+    const assets = performance.getEntriesByType("resource").map((r) => r.name).filter((u) => u.startsWith(location.origin + "/assets/"));
+    await cache.addAll([...new Set(assets)]);
+    await cache.add("/cockpit"); // la page en dernier : elle dit que tout est là
+  } catch { /* navigateur sans réserve : le Cockpit marche, avec le réseau */ }
+}
+if ("serviceWorker" in navigator) addEventListener("load", keepPage);
 
 // ——— « Posté » : la feuille qui note une publication (ou la modifie) ———
 let editing = null, postNetwork = "tiktok";
@@ -1594,12 +1717,14 @@ addEventListener("keydown", (event) => {
   if (!state || event.ctrlKey || event.metaKey || event.altKey || $("post-dlg").open || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
   const k = event.key.toLowerCase();
   if (k === "n") { event.preventDefault(); openPost(); }
-  else if (k === "r") { event.preventDefault(); load().then(() => toast("À jour")); }
+  else if (k === "r") { event.preventDefault(); $("h-refresh").click(); }
   else if (k >= "1" && k <= "6") go(VIEWS[Number(k) - 1][0]);
   else if (k === "/") { event.preventDefault(); go("contenu"); setTimeout(() => $((sub.contenu || "phrases") === "journal" ? "jr-search" : "b-search").focus(), 50); }
 });
 
 readHash();
+const kept = token && lastSeen();
+if (kept && kept.state.today.day === new Date().toLocaleDateString("sv")) { ({ pilot, state, auto } = kept); open_(); } // l’application s’ouvre tout de suite, puis se met à jour
 if (!token) gate('<h2>Connecte-toi d’abord</h2><p class="muted" style="margin:8px 0 14px">Le Cockpit suit ta promo : il lui faut ton compte ONIRIQUE.</p><a class="b main big" href="compte?next=cockpit">Se connecter</a>');
 else { load(); loadReminder(); }
 </script>

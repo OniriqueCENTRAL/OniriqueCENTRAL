@@ -156,7 +156,7 @@ textarea { min-height: 96px; padding: 12px 14px; border-radius: 12px; border: 1p
 <header>
   <div class="wrap">
     <a class="brand" href="/"><img src="assets/logo-small.png" alt="Logo Onirique" width="160" height="145">ONIRIQUE</a>
-    <div class="between"><a class="btn btn-ghost" href="/">Retour au site</a><a href="compte" data-account data-account-manual hidden>Compte</a></div>
+    <div class="between"><a class="btn btn-ghost" id="back" href="/">Retour au site</a><script>if (/[?&](de|next)=cockpit/.test(location.search)) Object.assign(document.getElementById("back"), { href: "cockpit", textContent: "Retour au Cockpit" });</script><a href="compte" data-account data-account-manual hidden>Compte</a></div>
   </div>
 </header>
 
@@ -682,7 +682,7 @@ $("form").onsubmit = async (event) => {
     $("password").value = "";
     const me = await api("GET", "/me");
     show(me);
-    if (["mes-sons", "cloud", "cut", "mes-videos", "connexion-ia"].includes(new URLSearchParams(location.search).get("next")) || /^\/abrasion\/[\w.-]*$/.test(new URLSearchParams(location.search).get("next") || "")) { location.href = new URLSearchParams(location.search).get("next"); return; }
+    if (["mes-sons", "cloud", "cut", "mes-videos", "cockpit", "connexion-ia"].includes(new URLSearchParams(location.search).get("next")) || /^\/abrasion\/[\w.-]*$/.test(new URLSearchParams(location.search).get("next") || "")) { location.href = new URLSearchParams(location.search).get("next"); return; }
     if (new URLSearchParams(location.search).get("next") === "telecharger" && me.user.emailVerified !== false) window.OniriqueDownload?.open();
   } catch (error) {
     $("error").textContent = error.message;
@@ -1267,7 +1267,7 @@ $("logout").onclick = async () => {
   if (!saved()) { show(null); $("notice").textContent = verified && verified + (verified.startsWith("Adresse") ? " Connecte-toi." : ""); return; }
   try {
     const me = await api("GET", "/me");
-    if (["mes-sons", "cloud", "cut", "mes-videos", "connexion-ia"].includes(new URLSearchParams(location.search).get("next")) || /^\/abrasion\/[\w.-]*$/.test(new URLSearchParams(location.search).get("next") || "")) { location.href = new URLSearchParams(location.search).get("next"); return; }
+    if (["mes-sons", "cloud", "cut", "mes-videos", "cockpit", "connexion-ia"].includes(new URLSearchParams(location.search).get("next")) || /^\/abrasion\/[\w.-]*$/.test(new URLSearchParams(location.search).get("next") || "")) { location.href = new URLSearchParams(location.search).get("next"); return; }
     show(me);
     // Compte prêt (adresse validée) : le choix Windows / Mac s’ouvre tout de suite.
     if (wantsDownload && me.user.emailVerified !== false) window.OniriqueDownload?.open();

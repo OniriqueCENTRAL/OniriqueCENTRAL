@@ -56,6 +56,11 @@
 - Cockpit, plusieurs comptes TikTok (table `cockpit_tiktok`, les autres que le principal) : le compte d'une publication se lit dans son
   lien ; objectifs, paliers, plan, usure et courbe d'abonnés = compte principal seul ; une analyse par autre compte, une médiane par compte
   dans Campagnes. Un compte retiré garde sa ligne (active = 0), sinon ses vidéos passeraient pour celles du principal.
+- Appweb du Cockpit : carte « Mets le Cockpit sur ton écran d’accueil » en haut de la page (cachée une fois installée, puis elle propose les
+  notifications). `site/cockpit-sw.js` (portée `/cockpit` seulement) garde la page et ses fichiers ; `sw.js` ne fait que les notifications.
+  La dernière journée lue est gardée sur l'appareil (`onirique.cockpit.last`) : ouverture immédiate, lecture hors connexion. Pas de
+  `prompt`/`confirm` : `ask()` (feuille du bas). Pièges : une page atteinte par `compte?next=…` doit être dans la liste de `compte.html`,
+  sinon on reste bloqué sur le compte dans l'application ; un lien vers « / » n'a pas de retour sur iPhone.
 - Campagnes du Cockpit (`server/src/campaigns.js`, `cockpitsongs.js`) : le moteur décide (verdicts, budgets, conditions lues
   sur l'aide de Spotify en novembre 2026, à relire de temps en temps), l'IA du VPS (même file que le superviseur) ne fait que
   conseiller, son par son. Catalogue : page Spotify réglée, puis API publique de Deezer (jamais les pages internes de Spotify).
