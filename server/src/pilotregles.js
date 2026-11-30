@@ -7,7 +7,7 @@ export const FACE = 'Face caméra'; // à tourner soi-même
 const med = (xs) => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 const DAY = 86_400_000;
 
-const VISUAL = /\b(lowpoly|ps2|blender3?d?|3danimation|3dart|animation|stopmotion|claymation|digidix)/, FILM = /(edit|filmtok|spiderman|peterparker|milesmorales|brandnewday|lamourouf|harrypotter|maguire|francoiscivil|arcane|miyazaki|ghibli|devilman|kungfupanda|bref2)/;
+export const VISUAL = /\b(lowpoly|ps2|blender3?d?|3danimation|3dart|animation|stopmotion|claymation|digidix)/, FILM = /(edit|filmtok|spiderman|peterparker|milesmorales|brandnewday|lamourouf|harrypotter|maguire|francoiscivil|arcane|miyazaki|ghibli|devilman|kungfupanda|bref2)/;
 const tagsIn = (caption) => [...String(caption || '').matchAll(/#([\p{L}\p{N}_]+)/gu)].map((m) => plain(m[1]).replace(/[ *]+/g, '')).filter(Boolean);
 /** Le format d'une publication : celui de son montage CUT, sinon ce que disent ses hashtags ; '' quand rien ne le dit. */
 export function detectFormat({ caption = '', edit = null }) {
@@ -69,19 +69,6 @@ const MOODS = [[/\b(mal|peine|pleur\w*|seule?|perd\w*|vide|mort|triste|sommeil|c
 export const EMOJIS = ['😔', '🥹', '🤔', '🔥', '💭', '👀', '😪', '🖤', '💔', '🌙', '🥀', '⚡'];
 export const emojiFor = (text) => (/\?\s*$/.test(text) ? '🤔' : (MOODS.find(([re]) => re.test(plain(text))) || [null, '🖤'])[1]);
 export const tagOf = (t) => '#' + plain(t).replace(/[ *]+/g, '');
-/** La légende : la phrase (ou la réplique entre « »), un émoji, quatre hashtags au plus. Pas de #fyp, pas de « le son : » (TikTok l'affiche). */
-export function captionFor({ text, quote = '', emoji = '', topic = '', tags = [], artist = '' }) {
-  const list = [...new Set([topic && tagOf(topic), ...tags, artist && tagOf(artist)].filter((t) => t && t.length > 2 && !/^#(fyp|foryou\w*|pourtoi|viral)$/.test(t)))].slice(0, 4);
-  return `${quote ? `« ${quote} »` : text} ${emoji || emojiFor(quote || text)}\n${list.join(' ')}`.trim();
-}
-/** Les hashtags de niche du compte : ceux de ses vidéos, les plus employés d'abord parmi ceux qui rendent au moins la normale. */
-export function nicheTags(posts, lift, avoid = []) {
-  const groups = new Map(), no = new Set(avoid);
-  for (const p of posts) for (const t of new Set(tagsIn(p.caption).map((x) => '#' + x))) { if (!groups.has(t)) groups.set(t, []); groups.get(t).push(lift.get(p.id) ?? 1); }
-  const list = [...groups].filter(([t, xs]) => xs.length >= 5 && !no.has(t) && /rap|underground|musi|trap|drill|plug|hood|pop|rock|indie|jersey/.test(t))
-    .sort((a, b) => b[1].length * shrunk(b[1]) - a[1].length * shrunk(a[1])).map(([t]) => t).slice(0, 2);
-  return list.length ? list : ['#rapfr', '#undergroundmusic'];
-}
 
 /** Les accroches dans l'ordre où les essayer : note des règles et de l'IA, ce qui a déjà rendu, les sorties récentes d'abord, et un même son ne
  *  s'enchaîne pas. focus : clés des sons sortis depuis moins de 28 jours ; recent : clé → publications des 7 derniers jours. */

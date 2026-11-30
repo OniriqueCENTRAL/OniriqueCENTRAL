@@ -1,0 +1,68 @@
+// LA MÉMOIRE DES EXTRAITS (atelier du Cockpit) : quels moments de chaque fond ont déjà été montrés, pour ne pas refaire la même vidéo ; et ce
+// qu'est chaque fond, un extrait de film ou un univers visuel (low poly, 3D, animation), pour pouvoir se passer des films.
+import { db, all, get, run, now } from './db.js';
+import { plain } from './accroches.js';
+import { VISUAL } from './pilotregles.js';
+
+db.exec(`CREATE TABLE IF NOT EXISTS cut_bg_uses (
+  id       INTEGER PRIMARY KEY,
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  bg_id    INTEGER NOT NULL REFERENCES cut_backgrounds(id) ON DELETE CASCADE,
+  video_id INTEGER NOT NULL,   -- la vidéo peut disparaître : ce qu'elle montrait reste su
+  start    REAL NOT NULL,
+  end      REAL NOT NULL,
+  at       INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS cut_bg_uses_user ON cut_bg_uses(user_id, bg_id);
+CREATE TABLE IF NOT EXISTS cut_bg_kinds (
+  bg_id  INTEGER PRIMARY KEY REFERENCES cut_backgrounds(id) ON DELETE CASCADE,
+  kind   TEXT NOT NULL,        -- film | univers
+  source TEXT NOT NULL         -- ia | main
+)`);
+const json = (s) => { try { return JSON.parse(s) || {}; } catch { return {}; } };
+
+// ——— Ce qu'est un fond ———
+const FILMED = /\b(scenes?|extraits?|trailer|teaser|bande annonce|films?|movie|season|saison|ending|scene ?pack|vf|vostfr|pixar|ghibli)\b|\b(19|20)\d\d\b/;
+/** Ce que disent le nom et le dossier d'un fond ; '' quand rien ne le dit. Un dossier parle pour tout ce qu'il contient. */
+export function guessKind(name, folder = '') {
+  const f = plain(folder), t = plain(name).replace(/#/g, ' ');
+  if (f) return VISUAL.test(f) || /univers|visuel|3d|anim/.test(f) ? 'univers' : 'film';
+  return VISUAL.test(t) ? 'univers' : FILMED.test(t) ? 'film' : '';
+}
+/** film ou univers : choisi à la main, sinon d'après le nom, sinon vu par l'IA ; '' tant qu'on ne sait pas (traité comme un film). */
+export function kindOf(bg, folder) {
+  const k = get('SELECT kind, source FROM cut_bg_kinds WHERE bg_id = ?', bg.id);
+  return k?.source === 'main' ? k.kind : guessKind(bg.name, folder) || k?.kind || '';
+}
+export const setKind = (bgId, kind, source) => run('INSERT INTO cut_bg_kinds (bg_id, kind, source) VALUES (?, ?, ?) ON CONFLICT (bg_id) DO UPDATE SET kind = excluded.kind, source = excluded.source', bgId, kind, source);
+
+// ——— Ce qui a déjà été montré ———
+/** Les moments montrés de chaque fond du membre : id du fond → [{ from, to, at }]. Ceux de l'atelier, et ceux des montages CUT (films en zone, répliques). */
+export function usesOf(userId) {
+  const out = new Map(), add = (id, from, to, at) => { if (!(to > from)) return; if (!out.has(id)) out.set(id, []); out.get(id).push({ from, to, at }); };
+  for (const u of all('SELECT bg_id, start, end, at FROM cut_bg_uses WHERE user_id = ?', userId)) add(u.bg_id, u.start, u.end, u.at);
+  const named = new Map(all('SELECT id, name FROM cut_backgrounds WHERE user_id = ?', userId).map((b) => [plain(b.name), b.id]));
+  for (const v of all('SELECT edit, created_at FROM cut_videos WHERE user_id = ? AND edit IS NOT NULL ORDER BY created_at DESC LIMIT 60', userId)) {
+    const e = json(v.edit), p = e.prefs || {}, clips = e.clips || [];
+    for (const c of clips) { const id = named.get(plain(c?.name)); if (id && Array.isArray(c.zone) && Number.isFinite(Number(c.zone[0]))) add(id, Number(c.zone[0]), Number(c.zone[1]) > Number(c.zone[0]) ? Math.min(Number(c.zone[1]), Number(c.zone[0]) + 60) : Number(c.zone[0]) + (Number(p.duration) || 15), v.created_at); }
+    const intro = p.introOn && named.get(plain(clips[p.introClip || 0]?.name));
+    if (intro && p.introLen > 0) add(intro, Number(p.introIn) || 0, (Number(p.introIn) || 0) + Number(p.introLen), v.created_at);
+  }
+  return out;
+}
+/** Retient les moments montrés par une vidéo : { id, from, to }. */
+export function noteUses(userId, videoId, list, at = now()) {
+  for (const u of list) if (u.id && u.to > u.from) run('INSERT INTO cut_bg_uses (user_id, bg_id, video_id, start, end, at) VALUES (?, ?, ?, ?, ?, ?)', userId, u.id, videoId, u.from, u.to, at);
+}
+/** Une vidéo jamais montrée à personne libère ses moments. */
+export const freeUses = (videoId) => run('DELETE FROM cut_bg_uses WHERE video_id = ?', videoId);
+
+/** Les secondes déjà montrées entre from et to (un moment montré deux fois compte deux fois). */
+export const seenIn = (uses, from, to) => (uses || []).reduce((s, u) => s + Math.max(0, Math.min(to, u.to) - Math.max(from, u.from)), 0);
+/** Les débuts jamais montrés (à une seconde et demie près). */
+export const freshOf = (starts, len, uses) => starts.filter((s) => !seenIn(uses, s - 1.5, s + len + 1.5));
+/** Le film à prendre et les débuts possibles : d'abord ceux qui ont encore des moments jamais montrés, le moins montré en tête ; sinon le moins vu. */
+export function filmOrder(films, uses) {
+  const share = (f) => seenIn(uses.get(f.id), 0, f.duration) / Math.max(1, f.duration), last = (f) => Math.max(0, ...(uses.get(f.id) || []).map((u) => u.at));
+  return [...films].sort((a, b) => share(a) - share(b) || last(a) - last(b));
+}

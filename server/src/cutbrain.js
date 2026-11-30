@@ -29,7 +29,8 @@ import { HttpError, rateLimit, can } from './auth.js';
 import { testing } from './mail.js';
 import { runAgent, agentState, agentRunning } from './cutagent.js';
 import { tiktokUrl, ytdlpCommand } from './downloader.js';
-import { mountCutAccounts, accountsForAgent } from './cutaccount.js';
+import { mountCutAccounts, accountsForAgent, refreshLists } from './cutaccount.js';
+import { recipesOf, publicRecipes } from './descriptions.js';
 
 export const TREE = JSON.parse(fs.readFileSync(new URL('./cut-brain.json', import.meta.url), 'utf8'));
 for (const b of TREE.branches) for (const l of b.leaves) if (l.fonts) l.options = Object.fromEntries(TREE.fonts.map((f) => [f, f]));
@@ -132,6 +133,15 @@ export function learnFromContent(rows) {
 }
 
 const current = (leaf, overlay) => (Object.hasOwn(overlay.leaves || {}, leaf.key) ? overlay.leaves[leaf.key].value : leaf.value);
+
+/** L'arbre pour l'atelier du Cockpit : la valeur de chaque feuille (recette, leçons et décisions des fondateurs) et la part des TikToks exportés pour
+ *  chaque valeur. */
+export function treeOf() {
+  const { values, branches } = published(overlayNow(), tally(all("SELECT kind, settings, changed FROM cut_learn WHERE kind IN ('export', 'correction') ORDER BY id DESC LIMIT 5000")));
+  return { values, shares: Object.fromEntries(branches.flatMap((b) => b.leaves).filter((l) => l.stats).map((l) => [l.key, l.stats.values.map((v) => [v.value, v.share])])) };
+}
+/** Les leçons écrites par les fondateurs, les plus récentes d'abord. */
+export const lessonTexts = () => all("SELECT note FROM cut_learn WHERE kind = 'note' AND note != '' ORDER BY id DESC LIMIT 20").map((r) => r.note);
 
 /** Les propositions : une feuille dont les TikToks préfèrent nettement un autre réglage que celui de l'arbre. */
 export function proposalsOf(overlay, stats, at = now()) {
@@ -310,17 +320,21 @@ export function mountCutBrain(app, { requireUser, libDir }) {
     return { ...published(overlay, stats), proposals: proposalsOf(overlay, stats), lessons, journal, counts, week, founders,
       content: learnFromContent(list), gallery, revision: overlay.revision || 0, accounts: accountsForAgent() };
   };
+  const withCaptions = (userId) => ({ ...state(), captions: publicRecipes(recipesOf(userId)) });
   // Analyser un compte TikTok (cutaccount.js) : les feuilles de l'arbre, avec leur réglage d'aujourd'hui.
   mountCutAccounts(app, { requireUser, founder, leaves: () => new Map(published(overlayNow()).branches.flatMap((b) => b.leaves.map((l) => [l.key, l]))) });
-  app.get('/api/cut/brain', requireUser, founder, (_req, res) => {
+  // Les descriptions apprises (comptes analysés et vidéos du membre) : CUT et Mes vidéos écrivent avec.
+  app.get('/api/cut/captions', requireUser, member, (req, res) => { res.set('Cache-Control', 'no-store'); res.json(publicRecipes(recipesOf(req.user.id))); });
+  app.get('/api/cut/brain', requireUser, founder, (req, res) => {
     res.set('Cache-Control', 'no-store');
-    res.json({ ...state(), agent: { ...agentState(), usage: undefined, running: agentRunning() } });
+    res.json({ ...withCaptions(req.user.id), agent: { ...agentState(), usage: undefined, running: agentRunning() } });
   });
 
   // Le superviseur : seulement quand un fondateur le demande (la réponse part tout de suite, l'avis arrive en arrière-plan).
   app.post('/api/cut/brain/agent', requireUser, founder, (req, res) => {
     rateLimit(`cut-agent:${req.user.id}`, 6, 3600_000);
-    runAgent(state).catch(() => {});
+    // Les comptes suivis sont relus d'abord (descriptions, hashtags, vues) : le superviseur et les recettes partent de chiffres frais.
+    runAgent(() => withCaptions(req.user.id), refreshLists).catch(() => {});
     res.status(202).json({ ok: true });
   });
   // Les liens TikTok des leçons pas encore lus (leçons d'avant cette lecture, ou TikTok qui ne répondait pas) : relus au démarrage.

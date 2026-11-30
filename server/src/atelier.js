@@ -8,7 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseLyrics, riskyLine, plain } from './accroches.js';
 
-const W = 1080, H = 1920, SAFE = 108, SAFE_W = W - 2 * SAFE;
+const W = 1080, H = 1920, FPS = 60, SAFE = 108, SAFE_W = W - 2 * SAFE;
 const FRAMES = { full: 0, 169: 9 / 16, 43: 3 / 4, 11: 1 };
 const fontsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fonts');
 // Chaque police : line, la hauteur d'une ligne pour 1 px de corps (libass mesure ainsi) ; char, la largeur moyenne d'un caractère ; word, le corps
@@ -72,11 +72,11 @@ export function buildAss({ passage, style, offset = 0, replica = null, hook = ''
   if (hook) events.push(`Dialogue: 0,${assTime(0)},${assTime(total)},P,,0,0,0,,{\\an5\\pos(540,${Math.round(r.y ? Math.max(70, r.y - 60) : H * .1)})${fs_(26, 'Hanken Grotesk')}\\b600\\c&HFFFFFF&}${assText(hook)}`);
   if (replica) {
     const words = replica.lines.flatMap((l) => timedWords(l).map((w, i, all) => ({ ...w, end: all[i + 1]?.at ?? Math.min(l.end, w.at + 1.2) })));
-    for (const w of words) if (w.at < replica.len) word(w.text, w.at, Math.min(w.end, replica.len), 'Anton', replica.color || '#ff2525', 165 * .8, '\\bord5\\3c&H00003A&\\shad0');
+    for (const w of words) if (w.at < replica.len) word(w.text, w.at, Math.min(w.end, replica.len), fontOf(replica.font || 'Anton'), replica.color || '#ff2525', FONTS[fontOf(replica.font || 'Anton')].word * (replica.size || .8), '\\bord5\\3c&H00003A&\\shad0');
   }
   passage.lines.forEach((line, k) => {
     const words = timedWords(line), next = passage.lines[k + 1]?.at ?? passage.end, end = Math.min(next, line.end + 1.2);
-    if (style.mode === 'word') words.forEach((w, i) => word(w.text, t(w.at), t(Math.min(words[i + 1]?.at ?? end, w.at + 1.5)), font, style.color, FONTS[font].word * style.size, '\\bord4\\3c&H000000&\\3a&H50&\\shad0\\blur3'));
+    if (style.mode === 'word') words.forEach((w, i) => word(w.text, t(w.at), t(Math.min(words[i + 1]?.at ?? end, w.at + 1.5)), font, style.rhyme && i === words.length - 1 ? style.rhymeColor : style.color, FONTS[font].word * style.size, '\\bord4\\3c&H000000&\\3a&H50&\\shad0\\blur3'));
     else {
       // La phrase étirée : trois mots par ligne environ, écartés d'un bord à l'autre ; empilée, chaque mot arrive à son moment.
       const list = words.map((w) => ({ at: w.at, text: (style.caps ? shown(w.text).toUpperCase() : shown(w.text).toLowerCase()) })).filter((w) => w.text);
@@ -96,7 +96,7 @@ export function buildAss({ passage, style, offset = 0, replica = null, hook = ''
         row.forEach((i, m) => {
           const w = list[i], last = m === row.length - 1 && m > 0, wide = width(w);
           const spot = m === 0 ? `\\an4\\pos(${SAFE},${y})` : last ? `\\an6\\pos(${W - SAFE},${y})` : `\\an5\\pos(${Math.round(x + wide / 2)},${y})`;
-          say(t(style.stack ? w.at : line.at), t(end), `${spot}${fs_(size, font)}\\fsp${(-size * .03).toFixed(1)}\\c${assColor(style.color)}\\bord2\\3c&H000000&\\3a&H90&\\shad3\\4a&H50&\\blur1`, w.text);
+          say(t(style.stack ? w.at : line.at), t(end), `${spot}${fs_(size, font)}\\fsp${(-size * .03).toFixed(1)}\\c${assColor(style.rhyme && i === list.length - 1 ? style.rhymeColor : style.color)}\\bord2\\3c&H000000&\\3a&H90&\\shad3\\4a&H50&\\blur1`, w.text);
           x += wide + room;
         });
       });
@@ -106,14 +106,14 @@ export function buildAss({ passage, style, offset = 0, replica = null, hook = ''
     + `Style: P,Archivo Narrow,60,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n${events.join('\n')}\n`;
 }
 
-/** Les coupes (en secondes depuis le début du passage) : au début de chaque ligne chantée, et au milieu d'une ligne longue. */
-export function cutsOf(passage) {
+/** Les coupes (en secondes depuis le début du passage) : au début de chaque ligne chantée, et au milieu d'une ligne longue. pace : '1' serré, '4' lent. */
+export function cutsOf(passage, pace = '2') {
   const len = passage.end - passage.start, marks = [0];
-  const push = (x) => { if (x - marks.at(-1) >= .75 && len - x >= .75) marks.push(x); };
+  const push = (x) => { if (x - marks.at(-1) >= (pace === '4' ? 2.2 : .75) && len - x >= .75) marks.push(x); };
   passage.lines.forEach((l, i) => {
     const from = Math.max(0, l.at - passage.start), to = (passage.lines[i + 1]?.at ?? passage.end) - passage.start;
     push(from);
-    if (to - from > 2.6) { const words = timedWords(l), mid = words[Math.floor(words.length / 2)]; push(Math.max(from, (mid?.at ?? 0) - passage.start)); }
+    if (pace !== '4' && to - from > (pace === '1' ? 1.6 : 2.6)) { const words = timedWords(l), mid = words[Math.floor(words.length / 2)]; push(Math.max(from, (mid?.at ?? 0) - passage.start)); }
   });
   return marks.map((x, i) => ({ from: x, len: (marks[i + 1] ?? len) - x }));
 }
@@ -138,29 +138,40 @@ export async function scanClip(file, duration) {
   return out.split(/^frame:/m).slice(1).map((b) => ({ at: Number(/pts_time:([\d.]+)/.exec(b)?.[1]), y: Number(/YAVG=([\d.]+)/.exec(b)?.[1]), e: Number(/normalized_entropy\.normal\.Y=([\d.]+)/.exec(b)?.[1]) }))
     .filter((f) => [f.at, f.y, f.e].every(Number.isFinite));
 }
-/** Les plans : { file, in, len } pour chaque coupe. clips courts : on tourne entre eux, à un autre moment à chaque passage ; un film : d'un seul tenant. */
-export function shotsOf(cuts, clips, seed = 0) {
+/** Les plans : { file, in, len } pour chaque coupe. un film : d'un seul tenant ; clips courts : on tourne entre eux (uses : ce qui a déjà été montré, voir extraits.js). */
+export function shotsOf(cuts, clips, seed = 0, uses = new Map()) {
   if (clips.length === 1 && clips[0].zone != null) { let at = clips[0].zone; return cuts.map((c) => { const s = { clip: clips[0], in: at, len: c.len }; at += c.len; return s; }); }
+  // Chaque coupe prend le moment le moins montré (dans les vidéos d'avant, puis dans celle-ci), jamais deux plans de suite du même clip.
+  const here = new Map(), shown = (clip, from, to) => (uses.get(clip.id) || []).reduce((s, u) => s + (u.to > from && u.from < to ? 1 : 0), 0) + 6 * (here.get(clip) || []).reduce((s, u) => s + (u.to > from && u.from < to ? 1 : 0), 0);
+  let last = null;
   return cuts.map((c, i) => {
-    const clip = clips[(i + seed) % clips.length], turn = Math.floor(i / clips.length);
-    if (clip.image) return { clip, in: 0, len: c.len };
-    const starts = goodStarts(clip, c.len);
-    return { clip, in: starts[Math.floor(frac(turn * .618 + (seed % 7) * .13 + i * .07) * starts.length)], len: c.len };
+    const options = clips.flatMap((clip, k) => {
+      if (clip === last && clips.length > 1) return [];
+      const starts = clip.image ? [0] : goodStarts(clip, c.len), step = Math.max(1, Math.floor(starts.length / 24));
+      return starts.filter((_, j) => j % step === 0).map((from, j) => ({ clip, from, cost: shown(clip, from, from + c.len) + .4 * (here.get(clip) || []).length + frac((k + 1) * .618 + j * .37 + i * .29 + (seed % 97) * .13) * .3 }));
+    });
+    const best = options.reduce((a, b) => (b.cost < a.cost ? b : a));
+    last = best.clip;
+    if (!here.has(last)) here.set(last, []);
+    here.get(last).push({ from: best.from, to: best.from + c.len });
+    return { clip: last, in: best.from, len: c.len };
   });
 }
 
-/** Les arguments de ffmpeg. replica : { file, in, len, volume }, la réplique qui ouvre la vidéo ; blackStart : secondes de noir au début du passage. */
-export function renderArgs({ shots, audio, passage, ass, output, style, replica = null, blackStart = 0 }) {
+/** Les arguments de ffmpeg, en haute qualité comme le bouton de CUT (1080 × 1920, 60 images par seconde, 50 Mb/s au plus). replica : { file, in, len, volume }, la réplique qui ouvre la vidéo ; blackStart : secondes de noir au début du passage ;
+ *  transition : ce qui arrive sur le drop, après la réplique (cut, black, flash, shake). */
+export function renderArgs({ shots, audio, passage, ass, output, style, replica = null, blackStart = 0, transition = 'cut' }) {
   const r = frameOf(style.frame), len = passage.end - passage.start, args = ['-y', '-hide_banner', '-loglevel', 'error', '-threads', '2'], filters = [], inputs = [];
   const add = (...a) => { args.push(...a); inputs.push(1); return inputs.length - 1; };
-  const fit = `scale=${W}:${r.h}:force_original_aspect_ratio=increase,crop=${W}:${r.h},fps=30,setsar=1,format=yuv420p`;
+  const fit = `scale=${W}:${r.h}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${r.h},fps=${FPS},setsar=1,format=yuv420p`;
   const parts = [];
   if (replica) { const i = add('-ss', replica.in.toFixed(3), '-t', replica.len.toFixed(3), '-i', replica.file); filters.push(`[${i}:v]${fit},tpad=stop_mode=clone:stop_duration=1,trim=duration=${replica.len.toFixed(3)},setpts=PTS-STARTPTS[v0]`); parts.push('[v0]'); replica.index = i; }
-  shots.forEach((s) => {
+  const big = Math.round(W * 1.08 / 2) * 2, fx = { flash: ',fade=t=in:st=0:d=0.18:color=white', shake: `,scale=${big}:-2:flags=lanczos,crop=${W}:${r.h}:x='(iw-ow)/2+26*sin(t*60)*exp(-5*t)':y='(ih-oh)/2+14*cos(t*47)*exp(-5*t)'` };
+  shots.forEach((s, k) => {
     const i = s.clip.image ? add('-loop', '1', '-t', s.len.toFixed(3), '-i', s.clip.file) : add('-ss', s.in.toFixed(3), '-t', (s.len + .1).toFixed(3), '-i', s.clip.file), name = `[v${parts.length}]`;
-    const move = s.clip.image ? `scale=${W * 1.3}:-2,zoompan=z='1+0.0012*on':d=${Math.ceil(s.len * 30)}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${W}x${W}:fps=30,` : '';
+    const move = s.clip.image ? `scale=${W * 1.3}:-2:flags=lanczos,zoompan=z='1+0.0006*on':d=${Math.ceil(s.len * FPS)}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s=${W}x${W}:fps=${FPS},` : '';
     const look = s.clip.dark ? 'eq=gamma=1.35:contrast=1.05' : s.clip.cold ? 'colorchannelmixer=rr=.70:gg=.78:bb=.88' : 'eq=brightness=-0.05:contrast=1.04';
-    filters.push(`[${i}:v]${move}${fit},${look},tpad=stop_mode=clone:stop_duration=1,trim=duration=${s.len.toFixed(3)},setpts=PTS-STARTPTS${name}`);
+    filters.push(`[${i}:v]${move}${fit},${look},tpad=stop_mode=clone:stop_duration=1,trim=duration=${s.len.toFixed(3)},setpts=PTS-STARTPTS${replica && !k && fx[transition] || ''}${name}`);
     parts.push(name);
   });
   const a = add('-ss', passage.start.toFixed(3), '-t', len.toFixed(3), '-i', audio), before = replica ? replica.len : 0, total = before + len;
@@ -168,8 +179,8 @@ export function renderArgs({ shots, audio, passage, ass, output, style, replica 
   filters.push(`[${a}:a]aresample=48000,aformat=channel_layouts=stereo,afade=t=in:d=0.012,afade=t=out:st=${Math.max(0, len - .35).toFixed(3)}:d=0.35,apad=whole_dur=${len.toFixed(3)}[song]`);
   if (replica) filters.push(`[${replica.index}:a]aresample=48000,aformat=channel_layouts=stereo,volume=${replica.volume.toFixed(2)},alimiter=limit=0.95,afade=t=out:st=${Math.max(0, replica.len - .06).toFixed(3)}:d=0.06,apad=whole_dur=${replica.len.toFixed(3)}[film]`, '[film][song]concat=n=2:v=0:a=1[a]');
   else filters.push('[song]anull[a]');
-  return [...args, '-filter_complex', filters.join(';'), '-map', '[v]', '-map', '[a]', '-t', total.toFixed(3), '-c:v', 'libx264', '-preset', 'medium', '-crf', '17', '-profile:v', 'high', '-threads', '3', '-r', '30', '-pix_fmt', 'yuv420p',
-    '-c:a', 'aac', '-b:a', '256k', '-movflags', '+faststart', '-f', 'mp4', output];
+  return [...args, '-filter_complex', filters.join(';'), '-map', '[v]', '-map', '[a]', '-t', total.toFixed(3), '-c:v', 'libx264', '-preset', 'medium', '-crf', '11', '-maxrate', '50M', '-bufsize', '100M', '-profile:v', 'high', '-threads', '3', '-r', String(FPS), '-pix_fmt', 'yuv420p',
+    '-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-c:a', 'aac', '-b:a', '320k', '-movflags', '+faststart', '-f', 'mp4', output];
 }
 const esc = (file) => file.replace(/\\/g, '/').replace(/:/g, '\\:').replace(/'/g, "\\'");
 
@@ -215,12 +226,12 @@ export async function sceneStart(file, from) {
 }
 
 /** Monte une vidéo dans le dossier work et rend { file, duration, problems }. */
-export async function render({ work, name, passage, style, shots, audio, replica = null, hook = '', blackStart = 0 }) {
+export async function render({ work, name, passage, style, shots, audio, replica = null, hook = '', blackStart = 0, transition = 'cut' }) {
   const ass = path.join(work, name + '.ass'), file = path.join(work, name + '.mp4'), offset = replica ? replica.len : 0;
   const text = buildAss({ passage, style, offset, replica, hook });
   fs.writeFileSync(ass, text);
   try {
-    await quiet('ffmpeg', renderArgs({ shots, audio, passage, ass, output: file, style, replica, blackStart }), 12 * 60_000);
+    await quiet('ffmpeg', renderArgs({ shots, audio, passage, ass, output: file, style, replica, blackStart, transition }), 25 * 60_000);
     const expected = offset + passage.end - passage.start;
     return { file, duration: expected, problems: await check(file, { expected, style, ass: text, blackStart }) };
   } catch (error) { fs.rmSync(file, { force: true }); throw error; }

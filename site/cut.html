@@ -1541,7 +1541,16 @@ const MOODS = [[/\?\s*$/, "🧐"], [/(triste|seul|pleur|mal\b|froid|mort|vide|pe
   [/(amour|cœur|coeur|aime|bébé|manqu|elle\b)/i, "🥹"], [/(argent|billet|oseille|bénef|money|thune)/i, "💸"], [/(nuit|rêve|reve|lune|étoile)/i, "💭"]];
 const GENERIC = /^(img|vid|video|clip|copy|copie|final|edit|export|screen|record|untitled|sans|titre|tiktok|onirique|cut|fond|scene|scène|extrait|partie|part|film|movie|\d+)$/i;
 const tagOf = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
-let captionK = 0, captionEdited = false;
+let captionK = 0, captionEdited = false, learnedCaptions = null; // les descriptions apprises des comptes analysés (arborescence), lues une fois
+async function loadCaptions() { try { learnedCaptions = await bankFetch("/api/cut/captions"); syncCaption(); } catch { /* sans compte : la logique d’avant */ } }
+/** La description écrite avec la recette apprise : film ou univers, guillemets, émoji, « Le son : », hashtags de l’œuvre puis de niche. */
+function learnedCaption(r, { quote, son, mood, names, niche, k }) {
+  const flat = names.map((x) => tagOf(x)).join(" "), film = introLen() > 0, work = film ? Object.keys(learnedCaptions.works).filter((t) => flat.includes(tagOf(t))).slice(0, 2) : [];
+  const near = work.length ? learnedCaptions.works[work[0]] : [], mine = niche.map((t) => "#" + t), base = mine.join(" ") === "#undergroundmusic #rapfr" ? [...r.tags, ...mine] : [...mine, ...r.tags];
+  const faces = /\?\s*$/.test(quote) ? r.asking : r.saying, face = !r.emoji ? "" : faces.includes(mood) || !faces.length ? mood : faces[k % Math.min(4, faces.length)];
+  const tags = [...new Set([...work, ...near.slice(0, 1), ...base.filter((t) => !work.includes(t))])].slice(0, Math.max(3, r.tagCount));
+  return [quote ? (r.quote ? "« " + quote + " »" : quote) + (face ? " " + face : "") : son + (face ? " " + face : ""), quote && r.son ? son : null, tags.join(" ")].filter(Boolean).join("\n");
+}
 /** Les phrases du montage en cours : la réplique du film (une phrase par ligne), puis les lignes chantées du passage. */
 function montagePhrases() {
   const clean = (t) => t.replace(/\*\*/g, "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
@@ -1559,6 +1568,8 @@ function captionIdea(k = captionK) {
   const names = introLen() > 0 && introClip() ? [introClip().name] : clips.map((c) => c.name);
   const topic = [...new Set(names.flatMap((n) => n.replace(/\.[^.]+$/, "").split(/[\s_\-.()[\]]+/)).map(tagOf).filter((w) => w.length >= 4 && !GENERIC.test(w)))].slice(0, 2);
   const niche = (prefs.nicheTag || "").split(/\s+/).map((t) => tagOf(t)).filter(Boolean);
+  const recipe = learnedCaptions && (introLen() > 0 ? learnedCaptions.film : /lowpoly|blender|animation|3d|ps2/i.test(names.join(" ")) ? learnedCaptions.univers : learnedCaptions.tout);
+  if (recipe && learnedCaptions.tout.n >= 20) return learnedCaption(recipe, { quote, son, mood, names, niche, k });
   const tags = [...new Set([...topic, introLen() > 0 ? "filmedit" : null, ...niche].filter(Boolean))].slice(0, 5);
   return [quote ? "« " + quote + " » " + mood : son + " " + mood, quote ? son : null, tags.map((t) => "#" + t).join(" ")].filter(Boolean).join("\n");
 }
@@ -5145,7 +5156,7 @@ function accountsView(brain, leaves, fill) {
   const box = node("div", { className: "accounts" });
   const field = node("textarea", { rows: 2, maxLength: 3000, placeholder: "https://www.tiktok.com/@compte (tout le compte), ou des liens de vidéos TikTok, un par ligne" });
   const go = node("button", { className: "go", type: "button", textContent: "Analyser" });
-  const say = node("p", { className: "muted", textContent: "Le serveur lit les 40 dernières vidéos (chiffres, descriptions, musiques), regarde les meilleures, puis l’IA du VPS en tire ce qui marche. Compte 15 à 25 minutes ; tu peux fermer le menu et revenir plus tard." });
+  const say = node("p", { className: "muted", textContent: "Le serveur lit les 100 dernières vidéos (chiffres, descriptions, hashtags, musiques), compare les descriptions entre elles, l’IA du VPS regarde une à une les plus fortes et les plus faibles, conclut, puis se relit. Compte 40 minutes à une heure et demie ; tu peux fermer le menu et revenir plus tard." });
   const list = node("div", { className: "accounts-list" });
   // Le récapitulatif : une ligne par compte, une encoche verte quand il est analysé ; s’il est pris en compte par le
   // superviseur (avis donné après l’analyse) et combien de ses leçons sont dans l’arbre.
@@ -5175,11 +5186,14 @@ function accountsView(brain, leaves, fill) {
         node("small", { textContent: bigNumber(v.views) + " vues · " + bigNumber(v.likes) + " j’aime" + (v.duration ? " · " + Math.round(v.duration) + " s" : "") }),
         node("span", { textContent: (v.text || "").slice(0, 90) }));
     })));
+    const heard = a.captions;
+    if (heard && heard.facts.length) kids.push(node("div", { className: "account-list" }, node("small", { textContent: "Ses descriptions, mesurées" }), node("ul", {}, ...heard.facts.map((x) => node("li", { textContent: x })))));
+    if (heard && (heard.tags.length || heard.emojis.length)) kids.push(node("div", { className: "seen-chips" }, node("small", { textContent: "Hashtags et émojis qui rendent" }), ...[...heard.tags, ...heard.emojis].map((h) => node("span", { className: "tag", textContent: h }))));
     if (o) {
       kids.push(node("p", { className: "agent-resume", textContent: o.resume }));
       const bullets = (t, items) => (items && items.length ? node("div", { className: "account-list" }, node("small", { textContent: t }), node("ul", {}, ...items.map((x) => node("li", { textContent: x })))) : "");
       kids.push(bullets("Ce qui marche", o.works), bullets("Ce qui marche moins", o.weaker));
-      const facts = [["Format", o.format], ["Textes", o.texts], ["Images", o.images]].filter(([, t]) => t);
+      const facts = [["Format", o.format], ["Textes", o.texts], ["Descriptions", o.descriptions], ["Images", o.images]].filter(([, t]) => t);
       if (facts.length) kids.push(node("dl", { className: "agent-branches" }, ...facts.flatMap(([k, t]) => [node("dt", { textContent: k }), node("dd", { textContent: t })])));
       if (o.hashtags && o.hashtags.length) kids.push(node("div", { className: "seen-chips" }, node("small", { textContent: "Hashtags" }), ...o.hashtags.map((h) => node("span", { className: "tag", textContent: h }))));
       if (o.lessons && o.lessons.length) kids.push(node("div", { className: "agent-lessons" }, node("small", { textContent: "Leçons proposées" }), ...o.lessons.map((l) => {
@@ -5215,10 +5229,19 @@ function accountsView(brain, leaves, fill) {
     if (data.accounts.some((a) => ["attente", "lecture", "ia"].includes(a.status)) && !$("tree-page").hidden) accountsPoll = setTimeout(draw, 8000);
   };
   draw();
-  box.append(node("div", { className: "row account-ask" }, field, go), say, checkup, list);
+  box.append(node("div", { className: "row account-ask" }, field, go), say, checkup, captionsView(brain), list);
   return box;
 }
 
+/** Ce que les descriptions de tous les comptes (et les siennes) apprennent, par type de vidéo : Cockpit et CUT écrivent avec. */
+function captionsView(brain) {
+  const c = brain.captions;
+  if (!c || !c.tout.n) return "";
+  const part = (title, r) => node("div", { className: "account-list" }, node("small", { textContent: title + " · " + plural(r.n, "vidéo") + (r.few ? " (trop peu : la recette de toutes les vidéos sert)" : "") }),
+    node("ul", {}, node("li", { textContent: [r.quote ? "phrase entre « »" : "phrase sans guillemets", r.emoji ? "un émoji" : "sans émoji", r.son ? "« Le son : titre - artiste »" : "sans « Le son : »", r.tagCount + " hashtags"].join(", ") }), ...r.facts.map((t) => node("li", { textContent: t }))),
+    node("div", { className: "seen-chips" }, ...[...r.tags, ...(r.emoji ? r.saying.slice(0, 3) : [])].map((h) => node("span", { className: "tag", textContent: h }))));
+  return node("details", { className: "panel account-card" }, node("summary", { textContent: "Descriptions apprises (" + plural(c.tout.accounts, "compte") + ")" }), part("Avec un extrait de film", c.film), part("Univers visuel", c.univers), part("Toutes les vidéos", c.tout));
+}
 /** Le contenu des TikToks : ce que l’arbre en retient (son, images, textes) et les derniers montages, images comprises. */
 function seenView(brain) {
   const s = brain.content || { n: 0 }, pc = (x) => Math.round(x * 100) + " %";
@@ -6244,6 +6267,7 @@ function start() {
   $("caption").oninput = () => { captionEdited = true; renderHud(); };
   chips("hudPick", "hud", renderHud); renderHud();
   for (const id of ["artist", "title"]) $(id).addEventListener("input", renderHud);
+  loadCaptions();
   $("caption-new").onclick = () => { captionK++; captionEdited = false; syncCaption(); };
   $("caption-copy").onclick = () => navigator.clipboard.writeText($("caption").value).then(() => { $("caption-state").textContent = "Copiée."; }, () => { $("caption").select(); });
   $("nicheTag").value = prefs.nicheTag || "";

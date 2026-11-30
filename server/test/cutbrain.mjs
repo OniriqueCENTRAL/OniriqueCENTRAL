@@ -185,10 +185,11 @@ try {
   let agent = await until((a) => a.status === 'ok');
   assert.equal(agent.resume, 'Les membres poussent le flash.');
   assert.deepEqual(agent.propositions, [{ key: 'transition', value: 'flash', avis: 'prudence', pourquoi: 'Un seul compte.' }], 'clés et avis inconnus écartés');
-  assert.ok(fake.calls.at(-1).body.format.properties.propositions.items.properties.key.enum.includes('transition'), 'la forme de la réponse est imposée');
+  const sent = fake.calls.findLast((c) => c.body.format.properties.propositions), second = fake.calls.at(-1);
+  assert.ok(second.body.format.properties.verdicts && second.body.messages[1].content.includes('Une scène de trahison.'), 'une seconde lecture contrôle les leçons');
+  assert.ok(sent.body.format.properties.propositions.items.properties.key.enum.includes('transition'), 'la forme de la réponse est imposée');
   assert.deepEqual(agent.alertes.map((a) => a.niveau), ['grave', 'info']);
   assert.deepEqual(agent.branches, { film: 'Solide.' });
-  const sent = fake.calls.at(-1);
   assert.equal(sent.body.model, 'gemma3:4b');
   assert.equal(sent.body.keep_alive, 0, 'le modèle quitte la mémoire après la réponse');
   assert.equal(sent.body.options.num_thread, 3, 'et ne prend que 3 cœurs');

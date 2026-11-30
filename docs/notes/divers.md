@@ -61,6 +61,13 @@
   La dernière journée lue est gardée sur l'appareil (`onirique.cockpit.last`) : ouverture immédiate, lecture hors connexion. Pas de
   `prompt`/`confirm` : `ask()` (feuille du bas). Pièges : une page atteinte par `compte?next=…` doit être dans la liste de `compte.html`,
   sinon on reste bloqué sur le compte dans l'application ; un lien vers « / » n'a pas de retour sur iPhone.
+- L'atelier du Cockpit apprend : `extraits.js` (film ou univers, d'après le nom, le dossier, puis une image regardée par l'IA ; moments déjà
+  montrés, table `cut_bg_uses`, gardée même si la vidéo part), `descriptions.js` (recettes mesurées sur les comptes de l'arborescence et les
+  vidéos du membre, lues aussi par CUT via `/api/cut/captions`), `apprentissage.js` (réglages tirés de l'arborescence, corrigés par les
+  résultats, essais de la semaine par l'IA puis contre-lecture). Les mesures sont calculées, jamais écrites par l'IA. Option « sans extraits
+  de films » : `cockpit_settings.pilot_films`. Export de l'atelier : 60 i/s, crf 11, 50 Mb/s au plus.
+  Piège : comparer des habitudes entre comptes ou entre types de vidéo donne de faux effets (l'émoji paraissait mauvais parce que les vidéos
+  sans film en ont moins) : toujours à l'intérieur du même compte et du même type.
 - Campagnes du Cockpit (`server/src/campaigns.js`, `cockpitsongs.js`) : le moteur décide (verdicts, budgets, conditions lues
   sur l'aide de Spotify en novembre 2026, à relire de temps en temps), l'IA du VPS (même file que le superviseur) ne fait que
   conseiller, son par son. Catalogue : page Spotify réglée, puis API publique de Deezer (jamais les pages internes de Spotify).

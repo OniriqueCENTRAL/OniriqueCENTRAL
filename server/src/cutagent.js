@@ -30,11 +30,13 @@ Ton rôle : dire aux fondateurs, en français simple et direct, ce qui est bien 
 - Un avis court par branche qui a quelque chose à dire.
 - Des leçons concrètes que les fondateurs pourraient écrire, tirées de ce que tu vois (les TikToks d'exemple qui font beaucoup de
   vues comptent plus).
+- « descriptions_mesurees » : des comparaisons déjà calculées (chaque vidéo contre ses voisines) ; sers-t'en telles quelles pour parler des descriptions.
+Réfléchis d'abord dans « reflexion » (ce que les chiffres prouvent, ce qui n'est qu'un hasard, ce qui se contredit), puis conclus.
 Base-toi seulement sur les données fournies, dis quand elles sont trop minces. Tutoie les fondateurs. Pas de remplissage :
 une phrase courte par point, 6 alertes et 5 leçons au plus.
 
 Réponds UNIQUEMENT par un objet JSON :
-{"resume": "3 phrases au plus",
+{"reflexion": "ton raisonnement", "resume": "3 phrases au plus",
  "propositions": [{"key": "clé de la feuille", "value": la valeur proposée telle quelle, "avis": "pour|contre|prudence", "pourquoi": "..."}],
  "alertes": [{"niveau": "info|attention|grave", "texte": "...", "feuille": "clé de feuille ou vide"}],
  "branches": {"id de branche": "avis"},
@@ -61,9 +63,9 @@ export function cleanOpinion(raw, keys, branchIds) {
 }
 
 /** La forme imposée à la réponse (sortie structurée d'Ollama) : un petit modèle s'écarte sinon du format, invente des clés. */
-export const opinionSchema = (keys, branchIds) => ({ type: 'object', required: ['resume', 'propositions', 'alertes', 'branches', 'lecons', 'images'],
+export const opinionSchema = (keys, branchIds) => ({ type: 'object', required: ['reflexion', 'resume', 'propositions', 'alertes', 'branches', 'lecons', 'images'],
   properties: {
-    resume: { type: 'string' },
+    reflexion: { type: 'string', maxLength: 1500 }, resume: { type: 'string' },
     propositions: { type: 'array', items: { type: 'object', required: ['key', 'value', 'avis', 'pourquoi'],
       properties: { key: { type: 'string', enum: [...keys] }, value: { type: 'string' }, avis: { type: 'string', enum: VERDICTS }, pourquoi: { type: 'string' } } } },
     alertes: { type: 'array', items: { type: 'object', required: ['niveau', 'texte', 'feuille'],
@@ -123,7 +125,7 @@ async function ask(system, text, images, format) {
   let r;
   try {
     // mesuré sur le VPS (3 cœurs) : ~12 jetons de texte lus par seconde, ~2 min par image, ~2 jetons écrits par seconde
-    r = await post(`${URL_}/api/chat`, { model: MODEL, stream: false, format, keep_alive: 0, options: { num_ctx: 16384, num_thread: 3, temperature: 0.3, num_predict: 2200 },
+    r = await post(`${URL_}/api/chat`, { model: MODEL, stream: false, format, keep_alive: 0, options: { num_ctx: 16384, num_thread: 3, temperature: 0.3, num_predict: 3000 },
       messages: [{ role: 'system', content: system }, { role: 'user', content: text, images }] }, 45 * 60_000);
   } catch (error) {
     if (error.name === 'TimeoutError') throw new Error("l'IA a mis plus de 45 minutes");
@@ -137,16 +139,28 @@ async function ask(system, text, images, format) {
   return json;
 }
 
+const CRITIC = `Tu es un relecteur sévère. On te donne des données et des affirmations écrites par un autre à partir d'elles. Pour chaque affirmation : prouve = true
+seulement si les données la montrent clairement (le bon sens, les bons chiffres, assez de vidéos), et si elle est utile (pas une généralité vraie pour tout le monde).
+Dans le doute : false. Réponds seulement par l'objet JSON demandé.`;
+/** Les affirmations qu'une seconde lecture ne trouve pas prouvées par les données. */
+export async function unproven(texts, data) {
+  if (!texts.length) return new Set();
+  const r = await askLocal(CRITIC, 'Données : ' + data.slice(0, 24_000) + '\n\nAffirmations :\n' + texts.map((t, i) => `${i + 1}. ${t}`).join('\n'), [], { type: 'object', required: ['verdicts'], properties: { verdicts: { type: 'array', items: { type: 'object',
+    required: ['numero', 'prouve'], properties: { numero: { type: 'integer' }, prouve: { type: 'boolean' } } } } } });
+  return new Set((Array.isArray(r?.verdicts) ? r.verdicts : []).filter((v) => v?.prouve === false).map((v) => texts[Number(v.numero) - 1]).filter(Boolean));
+}
+
 export const agentState = () => setting('cut_agent', null) || { status: 'jamais' };
 let running = null;
 export const agentRunning = () => Boolean(running);
 
 /** Une passe du superviseur (une seule à la fois). state() : ce que voit le menu Arborescence. */
-export function runAgent(state) {
+export function runAgent(state, prepare = null) {
   if (running) return running;
   const before = agentState();
   running = (async () => {
     try {
+      if (prepare) await prepare().catch((error) => console.error('Superviseur de CUT, relecture des comptes :', error.message));
       const s = state();
       const keys = new Set(s.branches.flatMap((b) => b.leaves.map((l) => l.key))), branchIds = new Set(s.branches.map((b) => b.id));
       // Une seule image (~2 minutes de calcul chacune sur le VPS) : le drop du dernier montage.
@@ -167,12 +181,16 @@ export function runAgent(state) {
         journal: s.journal.slice(0, 15).map((r) => ({ quoi: r.kind, fondateur: r.founder, reglages: r.settings, corrige: r.changed, lecon: r.note })),
         contenu_appris: s.content,
         comptes_tiktok_analyses: s.accounts,
+        descriptions_mesurees: s.captions && { films: s.captions.film.facts, univers: s.captions.univers.facts, toutes: s.captions.tout.facts },
         derniers_montages: s.gallery.slice(0, 4).map((g) => ({ quoi: g.kind, fondateur: g.founder, texte: g.content.text, son: g.content.sound && { ...g.content.sound, envelope: undefined }, image: g.content.image })),
         avis_precedent: before.status === 'ok' ? { resume: before.resume, alertes: before.alertes } : null,
       };
       const text = `Voici l'état de l'arborescence${images.length ? `. Image jointe : le drop du dernier montage` : ''} :\n\n${JSON.stringify(view)}`;
       const json = await askLocal(SYSTEM, text, images, opinionSchema(keys, branchIds));
-      setSetting('cut_agent', { status: 'ok', at: now(), checkedAt: now(), model: MODEL, ...cleanOpinion(json, keys, branchIds) });
+      const opinion = cleanOpinion(json, keys, branchIds);
+      // La contre-lecture : les leçons et les alertes que les données ne soutiennent pas ne sont pas montrées.
+      const said = [...opinion.lecons, ...opinion.alertes.map((a) => a.texte)], no = await unproven(said, JSON.stringify(view)).catch(() => new Set());
+      setSetting('cut_agent', { status: 'ok', at: now(), checkedAt: now(), model: MODEL, ...opinion, lecons: opinion.lecons.filter((t) => !no.has(t)), alertes: opinion.alertes.filter((a) => !no.has(a.texte)) });
     } catch (error) {
       console.error('Superviseur de CUT :', error.message);
       setSetting('cut_agent', { ...before, status: error instanceof NoAI ? 'sans-ia' : 'erreur', error: String(error.message).slice(0, 300), checkedAt: now() });

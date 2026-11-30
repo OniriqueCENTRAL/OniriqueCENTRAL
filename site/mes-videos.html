@@ -259,6 +259,7 @@ async function load() {
   $("reload").disabled = true;
   try {
     const { videos, stock, devices } = await api("GET", "/cut/library");
+    if (!learnedTags) api("GET", "/cut/captions").then((c) => { learnedTags = c.univers.tags.slice(0, 4).join(" "); }).catch(() => {});
     loadedAt = Date.now();
     videosNow = videos;
     await syncStore(videos);
@@ -337,12 +338,13 @@ const TAGS = "onirique.cut.tags", CAPTIONS = "onirique.cut.captions";
 const readJson = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const writeJson = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* stockage indisponible */ } };
 const tagOf = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
+let learnedTags = ""; // les hashtags appris des comptes analysés (arborescence de CUT)
 function captionOf(v) {
   const saved = readJson(CAPTIONS, {})[v.id];
   if (saved) return saved;
   if (v.caption) return v.caption; // la description proposée par CUT à l’export
   const title = v.name.split(" - ONIRIQUE CUT")[0].trim(), artist = (readJson("onirique.cut", {}).artist || "").trim();
-  const tags = (localStorage.getItem(TAGS) || "#rap #rapfr #nouveauson #musique").trim();
+  const tags = (localStorage.getItem(TAGS) || learnedTags || "#rap #rapfr #nouveauson #musique").trim();
   return [title + (artist ? " — " + artist : ""), "", [tags, artist && "#" + tagOf(artist), title && "#" + tagOf(title)].filter(Boolean).join(" ")].join("\n");
 }
 async function copyCaption() {

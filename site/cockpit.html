@@ -172,6 +172,8 @@ ol.how li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px
 ol.how li::before { counter-increment: how; content: counter(how); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(var(--acc), .28); font: 700 14px/1 var(--f-body); }
 ol.how svg { width: 20px; height: 20px; vertical-align: -4px; }
 
+.why.learned li { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; } .why.learned .chip { justify-content: center; min-width: 62px; }
+
 /* Alertes */
 .alerts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .alerts li { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-left: 4px solid var(--haze); border-radius: 12px; background: rgba(255,255,255,.04); font-size: 15px; line-height: 1.4; }
@@ -344,6 +346,7 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
   <section class="view" id="v-jour" hidden>
     <div class="card" id="p-day"></div>
     <div class="card" id="p-opinion-card" hidden><div class="hd"><h2>L’avis franc</h2></div><ul class="alerts" id="p-opinion"></ul></div>
+    <div class="card" id="p-learn-card" hidden><div class="hd"><h2>Ce que le pilote a appris</h2><span class="kicker" id="p-learn-n"></span></div><div class="form" id="p-learn"></div></div>
     <details class="fold flat" id="j-more"><summary>Le détail du jour</summary><div class="rows">
     <div class="card" id="j-hero"></div>
     <div class="card" id="j-alerts-card"><div class="hd"><h2>À savoir</h2><span class="kicker" id="j-alerts-count"></span></div><ul class="alerts" id="j-alerts"></ul></div>
@@ -498,8 +501,10 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
       <div class="card"><div class="hd"><h2>Pilote</h2></div>
         <p class="muted small lead">Les accroches viennent des paroles d’ONIRIQUE CLOUD. L’atelier monte d’avance les vidéos du jour et des deux suivants, dans ton style CUT, avec tes fonds. Rien ne part tout seul sur TikTok.</p>
         <label class="switch">Monter mes vidéos d’avance<input type="checkbox" id="pi-on"></label>
+        <label class="switch">Sans extraits de films, rien que des univers visuels<input type="checkbox" id="pi-films"></label>
         <label class="switch">Envoyer aussi en Short YouTube, deux heures après TikTok<input type="checkbox" id="pi-youtube"></label>
-        <p class="muted small" id="pi-note" aria-live="polite" style="margin-top:8px"></p></div>
+        <p class="muted small" id="pi-note" aria-live="polite" style="margin-top:8px"></p>
+        <details class="fold flat" id="pi-bank" style="margin-top:14px"><summary>Mes fonds : film ou univers</summary><div class="rows" id="pi-bank-list"></div></details></div>
       <div class="card"><div class="hd"><h2>Rappels sur ce téléphone</h2></div>
         <p class="muted small lead">Une notification à ton heure pour poster, puis celles du Cockpit : 13 h si rien n’est publié, 21 h si le minimum n’est pas fait, lundi 10 h pour le bilan.</p>
         <label class="switch">Me rappeler chaque jour<input type="checkbox" id="r-on"></label>
@@ -618,6 +623,9 @@ const AIDE = {
   "L’avis franc": "Ce que disent tes chiffres, sans politesse : ce qui monte, ce qui s’use, ce qui manque. Que des règles sur tes vraies vidéos, chacune comparée à celles publiées autour d’elle.",
   "Le détail du jour": "Tout le reste : le minimum, les alertes, le plan, les vidéos en avance. Rien d’obligatoire.",
   "Pilote": "Ce qui se fait sans toi : les accroches, les montages, l’heure, le compte et la description.",
+  "#pi-films": "Coché : les vidéos montées seules (ici, et « Monter la semaine » de CUT) n’utilisent plus aucun extrait de film, seulement tes fonds low poly, 3D ou animés. Celles qui en montrent et ne sont pas publiées sont refaites.",
+  "Mes fonds : film ou univers": "Ce que l’atelier pense de chaque fond de ta banque CUT, d’après son nom, son dossier ou une image regardée par l’IA. Touche pour corriger.",
+  "Ce que le pilote a appris": "Les réglages de tes vidéos publiées (paroles, police, cadre, longueur, format…) et l’effet de chacun sur tes vues, tous comparés ensemble. Les montages suivants s’en servent. Une fois par semaine, l’IA du serveur relit ces chiffres, propose des essais, et une seconde lecture retire ce que les chiffres ne prouvent pas.",
   "#pi-on": "L’atelier du serveur monte une à deux vidéos par jour et par compte, deux jours d’avance, contrôlées avant d’arriver ici. Coupé : il ne monte plus rien.",
   "#pi-youtube": "Quand tu confirmes une publication sur ton compte principal, la même vidéo part sur ta chaîne YouTube deux heures plus tard.",
   "puce:mode": "Le rythme de la semaine : combien de TikTok par jour on te demande. Il se change dans Semaine. « auto » : le Cockpit a baissé le rythme après deux semaines difficiles.",
@@ -741,8 +749,8 @@ $("ask-no").onclick = () => asking?.(null);
 $("ask-dlg").addEventListener("close", () => asking?.(null)); // Échap, ou le bouton retour d’Android
 $("ask-dlg").addEventListener("click", (event) => { if (event.target === $("ask-dlg")) asking?.(null); });
 $("app-dlg").addEventListener("click", (event) => { if (event.target === $("app-dlg")) $("app-dlg").close(); });
-/** La légende façon dossier : la phrase en capitales, puis tes hashtags et celui du titre. */
-const captionOf = (text, title) => text.toUpperCase() + "\n\n" + [(store.get(TAGS, "") || "#undergroundmusic #rapfr").trim(), title && "#" + tagOf(title)].filter(Boolean).join(" ");
+/** La légende : la phrase, puis tes hashtags (à défaut, ceux que les descriptions ont appris) et celui du titre. */
+const captionOf = (text, title) => { const r = pilot?.captions?.univers; return (r?.quote ? "« " + text + " »" : r ? text : text.toUpperCase()) + "\n\n" + [(store.get(TAGS, "") || r?.tags.slice(0, 3).join(" ") || "#undergroundmusic #rapfr").trim(), title && "#" + tagOf(title)].filter(Boolean).join(" "); };
 const copyCaption = (text, title) => copy(captionOf(text, title), "Légende copiée");
 function seg(options, current, onPick, cls = "") {
   return el("div", { className: "seg " + cls, role: "group" }, ...options.map(([key, label]) => el("button", { type: "button", textContent: label, ariaPressed: String(key === current), onclick: () => onPick(key) })));
@@ -940,12 +948,13 @@ let pollPilot = 0, pilotDrawn = "";
 function renderPilot() {
   const box = $("p-day");
   $("pi-on").checked = !!pilot?.on; $("pi-youtube").checked = !!pilot?.youtube; $("pi-youtube").disabled = !pilot?.canYoutube;
+  $("pi-films").checked = pilot?.films === false; renderBank(); renderLearned();
   $("pi-note").textContent = !pilot ? "" : (pilot.phrases ? plural(pilot.phrases, "accroche tirée", "accroches tirées") + " de tes paroles, " + plural(pilot.ahead, "vidéo") + " d’avance." : "Aucune accroche : il faut des sons sortis avec leurs paroles dans ONIRIQUE CLOUD, et ta page Spotify réglée plus haut.") + (pilot.canYoutube ? "" : " Pour les Shorts, relie ta chaîne YouTube dans ton compte.");
   $("p-day").hidden = !pilot;
   $("j-more").open ||= !pilot;
   if (!pilot) return;
   // Une vidéo en lecture ou une description en cours d’écriture n’est pas redessinée par un rafraîchissement sans nouveauté.
-  const key = JSON.stringify([pilot.items.map((i) => [i.state, i.video?.id]), pilot.done.map((d) => d.id), pilot.replies.done, pilot.busy, pilot.note, current, asked]);
+  const key = JSON.stringify([pilot.films, pilot.filmVideos, pilot.items.map((i) => [i.state, i.video?.id]), pilot.done.map((d) => d.id), pilot.replies.done, pilot.busy, pilot.note, current, asked]);
   if (key !== pilotDrawn || !box.children.length) {
     pilotDrawn = key;
     const ready = pilot.items.filter((i) => i.state === "ready"), now = ready.find((i) => i.video.id === current) || ready[0], rest = pilot.items.filter((i) => i !== now);
@@ -960,6 +969,7 @@ function renderPilot() {
         el("p", { className: "status-line", textContent: pilot.mode.perDay === 0 ? "Pause annoncée : rien à publier." : pilot.items.length ? "L’atelier prépare tes vidéos : quelques minutes par vidéo." : left ? "Tout est publié. Il reste les commentaires." : "Journée finie." }),
         pilot.nextAt ? el("p", { className: "muted", textContent: "La prochaine : " + slotText(pilot.nextAt) + "." }) : null),
       pilot.note && pilot.items.some((i) => i.state === "making") ? el("p", { className: "muted small", style: "margin-top:12px", textContent: "Atelier : " + pilot.note + "." }) : "",
+      el("label", { className: "switch", style: "margin-top:14px" }, "Sans extraits de films", el("input", { type: "checkbox", checked: !pilot.films, id: "now-films", onchange: (event) => setFilms(!event.target.checked, event.target) })),
       !pilot.on ? el("p", { className: "muted small", style: "margin-top:12px", textContent: "L’atelier est coupé (Plus, Réglages, Pilote) : aucune vidéo ne se monte." }) : "",
       el("div", { className: "rows", style: "margin-top:16px" }, ...rest.map(stepRow), reply,
         ...pilot.done.map((d) => el("div", { className: "step ok" }, icon("check"), el("span", {}, el("b", { textContent: "Publiée" + (d.handle ? " sur @" + d.handle : "") }), el("small", { textContent: hm(d.at) + (d.text ? " · « " + d.text + " »" : "") + (d.views != null ? " · " + n(d.views) + " vues" : "") })),
@@ -973,6 +983,38 @@ function renderPilot() {
     if (document.visibilityState !== "visible") return renderPilot(); // repris au retour
     try { pilot = await api("GET", "/cockpit/pilot?tz=" + encodeURIComponent(tz)); renderPilot(); aides(); } catch { /* au prochain passage */ }
   }, 45_000);
+}
+/** Avec ou sans extraits de films : les vidéos déjà montées qui en montrent sont refaites, après confirmation. */
+async function setFilms(films, box) {
+  if (!films && pilot.filmVideos && !await ask("Sans extraits de films ?", { text: plural(pilot.filmVideos, "vidéo") + (pilot.filmVideos > 1 ? " pas encore publiées montrent un film : l’atelier les refait" : " pas encore publiée montre un film : l’atelier la refait") + " avec tes univers visuels.", ok: "Oui" })) { box.checked = false; return; }
+  await act(async () => { await api("PUT", "/cockpit/pilot?tz=" + encodeURIComponent(tz), { films }); current = null; }, films ? "Extraits de films rallumés" : "Plus d’extraits de films")();
+}
+$("pi-films").onchange = (event) => setFilms(!event.target.checked, event.target);
+let bankDrawn = "";
+function renderBank() {
+  const list = pilot?.bank || [], key = JSON.stringify(list);
+  $("pi-bank").hidden = !list.length;
+  if (key === bankDrawn) return;
+  bankDrawn = key;
+  $("pi-bank-list").replaceChildren(...list.map((b) => el("div", { className: "item" }, el("div", { className: "item-top" }, el("b", { textContent: b.name.replace(/\.[^.]+$/, "").slice(0, 80) }), b.folder ? el("span", { className: "chip", textContent: b.folder }) : null),
+    b.kind ? null : el("p", { className: "meta", textContent: "Pas encore reconnu : compté comme un film en attendant." }),
+    seg([["film", "Film"], ["univers", "Univers"]], b.kind, act(async (kind) => { await api("PUT", "/cockpit/pilot/fonds/" + b.id, { kind }); }, "C’est noté")))));
+}
+let learnDrawn = "";
+function renderLearned() {
+  const l = pilot?.learned, s = pilot?.study, key = JSON.stringify([l, s, pilot?.studying]);
+  $("p-learn-card").hidden = !l || (!l.videos && !s);
+  if (key === learnDrawn || !l) return;
+  learnDrawn = key;
+  $("p-learn-n").textContent = plural(l.videos, "vidéo");
+  const line = (f, cls) => el("li", { className: cls }, el("span", { className: "chip " + (cls === "yes" ? "ok" : "bad"), textContent: f.change }), el("span", { textContent: f.text + " (" + plural(f.n, "vidéo") + ")" }));
+  const list = (title, items, cls) => (items.length ? el("div", {}, el("h3", { textContent: title, style: "margin-top:0" }), el("ul", { className: "why learned" }, ...items.map((f) => line(f, cls)))) : null);
+  $("p-learn").replaceChildren(...[list("Ce qui monte les vues", l.good, "yes"), list("Ce qui les baisse", l.bad, "no"),
+    !l.good.length && !l.bad.length ? el("p", { className: "muted", textContent: "Rien de net encore : chaque vidéo publiée avec le Cockpit apprend quelque chose au montage suivant." }) : null,
+    s?.understood.length ? el("div", {}, el("h3", { textContent: "Ce que l’IA en comprend" }), el("ul", { className: "alerts" }, ...s.understood.map((t) => el("li", {}, icon("info"), el("span", { textContent: t }))))) : null,
+    s?.tests.length ? el("div", {}, el("h3", { textContent: "À l’essai dans les prochains montages" }), el("div", { className: "chips" }, ...s.tests.map((t) => el("span", { className: "chip acc", title: t.why, textContent: t.text })))) : null,
+    el("div", { className: "actions" }, el("button", { className: "b", type: "button", disabled: !!pilot.studying || l.videos < 15, textContent: pilot.studying ? "L’IA relit tes résultats…" : "Relire mes résultats", onclick: act(async () => { await api("POST", "/cockpit/pilot/study"); pilot.studying = true; renderLearned(); }, "L’IA relit : une dizaine de minutes ou plus") })),
+    s ? el("p", { className: "muted small", textContent: "Dernière relecture : " + when(s.at) + "." }) : null].filter(Boolean));
 }
 const savePilot = () => act(async () => { await api("PUT", "/cockpit/pilot?tz=" + encodeURIComponent(tz), { on: $("pi-on").checked, youtube: $("pi-youtube").checked }); }, "Réglage gardé")();
 $("pi-on").onchange = savePilot; $("pi-youtube").onchange = savePilot;
