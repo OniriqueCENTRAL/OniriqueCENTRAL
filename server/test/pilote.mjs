@@ -167,6 +167,10 @@ try {
   const day = (await call(me.token, 'GET', '/cockpit/pilot?tz=Europe/Paris')).data, ready = day.items.filter((i) => i.state === 'ready');
   if (Number(new Intl.DateTimeFormat('fr', { timeZone: 'Europe/Paris', hour: 'numeric', hourCycle: 'h23' }).formatToParts(new Date())[0].value) < 22) { // plus tard, l'atelier ne monte plus rien pour le jour même
     assert.ok(ready.length >= 2 && ready.some((i) => i.video.account === 'euhzspam' && i.video.handle === 'euhzspam') && ready.every((i) => i.video.url && 'caption' in i.video));
+    const handmade = ready[0].video.id, kept = get('SELECT detail FROM cut_videos WHERE id = ?', handmade).detail;
+    run('UPDATE cut_videos SET detail = NULL WHERE id = ?', handmade);
+    assert.equal((await call(me.token, 'GET', '/cockpit/pilot?tz=Europe/Paris')).status, 200, 'une vidéo faite à la main dans CUT (sans detail) ne fait pas tomber la journée');
+    run('UPDATE cut_videos SET detail = ? WHERE id = ?', kept, handmade);
     // Publier : un seul geste ; la publication porte la phrase, le format et le compte.
     const spam = ready.find((i) => i.video.account === 'euhzspam').video, main = ready.find((i) => i.video.account === '').video;
     assert.equal((await call(other.token, 'POST', `/cockpit/pilot/${main.id}/posted`)).status, 404, 'la vidéo d’un autre');

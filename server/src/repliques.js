@@ -130,7 +130,8 @@ async function hear(file, from, length) {
   fs.mkdirSync(path.dirname(wav), { recursive: true });
   try {
     await quiet('ffmpeg', ['-v', 'error', '-y', '-threads', '2', '-ss', String(from), '-t', String(length), '-i', file, '-vn', '-ac', '1', '-ar', '16000', wav], 5 * 60_000);
-    const { out } = await quiet('env', ['HF_HUB_OFFLINE=1', 'OMP_WAIT_POLICY=PASSIVE', 'prlimit', '--data=4294967296', python, path.join(path.dirname(fileURLToPath(import.meta.url)), 'ecoute.py'), model, wav], 90 * 60_000);
+    // Le plafond compte la mémoire réservée : 4,7 Go mesurés pour 2,1 Go utilisés.
+    const { out } = await quiet('env', ['HF_HUB_OFFLINE=1', 'OMP_WAIT_POLICY=PASSIVE', 'prlimit', '--data=6442450944', python, path.join(path.dirname(fileURLToPath(import.meta.url)), 'ecoute.py'), model, wav], 90 * 60_000);
     const d = JSON.parse(out);
     return { language: d.language, segments: d.segments.map((s) => ({ words: s.words.map(([a, b, t, p]) => [round(a + from), round(b + from), t, round(p)]) })) };
   } finally { fs.rmSync(wav, { force: true }); }

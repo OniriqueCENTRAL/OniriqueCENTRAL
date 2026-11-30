@@ -86,6 +86,8 @@
   whisper.cpp du paquet Ubuntu écarté : 10 fois la durée. Pour rechoisir après un changement de règles : effacer le film de `cut_replicas` et de `cut_bg_words` (il est réécouté).
 - Piège : `/tmp` du VPS est en mémoire vive, y poser un modèle la remplit ; essayer dans `/opt`.
 - Piège : faster-whisper 1.2.1 ne lit plus un fichier avec PyAV 19 (`metadata_errors`) : lui donner les échantillons (WAV 16 kHz).
+- Piège : `prlimit --data` compte la mémoire réservée (4,7 Go pour 2,1 Go utilisés) : un plafond essayé à la main sans lui ne prouve rien, essayer la commande exacte du serveur.
+- Piège : `cut_videos.detail` est vide pour une vidéo faite à la main dans CUT ; `JSON.parse(null)` rend `null`, d'où la valeur par défaut dans `json()`.
 - Juge : l'IA du VPS note les accroches entre 1 h et 6 h (elle ne choisit que parmi elles). « L'avis franc » n'est que des règles chiffrées.
 - Superviseur (`server/src/cutagent.js`) : une IA gratuite sur le VPS (Ollama + `gemma3:4b`, licence Gemma ; Qwen écarté,
   licence non indiquée), installée par `onirique-superviseur`. Seulement sur le bouton « Demander son avis » ; bridée par

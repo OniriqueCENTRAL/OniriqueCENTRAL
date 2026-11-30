@@ -23,7 +23,7 @@ import { kindOf, setKind, usesOf, noteUses, freeUses, freshOf, seenIn, filmOrder
 import { recipesOf, publicRecipes, writeCaption } from './descriptions.js';
 import { treeOf, lessonTexts } from './cutbrain.js';
 import { drawGenes, learnedOf, keepGenes, findings, study, lessonsFor, saveLessons, testName } from './apprentissage.js';
-import { passageOf, cutsOf, shotsOf, scanClip, goodStarts, lightOf, sceneStart, probe, render } from './atelier.js';
+import { passageOf, cutsOf, shotsOf, scanClip, goodStarts, lightOf, sceneStart, probe, quiet, render } from './atelier.js';
 
 const addColumn = (table, column, type) => { if (!all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); };
 addColumn('cockpit_posts', 'format_auto', 'INTEGER NOT NULL DEFAULT 0');
@@ -43,7 +43,7 @@ const activeMembers = (at, days) => all(`SELECT s.user_id FROM cockpit_settings 
   AND MAX(COALESCE(s.seen_at, 0), COALESCE((SELECT MAX(p.posted_at) FROM cockpit_posts p WHERE p.user_id = s.user_id), 0)) >= ? ORDER BY s.seen_at DESC`, at - days * DAY);
 const bgDir = path.join(config.dataDir, 'cut-backgrounds'), work = path.join(config.dataDir, 'cut');
 const zone = (tz) => { try { new Intl.DateTimeFormat('fr', { timeZone: String(tz) }); return String(tz); } catch { return 'Europe/Paris'; } };
-const json = (s, d = null) => { try { return JSON.parse(s); } catch { return d; } };
+const json = (s, d = null) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
 /** L'instant où il est `minutes` (depuis minuit) le jour `day` dans le fuseau tz. */
 export function localTime(day, minutes, tz) {
   let ms = Date.parse(day + 'T00:00:00Z') + minutes * 60_000;
