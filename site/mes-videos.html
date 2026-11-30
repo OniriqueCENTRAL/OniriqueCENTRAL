@@ -14,13 +14,18 @@
 <link rel="icon" type="image/png" href="assets/cut-icon-192.png?v=2">
 <link rel="stylesheet" href="assets/fonts.css">
 <style>
-/* L'appweb ONIRIQUE CUT : les vidéos gardées par les fondateurs dans le cloud CUT, sur téléphone, prêtes pour TikTok.
+/* L'appweb ONIRIQUE CUT : le CLOUD CUT sur téléphone, à envoyer vers TikTok ou à programmer sur YouTube et Instagram.
    Les couleurs, polices et rayons viennent de da.css (chargée après). */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; min-height: 100vh; color: var(--mist); font: 400 16px/1.6 var(--f-body); -webkit-font-smoothing: antialiased; background: var(--night); }
 body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(120% 60% at 50% 110%, rgba(var(--acc-lo),.7), rgba(var(--acc-lo),.35) 36%, transparent 72%); }
+/* Ouverte depuis l'icône : le toucher d'une application (pas de rebond de page, pas de sélection des boutons). */
+html.app { overscroll-behavior-y: none; }
+html.app :is(header, button, .btn, summary) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html.app .lead { display: none; }
+button, a, summary { -webkit-tap-highlight-color: transparent; }
 a { color: inherit; }
 button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; border-radius: 6px; }
@@ -44,10 +49,15 @@ h1 { font: 800 clamp(26px, 7vw, 38px)/1.1 var(--f-display); margin: 8px 0 6px; }
 .btn:disabled { opacity: .55; cursor: default; }
 .round { width: 42px; height: 42px; flex: none; display: grid; place-items: center; border-radius: var(--r-ctl); border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--mist); cursor: pointer; }
 .round svg { width: 20px; height: 20px; }
-/* Un bouton secondaire de la charte, avec l'icône de l'appli */
-.install { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 8px 16px 8px 8px; border: 0; border-radius: var(--r-ctl); background: rgba(255,255,255,.04); box-shadow: 0 0 0 1px rgba(255,255,255,.10) inset; color: var(--label); font: 500 12px/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; cursor: pointer; transition: color .25s, background .25s; }
-.install:hover { color: #fff; background: rgba(255,255,255,.07); }
-.install img { width: 24px; height: 24px; border-radius: 6px; }
+.install { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 14px; align-items: center; width: 100%; max-width: 560px; margin: 0 0 16px; padding: 12px 14px; border: 1px solid rgba(var(--acc-hi),.5); border-radius: var(--r-card); background: rgba(var(--acc),.1); color: var(--mist); text-align: left; cursor: pointer; }
+.install:hover { border-color: var(--ember); }
+.install img { width: 52px; height: 52px; border-radius: 12px; }
+.install b { display: block; font: 700 16px/1.25 var(--f-body); }
+.install small { display: block; margin-top: 2px; color: var(--haze); font-size: 13.5px; line-height: 1.35; }
+/* Le tri : toutes, à poster, postées */
+.filters { display: flex; gap: 8px; margin: 0 0 16px; overflow-x: auto; scrollbar-width: none; }
+.filters button { flex: none; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 99px; background: rgba(255,255,255,.03); color: var(--haze); font: 600 14px/1 var(--f-body); cursor: pointer; }
+.filters button[aria-pressed="true"] { border-color: rgba(var(--acc-hi),.6); background: rgba(var(--acc),.2); color: #fff; }
 .bulk { margin: 0 0 16px; }
 .bulk .muted { font-size: 13px; }
 .panel { background: rgba(0,0,0,.35); border: 1px solid var(--line); border-radius: var(--r-card); padding: 24px; margin-top: 8px; text-align: center; }
@@ -59,7 +69,7 @@ h1 { font: 800 clamp(26px, 7vw, 38px)/1.1 var(--f-display); margin: 8px 0 6px; }
 .remind input[type="time"] { padding: 8px 12px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--mist); font: 600 15px var(--f-body); }
 /* La grille des vidéos : deux colonnes sur téléphone, plus sur un grand écran. */
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px; }
-.vid { display: grid; gap: 6px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; min-width: 0; }
+.vid { display: grid; align-content: start; gap: 6px; padding: 0; border: 0; background: none; text-align: left; cursor: pointer; min-width: 0; }
 .thumb { position: relative; display: block; aspect-ratio: 9 / 16; border-radius: var(--r-ctl); overflow: hidden; background: #000; border: 1px solid var(--line); }
 .thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
 .vid:hover .thumb { border-color: var(--ember); }
@@ -68,6 +78,11 @@ h1 { font: 800 clamp(26px, 7vw, 38px)/1.1 var(--f-display); margin: 8px 0 6px; }
 .dur { position: absolute; right: 8px; bottom: 8px; padding: 4px 8px; border-radius: 4px; background: rgba(0,0,0,.7); font: 600 12px/1 var(--f-mono); }
 .vid b { font: 700 14px/1.3 var(--f-body); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .vid small { color: var(--haze); font-size: 12px; line-height: 1.3; }
+.vid small.net { color: var(--mist); }
+@media (max-width: 520px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 10px; }
+  .bulk { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .bulk > * { flex: none; } .day:not(.posted) { bottom: 36px; } }
+@media (max-width: 400px) { .brand { font-size: 13px; letter-spacing: .08em; gap: 8px; } .brand img { width: 30px; } header .row { flex-wrap: nowrap; } }
+@media (max-width: 350px) { .brand .long { display: none; } }
 /* La vidéo ouverte : en grand, avec ses actions. Sur téléphone, toute la hauteur de l'écran. */
 dialog { padding: 0; border: 1px solid var(--line); color: var(--mist); max-width: calc(100vw - 24px);
   top: env(safe-area-inset-top, 0px); bottom: env(safe-area-inset-bottom, 0px); max-height: calc(100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
@@ -82,16 +97,25 @@ dialog { padding: 0; border: 1px solid var(--line); color: var(--mist); max-widt
 #viewer .actions #v-share { grid-column: 1 / -1; padding-block: 16px; font-size: 15px; }
 #viewer .actions #v-posted { grid-column: 1 / -1; }
 .day.posted { left: auto; right: 8px; top: 8px; bottom: auto; background: var(--ok); color: #000; }
+.pub { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.pub input { min-width: 0; }
+.pub p { grid-column: 1 / -1; margin: 0; font-size: 13px; }
+.pub p:empty { display: none; }
 #viewer .extra { display: grid; gap: 10px; padding: 12px 16px 0; }
 .field { display: grid; gap: 6px; font: 500 11px/1.2 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--haze); }
 .field input, .field textarea, .field select { width: 100%; padding: 10px 12px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--mist);
   font: 500 15px/1.4 var(--f-body); letter-spacing: 0; text-transform: none; resize: vertical; color-scheme: dark; }
-.day { position: absolute; left: 8px; bottom: 8px; padding: 4px 8px; border-radius: 4px; background: rgba(0,0,0,.72); font: 500 11px/1 var(--f-mono); }
+.day { position: absolute; left: 8px; bottom: 8px; max-width: calc(100% - 16px); padding: 4px 8px; border-radius: 4px; background: rgba(0,0,0,.72); font: 500 11px/1 var(--f-mono); }
 .day.today { background: var(--ember); color: #fff; }
 #viewer .hint { margin: 12px 16px calc(16px + env(safe-area-inset-bottom)); font-size: 13px; }
 @media (max-width: 640px) {
   #viewer { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; top: 0; bottom: 0; border-radius: 0; border: 0; padding-top: env(safe-area-inset-top); }
-  #player { max-height: none; aspect-ratio: auto; }
+  #viewer { overflow-y: auto; overscroll-behavior: contain; }
+  #viewer .dlg-head { position: sticky; top: 0; z-index: 2; padding-bottom: 12px; background: #120d0f; }
+  .x { width: 44px; height: 44px; }
+  #player { flex: none; height: 56dvh; max-height: none; aspect-ratio: auto; margin-top: 0; }
+  .field input, .field textarea, .field select { font-size: 16px; min-height: 46px; } /* sous 16 px, l'iPhone zoome dans le champ */
+  #viewer .btn { min-height: 46px; }
 }
 #install-help { width: 400px; }
 #install-help .steps { margin: 0; padding: 0 20px 8px; display: grid; gap: 14px; counter-reset: step; list-style: none; }
@@ -105,7 +129,7 @@ dialog { padding: 0; border: 1px solid var(--line); color: var(--mist); max-widt
 <body>
 <header>
   <div class="wrap">
-    <a class="brand" href="/"><img src="assets/cut-logo.svg?v=1" alt="" width="416" height="416">ONIRIQUE <span>CUT</span></a>
+    <a class="brand" href="/"><img src="assets/cut-logo.svg?v=1" alt="" width="416" height="416"><b class="long" style="font:inherit">ONIRIQUE</b> <span>CUT</span></a>
     <div class="row">
       <button class="round" id="reload" type="button" aria-label="Actualiser" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg></button>
       <a class="btn btn-ghost" href="cockpit">Cockpit</a>
@@ -114,17 +138,10 @@ dialog { padding: 0; border: 1px solid var(--line); color: var(--mist); max-widt
   </div>
 </header>
 <main class="wrap">
-  <p class="eyebrow">Cloud CUT · fondateurs</p>
+  <p class="eyebrow">CLOUD CUT</p>
   <h1>Mes vidéos</h1>
-  <p class="lead muted">Les vidéos gardées depuis ONIRIQUE CUT. Touche-en une pour l’envoyer vers TikTok ou l’enregistrer sur ton téléphone : elle ne se télécharge qu’une fois, puis reste dans l’appli.</p>
-  <button class="install" id="install" type="button" hidden><img src="assets/cut-icon-180.png?v=2" alt="">Ajouter à l’écran d’accueil</button>
-  <details class="panel remind" id="remind" hidden>
-    <summary>Rappel TikTok</summary>
-    <p class="muted">Une notification chaque jour, à ton heure, pour penser à poster.</p>
-    <div class="row"><label class="row"><input type="checkbox" id="r-on"> Me le rappeler chaque jour à</label><input type="time" id="r-time" value="18:00" aria-label="Heure du rappel"></div>
-    <div class="row" style="margin-top:10px"><button class="btn btn-ghost" type="button" id="r-test">Envoyer un essai</button></div>
-    <p class="muted" id="r-note" aria-live="polite"></p>
-  </details>
+  <p class="lead muted">Les vidéos gardées depuis ONIRIQUE CUT. Touche-en une pour l’envoyer vers TikTok, la programmer ou l’enregistrer sur ton téléphone : elle ne se télécharge qu’une fois, puis reste dans l’appli.</p>
+  <button class="install" id="install" type="button" hidden><img src="assets/cut-icon-180.png?v=2" alt="" width="180" height="180"><span><b>Mets le CLOUD CUT en appweb</b><small>Il s’ouvre comme une appli, en plein écran, depuis ton écran d’accueil.</small></span></button>
   <div class="panel" id="notif" hidden>
     <p class="muted" style="margin:0 0 10px">Les notifications ne sont pas activées sur cet appareil : les rappels TikTok n’y arriveront pas.</p>
     <button class="btn btn-primary" type="button" id="notif-on">Activer les notifications</button>
@@ -132,8 +149,16 @@ dialog { padding: 0; border: 1px solid var(--line); color: var(--mist); max-widt
   </div>
   <div class="panel" id="gate" hidden></div>
   <p class="muted" id="status" aria-live="polite"></p>
-  <div class="row bulk" id="bulk" hidden><button class="btn btn-ghost" type="button" id="plan">Planifier : une par jour</button><button class="btn btn-ghost" type="button" id="all">Tout télécharger</button><span data-aide="lot"></span><span class="muted" id="all-note" aria-live="polite"></span></div>
+  <div class="row bulk" id="bulk" hidden><button class="btn btn-ghost" type="button" id="plan">Planifier : une par jour</button><button class="btn btn-ghost" type="button" id="all">Tout télécharger</button><button class="btn btn-ghost danger" type="button" id="clean" hidden></button><span data-aide="lot"></span><span class="muted" id="all-note" aria-live="polite"></span></div>
+  <div class="filters" id="filters" role="group" aria-label="Trier les vidéos" hidden></div>
   <div class="grid" id="list"></div>
+  <details class="panel remind" style="margin-top:24px" id="remind" hidden>
+    <summary>Rappel TikTok</summary>
+    <p class="muted">Une notification chaque jour, à ton heure, pour penser à poster.</p>
+    <div class="row"><label class="row"><input type="checkbox" id="r-on"> Me le rappeler chaque jour à</label><input type="time" id="r-time" value="18:00" aria-label="Heure du rappel"></div>
+    <div class="row" style="margin-top:10px"><button class="btn btn-ghost" type="button" id="r-test">Envoyer un essai</button></div>
+    <p class="muted" id="r-note" aria-live="polite"></p>
+  </details>
 </main>
 
 <dialog id="viewer" aria-labelledby="v-name">
@@ -147,19 +172,22 @@ dialog { padding: 0; border: 1px solid var(--line); color: var(--mist); max-widt
     <button class="btn btn-ghost" type="button" id="v-posted">J’ai posté sur TikTok</button>
   </div>
   <div class="extra">
+    <div class="pub" id="v-yt" hidden><label class="field">Short YouTube<input type="datetime-local"></label><button class="btn btn-ghost" type="button">Programmer</button><p class="muted" aria-live="polite"></p></div>
+    <div class="pub" id="v-ig" hidden><label class="field">Reel Instagram<input type="datetime-local"></label><button class="btn btn-ghost" type="button">Programmer</button><p class="muted" aria-live="polite"></p></div>
+    <label class="field">Titre<input type="text" id="v-title" maxlength="100"></label>
     <label class="field">Rappel TikTok<select id="v-tiktok"><option value="auto"></option><option value="at">À une autre heure</option><option value="off">Pas de rappel</option></select></label>
     <label class="field" id="v-at-box">Quand<input type="datetime-local" id="v-at"></label>
     <label class="field" id="v-day-box">Jour prévu, sans heure<input type="date" id="v-day"></label>
     <span class="muted" id="v-tiktok-note" aria-live="polite" style="font-size:13px"></span>
-    <label class="field">Légende TikTok<textarea id="v-caption" rows="3"></textarea></label>
+    <label class="field">Description<textarea id="v-caption" rows="4" maxlength="2200"></textarea></label>
     <label class="field">Mes hashtags (pour toutes mes vidéos)<input type="text" id="v-tags" placeholder="#rap #rapfr #nouveauson"></label>
-    <div class="row"><button class="btn btn-ghost" type="button" id="v-copy">Copier la légende</button><span class="muted" id="v-copied" aria-live="polite"></span></div>
+    <div class="row"><button class="btn btn-ghost" type="button" id="v-copy">Copier la description</button><span class="muted" id="v-copied" aria-live="polite"></span></div>
   </div>
   <p class="muted hint" id="v-hint"></p>
 </dialog>
 <dialog id="install-help">
   <div class="dlg-head"><b>Sur l’écran d’accueil</b><button class="x" type="button" aria-label="Fermer" onclick="this.closest('dialog').close()"><svg class="ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
-  <p class="muted" style="margin:12px 20px;font-size:14px">Une icône ONIRIQUE CUT, qui s’ouvre en plein écran comme une application, avec tes vidéos prêtes pour TikTok.</p>
+  <p class="muted" style="margin:12px 20px;font-size:14px">Une icône ONIRIQUE CUT, qui s’ouvre en plein écran comme une application, avec tes vidéos prêtes à poster.</p>
   <ol class="steps" id="install-steps"></ol>
   <div class="row" style="justify-content:flex-end;padding:16px 20px 20px"><button class="btn btn-primary" type="button" onclick="this.closest('dialog').close()">Compris</button></div>
 </dialog>
@@ -186,6 +214,10 @@ const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform 
 // Le menu « Partager » du téléphone avec le fichier vidéo : TikTok y apparaît (et « Enregistrer la vidéo » sur iPhone).
 const canShareFiles = (() => { try { return !!navigator.canShare && navigator.canShare({ files: [new File([""], "video.mp4", { type: "video/mp4" })] }); } catch { return false; } })();
 $("open-cut").hidden = phone; // le montage se fait sur ordinateur
+document.documentElement.classList.toggle("app", standalone);
+if (standalone) document.querySelector(".brand").href = "#"; // l’accueil du site n’a pas de bouton retour dans l’application
+// Sur iPhone, depuis l’icône, un téléchargement n’a nulle part où aller : « Enregistrer la vidéo » est dans le menu Partager.
+if (standalone && ios) $("v-download").hidden = true;
 
 // ——— Les vidéos déjà venues sur ce téléphone : gardées dans l’appli (Cache Storage), elles ne se téléchargent qu’une fois ———
 const STORE = "onirique-cut-videos", ROOM = 3e9; // au plus 3 Go de vidéos, et 80 % de la place que le téléphone donne à l’appli
@@ -258,7 +290,9 @@ function gate(html) { $("gate").hidden = false; $("gate").innerHTML = html; $("l
 async function load() {
   $("reload").disabled = true;
   try {
-    const { videos, stock, devices } = await api("GET", "/cut/library");
+    const [{ videos, stock, devices }, yt, ig] = await Promise.all([api("GET", "/cut/library"), api("GET", "/cut/youtube").catch(() => null), api("GET", "/cut/reels").catch(() => null)]);
+    nets.yt = yt && { allowed: yt.allowed, ready: !!yt.channel, slots: yt.slots, taken: yt.scheduled };
+    nets.ig = ig && { allowed: ig.allowed, ready: true, slots: Object.fromEntries(ig.reels.map((r) => [r.cutVideoId, { at: r.publishAt, status: r.status }])), taken: ig.reels.filter((r) => r.status !== "published").map((r) => r.publishAt) };
     if (!learnedTags) api("GET", "/cut/captions").then((c) => { learnedTags = c.univers.tags.slice(0, 4).join(" "); }).catch(() => {});
     loadedAt = Date.now();
     videosNow = videos;
@@ -267,16 +301,92 @@ async function load() {
     loadReminder();
     $("notif").hidden = !videos.length || (devices > 0 && (!canPush || Notification.permission === "granted"));
     $("status").textContent = videos.length ? "Stock : " + stock + (stock > 1 ? " vidéos" : " vidéo") + " pas encore postée" + (stock > 1 ? "s" : "") + " sur TikTok." + (stock < 2 ? " Monte des vidéos aujourd’hui." : "") : "Aucune vidéo pour l’instant. Dans ONIRIQUE CUT, sur ton ordinateur, coche « Garder aussi dans mon cloud CUT » avant d’exporter : la vidéo arrivera ici.";
-    $("list").replaceChildren(...videos.map((v) => card(v, stored.has(v.id))));
-    allButton(); aides();
+    draw(); allButton(); aides();
     const wanted = Number(new URLSearchParams(location.search).get("v")), open = wanted && videos.find((v) => v.id === wanted);
     if (open) { history.replaceState(null, "", location.pathname); openVideo(open); }
   } catch (error) {
     if (error.status === 401) gate('<p>Ta session a expiré.</p><a class="btn btn-primary" href="compte?next=mes-videos">Se reconnecter</a>');
-    else if (error.status === 403) gate("<p>Mes vidéos CUT est réservé aux fondateurs d’ONIRIQUE.</p><a class=\"btn btn-ghost\" href=\"/\">Retour au site</a>");
+    else if (error.status === 403) gate("<p>Le CLOUD CUT est réservé aux membres ONIRIQUE.</p><a class=\"btn btn-ghost\" href=\"/\">Retour au site</a>");
     else { gate('<p></p><button class="btn btn-primary" type="button">Réessayer</button>'); $("gate").firstChild.textContent = error.message; $("gate").querySelector("button").onclick = load; }
   } finally { $("reload").disabled = false; }
 }
+// ——— Le tri de la liste ———
+const FILTERS = [["all", "Toutes", () => true], ["todo", "À poster", (v) => !v.tiktokAt], ["done", "Sur TikTok", (v) => v.tiktokAt]];
+let filter = "all";
+function draw() {
+  $("filters").hidden = !videosNow.length;
+  $("filters").replaceChildren(...FILTERS.map(([key, label, keep]) => {
+    const b = el("button", { type: "button", textContent: label + " · " + videosNow.filter(keep).length, onclick: () => { filter = key; draw(); } });
+    b.setAttribute("aria-pressed", String(key === filter));
+    return b;
+  }));
+  const keep = FILTERS.find(([key]) => key === filter)[2], shown = videosNow.filter(keep);
+  $("list").replaceChildren(...(shown.length || !videosNow.length ? shown.map((v) => card(v, stored.has(v.id))) : [el("p", { className: "muted", textContent: "Aucune vidéo ici." })]));
+  // Les mêmes que « Supprimer les vidéos publiées » de CUT : parties partout où elles étaient prévues, sauf un TikTok annoncé il y a moins de deux jours.
+  const gone = videosNow.filter((v) => { const s = ["yt", "ig"].map((n) => slotOf(n, v)).filter(Boolean); return s.length && s.every((x) => x.status === "published") && !(v.tiktokSlot && !v.tiktokAt && Date.now() - v.tiktokSlot < 2 * 864e5); });
+  $("clean").hidden = !gone.length;
+  $("clean").textContent = "Supprimer les publiées (" + gone.length + ")";
+  $("clean").onclick = async () => {
+    if (!confirm("Supprimer de ton cloud CUT les vidéos déjà publiées (" + gone.length + " · " + size(gone.reduce((n, v) => n + v.size, 0)) + ") ?\nElles restent en ligne sur YouTube et Instagram, mais ne pourront plus être rééditées ni téléchargées d’ici.")) return;
+    $("clean").disabled = true;
+    let failed = "";
+    for (const v of gone) { try { await api("DELETE", "/cut/library/" + v.id); await forget(v.id); } catch (error) { failed = error.message; } }
+    $("clean").disabled = false;
+    if (failed) alert("Certaines vidéos n’ont pas été supprimées : " + failed);
+    load();
+  };
+}
+
+// ——— YouTube et Instagram : le Short et le Reel de chaque vidéo, programmés depuis le téléphone ———
+const nets = { yt: null, ig: null }, NET = { yt: ["Short YouTube", "/youtube", "18:00"], ig: ["Reel Instagram", "/reel", "18:30"] };
+const slotOf = (n, v) => nets[n] && nets[n].slots[v.id];
+const slotState = (s) => (s.status === "published" ? "publié" : s.status === "failed" ? "raté, à reprogrammer dans CUT" : s.status === "uploading" ? "en cours d’envoi" : s.at ? slotText(s.at) : "sans date");
+/** Le prochain jour libre, à l’heure habituelle de CUT, décalée de quelques minutes (jamais pile la même chaque jour). */
+function freeTime(n) {
+  const prefs = readJson("onirique.cut", {}), [h, m] = ((prefs[n + "Times"] || [])[0] || prefs[n + "Time"] || NET[n][2]).split(":").map(Number);
+  const taken = new Set(nets[n].taken.map((at) => ymd(new Date(at)))), d = new Date();
+  d.setHours(h, m + Math.round(Math.random() * 18 - 9), 0, 0);
+  while (d < Date.now() + 15 * 60_000 || taken.has(ymd(d))) d.setDate(d.getDate() + 1);
+  return d.getTime();
+}
+function showNets(v) {
+  for (const n of ["yt", "ig"]) {
+    const box = $("v-" + n), [label, path] = NET[n], [field, button, note] = ["input", "button", "p"].map((tag) => box.querySelector(tag));
+    box.hidden = !(nets[n] && nets[n].allowed);
+    if (box.hidden) continue;
+    const slot = slotOf(n, v);
+    field.disabled = button.disabled = !!slot || !nets[n].ready;
+    field.value = slot ? (slot.at ? localInput(slot.at) : "") : localInput(freeTime(n));
+    button.textContent = slot ? "Prévu" : "Programmer";
+    note.textContent = slot ? label + " : " + slotState(slot) + "." : nets[n].ready ? "" : "Relie d’abord ta chaîne YouTube dans ton compte.";
+    button.onclick = async () => {
+      const publishAt = new Date(field.value).getTime(), text = $("v-caption").value.trim();
+      if (!(publishAt > Date.now())) { note.textContent = "Choisis une heure à venir."; return; }
+      button.disabled = true; note.textContent = "Programmation…";
+      try {
+        await saveText(v);
+        await api("POST", "/cut/library/" + v.id + path, { publishAt, description: text, caption: text });
+        nets[n].slots[v.id] = { at: publishAt, status: "scheduled" }; nets[n].taken.push(publishAt);
+        if (n === "yt") { v.youtubeAt = publishAt; if (v.tiktokChoice == null) v.tiktokSlot = publishAt; }
+        if (job && job.v === v) { showNets(v); showTiktok(v); }
+        draw();
+      } catch (error) { if (job && job.v === v) { button.disabled = false; note.textContent = error.message; } }
+    };
+  }
+}
+/** Le titre et la description changés ici sont gardés dans le cloud CUT : les mêmes sur l’ordinateur. */
+async function saveText(v) {
+  const name = $("v-title").value.trim(), caption = $("v-caption").value.trim(), body = {};
+  if (name && name !== v.name) body.name = name;
+  if (caption !== v.caption && v.id in readJson(CAPTIONS, {})) body.caption = caption; // une proposition pas retouchée reste une proposition
+  if (!Object.keys(body).length) return;
+  const saved = await api("PATCH", "/cut/library/" + v.id, body);
+  v.name = saved.name; v.caption = saved.caption;
+  if ("caption" in body) { const all = readJson(CAPTIONS, {}); delete all[v.id]; writeJson(CAPTIONS, all); }
+  if (job && job.v === v) { $("v-name").textContent = v.name; $("v-copied").textContent = "Enregistré."; }
+  draw();
+}
+
 // ——— Le planning : le jour où chaque vidéo doit partir ; le rappel du jour la nomme et l’ouvre ———
 const ymd = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 const dayText = (day) => (day === ymd(new Date()) ? "Aujourd’hui" : new Date(day + "T12:00").toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }));
@@ -333,7 +443,7 @@ $("v-tiktok").onchange = () => {
 };
 $("v-at").onchange = () => { const at = new Date($("v-at").value).getTime(); if (job && at) saveTiktok(job.v, at); };
 
-// ——— La légende TikTok : le titre, l’artiste et tes hashtags, prête à copier ———
+// ——— La description (légende TikTok) : le titre, l’artiste et tes hashtags, prête à copier ———
 const TAGS = "onirique.cut.tags", CAPTIONS = "onirique.cut.captions";
 const readJson = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const writeJson = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* stockage indisponible */ } };
@@ -353,6 +463,7 @@ async function copyCaption() {
 }
 $("v-copy").onclick = copyCaption;
 $("v-caption").oninput = () => { if (job) { const all = readJson(CAPTIONS, {}); all[job.v.id] = $("v-caption").value; writeJson(CAPTIONS, all); } };
+$("v-title").onchange = $("v-caption").onchange = () => { if (job) saveText(job.v).catch((error) => { $("v-copied").textContent = error.message; }); };
 $("v-tags").onchange = () => {
   try { localStorage.setItem(TAGS, $("v-tags").value.trim()); } catch { /* stockage indisponible */ }
   if (job && !readJson(CAPTIONS, {})[job.v.id]) $("v-caption").value = captionOf(job.v);
@@ -366,7 +477,8 @@ function card(v, here) {
   const button = el("button", { type: "button", className: "vid", onclick: () => openVideo(v) },
     el("span", { className: "thumb" }, thumb, here ? hereBadge() : null, el("span", { className: "dur", textContent: clock(v.duration) }), dayBadge(v),
       v.tiktokAt ? el("span", { className: "day posted", textContent: "Sur TikTok" }) : null),
-    el("b", { textContent: v.name }), el("small", { textContent: v.youtubeAt ? "YouTube : " + slotText(v.youtubeAt) : when(v.createdAt) + " · " + size(v.size) }));
+    el("b", { textContent: v.name }), el("small", { textContent: when(v.createdAt) + " · " + size(v.size) }),
+    ...["yt", "ig"].map((n) => slotOf(n, v) && el("small", { className: "net", textContent: (n === "yt" ? "Short : " : "Reel : ") + slotState(slotOf(n, v)) })));
   button.dataset.id = v.id;
   return button;
 }
@@ -429,10 +541,11 @@ function openVideo(v) {
   if (!phone) $("v-hint").append(" Depuis un ordinateur : télécharge-la, puis ", el("a", { href: "https://www.tiktok.com/upload", target: "_blank", rel: "noopener", textContent: "tiktok.com/upload" }), ".");
   $("v-posted").disabled = false;
   $("v-posted").textContent = v.tiktokAt ? "Postée sur TikTok le " + new Date(v.tiktokAt).toLocaleDateString("fr-FR") + " · la noter encore" : "J’ai posté sur TikTok";
-  showTiktok(v);
+  showTiktok(v); showNets(v);
+  $("v-title").value = v.name;
   $("v-day").value = v.scheduledDay || ""; $("v-caption").value = captionOf(v); $("v-copied").textContent = "";
   try { $("v-tags").value = localStorage.getItem(TAGS) || ""; } catch { /* stockage indisponible */ }
-  $("viewer").showModal();
+  $("viewer").showModal(); $("viewer").scrollTop = 0;
   prepare(mine);
 }
 /** La vidéo est sur le téléphone : lecture, téléchargement et envoi vers TikTok sans réseau. */
@@ -488,6 +601,7 @@ $("v-delete").onclick = async () => {
 $("viewer").addEventListener("close", () => {
   const player = $("player"); player.pause(); player.removeAttribute("src"); player.load();
   if (job && job.local) URL.revokeObjectURL(job.local);
+  if (job) saveText(job.v).catch(() => {}); // iPhone : fermer ne quitte pas toujours le champ en cours
   job = null; // le fichier en mémoire est libéré (il reste gardé dans l’appli)
 });
 // Toucher à côté de la fenêtre la ferme.
@@ -545,10 +659,12 @@ $("r-test").onclick = async () => {
 
 // ——— Ajouter ONIRIQUE CUT à l’écran d’accueil (comme ONIRIQUE CLOUD) : sur téléphone, tant que la page n’est pas ouverte depuis l’icône ———
 let installEvent = null;
-$("install").hidden = standalone || !phone;
+// CUT (« Mettre le CLOUD CUT en appweb ») ouvre cette page avec ?installer : la carte se montre aussi sur ordinateur.
+const asked = !standalone && new URLSearchParams(location.search).has("installer");
+$("install").hidden = standalone || !(phone || asked);
 addEventListener("beforeinstallprompt", (event) => { event.preventDefault(); installEvent = event; });
 addEventListener("appinstalled", () => { $("install").hidden = true; });
-$("install").onclick = async () => {
+const installApp = $("install").onclick = async () => {
   if (installEvent) {
     installEvent.prompt();
     const { outcome } = await installEvent.userChoice.catch(() => ({}));
@@ -557,21 +673,29 @@ $("install").onclick = async () => {
     return;
   }
   const share = '<svg class="share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Partager"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg>';
-  $("install-steps").innerHTML = ios
+  $("install-steps").innerHTML = !phone && !ios
+    ? "<li><span>Pour ton téléphone : ouvre <b>onirique.store/mes-videos</b> dessus, connecte-toi, puis touche « Mets le CLOUD CUT en appweb ».</span></li><li><span>Pour cet ordinateur : dans Chrome ou Edge, clique sur l’icône d’installation à droite de la barre d’adresse (dans Safari : Fichier, « Ajouter au Dock »).</span></li>"
+    : ios
     ? "<li><span>Dans Safari, touche le bouton Partager " + share + " en bas de l’écran.</span></li><li><span>Fais défiler et touche « Sur l’écran d’accueil ».</span></li><li><span>Touche « Ajouter ». À la première ouverture, connecte-toi une fois.</span></li>"
     : "<li><span>Ouvre le menu du navigateur (⋮ en haut à droite).</span></li><li><span>Touche « Ajouter à l’écran d’accueil » ou « Installer l’application ».</span></li><li><span>Confirme : l’icône ONIRIQUE CUT apparaît sur ton écran d’accueil.</span></li>";
   $("install-help").showModal();
 };
+if (asked) {
+  const rest = new URLSearchParams(location.search); rest.delete("installer");
+  history.replaceState(null, "", location.pathname + (rest.size ? "?" + rest : ""));
+  // L’installation directe demande un toucher : la carte suffit là où elle existe, sinon la marche à suivre s’ouvre.
+  setTimeout(() => { if (!installEvent && !$("viewer").open) installApp(); }, 1500);
+}
 
 // ——— Les petits « i » : à quoi sert chaque option ———
 const aides = aide({
   "Rappel TikTok": "Une notification générale chaque jour, à l’heure que tu choisis, pour ne pas oublier de poster. Elle s’ajoute aux rappels de chaque vidéo, réglés en ouvrant la vidéo.",
-  "lot": "Planifier : donne un jour à chaque vidéo qui n’en a pas, une par jour à partir d’aujourd’hui. Les vidéos déjà calées sur YouTube gardent leur heure.\nTout télécharger : met toutes les vidéos sur cet appareil, prêtes sans réseau.",
+  "lot": "Planifier : donne un jour à chaque vidéo qui n’en a pas, une par jour à partir d’aujourd’hui. Les vidéos déjà calées sur YouTube gardent leur heure.\nTout télécharger : met toutes les vidéos sur cet appareil, prêtes sans réseau.\nSupprimer les publiées : retire du cloud CUT celles dont le Short et le Reel sont déjà en ligne.",
   "actions": "Envoyer vers TikTok : ouvre le menu Partager avec la vidéo, et copie la légende. C’est toi qui publies.\nTélécharger : enregistre le fichier.\nSupprimer : retire la vidéo de ton cloud CUT (elle reste en ligne là où elle est publiée).\nJ’ai posté sur TikTok : la note dans le Cockpit, la sort du stock et coupe son rappel.",
   "#v-tiktok": "À quelle heure te prévenir pour envoyer cette vidéo sur TikTok. « Avec YouTube » suit l’heure de son Short, même si tu le déplaces. Rien n’est envoyé sur TikTok à ta place : tu reçois une notification, tu touches, et tu publies.",
   "#v-at": "L’heure de la notification. Elle remplace celle du Short YouTube pour cette vidéo seulement.",
   "#v-day": "Pour une vidéo sans Short ni heure : le jour où tu comptes la poster. Le rappel quotidien la nomme ce jour-là.",
-  "#v-caption": "Le texte à coller sous la vidéo dans TikTok. Modifiable, gardé sur cet appareil.",
+  "#v-caption": "Le texte à coller sous la vidéo dans TikTok, et la description du Short et du Reel. Modifié, il est enregistré dans ton cloud CUT.",
   "#v-tags": "Tes hashtags habituels, ajoutés aux légendes proposées. Les mêmes que dans le Cockpit.",
 });
 aides();

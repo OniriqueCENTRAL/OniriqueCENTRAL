@@ -330,7 +330,28 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
   .vdlg-form textarea { min-height: 160px; }
 }
 .cloud-foot { margin-top: 30px; font-size: 12px; }
-@media (max-width: 520px) { .cloud-page { padding: 0 12px 30px; } .cloud-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 10px; } }
+.cloud-app { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 14px; align-items: center; margin: 0 0 20px; padding: 12px 16px 12px 12px; border: 1px solid rgba(var(--acc-hi),.5); border-radius: 14px; background: rgba(var(--acc),.1); color: var(--mist); text-decoration: none; }
+.cloud-app:hover { border-color: var(--ember); }
+.cloud-app img { width: 48px; height: 48px; border-radius: 12px; }
+.cloud-app b { display: block; font: 700 15px/1.25 var(--f-body); }
+.cloud-app small { display: block; margin-top: 2px; color: var(--haze); font-size: 13px; line-height: 1.35; }
+.cloud-app svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (display-mode: standalone) { .cloud-app { display: none; } }
+/* Sur téléphone : sous l'encoche, en deux colonnes, le menu « ⋮ » en feuille en bas de l'écran, la vidéo en plein écran. */
+@media (max-width: 520px) {
+  .cloud-page { padding: 0 12px calc(30px + env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+  .cloud-head { padding: calc(14px + env(safe-area-inset-top)) 0 12px; align-items: flex-start; }
+  .cloud-head h2 { font-size: 21px; }
+  .cloud-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 10px; }
+  #cloud-page .mini, #cloud-page .vmore { min-height: 44px; }
+  #cloud-page .vmore { width: 44px; margin: -10px -8px 0 0; }
+  #cloud-page .vmenu { position: fixed; z-index: 95; inset: auto 8px calc(8px + env(safe-area-inset-bottom)) 8px !important; width: auto; max-width: none; max-height: 80dvh; overflow-y: auto; border-radius: 18px; background: #171113; box-shadow: 0 0 0 100vmax rgba(5,4,5,.6); }
+  .cloud-grid:has(.vmenu) .vthumb { pointer-events: none; } /* toucher à côté ferme le menu, sans lancer une vidéo */
+  #cloud-page .mini { white-space: nowrap; }
+  #cloud-page .vmenu :is(button, a) { min-height: 48px; font-size: 16px; }
+  #vdlg { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+  .vdlg-form input, .vdlg-form textarea { font-size: 16px; }
+}
 .hud-pick { display: grid; gap: 6px; max-width: 340px; width: 100%; margin: 0 auto; }
 /* Les 4 choix du HUD tiennent toujours dans la case : 4 colonnes égales, texte resserré. */
 .hud-pick .chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; }
@@ -1206,6 +1227,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
           <button class="mini" type="button" id="cloud-close">Fermer ✕</button>
         </div>
       </header>
+      <a class="cloud-app" href="mes-videos?installer=1" target="_blank" rel="noopener"><img src="assets/cut-icon-180.png?v=2" alt="" width="180" height="180"><span><b>Mettre le CLOUD CUT en appweb</b><small>Une icône sur l’écran d’accueil : tes vidéos en plein écran, prêtes pour TikTok, YouTube et Instagram.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></a>
       <div class="cloud-plan" id="cloud-plan" hidden>
         <h3>Créneaux de publication</h3>
         <div class="plan" data-plan="yt" data-title id="cloud-yt" hidden></div>
@@ -1213,7 +1235,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
         <button class="mini redo" type="button" hidden>Tout reprogrammer</button>
       </div>
       <div class="cloud-grid" id="lib-list"></div>
-      <p class="muted cloud-foot">Sur ton téléphone : <a href="mes-videos" target="_blank" rel="noopener">onirique.store/mes-videos</a> (appweb ONIRIQUE CUT) pour envoyer tes vidéos vers TikTok.</p>
+      <p class="muted cloud-foot">Sur ton téléphone : <a href="mes-videos" target="_blank" rel="noopener">onirique.store/mes-videos</a> (appweb ONIRIQUE CUT) pour envoyer tes vidéos vers TikTok et les programmer.</p>
     </section>
 
     <section class="cloud-page" id="tree-page" hidden aria-label="Arborescence de CUT">
