@@ -102,7 +102,7 @@
 - Piège : les polices de l’atelier (woff2) passent par libass, dont la taille compte la hauteur de ligne : facteur `line` de chaque police.
 - Piège : `clips.length = 0` sans vider `segments` fait planter l'aperçu de CUT ; passer par `dropClips()`.
 - Pièges : le `fetch` de Node abandonne une requête sans réponse au bout de 5 minutes (délai d'en-têtes d'undici), or
-  Ollama ne répond qu'une fois tout calculé : appeler l'IA par `node:http`. Sur le VPS (3 cœurs bridés), gemma3:4b lit
+  Ollama ne répond qu'une fois tout calculé : appeler l'IA par `node:http`. Sur le VPS (3 cœurs bridés : à 5, mesuré le 30/11/2026, l’IA écrit deux à trois fois moins vite, le VPS n’a que 4 vrais cœurs), gemma3:4b lit
   ~12 jetons de texte par seconde, ~2 minutes par image, écrit ~2 jetons par seconde : peu d'images, réponses courtes.
 
 ## BPM et tonalité (`site/assets/bpm-key-worker.js`), blanc du Downloader
