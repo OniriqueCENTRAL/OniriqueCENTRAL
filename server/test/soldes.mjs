@@ -15,6 +15,9 @@ const { outbox } = await import('../src/mail.js');
 const { SOLDES, PRIX_APRES_LE, saleOf, planSaleOf, salePopup, appliquerPrixApres } = await import('../src/soldes.js');
 const { quote } = await import('../src/promos.js');
 
+// L'horloge est arrêtée une heure avant la fin des soldes : le test reste vrai une fois la date passée.
+Date.now = () => SOLDES.fin - 3600_000;
+
 const server = createApp().listen(0);
 const base = `http://127.0.0.1:${server.address().port}`;
 const call = async (method, route, { token, body, expect = 200 } = {}) => {
