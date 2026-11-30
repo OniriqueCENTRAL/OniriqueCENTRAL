@@ -168,6 +168,8 @@ try {
     assert.ok(!get('SELECT 1 FROM cut_videos WHERE id = ?', main.id) && get('SELECT rest FROM cockpit_phrases WHERE id = ?', main.phraseId).rest > Date.now());
     assert.ok(P.needsOf(me.id).length >= 1 && !P.needsOf(me.id).some((n) => n.phraseId === main.phraseId), 'une autre phrase prend la place');
   }
+  const { nextVideoId } = await import('../src/cut.js'), one = nextVideoId();
+  assert.equal(nextVideoId(), one + 1, 'un numéro de vidéo ne sert qu’une fois');
   // Un TikTok publié sans toucher le bouton se relie à sa vidéo.
   const lone = Number(run("INSERT INTO cut_videos (user_id, name, stored_as, size, caption, created_at) VALUES (?, 'DEAD - ONIRIQUE CUT', 'z', 1, '« ça fait si mal encore »', ?)", me.id, Date.now() - 3600_000).lastInsertRowid);
   const seenPost = post('https://www.tiktok.com/@euhz/video/9', 'ça fait si mal..', Date.now() - 1800_000);

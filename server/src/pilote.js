@@ -11,7 +11,7 @@ import { HttpError, rateLimit, can } from './auth.js';
 import { testing } from './mail.js';
 import { push } from './push.js';
 import { cockpitOf, accountsOf, tiktokOthers, shift, MODES } from './cockpit.js';
-import { localNow, videoView, libDir, scheduleShort, shortTitle } from './cut.js';
+import { localNow, videoView, libDir, nextVideoId, scheduleShort, shortTitle } from './cut.js';
 import { soundsDir } from './sounds.js';
 import { postSongs, songsOf, songKey } from './cockpitsongs.js';
 import { settingsOf, matchPhrase } from './cockpitauto.js';
@@ -239,8 +239,8 @@ export async function make(userId, need, at = now()) {
   const storedAs = crypto.randomBytes(16).toString('hex'), size = fs.statSync(made.file).size;
   fs.renameSync(made.file, path.join(libDir, storedAs));
   const label = `${track.title} - ${phrase.text}`.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').slice(0, 100);
-  return Number(run(`INSERT INTO cut_videos (user_id, name, stored_as, size, duration, caption, phrase_id, format, scheduled_day, account, made, detail, tiktok_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
-    userId, label, storedAs, size, made.duration, caption, phrase.id, format, need.day, need.account, JSON.stringify({ replica: replica?.key, folder: topic, mode: style.mode, why: phrase.why, score: phrase.score, note: phrase.note }), slot > at + 60_000 ? slot : 0, at).lastInsertRowid);
+  return Number(run(`INSERT INTO cut_videos (id, user_id, name, stored_as, size, duration, caption, phrase_id, format, scheduled_day, account, made, detail, tiktok_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
+    nextVideoId(), userId, label, storedAs, size, made.duration, caption, phrase.id, format, need.day, need.account, JSON.stringify({ replica: replica?.key, folder: topic, mode: style.mode, why: phrase.why, score: phrase.score, note: phrase.note }), slot > at + 60_000 ? slot : 0, at).lastInsertRowid);
 }
 
 let making = null; // { userId, day, account } pendant un montage

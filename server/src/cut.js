@@ -263,6 +263,12 @@ export function shortTitle(name, caption = '') {
   return base.replace(/[<>]/g, '').trim().slice(0, 100) || 'Short';
 }
 
+/** Le numéro d'une nouvelle vidéo : jamais celui d'une vidéo effacée (SQLite le redonnerait, et le téléphone montrerait l'ancienne, gardée chez lui). */
+export function nextVideoId() {
+  const id = Math.max(Number(setting('cut_video_seq', 0)) || 0, get('SELECT MAX(m) AS m FROM (SELECT MAX(id) AS m FROM cut_videos UNION ALL SELECT MAX(cut_video_id) FROM cockpit_posts UNION ALL SELECT MAX(cut_video_id) FROM youtube_videos UNION ALL SELECT MAX(cut_video_id) FROM cut_reels)').m || 0) + 1;
+  setSetting('cut_video_seq', id);
+  return id;
+}
 export const libDir = path.join(config.dataDir, 'cut-library');
 const channelOf = (userId) => get('SELECT channel_title FROM youtube_accounts WHERE user_id = ?', userId)?.channel_title || null;
 /** Programme une vidéo du cloud CUT en Short : elle est copiée vers les Shorts (youtube.js), qui la publie à l'heure dite. */
@@ -339,8 +345,8 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
     const phrase = req.query.phrase ? get('SELECT id FROM cockpit_phrases WHERE id = ? AND user_id = ?', Number(req.query.phrase) || 0, req.user.id) : null;
     const format = phrase ? String(req.query.format || '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, 60) : '';
     const day = phrase && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(String(req.query.day)) ? String(req.query.day) : null;
-    const id = run('INSERT INTO cut_videos (user_id, name, stored_as, size, duration, caption, phrase_id, format, scheduled_day, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      req.user.id, name, stored.storedAs, stored.size, duration, caption, phrase?.id ?? null, format, day, now()).lastInsertRowid;
+    const id = run('INSERT INTO cut_videos (id, user_id, name, stored_as, size, duration, caption, phrase_id, format, scheduled_day, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      nextVideoId(), req.user.id, name, stored.storedAs, stored.size, duration, caption, phrase?.id ?? null, format, day, now()).lastInsertRowid;
     res.status(201).json(videoView(get('SELECT * FROM cut_videos WHERE id = ?', id)));
   }));
   app.get('/api/cut/library', requireUser, member, onirique, (req, res) => {
