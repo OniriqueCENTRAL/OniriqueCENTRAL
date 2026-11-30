@@ -10,31 +10,68 @@ import { sendComposed } from './mail.js';
 // Le compte est celui de l'envoi des e-mails du serveur (voir config.js) : aucun mot de passe ne passe par le panel.
 export const mailboxEnabled = !!(config.imapHost && config.imapUser && config.imapPassword);
 
-/** Une connexion le temps d'une demande : ouverte, utilisée, refermée. */
-async function withClient(fn) {
+// La connexion reste ouverte tant que quelqu'un se sert de la boîte (un quart d'heure après la dernière demande) : s'identifier à IONOS coûte plus
+// d'une demi-seconde. Elle prévient aussi quand un message arrive, part ou est lu ailleurs : ce qui est gardé en mémoire est alors oublié.
+const STAY = 15 * 60_000;
+let client = null, opening = null, closing = null;
+async function connected() {
   if (!mailboxEnabled) throw new HttpError(503, 'Aucune boîte mail n\'est reliée au serveur.');
-  const client = new ImapFlow({
-    host: config.imapHost, port: config.imapPort, secure: config.imapPort === 993,
-    auth: { user: config.imapUser, pass: config.imapPassword }, logger: false, socketTimeout: 30_000,
-  });
-  try {
-    await client.connect();
-  } catch (error) {
-    throw new HttpError(502, `Connexion à la boîte mail impossible : ${error.responseText || error.message}`);
-  }
-  try {
-    return await fn(client);
-  } finally {
-    await client.logout().catch(() => client.close());
-  }
+  if (client?.usable) return client;
+  return opening ||= (async () => {
+    const c = new ImapFlow({
+      host: config.imapHost, port: config.imapPort, secure: config.imapPort === 993,
+      auth: { user: config.imapUser, pass: config.imapPassword }, logger: false, socketTimeout: 5 * 60_000,
+    });
+    c.on('error', () => {}); // une coupure se voit à la demande suivante
+    c.on('close', () => { if (client === c) client = null; });
+    for (const event of ['exists', 'expunge', 'flags']) c.on(event, () => kept.clear());
+    try { await c.connect(); } catch (error) { throw new HttpError(502, `Connexion à la boîte mail impossible : ${error.responseText || error.message}`); }
+    kept.clear();
+    return (client = c);
+  })().finally(() => { opening = null; });
 }
+let line = Promise.resolve();
+/** Une demande à la boîte, chacune son tour sur la même connexion ; si elle s'était coupée entre-temps, une seconde tentative sur une neuve. Les
+ *  écritures (once) ne se rejouent pas. */
+function withClient(fn, once = false) {
+  const job = line.then(async () => {
+    const c = await connected();
+    try { return await fn(c); }
+    catch (error) {
+      if (c.usable || error instanceof HttpError || once) throw error;
+      client = null;
+      return fn(await connected());
+    } finally {
+      clearTimeout(closing);
+      closing = setTimeout(() => { const c2 = client; client = null; c2?.logout().catch(() => c2.close()); }, STAY);
+      closing.unref();
+    }
+  });
+  line = job.catch(() => {});
+  return job;
+}
+/** Ce qui vient d'être lu, gardé en mémoire : resservi tel quel pendant une minute ; jusqu'à dix minutes, resservi aussi mais relu derrière. */
+const kept = new Map(), reading = new Map();
+function remember(key, load) {
+  const k = kept.get(key), age = k ? Date.now() - k.at : Infinity;
+  const read = () => {
+    if (!reading.has(key)) reading.set(key, load().then((value) => { if (kept.size > 80) kept.delete(kept.keys().next().value); kept.set(key, { at: Date.now(), value }); return value; }).finally(() => reading.delete(key)));
+    return reading.get(key);
+  };
+  if (age < 60_000) return Promise.resolve(k.value);
+  if (age < 10 * 60_000) { read().catch(() => {}); return Promise.resolve(k.value); }
+  return read();
+}
+/** Après une écriture : rien de ce qui était gardé ne vaut plus. */
+const changed = (result) => { kept.clear(); return result; };
 
 const FOLDER_NAMES = { '\\Inbox': 'Boîte de réception', '\\Sent': 'Envoyés', '\\Drafts': 'Brouillons', '\\Trash': 'Corbeille', '\\Junk': 'Indésirables', '\\Archive': 'Archives' };
 const folderName = (path) => String(path || '').slice(0, 200);
 const address = (list) => (list?.value || list || []).map((a) => ({ name: a.name || '', address: a.address || '' }));
 const short = (a) => (a?.[0] ? a[0].name || a[0].address : '');
 
-export async function folders() {
+export const folders = () => remember('dossiers', () => readFolders());
+async function readFolders() {
   return withClient(async (client) => {
     const list = await client.list({ statusQuery: { messages: true, unseen: true } });
     const order = ['\\Inbox', '\\Sent', '\\Drafts', '\\Junk', '\\Archive', '\\Trash'];
@@ -44,8 +81,16 @@ export async function folders() {
   });
 }
 
-/** Une page de messages, les plus récents d'abord. */
+/** Une page de messages, les plus récents d'abord ; les premiers sont lus d'avance, sans être marqués comme lus. */
 export async function messages(folder, page = 1, perPage = 40) {
+  const list = await remember(`liste|${folder}|${page}|${perPage}`, () => readMessages(folder, page, perPage));
+  if (!process.env.MAILBOX_TEST) ahead(folder, list.messages).catch(() => {});
+  return list;
+}
+async function ahead(folder, list) {
+  for (const m of list.slice(0, 8)) if (m.size < 2e6 && !bodies.has(`${folder}|${m.uid}`)) await withClient((c) => body(c, folder, m.uid));
+}
+async function readMessages(folder, page, perPage) {
   return withClient(async (client) => {
     const lock = await client.getMailboxLock(folderName(folder) || 'INBOX');
     try {
@@ -69,23 +114,38 @@ export async function messages(folder, page = 1, perPage = 40) {
   });
 }
 
-async function parsed(client, folder, uid) {
+// Les derniers messages lus, en mémoire (le contenu d'un message ne change jamais) : 30 au plus, 3 Mo chacun.
+const bodies = new Map();
+async function body(client, folder, uid) {
+  const key = `${folder}|${uid}`;
+  if (bodies.has(key)) return bodies.get(key);
   const lock = await client.getMailboxLock(folderName(folder) || 'INBOX');
   try {
     const message = await client.fetchOne(String(uid), { source: true, flags: true }, { uid: true });
     if (!message) throw new HttpError(404, 'Message introuvable.');
-    const mail = await simpleParser(message.source);
-    if (!message.flags?.has('\\Seen')) await client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true });
-    return mail;
+    const found = { mail: await simpleParser(message.source), seen: !!message.flags?.has('\\Seen') };
+    if (message.source.length < 3e6) { if (bodies.size >= 30) bodies.delete(bodies.keys().next().value); bodies.set(key, found); }
+    return found;
   } finally {
     lock.release();
   }
 }
+/** Un message ouvert par quelqu'un : marqué comme lu, derrière, sans faire attendre. */
+async function parsed(folder, uid) {
+  const found = bodies.get(`${folder}|${uid}`) || await withClient((c) => body(c, folder, uid));
+  if (!found.seen) {
+    found.seen = true;
+    withClient(async (c) => {
+      const lock = await c.getMailboxLock(folderName(folder) || 'INBOX');
+      try { await c.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true }); } finally { lock.release(); }
+    }).then(changed, () => { found.seen = false; });
+  }
+  return found.mail;
+}
 
 /** Un message lu : le marque comme lu. Le HTML est rendu tel quel au panel, qui l'affiche isolé, sans script. */
 export async function message(folder, uid) {
-  return withClient(async (client) => {
-    const mail = await parsed(client, folder, uid);
+    const mail = await parsed(folder, uid);
     return {
       uid: Number(uid), folder, subject: mail.subject || '(sans objet)', date: mail.date?.getTime() ?? null,
       from: address(mail.from), to: address(mail.to), cc: address(mail.cc), replyTo: address(mail.replyTo),
@@ -93,27 +153,26 @@ export async function message(folder, uid) {
       text: mail.text || '', html: typeof mail.html === 'string' ? mail.html : '',
       attachments: (mail.attachments || []).map((a, index) => ({ index, filename: a.filename || `piece-jointe-${index + 1}`, size: a.size, contentType: a.contentType })),
     };
-  });
 }
 
 export async function attachment(folder, uid, index) {
-  return withClient(async (client) => {
-    const mail = await parsed(client, folder, uid);
+    const mail = await parsed(folder, uid);
     const file = (mail.attachments || [])[Number(index)];
     if (!file) throw new HttpError(404, 'Pièce jointe introuvable.');
     return { filename: file.filename || `piece-jointe-${Number(index) + 1}`, contentType: file.contentType || 'application/octet-stream', content: file.content };
-  });
 }
 
 export async function setSeen(folder, uid, seen) {
   return withClient(async (client) => {
     const lock = await client.getMailboxLock(folderName(folder) || 'INBOX');
     try {
+      const known = bodies.get(`${folder}|${uid}`);
+      if (known) known.seen = seen;
       if (seen) await client.messageFlagsAdd(String(uid), ['\\Seen'], { uid: true });
       else await client.messageFlagsRemove(String(uid), ['\\Seen'], { uid: true });
     } finally { lock.release(); }
-    return { ok: true };
-  });
+    return changed({ ok: true });
+  }, true);
 }
 
 /** Met le message à la corbeille (ou l'efface pour de bon s'il y est déjà). */
@@ -126,8 +185,8 @@ export async function trash(folder, uid) {
       if (bin && bin !== client.mailbox.path) await client.messageMove(String(uid), bin, { uid: true });
       else await client.messageDelete(String(uid), { uid: true });
     } finally { lock.release(); }
-    return { ok: true };
-  });
+    return changed({ ok: true });
+  }, true);
 }
 
 const recipients = (value) => {
@@ -153,7 +212,7 @@ export async function send(user, body) {
     await withClient(async (client) => {
       const sent = (await client.list()).find((f) => f.specialUse === '\\Sent')?.path;
       if (sent) await client.append(sent, raw, ['\\Seen']);
-    }).catch((error) => console.error('Copie dans les envoyés :', error.message));
+    }, true).then(changed).catch((error) => console.error('Copie dans les envoyés :', error.message));
   }
   return { ok: true };
 }

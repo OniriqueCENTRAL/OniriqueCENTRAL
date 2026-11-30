@@ -86,3 +86,9 @@
   y survivre (la WATCHPARTY coupait partages et caméras ; elle reprend l'identifiant du flux, avec une minute de grâce).
 - Retirer une page du dépôt ne l'enlève pas du VPS : `deploy.sh` ne supprime rien dans `/var/www/site`. Après un retrait, effacer
   le fichier à la main dans `/var/www/site` (et `/var/www/site.prev`), puis vérifier qu'il répond 404.
+- `/tmp` du VPS est en mémoire vive : les bases jetables des tests de chaque mise en ligne s'y entassaient (2,2 Go pris sur 16). `onirique-deploy` les met dans son dossier
+  de travail, effacé à la fin ; un essai lancé à la main va dans `/var/tmp`.
+- Ce qui ralentit l'API : lire un réglage ou préparer une requête dans une boucle (`db.js` garde les requêtes), créer un `Intl.DateTimeFormat` à chaque appel, une adresse
+  signée qui change à chaque réponse (le navigateur retélécharge tout : `signedUntil()`), filtrer une grande liste pour chaque ligne d'une autre.
+- Administration : chaque rubrique s'affiche depuis la réserve du navigateur (`onirique-admin`), se relit derrière et ne se redessine que si la réponse a changé. Une nouvelle
+  rubrique s'ajoute avec `add(onglet, [chargement])`.

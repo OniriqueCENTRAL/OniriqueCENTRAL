@@ -13,7 +13,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
-import { HttpError, rateLimit, can } from './auth.js';
+import { HttpError, rateLimit, can, signedUntil } from './auth.js';
 import { testing } from './mail.js';
 import { db, get, all, run, now, setting, setSetting } from './db.js';
 import { push } from './push.js';
@@ -106,10 +106,12 @@ export async function publishDueReels() {
     reelsBusy = false;
   }
 }
+const clocks = new Map(); // fuseau → son horloge : en créer une coûte cent fois plus que de s'en servir
 /** Le jour (AAAA-MM-JJ) et la minute de la journée à l'instant ms, dans le fuseau tz. */
 export function localNow(ms, tz) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-    .formatToParts(ms).map((x) => [x.type, x.value]));
+  let f = clocks.get(tz);
+  if (!f) clocks.set(tz, f = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }));
+  const p = Object.fromEntries(f.formatToParts(ms).map((x) => [x.type, x.value]));
   return { day: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) };
 }
 const minutesOf = (time) => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
@@ -201,22 +203,23 @@ export function backgroundType(head) {
   return null;
 }
 // Les liens de lecture et de téléchargement des vidéos gardées : signés, valables 6 heures (une balise <video> n'envoie pas de jeton).
+let key = null; // lue une fois : elle ne change jamais
 function signKey() {
-  let key = setting('cut_key', null);
+  key ||= setting('cut_key', null);
   if (!key) { key = crypto.randomBytes(32).toString('hex'); setSetting('cut_key', key); }
   return key;
 }
 const sign = (text) => crypto.createHmac('sha256', signKey()).update(text).digest('base64url');
 const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
-const videoUrl = (id, download = false) => { const e = now() + 6 * 3600_000, d = download ? 1 : 0; return `/api/cut/video/${id}?e=${e}&d=${d}&s=${sign(`cutvideo.${id}.${e}.${d}`)}`; };
+const videoUrl = (id, download = false) => { const e = signedUntil(), d = download ? 1 : 0; return `/api/cut/video/${id}?e=${e}&d=${d}&s=${sign(`cutvideo.${id}.${e}.${d}`)}`; };
 // L'image d'aperçu : le lien change une fois par jour, pour que le téléphone la garde en cache d'une visite à l'autre.
 const DAY = 86_400_000;
 const posterUrl = (id) => { const e = (Math.floor(now() / DAY) + 2) * DAY; return `/api/cut/poster/${id}?e=${e}&s=${sign(`cutposter.${id}.${e}`)}`; };
 export const videoView = (v) => ({ id: v.id, name: v.name, size: v.size, duration: v.duration, createdAt: v.created_at, scheduledDay: v.scheduled_day || null, phraseId: v.phrase_id ?? null, format: v.format || '', caption: v.caption || '', account: v.account || '', made: !!v.made, hasEdit: !!v.edit,
   url: videoUrl(v.id), downloadUrl: videoUrl(v.id, true), poster: posterUrl(v.id) });
-const shortUrl = (id) => { const e = now() + 6 * 3600_000; return `/api/cut/short/${id}?e=${e}&s=${sign(`cutshort.${id}.${e}`)}`; };
+const shortUrl = (id) => { const e = signedUntil(); return `/api/cut/short/${id}?e=${e}&s=${sign(`cutshort.${id}.${e}`)}`; };
 const reelUrl = (id, hours = 6) => { const e = now() + hours * 3600_000; return `/api/cut/reel/${id}?e=${e}&s=${sign(`cutreel.${id}.${e}`)}`; };
-const backgroundUrl = (id) => { const e = now() + 6 * 3600_000; return `/api/cut/background/${id}?e=${e}&s=${sign(`cutbg.${id}.${e}`)}`; };
+const backgroundUrl = (id) => { const e = signedUntil(); return `/api/cut/background/${id}?e=${e}&s=${sign(`cutbg.${id}.${e}`)}`; };
 const backgroundView = (b) => ({ id: b.id, name: b.name, type: b.mime, size: b.size, createdAt: b.created_at, folderId: b.folder_id || null, url: backgroundUrl(b.id) });
 // L'aperçu (une image de la vidéo, 360 px de large) est fait par ffmpeg à sa première demande, puis gardé à côté de la
 // vidéo. Un à la fois : le serveur a peu de mémoire.
@@ -496,7 +499,7 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
     if (!(e > now()) || !same(sig, sign(`cutreel.${id}.${e}`))) throw new HttpError(403, 'Ce lien a expiré.');
     const r = get('SELECT * FROM cut_reels WHERE id = ?', id);
     if (!r || !fs.existsSync(path.join(reelsDir, r.stored_as))) throw new HttpError(404, 'Vidéo introuvable.');
-    res.sendFile(path.join(reelsDir, r.stored_as), { headers: { 'Content-Type': 'video/mp4', 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' } });
+    res.sendFile(path.join(reelsDir, r.stored_as), { headers: { 'Content-Type': 'video/mp4', 'Cache-Control': 'private, max-age=21600', 'X-Content-Type-Options': 'nosniff' } });
   });
 
   // ——— La banque de fonds des fondateurs : des clips gardés pour les réutiliser d'un son à l'autre ———
@@ -580,7 +583,7 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
     if (!(e > now()) || !same(sig, sign(`cutbg.${id}.${e}`))) throw new HttpError(403, 'Ce lien a expiré : rouvre ta banque de fonds.');
     const b = get('SELECT * FROM cut_backgrounds WHERE id = ?', id);
     if (!b) throw new HttpError(404, 'Fond introuvable.');
-    res.sendFile(path.join(bgDir, b.stored_as), { headers: { 'Content-Type': b.mime, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' } });
+    res.sendFile(path.join(bgDir, b.stored_as), { headers: { 'Content-Type': b.mime, 'Cache-Control': 'private, max-age=21600', 'X-Content-Type-Options': 'nosniff' } });
   });
 
   // Le rappel quotidien : il arrive sur les appareils où les notifications sont activées (l'appweb sur le téléphone).
@@ -607,7 +610,7 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
     const v = get('SELECT * FROM cut_videos WHERE id = ?', vid);
     if (!v) throw new HttpError(404, 'Vidéo introuvable.');
     if (d) res.attachment(v.name + '.mp4');
-    res.sendFile(path.join(libDir, v.stored_as), { headers: { 'Content-Type': 'video/mp4', 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' } });
+    res.sendFile(path.join(libDir, v.stored_as), { headers: { 'Content-Type': 'video/mp4', 'Cache-Control': 'private, max-age=21600', 'X-Content-Type-Options': 'nosniff' } });
   });
 
   app.get('/api/cut/poster/:id', wrap(async (req, res) => {

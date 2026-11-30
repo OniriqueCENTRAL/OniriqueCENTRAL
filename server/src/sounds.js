@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { config } from './config.js';
 import { db, get, all, run, now, setting, setSetting, transaction } from './db.js';
-import { HttpError, rateLimit, optionalUser, hashPassword, verifyPassword, can, canSql } from './auth.js';
+import { HttpError, rateLimit, optionalUser, hashPassword, verifyPassword, can, canSql, signedUntil } from './auth.js';
 import { sendMail } from './mail.js';
 import { escapeHtml } from './mailtemplate.js';
 import { textImage } from './linkpage.js';
@@ -466,8 +466,9 @@ export function audioType(head) {
 }
 
 // Les adresses des fichiers audio sont signées et valables quelques heures : un lecteur <audio> n'envoie pas de jeton.
+let key = null; // lue une fois : elle ne change jamais
 function signKey() {
-  let key = setting('sounds_key', null);
+  key ||= setting('sounds_key', null);
   if (!key) { key = crypto.randomBytes(32).toString('hex'); setSetting('sounds_key', key); }
   return key;
 }
@@ -476,7 +477,7 @@ const same = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.fr
 // Un téléchargement depuis un lien d'écoute porte ce lien (l), pour prévenir celui qui l'a partagé, et le destinataire du
 // mail qui l'a amené là (r), pour son suivi, et le compte connecté qui télécharge (u), pour son nom et sa photo.
 function audioUrl(versionId, download = false, linkId = 0, r = '', userId = 0) {
-  const e = now() + 6 * 3600_000, d = download ? 1 : 0, l = download ? linkId : 0, rr = l ? r : '', u = l ? userId || 0 : 0;
+  const e = signedUntil(), d = download ? 1 : 0, l = download ? linkId : 0, rr = l ? r : '', u = l ? userId || 0 : 0;
   return `/api/sounds/audio/${versionId}?e=${e}&d=${d}${l ? `&l=${l}` : ''}${rr ? `&r=${rr}` : ''}${u ? `&u=${u}` : ''}&s=${sign(`${versionId}.${e}.${d}${l ? `.${l}` : ''}${rr ? `.r${rr}` : ''}${u ? `.u${u}` : ''}`)}`;
 }
 // Le HM (hm.js) : un son du CLOUD y entre par l'adresse signée que son auteur écoute (elle prouve son accès), puis chaque
@@ -502,7 +503,7 @@ const media = (name) => (name ? `/api/media/${name}` : null);
 const MAX_TAG = 10 * 1024 * 1024;
 /** Le tag d'un producteur : son nom et un lien signé de six heures (lecture et téléchargement) ; null s'il n'en a pas. */
 function tagOf(userId) {
-  const g = get('SELECT filename FROM sound_tags WHERE user_id = ?', userId), e = now() + 6 * 3600_000;
+  const g = get('SELECT filename FROM sound_tags WHERE user_id = ?', userId), e = signedUntil();
   return g ? { filename: g.filename, url: `/api/sounds/tag/${userId}?e=${e}&s=${sign(`tag.${userId}.${e}`)}` } : null;
 }
 /** Le tag du producteur d'une prod de pack (sound_tags) ; null hors pack ou sans tag. */
@@ -897,6 +898,9 @@ export function mountSounds(app, { requireUser, receiveFile, receiveImage, remov
     const listeners = (rows) => [...new Map(rows.filter((r) => r.id).map((r) => [r.id, { ...person(r), at: r.created_at }])).values()];
     const d = disk();
     const scans = scansOf(u);
+    // Rangés une fois par titre ou par projet : sinon chaque titre relit toutes les écoutes et toutes les versions.
+    const by = (rows, k) => { const m = new Map(); for (const r of rows) { const list = m.get(r[k]); if (list) list.push(r); else m.set(r[k], [r]); } return (id) => m.get(id) || []; };
+    const tracksOf = by(tracks, 'project_id'), versionsOf = by(versions, 'track_id'), commentsOn = by(comments, 'track_id'), playsOf = by(plays, 'track_id'), playsBy = by(plays, 'link_id'), collabsOf = by(collabs, 'project_id');
     res.json({
       owner: person(req.user), founder: req.user.role === 'founder',
       // CLOUD gratuit : la page montre la limite de sons et pousse vers l'abonnement.
@@ -914,16 +918,16 @@ export function mountSounds(app, { requireUser, receiveFile, receiveImage, remov
         // Chacun range le projet dans ses dossiers : l'auteur dans le projet, un collaborateur dans sa place de collaborateur.
         mine: p.user_id === u, membersAdd: !!p.members_add, public: p.public !== 0, folderId: vanish ? null : p.user_id === u ? p.folder_id : collabFolders.get(p.id) ?? null,
         owner: person({ id: p.user_id, name: p.owner_name, avatar: p.owner_avatar }),
-        collaborators: collabs.filter((c) => c.project_id === p.id).map(person),
+        collaborators: collabsOf(p.id).map(person),
         inviteUrl: p.user_id === u && p.invite_token ? `${config.siteUrl}/mes-sons#/invite/${p.invite_token}` : null,
-        about: aboutOf(p.user_id, p.user_id === u), collabAbouts: aboutsOf(collabs.filter((c) => c.project_id === p.id)),
+        about: aboutOf(p.user_id, p.user_id === u), collabAbouts: aboutsOf(collabsOf(p.id)),
         // Le mail d'un pack (sa liste d'adresses comprise) ne se montre qu'à son auteur.
         // « Contacter le vendeur », comme sur la page d'écoute (montré en mode visiteur).
         contact: p.kind === 'pack' ? p.owner_instagram || null : null,
         mail: p.kind === 'pack' && p.user_id === u ? mailDraft(JSON.parse(p.mail || '{}')) : null,
         ...(p.kind === 'covers' ? { visuals: visualsOf(p) } : {}),
-        tracks: tracks.filter((t) => t.project_id === p.id).map((t) => {
-          const mine = plays.filter((r) => r.track_id === t.id);
+        tracks: tracksOf(p.id).map((t) => {
+          const mine = playsOf(t.id);
           // locked : un son privé d'un autre (copie dans une playlist, ou VANISH) : ni adresse, ni paroles.
           const locked = lockedFor(t, vanish ? null : u);
           return {
@@ -932,14 +936,14 @@ export function mountSounds(app, { requireUser, receiveFile, receiveImage, remov
             bpm: t.bpm, key: t.music_key, forSale: !!t.for_sale, sold: !!t.sold,
             ...(p.kind === 'pack' ? { files: filesOf(t.id), licensePrices: JSON.parse(t.license_prices || '{}'), videoTitle: t.video_title, videoCover: media(t.video_cover) } : {}),
             ...(p.kind === 'pack' && p.user_id === u ? { scan: scans.get(t.id) || null } : {}),
-            versions: versions.filter((v) => v.track_id === t.id).map((v, i) => (locked ? { ...versionView(v, i, false), url: null } : versionView(v, i, !t.via_link))), foreign: !!t.via_link,
-            comments: comments.filter((c) => c.track_id === t.id).map(commentView),
+            versions: versionsOf(t.id).map((v, i) => (locked ? { ...versionView(v, i, false), url: null } : versionView(v, i, !t.via_link))), foreign: !!t.via_link,
+            comments: commentsOn(t.id).map(commentView),
             plays: mine.length, lastPlay: mine[0]?.created_at ?? null, listeners: listeners(mine), stats: listenStats(mine),
           };
         }),
       })),
       links: links.map((l) => {
-        const mine = plays.filter((r) => r.link_id === l.id);
+        const mine = playsBy(l.id);
         return { ...linkView(l), plays: l.plays, lastPlay: l.last_play, listeners: listeners(mine) };
       }),
       folders: all('SELECT id, title, parent_id, created_at FROM sound_folders WHERE user_id = ? ORDER BY created_at DESC', req.user.id)
@@ -1789,7 +1793,7 @@ export function mountSounds(app, { requireUser, receiveFile, receiveImage, remov
         throw new HttpError(503, 'Téléchargement indisponible pour le moment : réessaie dans un instant.');
       }
     }
-    res.set({ 'Content-Type': tag ? 'audio/mpeg' : v.mime, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+    res.set({ 'Content-Type': tag ? 'audio/mpeg' : v.mime, 'Cache-Control': 'private, max-age=21600', 'X-Content-Type-Options': 'nosniff' });
     if (d) res.attachment(tag ? `${path.parse(v.filename).name}.mp3` : v.filename);
     const link = l && get('SELECT l.*, u.email AS owner_email FROM sound_links l JOIN users u ON u.id = l.user_id WHERE l.id = ?', l);
     if (link) {

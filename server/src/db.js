@@ -6,6 +6,9 @@ export const db = new DatabaseSync(path.join(config.dataDir, 'central.db'));
 
 db.exec(`
 PRAGMA journal_mode = WAL;
+PRAGMA cache_size = -32768;
+PRAGMA mmap_size = 134217728;
+PRAGMA temp_store = MEMORY;
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS users (
@@ -564,16 +567,32 @@ export const RECENT_FIRST = "ORDER BY (products.creator <> 'onirique' OR ',' || 
 
 /** Un réglage modifiable depuis le panel admin (table settings), ou la valeur de la configuration s'il n'a jamais été changé. */
 export const setting = (key, fallback) => {
-  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get(key);
+  const row = get('SELECT value FROM settings WHERE key = ?', key);
   return row ? JSON.parse(row.value) : fallback;
 };
 export const setSetting = (key, value) => {
-  db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, JSON.stringify(value));
+  run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', key, JSON.stringify(value));
 };
 
-export const get = (sql, ...params) => db.prepare(sql).get(...params);
-export const all = (sql, ...params) => db.prepare(sql).all(...params);
-export const run = (sql, ...params) => db.prepare(sql).run(...params);
+// Une requête préparée resservie : la préparer coûte souvent plus que l'exécuter. Les moins récentes partent (des requêtes sont composées à la volée) ;
+// une base dont la forme change (ALTER, CREATE…) repart de zéro.
+const prepared = new Map(), KEEP = 800;
+function statement(sql) {
+  let s = prepared.get(sql);
+  if (s) prepared.delete(sql);
+  else {
+    s = db.prepare(sql);
+    if (!/^\s*(SELECT|INSERT|UPDATE|DELETE|REPLACE|WITH)\b/i.test(sql)) { prepared.clear(); return s; }
+    if (prepared.size >= KEEP) prepared.delete(prepared.keys().next().value);
+  }
+  prepared.set(sql, s);
+  return s;
+}
+const exec = db.exec.bind(db);
+db.exec = (sql) => { if (!/^\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)\b/i.test(sql)) prepared.clear(); return exec(sql); };
+export const get = (sql, ...params) => statement(sql).get(...params);
+export const all = (sql, ...params) => statement(sql).all(...params);
+export const run = (sql, ...params) => statement(sql).run(...params);
 
 export function transaction(fn) {
   db.exec('BEGIN IMMEDIATE');

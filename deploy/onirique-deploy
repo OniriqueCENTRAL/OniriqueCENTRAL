@@ -48,7 +48,9 @@ else
 fi
 
 echo "Vérification de $label (tests du serveur)…"
-if ! (cd "$work/server" && sudo -u central env HOME=/tmp npm test > "$work/tests.log" 2>&1); then
+# Les bases jetables des tests vont dans le dossier de travail, effacé à la fin : /tmp est en mémoire vive.
+install -d -o central -g central "$work/essais"
+if ! (cd "$work/server" && sudo -u central env HOME="$work/essais" TMPDIR="$work/essais" npm test > "$work/tests.log" 2>&1); then
   tail -n 25 "$work/tests.log"
   echo "Les tests échouent : rien n'a été mis en ligne."
   exit 1

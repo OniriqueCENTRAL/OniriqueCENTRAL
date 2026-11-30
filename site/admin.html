@@ -441,7 +441,7 @@ const $ = (id) => document.getElementById(id);
 const token = (sessionStorage.getItem("onirique.token") || localStorage.getItem("onirique.token"));
 let me = null;
 
-async function api(method, path, body, tries = 0) {
+let api = async function read(method, path, body, tries = 0) {
   const response = await fetch("/api" + path, {
     method,
     headers: { Authorization: "Bearer " + token, ...(body ? { "Content-Type": "application/json" } : {}) },
@@ -451,13 +451,74 @@ async function api(method, path, body, tries = 0) {
   // réessaie pendant une trentaine de secondes au lieu de laisser sa partie vide. Une écriture ne se rejoue jamais.
   if ((!response || [502, 503, 504].includes(response.status)) && method === "GET" && tries < 10) {
     await new Promise((ok) => setTimeout(ok, 3000));
-    return api(method, path, body, tries + 1);
+    return read(method, path, body, tries + 1);
   }
   if (!response) throw new Error("Serveur injoignable. Réessayez dans un instant.");
   if ([502, 503, 504].includes(response.status)) throw Object.assign(new Error("Le serveur redémarre (mise en ligne en cours) : réessayez dans quelques secondes."), { status: response.status });
-  const data = await response.json().catch(() => ({}));
+  const text = await response.text();
+  const data = (() => { try { return JSON.parse(text); } catch { return {}; } })();
   if (!response.ok) throw Object.assign(new Error(data.error || "Erreur " + response.status), { status: response.status });
+  if (method === "GET" && KEEP.test(path)) keep(path, text);
   return data;
+};
+// Ce qui a déjà été lu est gardé sur cet appareil (ce compte seulement, une semaine au plus) : une rubrique s'affiche tout de suite, se relit derrière,
+// et ne se redessine que si quelque chose a changé. Une rubrique où l'on est en train d'écrire n'est jamais redessinée.
+const KEEP = /^\/(me$|admin\/(?!licenses|mailbox\/message\?|orders\?q=[^&]|users\?q=[^&]|knobs|da))/, SHELF = "onirique-admin", WEEK = 7 * 864e5, held = new Map();
+const shelf = (path) => "/admin-garde" + path + (path.includes("?") ? "&" : "?") + "qui=" + (token || "").slice(-10);
+function keep(path, text) {
+  held.set(path, text);
+  caches.open(SHELF).then((c) => c.put(shelf(path), new Response(text, { headers: { "X-At": String(Date.now()) } }))).catch(() => {});
+}
+async function unshelve() {
+  try {
+    const c = await caches.open(SHELF);
+    for (const request of await c.keys()) {
+      const url = new URL(request.url), r = await c.match(request), mine = url.searchParams.get("qui") === (token || "").slice(-10);
+      if (!mine || Date.now() - Number(r.headers.get("X-At")) > WEEK) { await c.delete(request); continue; }
+      url.searchParams.delete("qui");
+      held.set((url.pathname.slice("/admin-garde".length) + decodeURI(url.search)).replace(/\?$/, ""), await r.text());
+    }
+  } catch { /* navigateur sans réserve : la page marche comme avant */ }
+}
+/** Une lecture : gardée si on en a une copie (fromShelf), sinon au serveur. Chaque partie note ce qu'elle lit, pour savoir quand la redessiner. */
+let reading = null, fromShelf = false, strict = false;
+const network = api;
+api = async (method, path, body) => {
+  if (method !== "GET") fromShelf = false; // après une écriture, rien ne sort plus de la réserve
+  if (method !== "GET" || !KEEP.test(path)) return network(method, path, body);
+  const part = reading;
+  part?.paths.add(path);
+  if (fromShelf) { if (held.has(path)) return JSON.parse(held.get(path)); if (strict) throw new Error("pas en réserve"); }
+  return network(method, path, body);
+};
+const parts = [];
+document.addEventListener("input", (event) => { const tab = event.target.closest?.("section.tab"); if (tab) tab.dataset.typed = "1"; });
+const busy = (id) => { const tab = $(id); return tab.dataset.typed || tab.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || document.querySelector("dialog[open]"); };
+/** Affiche une partie depuis la réserve ; vrai si c'était possible. Une à la fois : on sait ainsi qui lit quoi. */
+async function showKept(part, only = false) {
+  if (me.role !== "founder" && part.founder) return false;
+  reading = part; fromShelf = true; strict = only;
+  try { await Promise.race([part.load(), new Promise((ok) => setTimeout(ok, 150))]); part.drawn = true; } catch { part.drawn = false; } finally { reading = null; fromShelf = false; }
+  return part.drawn;
+}
+/** Une partie lue au serveur ; ses premières lectures (celles lancées tout de suite) sont notées. */
+function traced(part) { reading = part; const done = part.load(); reading = null; return done; }
+/** Relit une partie au serveur, et ne la redessine que si une réponse a changé. */
+async function refresh(part, force = false) {
+  if (part.running || (!force && Date.now() - (part.at || 0) < 20_000)) return;
+  part.running = true;
+  try {
+    if (!part.drawn) { await traced(part); part.drawn = true; }
+    else {
+      const before = [...part.paths].map((p) => [p, held.get(p)]);
+      await Promise.all(before.map(([p]) => network("GET", p)));
+      if (before.some(([p, text]) => held.get(p) !== text) && !busy(part.tab)) { // quelque chose a bougé : redessinée depuis ce qui vient d'être lu
+        while (reading) await new Promise((ok) => setTimeout(ok, 20));
+        if (!await showKept(part)) { await traced(part); part.drawn = true; }
+      }
+    }
+    part.at = Date.now();
+  } finally { part.running = false; }
 }
 
 function el(tag, props = {}, ...children) {
@@ -1674,6 +1735,7 @@ $("gains-reload").onclick = loadGains;
 
 //------------------------------------------------------------------------------ Rubriques
 // Une barre d'onglets : la rubrique choisie est gardée dans l'adresse (#boutique…) et sur l'appareil.
+const frames = {}; // les grosses pages (potards, DA) : chargées quand on ouvre leur rubrique
 const TAB_SLUGS = { "tab-db": "base", "tab-shop": "boutique", "tab-promo": "promos", "tab-mail": "mail", "tab-site": "site", "tab-payouts": "versements", "tab-gains": "gains", "tab-knob": "knob", "tab-da": "da" };
 function markTab(id, badge) {
   const button = document.querySelector(`#tabs [aria-controls="${id}"]`);
@@ -1685,6 +1747,8 @@ function setupTabs() {
   const tabs = [...document.querySelectorAll("section.tab")].filter((t) => !t.hidden);
   const show = (id, remember = true) => {
     tabs.forEach((t) => { t.hidden = t.id !== id; });
+    for (const part of parts) if (part.tab === id && part.ready) refresh(part).catch(() => {});
+    frames[id]?.();
     document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.getAttribute("aria-controls") === id)));
     if (remember) {
       history.replaceState(null, "", "#" + TAB_SLUGS[id]);
@@ -1738,7 +1802,10 @@ function showDisk(disk) {
 (async () => {
   if (!token) return gate("Connectez-vous avec un compte administrateur.", "Se connecter");
   try {
-    me = (await api("GET", "/me")).user;
+    await unshelve();
+    const mine = held.has("/me") && JSON.parse(held.get("/me")).user;
+    const fresh = api("GET", "/me").then((r) => r.user);
+    me = mine && isStaff(mine) ? mine : await fresh; // affiché tout de suite ; le serveur revérifie le rôle à chaque lecture
     if (!isStaff(me) && !isPartner(me)) return gate("Cette page est réservée aux administrateurs.", "Retour au compte");
     if (me.role === "founder") $("contenu").querySelector(".updated").after(el("p", { className: "updated" }, "Fondateurs : ", el("a", { href: "neural", textContent: "ONR Neural Learning" }), ", le cerveau de VOCALBOX et ce que les utilisateurs lui apprennent."));
     if (!isStaff(me)) {
@@ -1752,40 +1819,62 @@ function showDisk(disk) {
       $("panel").hidden = false;
       return;
     }
+    const overview = async () => {
     const o = await api("GET", "/admin/overview");
     $("tiles").replaceChildren(...[["Comptes", o.users], ["Licences actives", o.licenses], ["Clés en attente", o.unclaimed], ["Abonnés", o.subscribers], ["Machines activées", o.activations], ["Demandes de support", o.supportMessages]]
       .map(([label, value]) => el("div", { className: "tile" }, el("b", { textContent: String(value) }), el("span", { textContent: label }))));
     showDisk(o.disk);
+    };
     if (me.role === "founder") {
       // La page des potards vient de l'API (réservée aux fondateurs), à la hauteur de son contenu.
       const frame = $("knobs");
       const fit = () => { try { frame.style.height = frame.contentDocument.documentElement.scrollHeight + "px"; } catch {} };
       frame.onload = () => { fit(); new ResizeObserver(fit).observe(frame.contentDocument.body); };
-      fetch("/api/admin/knobs", { headers: { Authorization: "Bearer " + token } })
+      let knobs = false, sheet = false;
+      frames["tab-knob"] = () => knobs || (knobs = true, fetch("/api/admin/knobs", { headers: { Authorization: "Bearer " + token } })
         .then((r) => (r.ok ? r.text() : Promise.reject())).then((html) => { frame.srcdoc = html; })
-        .catch(() => { $("tab-knob").replaceChildren(el("p", { className: "error", textContent: "Les potards n'ont pas pu être chargés : rechargez la page." })); });
+        .catch(() => { $("tab-knob").replaceChildren(el("p", { className: "error", textContent: "Les potards n'ont pas pu être chargés : rechargez la page." })); }));
       $("tab-knob").hidden = false;
       // la charte (DA), de la même façon
       const da = $("da");
       const fitDa = () => { try { da.style.height = da.contentDocument.documentElement.scrollHeight + "px"; } catch {} };
       da.onload = () => { fitDa(); new ResizeObserver(fitDa).observe(da.contentDocument.body); };
-      fetch("/api/admin/da", { headers: { Authorization: "Bearer " + token } })
+      frames["tab-da"] = () => sheet || (sheet = true, fetch("/api/admin/da", { headers: { Authorization: "Bearer " + token } })
         .then((r) => (r.ok ? r.text() : Promise.reject())).then((html) => { da.srcdoc = html; })
-        .catch(() => { $("tab-da").replaceChildren(el("p", { className: "error", textContent: "La DA n'a pas pu être chargée : rechargez la page." })); });
+        .catch(() => { $("tab-da").replaceChildren(el("p", { className: "error", textContent: "La DA n'a pas pu être chargée : rechargez la page." })); }));
       $("tab-da").hidden = false;
       $("tab-payouts").hidden = false;
-      setInterval(loadPayouts, 60_000);
     }
+    const add = (tab, list, founder = false) => { for (const load of list) parts.push({ tab, load, founder, paths: new Set() }); };
+    add("tab-db", [overview, loadUsers, loadRights]);
+    add("tab-shop", [loadProducts, loadOrders, loadPlans, loadPacks, loadCredits]);
+    add("tab-promo", [loadPromos, loadReferral]);
+    add("tab-mail", [loadMailbox, loadSupport, () => loadMailings(true)]);
+    add("tab-site", [loadLive, loadSocials, loadSounds, loadBrandKit]);
+    add("tab-gains", [loadGains]);
+    add("tab-payouts", [loadPayouts], true);
     setupTabs();
     $("gate").hidden = true;
     $("panel").hidden = false;
-    // Chaque partie se charge de son côté : une lente (boîte mail, réseaux) ne retient plus toute la page.
-    const parts = [loadUsers, loadSupport, loadOrders, loadPlans, loadPacks, loadLive, loadProducts, loadPromos, loadMailbox, loadBrandKit,
-      loadSounds, loadRights, loadSocials, loadReferral, () => loadMailings(true), loadCredits, loadPayouts, loadGains];
-    const failed = (await Promise.allSettled(parts.map((load) => load()))).filter((r) => r.status === "rejected");
-    if (failed.some((r) => r.reason && r.reason.status === 401)) return gate("Session expirée.", "Se reconnecter");
+    // D'abord ce qui est déjà sur l'appareil, la rubrique ouverte en tête ; puis le serveur, dans le même ordre.
+    const open = () => [...document.querySelectorAll("section.tab")].find((t) => !t.hidden)?.id, order = [...parts].sort((x, y) => (y.tab === open()) - (x.tab === open()));
+    for (const part of order) await showKept(part, true);
+    me = await fresh;
+    if (!isStaff(me)) return gate("Cette page est réservée aux administrateurs.", "Retour au compte");
+    const failed = [], run = async (list) => { for (const r of await Promise.allSettled(list.map((x) => refresh(x, true)))) if (r.status === "rejected") failed.push(r); };
+    await run(order.filter((x) => x.tab === open()));
+    for (const x of parts) x.ready = true;
+    const rest = order.filter((x) => !x.at);
+    for (let k = 0; k < rest.length; k += 3) await run(rest.slice(k, k + 3)); // trois à la fois : la rubrique ouverte reste vive
+    if (failed.some((r) => r.reason && r.reason.status === 401)) throw Object.assign(new Error("Session expirée."), { status: 401 });
     if (failed.length) $("error").textContent = failed.length + (failed.length > 1 ? " parties n'ont" : " partie n'a") + " pas pu être chargée(s) : " + failed[0].reason.message;
+    // Ensuite, relu tout seul : la rubrique ouverte toutes les 45 s, les versements (leur bandeau) chaque minute, et au retour sur la page.
+    const again = (list) => { if (document.visibilityState === "visible") for (const x of list) refresh(x).catch(() => {}); };
+    setInterval(() => again(parts.filter((x) => x.tab === open())), 45_000);
+    if (me.role === "founder") setInterval(() => again(parts.filter((x) => x.load === loadPayouts)), 60_000);
+    document.addEventListener("visibilitychange", () => again(parts.filter((x) => x.tab === open())));
   } catch (error) {
+    if (error.status === 401) caches.delete(SHELF).catch(() => {});
     gate(error.status === 401 ? "Session expirée." : error.message, error.status === 401 ? "Se reconnecter" : null);
   }
 })();

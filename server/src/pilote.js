@@ -413,7 +413,8 @@ export function mountPilote(app, { requireUser }) {
 export function remindDay(at = now()) {
   const sent = [];
   for (const r of activeMembers(at, 14)) {
-    const x = contextOf(r.user_id, at), l = localNow(at, x.tz);
+    // L'heure d'abord : tout le contexte ne se relit pas chaque minute.
+    const tz = zone(settingsOf(r.user_id).pilot_tz || get('SELECT tz FROM cut_reminders WHERE user_id = ?', r.user_id)?.tz || 'Europe/Paris'), l = localNow(at, tz), x = { tz };
     if (Math.floor(l.minutes / 60) !== 9 || get("SELECT 1 FROM cockpit_alerts WHERE user_id = ? AND kind = 'matin' AND day = ?", r.user_id, l.day)) continue;
     run("INSERT OR IGNORE INTO cockpit_alerts (user_id, kind, day) VALUES (?, 'matin', ?)", r.user_id, l.day);
     const ready = dayOf(r.user_id, x.tz, at).items.filter((i) => i.state === 'ready');

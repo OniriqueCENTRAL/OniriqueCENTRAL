@@ -31,6 +31,9 @@ export function verifyPassword(password, stored) {
 
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 
+/** L'échéance d'une adresse signée : 6 à 7 heures, la même pendant une heure, pour que le navigateur reconnaisse un fichier déjà chargé. */
+export const signedUntil = () => (Math.floor(now() / 3600_000) + 7) * 3600_000;
+
 export function createSession(userId) {
   const token = crypto.randomBytes(32).toString('base64url');
   run('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)',
