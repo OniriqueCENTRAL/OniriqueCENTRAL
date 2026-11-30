@@ -16,6 +16,7 @@ import { soundsDir } from './sounds.js';
 import { postSongs, songsOf, songKey } from './cockpitsongs.js';
 import { settingsOf, matchPhrase } from './cockpitauto.js';
 import { askLocal } from './cutagent.js';
+import { foundReplicas, affinity, listenNext, canListen, judgeReplicas } from './repliques.js';
 import { syncPhrases, promotable, parseLyrics, plain } from './accroches.js';
 import { MOUNTED, detectFormat, lifts, rankFormats, nextFormat, bestTimes, jitter, captionFor, nicheTags, orderPhrases, frankOpinion, EMOJIS } from './pilotregles.js';
 import { passageOf, cutsOf, shotsOf, scanClip, goodStarts, lightOf, sceneStart, probe, render } from './atelier.js';
@@ -191,8 +192,10 @@ export async function make(userId, need, at = now()) {
   const lately = all('SELECT detail FROM cut_videos WHERE user_id = ? AND made = 1 AND created_at >= ? ORDER BY id', userId, at - 14 * DAY).map((v) => json(v.detail, {}));
   let format = need.format, replica = null, clips = null, topic = '';
   if (format === MOUNTED[0]) {
-    const uses = (r) => lately.filter((d) => d.replica === r.key).length, last = lately.at(-1)?.replica, total = (r) => uses(r) + (r.key === last ? 1 : 0);
-    replica = replicasOf(edits, films).filter((r) => uses(r) < 3).sort((a, b) => total(a) - total(b))[0] || null;
+    // Les moins montrées d'abord, choisies dans CUT ou trouvées dans les films ; puis celle qui va avec les paroles, la mieux notée.
+    const uses = (r) => lately.filter((d) => d.replica === r.key).length, last = lately.filter((d) => d.replica).at(-1)?.replica, total = (r) => uses(r) + (r.key === last ? 1 : 0);
+    const chosen = replicasOf(edits, films), sung = passage.lines.map((l) => l.text).join(' '), worth = (r) => (r.score ?? 75) + 8 * Math.min(3, affinity(r.lines.map((l) => l.text).join(' '), sung));
+    replica = [...chosen, ...foundReplicas(films, chosen, at)].filter((r) => uses(r) < 3).sort((a, b) => total(a) - total(b) || worth(b) - worth(a))[0] || null;
     if (replica && replica.len > 18) passage = passageOf(track.lyrics, spot, 12, version.duration || Infinity) || passage; // 35 s en tout, pas plus
     if (replica) { clips = [{ ...replica.film, zone: replica.in + replica.len, cold: true }]; topic = replica.film.folder; if (replica.in + replica.len + target > replica.film.duration - 1) clips = [{ ...replica.film, zone: Math.max(0, replica.in - target), cold: true }]; }
     else format = MOUNTED[2]; // plus de réplique à soi : le film seul, sous les paroles
@@ -240,16 +243,16 @@ export async function make(userId, need, at = now()) {
   fs.renameSync(made.file, path.join(libDir, storedAs));
   const label = `${track.title} - ${phrase.text}`.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').slice(0, 100);
   return Number(run(`INSERT INTO cut_videos (id, user_id, name, stored_as, size, duration, caption, phrase_id, format, scheduled_day, account, made, detail, tiktok_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
-    nextVideoId(), userId, label, storedAs, size, made.duration, caption, phrase.id, format, need.day, need.account, JSON.stringify({ replica: replica?.key, folder: topic, mode: style.mode, why: phrase.why, score: phrase.score, note: phrase.note }), slot > at + 60_000 ? slot : 0, at).lastInsertRowid);
+    nextVideoId(), userId, label, storedAs, size, made.duration, caption, phrase.id, format, need.day, need.account, JSON.stringify({ replica: replica?.key, found: replica?.id, folder: topic, mode: style.mode, why: phrase.why, score: phrase.score, note: phrase.note }), slot > at + 60_000 ? slot : 0, at).lastInsertRowid);
 }
 
-let making = null; // { userId, day, account } pendant un montage
+let making = null, listening = false; // { userId, day, account } pendant un montage ; un film est en train d'être écouté
 const next = new Map(); // membre → prochain passage
 /** Remet un membre en tête de file. */
 export const wake = (userId) => next.set(userId, 0);
 /** Vérifié chaque minute : un montage de plus pour les membres qui se servent du Cockpit (vus depuis 7 jours). Un seul à la fois sur le serveur. */
 export async function workshop(at = now(), build = make) {
-  if (making) return null;
+  if (making || listening) return null;
   const disk = fs.statfsSync(config.dataDir);
   if ((disk.blocks - disk.bavail) / disk.blocks > setting('sounds_disk_max', .8)) return null;
   for (const u of activeMembers(at, 7)) {
@@ -278,6 +281,18 @@ export async function workshop(at = now(), build = make) {
     } finally { making = null; }
   }
   return null;
+}
+/** Vérifié chaque minute, quand l'atelier et le juge n'ont rien à faire et que le serveur est calme : un morceau de film de plus est écouté. */
+export async function listenDue(at = now(), listen) {
+  if (making || listening || judging || !(listen || canListen())) return null;
+  listening = true;
+  try {
+    for (const { user_id: u } of activeMembers(at, 7)) {
+      const id = await listenNext(u, (await backgroundsOf(u)).filter((b) => !b.image && b.duration >= 60), at, listen);
+      if (id) return id;
+    }
+    return null;
+  } finally { listening = false; }
 }
 function dropVideo(v) {
   run('DELETE FROM cut_videos WHERE id = ?', v.id);
@@ -327,10 +342,10 @@ export async function judge(userId, ask = askLocal) {
 let judgeRest = 0;
 export async function judgeDue(at = now()) {
   const hour = Math.floor(localNow(at, 'Europe/Paris').minutes / 60);
-  if (judging || at < judgeRest || hour < 1 || hour >= 6) return;
+  if (judging || listening || at < judgeRest || hour < 1 || hour >= 6) return;
   judging = true;
   try {
-    for (const { user_id: u } of activeMembers(at, 7)) if (await judge(u)) return;
+    for (const { user_id: u } of activeMembers(at, 7)) if (await judge(u) || await judgeReplicas(u, askLocal)) return;
     judgeRest = at + 6 * HOUR;
   } catch (error) { judgeRest = at + 12 * HOUR; console.error('Juge du Cockpit :', error.message); }
   finally { judging = false; }
@@ -342,7 +357,7 @@ export function dayOf(userId, tz, at = now()) {
   const view = (v) => {
     const d = json(v.detail, {}), p = v.phrase_id ? get('SELECT * FROM cockpit_phrases WHERE id = ?', v.phrase_id) : null;
     return { ...videoView(v), handle: v.account || s.tiktok_handle || '', at: v.tiktok_at || null, text: p?.text || '', song: p?.title || '',
-      why: [p?.why, p?.note != null ? `note du juge ${p.note}/10` : '', d.replica ? 'réplique déjà choisie dans CUT' : ''].filter(Boolean).join(' · ') };
+      why: [p?.why, p?.note != null ? `note du juge ${p.note}/10` : '', d.found ? 'réplique trouvée dans ton film' : d.replica ? 'réplique déjà choisie dans CUT' : ''].filter(Boolean).join(' · ') };
   };
   const byId = (id) => get('SELECT * FROM cut_videos WHERE id = ? AND user_id = ?', id, userId);
   const plan = c.plan.items.filter((i) => i.day === today), items = [];
@@ -403,6 +418,7 @@ export function mountPilote(app, { requireUser }) {
     if (get("SELECT 1 FROM cockpit_posts WHERE user_id = ? AND cut_video_id = ?", req.user.id, v.id)) throw new HttpError(409, 'Cette vidéo est déjà publiée.');
     rateLimit(`pilot-replace:${req.user.id}`, 30, DAY);
     if (v.phrase_id) run('UPDATE cockpit_phrases SET rest = ? WHERE id = ? AND user_id = ?', now() + 21 * DAY, v.phrase_id, req.user.id);
+    run('UPDATE cut_replicas SET rest = ? WHERE id = ?', now() + 21 * DAY, json(v.detail, {})?.found ?? 0); // sa réplique aussi
     dropVideo(v);
     wake(req.user.id);
     if (!testing) setTimeout(() => workshop().catch((e) => console.error('Atelier du Cockpit :', e.message)), 100);

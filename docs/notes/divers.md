@@ -71,8 +71,14 @@
   paroles du CLOUD (sons sortis seulement : un inédit n'est jamais proposé), les formats viennent des montages CUT et des hashtags, les TikToks
   arrivés seuls se relient à leur vidéo. Rendement d'une vidéo = ses vues / médiane de ses 10 voisines dans le temps (jamais une moyenne globale).
 - Atelier (`server/src/atelier.js`) : ffmpeg + ASS sur le VPS (nice 19, un montage à la fois, ~75 s), deux jours d'avance, dans le style des derniers
-  montages CUT. « Réplique → drop » ne reprend que des répliques déjà choisies dans CUT dont le film est dans la banque de fonds (3 fois en 14 jours
+  montages CUT. « Réplique → drop » reprend les répliques choisies dans CUT et celles trouvées dans les films de la banque de fonds (3 fois en 14 jours
   au plus), sinon le film passe seul. Contrôle avant d'entrer au cloud CUT (durée, son, noir, texte) ; vidéos jamais publiées effacées à 14 jours.
+- Répliques (`server/src/repliques.js`, `ecoute.py`) : faster-whisper large-v3-turbo (MIT), installé par `onirique-repliques` dans
+  `/opt/onirique-repliques`. Les vidéos d'au moins 60 s de la banque du membre (jamais celle d'un autre) sont écoutées une fois, par morceaux de
+  5 minutes, quand le serveur est calme ; 3 fois la durée du film, 2,2 Go de mémoire. Passages de 8 à 20 s notés par des règles, puis par le juge.
+  whisper.cpp du paquet Ubuntu écarté : 10 fois la durée. Pour rechoisir après un changement de règles : effacer le film de `cut_replicas` et de `cut_bg_words` (il est réécouté).
+- Piège : `/tmp` du VPS est en mémoire vive, y poser un modèle la remplit ; essayer dans `/opt`.
+- Piège : faster-whisper 1.2.1 ne lit plus un fichier avec PyAV 19 (`metadata_errors`) : lui donner les échantillons (WAV 16 kHz).
 - Juge : l'IA du VPS note les accroches entre 1 h et 6 h (elle ne choisit que parmi elles). « L'avis franc » n'est que des règles chiffrées.
 - Superviseur (`server/src/cutagent.js`) : une IA gratuite sur le VPS (Ollama + `gemma3:4b`, licence Gemma ; Qwen écarté,
   licence non indiquée), installée par `onirique-superviseur`. Seulement sur le bouton « Demander son avis » ; bridée par

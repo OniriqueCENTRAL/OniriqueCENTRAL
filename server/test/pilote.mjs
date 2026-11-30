@@ -13,6 +13,7 @@ const { parseLyrics, scorePhrase, hooksOf, promotable, syncPhrases } = await imp
 const R = await import('../src/pilotregles.js');
 const A = await import('../src/atelier.js');
 const P = await import('../src/pilote.js');
+const L = await import('../src/repliques.js');
 
 // ——— Les accroches ———
 const stamp = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(2).padStart(5, '0')}`;
@@ -88,6 +89,21 @@ assert.equal(A.verdict({ ...fine, black: 9, texts: 1, meanVolume: -60 }).length,
 assert.equal(new Date(P.localTime('2026-07-01', 18 * 60, 'Europe/Paris')).toISOString(), '2026-07-01T16:00:00.000Z');
 assert.equal(new Date(P.localTime('2026-12-01', 18 * 60 + 5, 'Europe/Paris')).toISOString(), '2026-12-01T17:05:00.000Z');
 assert.equal(P.styleOf([{ prefs: { introOn: false, lyricsMode: 'justify', frame: '169' } }], false, 3).frame, '169');
+
+// ——— Les répliques des films ———
+const spoken = (at, text, step = .35) => ({ words: text.split(' ').map((w, i) => [at + i * step, at + i * step + step - .05, ' ' + w, .95]) });
+const FILM = [spoken(2, 'Je croyais que tu allais revenir.'), spoken(5, 'Tous les soirs je regardais la porte.'), spoken(8.2, 'Pourquoi tu m’as jamais dit la vérité ?'), spoken(20, 'Vous prendrez un café avec du sucre ?'), spoken(24, 'Oui un café merci.'), spoken(40, 'Il a fini par se suicider un soir de mai.')];
+assert.deepEqual(L.sentencesOf([{ words: [[0, .2, ' t', .9], [.2, .5, "'avais", .9], [.5, .8, ' mal', .9], [.8, .9, ' ?', .9], [3, 3.4, ' Oui', .9]] }]).map((x) => x.text), ["t'avais mal ?", 'Oui']);
+assert.equal(L.sentencesOf([spoken(1, 'Sous-titres réalisés par la communauté d’Amara.org')]).length, 0, 'ce que l’IA invente sur un silence');
+const heardFilm = L.sentencesOf(FILM), light = Array.from({ length: 60 }, (_, k) => ({ at: k, y: 90, e: .8 }));
+const picks = L.findReplicas(heardFilm, { duration: 60, scan: light });
+assert.ok(picks.length && /jamais dit la vérité/.test(picks[0].quote) && picks[0].len >= 7.5 && picks[0].start < 2 && picks[0].lines[0].words.length === 6);
+assert.ok(picks[0].lines.every((l) => l.at >= 0 && l.at < picks[0].len), 'les mots sont comptés depuis le début de la réplique');
+assert.ok(!picks.some((x) => x.lines.some((l) => /suicid|café/.test(l.text))), 'ni sujet bridé ni échange plat : ' + picks.map((x) => x.quote).join(' | '));
+assert.equal(L.findReplicas(heardFilm, { duration: 60, scan: light.map((f) => ({ ...f, y: 10 })) }).length, 0, 'une scène noire');
+assert.equal(L.findReplicas(L.sentencesOf(FILM.map((x) => ({ words: x.words.map(([a, b, t]) => [a, b, t, .3]) }))), { duration: 60, scan: light }).length, 0, 'une transcription peu sûre');
+assert.ok(L.isSong(L.sentencesOf([spoken(1, "J'ai même pas 20 berges, j'ai frôlé l'burn-out")]), ["J'ai même pas 20 berges, j'ai frôlé l'burn-out"]) && !L.isSong(heardFilm, [LYRICS.replace(/<[^>]*>/g, '')]));
+assert.ok(L.affinity('tu m’as caché la vérité', 'la vérité me fait mal') === 1);
 
 // ——— De bout en bout ———
 const server = createApp().listen(0), base = `http://127.0.0.1:${server.address().port}`;
@@ -185,6 +201,25 @@ try {
   const bad = await P.workshop(Date.now(), async () => { throw Object.assign(new Error('banque vide'), { plain: true }); });
   assert.equal(bad.error, 'banque vide');
   assert.equal((await call(me.token, 'GET', '/cockpit/pilot')).data.note, 'banque vide');
+  // Un film de la banque : écouté par morceaux, une fois ; ses répliques servent à l'atelier, une fois jugées mauvaises elles n'y servent plus.
+  const bg = Number(run("INSERT INTO cut_backgrounds (user_id, name, stored_as, mime, size, created_at) VALUES (?, 'film.mp4', 'film', 'video/mp4', 1, ?)", me.id, at).lastInsertRowid);
+  const film = { id: bg, name: 'film.mp4', file: '', duration: 400, scan: light }, asked = [];
+  const ear = async (_f, from, len) => { asked.push([from, len]); return { language: 'fr', segments: from > 1 ? [] : [...FILM, spoken(298, 'Une phrase coupée net par')] }; };
+  run("INSERT INTO cut_bg_words (bg_id, done) VALUES (?, .001)", bg);
+  assert.equal(await L.listenNext(me.id, [film], Date.now(), async () => { throw new Error('essai'); }), bg);
+  assert.equal(await L.listenNext(me.id, [film], Date.now(), ear), null, 'une écoute ratée attend le lendemain');
+  assert.equal(await L.listenNext(me.id, [film], Date.now() + 2 * D, ear), bg);
+  assert.equal(L.foundReplicas([film]).length, 0, 'pas avant la fin du film');
+  assert.equal(await L.listenNext(me.id, [film], Date.now() + 2 * D, ear), bg);
+  assert.deepEqual([asked[0][1], asked[1][0] < 298, asked.length], [300, true, 2], 'la phrase coupée est réécoutée');
+  assert.equal(await L.listenNext(me.id, [film], Date.now() + 2 * D, ear), null);
+  const found = L.foundReplicas([film]);
+  assert.ok(found.length && /vérité/.test(found[0].quote) && A.buildAss({ passage, style, offset: found[0].len, replica: found[0] }).includes('VÉRITÉ'));
+  assert.equal(L.foundReplicas([film], [{ film, in: found[0].in, len: 5 }]).some((r) => r.id === found[0].id), false, 'un passage déjà choisi dans CUT');
+  await L.judgeReplicas(me.id, async () => ({ notes: [{ id: found[0].id, note: 2 }, { id: 9999, note: 9 }] }));
+  assert.ok(!L.foundReplicas([film]).some((r) => r.id === found[0].id) && get('SELECT COUNT(*) AS n FROM cut_replicas WHERE note IS NULL').n === 0);
+  run('DELETE FROM cut_backgrounds WHERE id = ?', bg);
+  assert.equal(get('SELECT (SELECT COUNT(*) FROM cut_replicas) + (SELECT COUNT(*) FROM cut_bg_words) AS n').n, 0, 'le film parti, ses répliques aussi');
   // Le juge note, sans pouvoir inventer ; l'atelier coupé ne monte plus rien.
   const n = await P.judge(me.id, async (_s, _t, _i, format) => ({ notes: format.properties.notes.items.properties.id.enum.slice(0, 1).map((id) => ({ id, note: 9, raison: 'net', emoji: '💔' })).concat({ id: 99999, note: 9, raison: 'faux', emoji: '💔' }) }));
   assert.equal(n, 1);

@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Installe l'écoute des films du Cockpit (server/src/repliques.js) : une IA gratuite qui tourne sur le VPS lui-même et écrit ce qui se dit dans
+# les extraits de la banque de fonds (faster-whisper + Whisper large-v3-turbo, licence MIT ; rien n'est envoyé à un service extérieur).
+# À lancer sur le VPS, en root :
+#   onirique-repliques        installe (ou répare) le programme et le modèle (2 Go, dans /opt/onirique-repliques)
+#   onirique-repliques off    retire tout ; l'atelier garde les répliques déjà trouvées
+# Chaque film n'est écouté qu'une fois, quand le serveur est calme : 3 cœurs au plus, priorité la plus basse, jamais pendant un montage.
+set -euo pipefail
+
+DIR=/opt/onirique-repliques
+REV=0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf
+URL=https://huggingface.co/dropbox-dash/faster-whisper-large-v3-turbo/resolve/$REV
+stop() { echo "$1" >&2; exit 1; }
+[ "$(id -u)" = 0 ] || stop "À lancer en root."
+if [ "${1:-}" = off ]; then rm -rf "$DIR"; echo "L'écoute des films est retirée."; exit 0; fi
+
+mkdir -p "$DIR/modele"
+[ -x "$DIR/venv/bin/python" ] || python3 -m venv "$DIR/venv" || stop "Il manque python3-venv : apt install python3-venv"
+"$DIR/venv/bin/pip" install -q faster-whisper==1.2.1 ctranslate2==4.9.1 onnxruntime==1.32.0 numpy==2.5.5 tokenizers==0.23.3 av==19.0.2 huggingface_hub==2.5.0
+
+echo "Téléchargement du modèle (1,6 Go la première fois)…"
+take() { # fichier, empreinte
+  [ -f "$DIR/modele/$1" ] && echo "$2  $DIR/modele/$1" | sha256sum -c --status && return
+  curl -fL --retry 3 -sS -o "$DIR/modele/$1.part" "$URL/$1"
+  echo "$2  $DIR/modele/$1.part" | sha256sum -c --status || stop "$1 : l'empreinte ne correspond pas, rien n'est installé."
+  mv "$DIR/modele/$1.part" "$DIR/modele/$1"
+}
+take config.json b0253ea6c0d3bea6b1e19e91a02acfd3b53f4467362efcb5a3e6b16c9b3a9b7e
+take preprocessor_config.json 7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711
+take tokenizer.json 297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd
+take vocabulary.json c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1
+take model.bin e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da
+chmod -R a+rX "$DIR"
+echo "C'est bon : le Cockpit écoute les films des banques de fonds, l'un après l'autre."
