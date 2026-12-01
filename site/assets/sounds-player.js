@@ -166,7 +166,7 @@ html:has(.op-pill:not([hidden])) #rocky { bottom: calc(88px + env(safe-area-inse
 .op-full-bg::after { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 70% at 50% 35%, transparent, rgba(13,8,9,.85)); }
 .op-full-top { position: absolute; top: calc(8px + env(safe-area-inset-top)); left: 10px; }
 .op-full-top .op-btn { width: 44px; height: 44px; }
-.op-card { position: relative; display: grid; justify-items: center; gap: 22px; padding: 26px 18px 22px; border-radius: 34px; overflow: hidden;
+.op-card { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 22px; padding: 26px 18px 22px; border-radius: 34px; overflow: hidden;
   background: rgba(255,236,238,.06); border: 1px solid var(--line); box-shadow: 0 30px 80px -30px rgba(0,0,0,.9); }
 .op-card-title { text-align: center; max-width: 100%; }
 .op-card-title b { display: block; font: 600 clamp(18px, 5.6vw, 23px)/1.25 var(--f-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
