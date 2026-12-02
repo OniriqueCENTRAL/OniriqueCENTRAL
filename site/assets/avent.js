@@ -1,6 +1,7 @@
 // Calendrier de l'Avent de la page d'accueil : la roue à tourner une fois par jour, du 1er au 24 décembre.
 // Le serveur tire le gain (/api/avent/tourner) ; ici, on dessine la roue, on la fait tourner jusqu'à la case gagnée,
 // et on montre les gains du compte (codes à entrer au paiement). Hors période, la section reste cachée.
+// Sur la page, seule la moitié de la roue dépasse du bord droit ; un clic l'ouvre en entier, par-dessus la page.
 (() => {
   const section = document.getElementById("avent");
   if (!section) return;
@@ -20,6 +21,24 @@
   const dateFr = (ms) => new Date(ms).toLocaleDateString("fr-FR", { day: "numeric", month: "long" }).replace(/^1 /, "1er ");
 
   document.head.append(el("style", { textContent: `
+#avent { position: fixed; inset: 0; z-index: 95; overflow-y: auto; display: grid; align-items: center; padding: clamp(56px, 6vw, 80px) 0 32px;
+  background: rgba(9, 8, 10, .86); backdrop-filter: blur(14px); opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s; }
+#avent.open { opacity: 1; visibility: visible; }
+#avent .av-grid { transform: translateX(18%) scale(.94); transition: transform .5s cubic-bezier(.2,.8,.2,1); }
+#avent.open .av-grid { transform: none; }
+#avent .av-close { position: fixed; top: 18px; right: 18px; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line);
+  background: rgba(255,255,255,.04); color: var(--mist); font: 400 26px/1 var(--f-body); cursor: pointer; }
+.av-peek { position: fixed; right: 0; top: 55%; z-index: 80; width: clamp(130px, 17vw, 230px); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%;
+  background: none; cursor: pointer; transform: translate(50%, -50%); transition: transform .35s cubic-bezier(.2,.8,.2,1); }
+.av-peek:hover, .av-peek:focus-visible { transform: translate(40%, -50%); }
+.av-peek svg { width: 100%; height: 100%; display: block; animation: av-idle 40s linear infinite; filter: drop-shadow(0 0 30px rgba(var(--acc), .45)); }
+.av-peek .av-tag { position: absolute; right: 100%; top: 50%; transform: translate(-10px, -50%); white-space: nowrap; padding: 8px 12px; border-radius: 999px;
+  font: 600 12px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--night); background: var(--mist); box-shadow: 0 0 24px rgba(var(--acc), .6); }
+.av-peek .av-tag:empty { display: none; }
+body.av-open .av-peek { transform: translate(100%, -50%); }
+body.av-open { overflow: hidden; }
+@keyframes av-idle { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .av-peek svg { animation: none; } }
 #avent .av-grid { display: grid; grid-template-columns: minmax(280px, 460px) 1fr; gap: clamp(28px, 5vw, 72px); align-items: center; }
 @media (max-width: 860px) { #avent .av-grid { grid-template-columns: 1fr; justify-items: center; } }
 #avent .av-wheel { position: relative; width: 100%; max-width: 460px; aspect-ratio: 1; }
@@ -51,7 +70,16 @@
   let state = null, spinning = false, turn = 0;
   const wheel = el("div", { className: "av-wheel" });
   const side = el("div", { className: "av-side" });
-  section.append(el("div", { className: "wrap" }, el("div", { className: "av-grid" }, wheel, side)));
+  const closer = el("button", { type: "button", className: "av-close", ariaLabel: "Fermer", textContent: "×" });
+  section.append(closer, el("div", { className: "wrap" }, el("div", { className: "av-grid" }, wheel, side)));
+  const peek = el("button", { type: "button", className: "av-peek", ariaLabel: "Ouvrir la roue du calendrier de l'Avent" });
+  const tag = el("span", { className: "av-tag" });
+  const open = () => { section.classList.add("open"); document.body.classList.add("av-open"); closer.focus(); };
+  const close = () => { if (spinning) return; section.classList.remove("open"); document.body.classList.remove("av-open"); peek.focus(); };
+  peek.onclick = open;
+  closer.onclick = close;
+  section.addEventListener("click", (e) => { if (e.target === section) close(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && section.classList.contains("open")) close(); });
 
   function drawWheel(gains) {
     const n = gains.length, seg = 360 / n, R = 200;
@@ -63,7 +91,7 @@
       const big = g.chances <= 5; // les gros lots se voient
       disc.append(svg("path", { d: `M0 0 L${x1} ${y1} A${R} ${R} 0 0 1 ${x2} ${y2} Z`,
         fill: big ? "rgb(var(--acc))" : i % 2 ? "var(--deep-2)" : "rgb(var(--acc-lo))", stroke: "var(--night)", "stroke-width": 2 }));
-      const label = svg("text", { transform: `rotate(${i * seg + seg / 2}) translate(0 ${-R * 0.62}) rotate(${i * seg + seg / 2 > 180 ? -90 : 90})`, "text-anchor": "middle",
+      const label = svg("text", { transform: `rotate(${i * seg + seg / 2}) translate(0 ${-R * 0.62}) rotate(${i * seg + seg / 2 < 180 ? -90 : 90})`, "text-anchor": "middle",
         "dominant-baseline": "middle", fill: "var(--mist)", "font-family": "var(--f-display)", "font-weight": 700, "font-size": g.label.length > 6 ? 15 : 22 });
       label.textContent = g.label;
       disc.append(label);
@@ -81,7 +109,7 @@
 
     const won = new Set(s.tours.map((t) => t.jour));
     const today = +s.jour.slice(8);
-    side.append(el("div", { className: "av-days", "aria-hidden": "true" }, ...Array.from({ length: 24 }, (_, i) => {
+    side.append(el("div", { className: "av-days", ariaHidden: "true" }, ...Array.from({ length: 24 }, (_, i) => {
       const d = `2026-12-${String(i + 1).padStart(2, "0")}`;
       return el("i", { className: [won.has(d) ? "won" : "", i + 1 === today ? "today" : ""].join(" "), textContent: i + 1 });
     })));
@@ -103,6 +131,7 @@
     }
     side.append(el("p", { className: "av-odds", textContent: "Chances : " + s.gains.map((g) => `${g.label} (${g.chances} %)`).join(" · ") + ". Codes valables 30 jours, une fois, sur un plugin ONIRIQUE." }));
     hub();
+    tag.textContent = !token() || !s.dejaTourne ? "Tourne la roue" : "";
   }
 
   function codeLine(code, note) {
@@ -155,9 +184,12 @@
   load().then((s) => {
     if (!s || !s.ouvert) return;
     state = s;
-    wheel.append(el("span", { className: "av-pin", "aria-hidden": "true" }), drawWheel(s.gains), el("div", { className: "av-hub" }));
+    wheel.append(el("span", { className: "av-pin", ariaHidden: "true" }), drawWheel(s.gains), el("div", { className: "av-hub" }));
+    peek.append(drawWheel(s.gains), tag);
+    document.body.append(peek);
     render(null);
     section.hidden = false;
+    if (location.hash === "#avent") open();
   }).catch(() => {});
   // Connexion faite ailleurs sur la page : on relit l'état du compte.
   document.addEventListener("onirique:account", () => { if (state) load().then((s) => { if (s) { state = s; render(null); } }); });
