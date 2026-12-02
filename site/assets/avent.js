@@ -42,12 +42,44 @@ body.av-open { overflow: hidden; }
 #avent .av-grid { display: grid; grid-template-columns: minmax(280px, 460px) 1fr; gap: clamp(28px, 5vw, 72px); align-items: center; }
 @media (max-width: 860px) { #avent .av-grid { grid-template-columns: 1fr; justify-items: center; } }
 #avent .av-wheel { position: relative; width: 100%; max-width: 460px; aspect-ratio: 1; }
-#avent .av-wheel svg.av-disc { width: 100%; height: 100%; display: block; transition: transform 5.2s cubic-bezier(.12,.72,.08,1); filter: drop-shadow(0 20px 60px rgba(var(--acc), .35)); }
-#avent .av-pin { position: absolute; left: 50%; top: -6px; width: 30px; height: 40px; transform: translateX(-50%); z-index: 2;
-  background: var(--mist); clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 0 8px var(--ember)); }
-#avent .av-hub { position: absolute; inset: 39%; border-radius: 50%; display: grid; place-items: center; z-index: 1;
-  background: var(--night); border: 1px solid var(--line); box-shadow: 0 0 0 6px rgba(var(--acc), .18), inset 0 0 30px rgba(var(--acc), .25); }
-#avent .av-hub .btn { padding: 12px 14px; font-size: 13px; }
+#avent .av-wheel svg.av-disc { width: 100%; height: 100%; display: block; filter: drop-shadow(0 20px 60px rgba(var(--acc), .35)); }
+#avent .av-wheel.ready svg.av-disc { animation: av-sway 3.4s ease-in-out infinite; }
+@keyframes av-sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+#avent .av-pin { position: absolute; left: 50%; top: -10px; width: 34px; height: 46px; margin-left: -17px; z-index: 2; transform-origin: 50% 12%;
+  background: linear-gradient(180deg, #fff, var(--mist) 60%, #d9c6c9); clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 0 10px var(--ember)); }
+#avent .av-hub { position: absolute; inset: 38.5%; border-radius: 50%; display: grid; place-items: center; z-index: 1; padding: 5px;
+  background: var(--night); box-shadow: 0 0 0 4px rgba(var(--acc), .35), 0 10px 30px rgba(0,0,0,.6); }
+#avent .av-spin { position: relative; width: 100%; height: 100%; border-radius: 50%; border: 0; padding: 0; cursor: pointer; display: grid; place-content: center; gap: 5px;
+  color: #fff; text-decoration: none; text-align: center; font: 800 clamp(12px, 1.35vw, 16px)/1 var(--f-display); letter-spacing: .05em; text-transform: uppercase;
+  background: radial-gradient(circle at 50% 30%, rgb(var(--acc-hi)), rgb(var(--acc)) 48%, rgb(var(--acc-lo)) 100%);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.4), inset 0 -8px 16px rgba(0,0,0,.35), 0 0 34px rgba(var(--acc), .75);
+  transition: transform .18s cubic-bezier(.2,1.6,.4,1), box-shadow .2s; }
+#avent .av-spin small { font: 500 9px/1 var(--f-mono); letter-spacing: .14em; opacity: .85; }
+#avent .av-spin::before, #avent .av-spin::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid rgba(var(--acc), .8);
+  animation: av-ring 2.2s ease-out infinite; pointer-events: none; }
+#avent .av-spin::after { animation-delay: 1.1s; }
+@keyframes av-ring { from { transform: scale(1); opacity: .9; } to { transform: scale(1.6); opacity: 0; } }
+#avent .av-spin:hover { transform: scale(1.07); box-shadow: inset 0 2px 0 rgba(255,255,255,.4), inset 0 -8px 16px rgba(0,0,0,.35), 0 0 50px rgba(var(--acc), 1); }
+#avent .av-spin:active { transform: scale(.93); }
+#avent .av-spin:disabled { cursor: default; transform: scale(.93); filter: saturate(.7) brightness(.85); }
+#avent .av-spin:disabled::before, #avent .av-spin:disabled::after { animation: none; opacity: 0; }
+#avent .av-wait { display: grid; gap: 6px; text-align: center; color: var(--mist); }
+#avent .av-wait small { font: 500 9px/1.2 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--haze); }
+#avent .av-wait b { font: 600 clamp(13px, 1.4vw, 17px)/1 var(--f-mono); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.av-bulb { fill: #ffe3e7; animation: av-blink 1.3s steps(1) infinite; }
+.av-bulb.b2 { animation-delay: .65s; }
+@keyframes av-blink { 50% { fill: rgb(var(--acc)); opacity: .5; } }
+#avent .av-wheel.spinning .av-bulb { animation-duration: .24s; }
+#avent .av-wheel.spinning .av-bulb.b2 { animation-delay: .12s; }
+#avent .av-wheel.win .av-bulb { animation: av-flash .16s steps(1) infinite; }
+#avent .av-wheel.win .av-bulb.b2 { animation-delay: .08s; }
+@keyframes av-flash { 50% { fill: #fff; opacity: .2; } }
+#avent .av-hit { animation: av-hit .45s ease-in-out 6 alternate; }
+@keyframes av-hit { to { filter: brightness(1.8) saturate(1.3); } }
+#avent .av-spark { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px; z-index: 3; pointer-events: none;
+  clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); }
+#avent .av-result { animation: av-pop .7s cubic-bezier(.2,1.5,.4,1); }
+@keyframes av-pop { from { opacity: 0; transform: translateY(12px) scale(.92); } }
 #avent .av-side h2 { font-size: clamp(30px, 4vw, 52px); margin: 14px 0 12px; }
 #avent .av-side .lede { color: var(--soft); max-width: 52ch; margin: 0 0 22px; }
 #avent .av-days { display: grid; grid-template-columns: repeat(12, 1fr); gap: 6px; max-width: 460px; margin: 0 0 22px; }
@@ -64,7 +96,7 @@ body.av-open { overflow: hidden; }
 #avent .av-list .av-used { text-decoration: line-through; opacity: .6; }
 #avent .av-odds { font-size: 13px; color: var(--muted); margin: 0; }
 #avent .av-msg { color: var(--rose); margin: 0 0 14px; min-height: 1em; }
-@media (prefers-reduced-motion: reduce) { #avent .av-wheel svg.av-disc { transition-duration: .01s; } }
+@media (prefers-reduced-motion: reduce) { #avent .av-wheel.ready svg.av-disc, .av-bulb, #avent .av-spin::before, #avent .av-spin::after { animation: none; } }
 ` }));
 
   let state = null, spinning = false, turn = 0;
@@ -83,20 +115,26 @@ body.av-open { overflow: hidden; }
 
   function drawWheel(gains) {
     const n = gains.length, seg = 360 / n, R = 200;
-    const disc = svg("svg", { viewBox: "-210 -210 420 420", class: "av-disc", role: "img", "aria-label": "Roue du calendrier de l'Avent" });
+    const disc = svg("svg", { viewBox: "-222 -222 444 444", class: "av-disc", role: "img", "aria-label": "Roue du calendrier de l'Avent" });
     const point = (deg, r) => [Math.sin(deg * Math.PI / 180) * r, -Math.cos(deg * Math.PI / 180) * r];
-    disc.append(svg("circle", { r: R + 8, fill: "var(--deep)", stroke: "rgba(var(--acc), .55)", "stroke-width": 2 }));
+    disc.append(svg("circle", { r: R + 18, fill: "var(--deep)", stroke: "rgba(var(--acc), .6)", "stroke-width": 2 }));
+    const rot = svg("g", { class: "av-rot" });
+    disc.append(rot);
+    for (let i = 0; i < 28; i++) {
+      const [x, y] = point(i * 360 / 28, R + 10);
+      disc.append(svg("circle", { cx: x, cy: y, r: 4.2, class: i % 2 ? "av-bulb b2" : "av-bulb" }));
+    }
     gains.forEach((g, i) => {
       const [x1, y1] = point(i * seg, R), [x2, y2] = point((i + 1) * seg, R);
       const big = g.chances <= 5; // les gros lots se voient
-      disc.append(svg("path", { d: `M0 0 L${x1} ${y1} A${R} ${R} 0 0 1 ${x2} ${y2} Z`,
+      rot.append(svg("path", { "data-i": i, d: `M0 0 L${x1} ${y1} A${R} ${R} 0 0 1 ${x2} ${y2} Z`,
         fill: big ? "rgb(var(--acc))" : i % 2 ? "var(--deep-2)" : "rgb(var(--acc-lo))", stroke: "var(--night)", "stroke-width": 2 }));
       const label = svg("text", { transform: `rotate(${i * seg + seg / 2}) translate(0 ${-R * 0.62}) rotate(${i * seg + seg / 2 < 180 ? -90 : 90})`, "text-anchor": "middle",
         "dominant-baseline": "middle", fill: "var(--mist)", "font-family": "var(--f-display)", "font-weight": 700, "font-size": g.label.length > 6 ? 15 : 22 });
       label.textContent = g.label;
-      disc.append(label);
+      rot.append(label);
     });
-    for (let i = 0; i < n; i++) { const [x, y] = point(i * seg, R + 1); disc.append(svg("circle", { cx: x, cy: y, r: 4, fill: "var(--mist)" })); }
+    for (let i = 0; i < n; i++) { const [x, y] = point(i * seg, R - 4); rot.append(svg("circle", { cx: x, cy: y, r: 3.5, fill: "var(--mist)" })); }
     return disc;
   }
 
@@ -141,22 +179,71 @@ body.av-open { overflow: hidden; }
       el("a", { href: "boutique", textContent: "Boutique", style: "font:500 12px/1 var(--f-body);letter-spacing:0;color:var(--mist)" }));
   }
 
+  let countdown = 0;
+  // Secondes jusqu'à minuit à Paris (pas de changement d'heure en décembre).
+  const untilMidnight = () => { const [h, m, sec] = new Date().toLocaleTimeString("sv-SE", { timeZone: "Europe/Paris" }).split(":").map(Number); return 86400 - (h * 3600 + m * 60 + sec); };
   function hub() {
     const center = wheel.querySelector(".av-hub");
     const s = state;
-    let button;
-    if (!token()) button = el("a", { className: "btn btn-primary", href: "compte?inscription=1", textContent: "Connexion" });
-    else if (s.dejaTourne) button = el("span", { className: "eyebrow", textContent: "Demain", style: "font-size:11px" });
-    else {
-      button = el("button", { className: "btn btn-primary", type: "button", textContent: "Tourner" });
-      button.onclick = spin;
+    clearInterval(countdown);
+    wheel.classList.toggle("ready", !!token() && !s.dejaTourne);
+    if (!token()) return center.replaceChildren(el("a", { className: "av-spin", href: "compte?inscription=1" }, "Jouer", el("small", { textContent: "connexion" })));
+    if (s.dejaTourne) {
+      const time = el("b");
+      const tickClock = () => {
+        const left = untilMidnight();
+        if (left <= 1 || left > 86000) { clearInterval(countdown); load().then((next) => { if (next && next.ouvert) { state = next; render(null); } }); return; }
+        time.textContent = [Math.floor(left / 3600), Math.floor(left / 60) % 60, left % 60].map((v) => String(v).padStart(2, "0")).join(":");
+      };
+      tickClock();
+      countdown = setInterval(tickClock, 1000);
+      return center.replaceChildren(el("div", { className: "av-wait" }, el("small", { textContent: "Prochain tour" }), time));
     }
+    const button = el("button", { className: "av-spin", type: "button" }, "Tourner", el("small", { textContent: "1 tour / jour" }));
+    button.onclick = spin;
     center.replaceChildren(button);
+  }
+
+  // Le son : un petit clic à chaque case qui passe sous l'aiguille, trois notes à l'arrivée. Créé au clic (navigateurs).
+  let audio = null;
+  function click(gain = .12) {
+    if (!audio) return;
+    const length = Math.floor(audio.sampleRate * .03), buffer = audio.createBuffer(1, length, audio.sampleRate), data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 6);
+    const source = audio.createBufferSource(), volume = audio.createGain();
+    source.buffer = buffer; volume.gain.value = gain;
+    source.connect(volume).connect(audio.destination);
+    source.start();
+  }
+  function chime() {
+    if (!audio) return;
+    [659.25, 830.61, 987.77, 1318.5].forEach((f, i) => {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * .09;
+      o.type = "triangle"; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.09, t + .02); g.gain.exponentialRampToValueAtTime(.0001, t + .9);
+      o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 1);
+    });
+  }
+  function sparks() {
+    for (let i = 0; i < 34; i++) {
+      const spark = el("span", { className: "av-spark" });
+      spark.style.background = i % 3 ? "var(--mist)" : "rgb(var(--acc-hi))";
+      wheel.append(spark);
+      const a = Math.random() * Math.PI * 2, d = 120 + Math.random() * 200, size = .5 + Math.random();
+      spark.animate([
+        { transform: "translate(0, 0) scale(0) rotate(0deg)", opacity: 1 },
+        { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px) scale(${size}) rotate(${Math.random() * 360}deg)`, opacity: 1, offset: .7 },
+        { transform: `translate(${Math.cos(a) * d * 1.15}px, ${Math.sin(a) * d * 1.15 + 30}px) scale(0) rotate(${Math.random() * 360}deg)`, opacity: 0 },
+      ], { duration: 1100 + Math.random() * 700, easing: "cubic-bezier(.15,.8,.3,1)" }).onfinish = () => spark.remove();
+    }
   }
 
   async function spin() {
     if (spinning) return;
     spinning = true;
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { audio = null; }
+    const button = wheel.querySelector(".av-spin");
+    if (button) { button.disabled = true; button.firstChild.textContent = "…"; }
     const msg = document.getElementById("av-msg");
     msg.textContent = "";
     try {
@@ -165,15 +252,45 @@ body.av-open { overflow: hidden; }
       if (!response.ok) throw new Error(data.error || "La roue s'est bloquée, réessaie dans un instant.");
       const seg = 360 / state.gains.length;
       const jitter = (Math.random() - 0.5) * seg * 0.6;
-      turn += 360 * 6 + (360 - ((turn % 360) + data.index * seg + seg / 2) % 360) + jitter;
-      const disc = wheel.querySelector(".av-disc");
-      disc.style.transform = `rotate(${turn}deg)`;
-      await new Promise((done) => { disc.addEventListener("transitionend", done, { once: true }); setTimeout(done, 5600); });
-      turn -= jitter; // la prochaine fois, on repart du centre de la case
+      const from = turn;
+      turn += 360 * 7 + (360 - ((turn % 360) + data.index * seg + seg / 2) % 360) + jitter;
+      const to = turn;
+      const rot = wheel.querySelector(".av-disc .av-rot"), pin = wheel.querySelector(".av-pin");
+      const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const back = reduce ? 0 : 16, wind = reduce ? 0 : 420, run = reduce ? 700 : 6200;
+      wheel.classList.remove("ready");
+      wheel.classList.add("spinning");
+      await new Promise((done) => {
+        const start = performance.now();
+        let lastSeg = Math.floor(from / seg);
+        const frame = (now) => {
+          const t = now - start;
+          let a;
+          if (t < wind) a = from - back * Math.sin((t / wind) * Math.PI / 2);
+          else { const p = Math.min(1, (t - wind) / run); a = from - back + (to - from + back) * (1 - Math.pow(1 - p, 4)); }
+          rot.setAttribute("transform", `rotate(${a})`);
+          const current = Math.floor(a / seg);
+          if (current !== lastSeg) {
+            lastSeg = current;
+            click();
+            pin.animate([{ transform: "rotate(0)" }, { transform: "rotate(-24deg)" }, { transform: "rotate(0)" }], { duration: 140, easing: "ease-out" });
+          }
+          if (t < wind + run) requestAnimationFrame(frame); else done();
+        };
+        requestAnimationFrame(frame);
+      });
+      wheel.classList.remove("spinning");
+      wheel.classList.add("win");
+      rot.querySelector(`path[data-i="${data.index}"]`)?.classList.add("av-hit");
+      chime();
+      if (!reduce) sparks();
+      setTimeout(() => { wheel.classList.remove("win"); rot.querySelector(".av-hit")?.classList.remove("av-hit"); }, 2800);
       state = await load();
       render(data);
     } catch (error) {
       msg.textContent = error.message;
+      wheel.classList.remove("spinning");
+      hub();
     } finally {
       spinning = false;
     }
