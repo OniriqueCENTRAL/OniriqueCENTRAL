@@ -229,6 +229,16 @@ body.visitor :is(#project-meta .tag, #edit-toggle, #share-project, #project-more
 /* Préparer la sortie : le compte à rebours et les tâches faites, à côté de la date */
 .release .plan-chip { border-color: rgba(255,235,238,.16); background: rgba(255,255,255,.06); }
 #plan { width: 560px; }
+.sheet-sum { display: grid; gap: 10px; width: 100%; margin-top: 16px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-card); background: rgba(255,255,255,.03); color: var(--mist); font: inherit; text-align: left; cursor: pointer; }
+.sheet-sum:hover, .sheet-sum:focus-visible { border-color: rgba(var(--acc),.5); }
+.sheet-sum[hidden] { display: none; }
+.sheet-sum .sum-head { display: flex; justify-content: space-between; font: 500 11px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--haze); }
+.sheet-sum .sum-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sheet-sum .sum-nums b { display: block; font-size: 18px; }
+.sheet-sum .sum-nums .due b { color: rgb(var(--acc-hi)); }
+.sheet-sum .sum-nums span { font-size: 12px; color: var(--haze); }
+.sheet-sum .sum-bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; }
+.sheet-sum .sum-bar i { display: block; height: 100%; background: rgb(var(--acc)); }
 #sheet { width: 1100px; }
 .sheet-wrap { overflow-x: auto; }
 .sheet { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -882,6 +892,7 @@ body { overflow-x: clip; }
         <button class="art" id="cover" type="button" aria-label="Voir la pochette en grand"><span class="change">Changer la pochette</span></button>
         <div class="cover-by" id="cover-by"></div>
         <a class="pack-contact" id="pack-contact" target="_blank" rel="noopener" hidden>Contacter le vendeur</a>
+        <button class="sheet-sum" id="sheet-sum" type="button" hidden></button>
       </div>
       <div>
         <div class="album-head">
@@ -1895,6 +1906,7 @@ function renderProject(p) {
   const feat = projectFeat(p);
   $("project-title").replaceChildren(p.title, feat ? el("span", { className: "feat", textContent: "feat. " + feat }) : "");
   drawRelease(p);
+  drawSheetSum(p);
   // Le nom d’artiste : celui du projet s’il est rempli, sinon le nom du compte ; modifiable en mode édition.
   if (!$("project-meta").contains(document.activeElement)) $("project-meta").replaceChildren(el("img", { src: avatar(p.owner), alt: "" }),
     editing ? inlineEdit(p.artist || p.owner.name, p.owner.name, 120, (artist) => api("PATCH", "/me/sounds/projects/" + p.id, { artist: artist === p.owner.name ? "" : artist }).then(refresh), true)
@@ -3096,6 +3108,27 @@ const eur = (cents) => cents == null ? "—" : (cents / 100).toLocaleString("fr-
 const SHEET_ROLES = ["Beatmaker", "Ingé son (mix)", "Ingé son (master)", "Ingé son (enregistrement)", "Topliner", "Artiste en featuring",
   "Choriste", "Musicien", "Compositeur", "Parolier", "Directeur artistique", "Graphiste", "Photographe", "Réalisateur clip", "Monteur", "Manager", "Attaché de presse"];
 let sheetPid = null;
+// Sous la pochette : le résumé du tableur (promis, payé, reste à payer) ; un clic l’ouvre. Rien tant qu’il est vide.
+const sheetSums = {};
+function drawSheetSum(p) {
+  const box = $("sheet-sum"), s = sheetSums[p.id];
+  if (!data.sheet || data.vanish) return (box.hidden = true);
+  if (!s) {
+    box.hidden = true;
+    sheetSums[p.id] = api("GET", "/me/sounds/projects/" + p.id + "/sheet").then((x) => { sheetSums[p.id] = x; if (openId() === p.id) drawSheetSum(p); }, () => {});
+    return;
+  }
+  if (s.then || !s.rows.length) return (box.hidden = true);
+  const done = s.rows.filter((r) => r.status === "rendu").length;
+  box.hidden = false;
+  box.onclick = () => openSheet(p);
+  box.replaceChildren(el("div", { className: "sum-head" }, el("span", { textContent: "Tableur" }), el("span", { textContent: done + "/" + s.rows.length + " rendus" })),
+    el("div", { className: "sum-nums" },
+      el("div", {}, el("b", { textContent: eur(s.total) }), el("span", { textContent: "promis" })),
+      el("div", {}, el("b", { textContent: eur(s.paid) }), el("span", { textContent: "payé" })),
+      el("div", { className: "due" }, el("b", { textContent: eur(s.due) }), el("span", { textContent: "reste à payer" }))),
+    el("div", { className: "sum-bar" }, el("i", { style: "width:" + (s.total ? Math.round(s.paid / s.total * 100) : 0) + "%" })));
+}
 function openSheet(p) {
   sheetPid = p.id;
   $("sheet").replaceChildren(el("p", { className: "muted", style: "padding:20px", textContent: "Chargement…" }));
@@ -3103,6 +3136,9 @@ function openSheet(p) {
   api("GET", "/me/sounds/projects/" + p.id + "/sheet").then(renderSheet, (error) => { $("sheet").close(); fail(error); });
 }
 function renderSheet(s) {
+  sheetSums[sheetPid] = s;
+  const shown = project(sheetPid);
+  if (shown && openId() === shown.id) drawSheetSum(shown);
   const pid = sheetPid, dialog = $("sheet"), path = "/me/sounds/projects/" + pid + "/sheet";
   const save = (rid, body) => api("PATCH", path + "/" + rid, body).then(renderSheet, fail);
   // Une cellule qui s’enregistre quand on la quitte.
