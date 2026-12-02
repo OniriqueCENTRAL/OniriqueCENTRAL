@@ -197,7 +197,28 @@ CREATE TABLE IF NOT EXISTS sound_notices (
   seen       INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS sound_notices_user ON sound_notices (user_id, at);
+CREATE TABLE IF NOT EXISTS sound_sheet_rows (
+  id         INTEGER PRIMARY KEY,
+  project_id INTEGER NOT NULL REFERENCES sound_projects(id) ON DELETE CASCADE,
+  position   INTEGER NOT NULL DEFAULT 0,
+  role       TEXT NOT NULL DEFAULT '',
+  member_id  INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  name       TEXT NOT NULL DEFAULT '',
+  task       TEXT NOT NULL DEFAULT '',
+  price      INTEGER,
+  status     TEXT NOT NULL DEFAULT 'a_demander',
+  deadline   TEXT NOT NULL DEFAULT '',
+  note       TEXT NOT NULL DEFAULT '',
+  paid       INTEGER NOT NULL DEFAULT 0,
+  paid_at    INTEGER,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS sound_sheet_rows_project ON sound_sheet_rows (project_id, position);
 `);
+// Le tableur des projets : les grades qui y ont accès, et les étapes d'une ligne.
+export const SHEET_ROLES = ['vip', 'admin', 'founder'];
+export const SHEET_STATUSES = ['a_demander', 'devis', 'accepte', 'envoye', 'rendu'];
+const eurosFr = (cents) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
 /** Ajoute la notification à chacun (sauf à celui qui a fait le geste) ; on en garde 200 par membre. */
 function notice(userIds, kind, { actor = null, who, text, projectId = null }) {
   for (const uid of new Set(userIds)) {
@@ -902,7 +923,7 @@ export function mountSounds(app, { requireUser, receiveFile, receiveImage, remov
     const by = (rows, k) => { const m = new Map(); for (const r of rows) { const list = m.get(r[k]); if (list) list.push(r); else m.set(r[k], [r]); } return (id) => m.get(id) || []; };
     const tracksOf = by(tracks, 'project_id'), versionsOf = by(versions, 'track_id'), commentsOn = by(comments, 'track_id'), playsOf = by(plays, 'track_id'), playsBy = by(plays, 'link_id'), collabsOf = by(collabs, 'project_id');
     res.json({
-      owner: person(req.user), founder: req.user.role === 'founder',
+      owner: person(req.user), founder: req.user.role === 'founder', sheet: SHEET_ROLES.includes(req.user.role),
       // CLOUD gratuit : la page montre la limite de sons et pousse vers l'abonnement.
       free: can(req.user, 'sounds') ? null : { limit: FREE_TRACKS, used: ownTracks(u) }, vanish, scanReady: scanConfigured(),
       // Le compte de paiement et les licences, pour les badges de vente des packs.
@@ -1563,6 +1584,107 @@ export function mountSounds(app, { requireUser, receiveFile, receiveImage, remov
       notice(membersOf(p.id), 'join', { actor: req.user, text: `a rejoint « ${p.title} »`, projectId: p.id });
     }
     res.json({ projectId: p.id });
+  });
+
+
+  // ——— Le tableur d'un projet (menu ⋯ « Tableur ») : qui fait quoi, pour combien, et si c'est payé. ———
+  // Réservé aux grades ONIRIQUE, admins et fondateurs. Aucun argent ne passe par le site : le prix est une promesse,
+  // l'auteur du projet coche « Payé » quand il a réglé la personne lui-même.
+  const sheetProject = (req) => {
+    if (!SHEET_ROLES.includes(req.user.role)) throw new HttpError(403, 'Le tableur est réservé aux membres ONIRIQUE, aux admins et aux fondateurs.');
+    return project(req, req.params.id);
+  };
+  const sheetRow = (p, rid) => {
+    const r = get('SELECT * FROM sound_sheet_rows WHERE id = ? AND project_id = ?', id(rid), p.id);
+    if (!r) throw new HttpError(404, 'Ligne introuvable.');
+    return r;
+  };
+  const sheetView = (p, viewer) => {
+    const collabs = new Set(membersOf(p.id));
+    const rows = all(`SELECT r.*, u.name AS member_name, u.avatar AS member_avatar FROM sound_sheet_rows r
+      LEFT JOIN users u ON u.id = r.member_id WHERE r.project_id = ? ORDER BY r.position, r.id`, p.id).map((r) => ({
+      id: r.id, role: r.role, name: r.member_id ? r.member_name : r.name, memberId: r.member_id,
+      member: r.member_id ? person({ id: r.member_id, name: r.member_name, avatar: r.member_avatar }) : null,
+      task: r.task, price: r.price, status: r.status, deadline: r.deadline, note: r.note, paid: !!r.paid, paidAt: r.paid_at,
+      inProject: !!r.member_id && collabs.has(r.member_id), mine: r.member_id === viewer.id,
+    }));
+    const sum = (f) => rows.filter(f).reduce((s, r) => s + (r.price || 0), 0);
+    return { title: p.title, owner: p.user_id === viewer.id, rows,
+      total: sum(() => true), paid: sum((r) => r.paid), due: sum((r) => !r.paid) };
+  };
+  const sheetFields = (b, r, owner) => {
+    const out = {};
+    if (owner) {
+      if (b.role !== undefined) out.role = str(b.role, 60);
+      if (b.name !== undefined) out.name = str(b.name, 80);
+      if (b.task !== undefined) out.task = str(b.task, 200);
+      if (b.deadline !== undefined) out.deadline = /^\d{4}-\d{2}-\d{2}$/.test(b.deadline) ? b.deadline : '';
+      if (b.memberId !== undefined) {
+        const m = b.memberId ? get('SELECT id, role FROM users WHERE id = ?', id(b.memberId)) : null;
+        if (b.memberId && !SHEET_ROLES.includes(m?.role)) throw new HttpError(400, 'Choisis un membre ONIRIQUE, un admin ou un fondateur.');
+        out.member_id = m?.id || null;
+      }
+      if (b.paid !== undefined) { out.paid = b.paid ? 1 : 0; out.paid_at = b.paid ? (r?.paid ? r.paid_at : now()) : null; }
+    }
+    // Le prix (le devis), le statut et la note : l'auteur, ou la personne de la ligne.
+    if (b.price !== undefined) {
+      const cents = Math.round(Number(b.price) * 100);
+      if (b.price !== null && b.price !== '' && !(cents >= 0 && cents <= 10_000_000)) throw new HttpError(400, 'Prix invalide.');
+      out.price = b.price === null || b.price === '' ? null : cents;
+    }
+    if (b.status !== undefined) {
+      if (!SHEET_STATUSES.includes(b.status)) throw new HttpError(400, 'Statut inconnu.');
+      out.status = b.status;
+    }
+    if (b.note !== undefined) out.note = typeof b.note === 'string' ? b.note.trim().slice(0, 1000) : '';
+    return out;
+  };
+  app.get('/api/me/sounds/projects/:id/sheet', ...me, (req, res) => res.json(sheetView(sheetProject(req), req.user)));
+  app.post('/api/me/sounds/projects/:id/sheet', ...me, (req, res) => {
+    const p = sheetProject(req);
+    if (p.user_id !== req.user.id) throw new HttpError(403, "Seul l'auteur du projet ajoute des lignes.");
+    rateLimit(`sheet:${req.user.id}`, 200);
+    const f = sheetFields(req.body || {}, null, true);
+    const pos = get('SELECT COALESCE(MAX(position), 0) + 1 AS n FROM sound_sheet_rows WHERE project_id = ?', p.id).n;
+    const cols = Object.keys(f);
+    run(`INSERT INTO sound_sheet_rows (project_id, position, created_at${cols.map((c) => `, ${c}`).join('')})
+      VALUES (?, ?, ?${cols.map(() => ', ?').join('')})`, p.id, pos, now(), ...Object.values(f));
+    res.json(sheetView(p, req.user));
+  });
+  app.patch('/api/me/sounds/projects/:id/sheet/:row', ...me, (req, res) => {
+    const p = sheetProject(req), r = sheetRow(p, req.params.row), owner = p.user_id === req.user.id;
+    if (!owner && r.member_id !== req.user.id) throw new HttpError(403, "Seuls l'auteur du projet et la personne de la ligne la modifient.");
+    const f = sheetFields(req.body || {}, r, owner);
+    if (Object.keys(f).length) run(`UPDATE sound_sheet_rows SET ${Object.keys(f).map((c) => `${c} = ?`).join(', ')} WHERE id = ?`, ...Object.values(f), r.id);
+    // La personne de la ligne donne son prix : l'auteur est prévenu.
+    if (!owner && f.price !== undefined && f.price !== r.price) {
+      notice([p.user_id], 'sheet', { actor: req.user, text: `propose ${f.price === null ? 'un prix' : eurosFr(f.price)} pour « ${r.task || r.role || p.title} » (${p.title})`, projectId: p.id });
+    }
+    res.json(sheetView(p, req.user));
+  });
+  app.delete('/api/me/sounds/projects/:id/sheet/:row', ...me, (req, res) => {
+    const p = sheetProject(req);
+    if (p.user_id !== req.user.id) throw new HttpError(403, "Seul l'auteur du projet retire des lignes.");
+    run('DELETE FROM sound_sheet_rows WHERE id = ?', sheetRow(p, req.params.row).id);
+    res.json(sheetView(p, req.user));
+  });
+  // Inviter la personne de la ligne dans le projet : elle devient collaboratrice (pistes, versions, tableur).
+  app.post('/api/me/sounds/projects/:id/sheet/:row/invite', ...me, (req, res) => {
+    const p = sheetProject(req), r = sheetRow(p, req.params.row);
+    if (p.user_id !== req.user.id) throw new HttpError(403, "Seul l'auteur du projet invite.");
+    if (!r.member_id) throw new HttpError(400, "Choisis d'abord un membre ONIRIQUE sur cette ligne.");
+    if (r.member_id !== p.user_id && run('INSERT OR IGNORE INTO sound_collabs (project_id, user_id, created_at) VALUES (?, ?, ?)', p.id, r.member_id, now()).changes) {
+      notice([r.member_id], 'join', { actor: req.user, text: `t'a ajouté au projet « ${p.title} » (${r.task || r.role || 'tableur'})`, projectId: p.id });
+      push(r.member_id, { title: `Projet « ${p.title} »`, body: `${req.user.name || 'Un membre'} t'a ajouté au projet : ${r.task || r.role || 'ouvre le tableur'}.`, url: `${config.siteUrl}/mes-sons#/p/${p.id}` });
+    }
+    res.json(sheetView(p, req.user));
+  });
+  // Les membres qu'on peut mettre sur une ligne (recherche par nom).
+  app.get('/api/me/sounds/sheet-members', ...me, (req, res) => {
+    if (!SHEET_ROLES.includes(req.user.role)) throw new HttpError(403, 'Réservé aux membres ONIRIQUE.');
+    const q = `%${str(req.query.q, 40).replace(/[%_]/g, '')}%`;
+    res.json({ members: all(`SELECT id, name, avatar FROM users WHERE role IN (${SHEET_ROLES.map(() => '?').join(', ')})
+      AND name LIKE ? ORDER BY name LIMIT 12`, ...SHEET_ROLES, q).map(person) });
   });
 
   // Le quota par membre et le seuil du disque, pour les fondateurs.

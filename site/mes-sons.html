@@ -229,6 +229,20 @@ body.visitor :is(#project-meta .tag, #edit-toggle, #share-project, #project-more
 /* Préparer la sortie : le compte à rebours et les tâches faites, à côté de la date */
 .release .plan-chip { border-color: rgba(255,235,238,.16); background: rgba(255,255,255,.06); }
 #plan { width: 560px; }
+#sheet { width: 1100px; }
+.sheet-wrap { overflow-x: auto; }
+.sheet { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sheet th { padding: 6px 8px; text-align: left; font: 500 11px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--haze); border-bottom: 1px solid var(--line); white-space: nowrap; }
+.sheet td { padding: 4px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.sheet input:not([type=checkbox]), .sheet select { width: 100%; min-width: 90px; padding: 7px 8px; border: 1px solid transparent; border-radius: 8px; background: rgba(255,255,255,.04); color: var(--mist); font: inherit; }
+.sheet input:focus, .sheet select:focus { border-color: var(--ember); outline: none; }
+.sheet input[type=number] { min-width: 80px; }
+.sheet tr.paid td { opacity: .6; }
+.sheet .sheet-paid { text-align: center; white-space: nowrap; }
+.sheet .sheet-paid input { width: 18px; height: 18px; accent-color: var(--ember); }
+.sheet .sheet-paid small { display: block; color: var(--haze); }
+.sheet .sheet-acts { white-space: nowrap; text-align: right; }
+.sheet .sheet-acts > * { vertical-align: middle; margin-left: 4px; }
 .plan-top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .plan-top > div { display: grid; gap: 2px; }
 .plan-top .mini-btn { margin-left: auto; }
@@ -661,9 +675,9 @@ button.tag.on { background: var(--lit); color: #fff; }
 .pin-grid .pin { padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: rgba(255,255,255,.04); cursor: pointer; aspect-ratio: 1; }
 .pin-grid .pin img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pin-grid .pin:hover, .pin-grid .pin:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
-#store[open], #sale[open], #plan[open], #stats[open], #youtube[open], #pinterest[open] { display: flex; flex-direction: column; overflow: hidden; }
-#store .dlg-head, #sale .dlg-head, #plan .dlg-head, #stats .dlg-head, #youtube .dlg-head, #pinterest .dlg-head { flex: none; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-#store > .stack, #sale > .stack, #plan > .stack, #stats > .stack, #youtube > .stack, #pinterest > .stack { min-height: 0; align-content: start; grid-auto-rows: max-content; overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px 20px; }
+#store[open], #sale[open], #plan[open], #sheet[open], #stats[open], #youtube[open], #pinterest[open] { display: flex; flex-direction: column; overflow: hidden; }
+#store .dlg-head, #sale .dlg-head, #plan .dlg-head, #sheet .dlg-head, #stats .dlg-head, #youtube .dlg-head, #pinterest .dlg-head { flex: none; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+#store > .stack, #sale > .stack, #plan > .stack, #sheet > .stack, #stats > .stack, #youtube > .stack, #pinterest > .stack { min-height: 0; align-content: start; grid-auto-rows: max-content; overflow-y: auto; overscroll-behavior: contain; padding: 16px 16px 20px; }
 #store .field, #sale .field, #youtube .field { display: grid; gap: 6px; flex: 1; font-size: 13px; color: var(--haze); }
 #store summary { list-style: none; }
 #store summary::-webkit-details-marker { display: none; }
@@ -915,6 +929,7 @@ body { overflow-x: clip; }
 
 <dialog id="details"></dialog>
 <dialog id="plan"></dialog>
+<dialog id="sheet"></dialog>
 <dialog id="youtube"></dialog>
 <dialog id="insta" aria-label="Visuel Instagram du pack"></dialog>
 <dialog id="pinterest"></dialog>
@@ -1712,6 +1727,7 @@ function projectMenu(anchor, p) {
     { label: "Partager", icon: "link", onclick: () => openShare("project", p.id) },
     p.tracks.length && { label: "Statistiques", icon: "queue", onclick: () => openProjectStats(p) },
     !p.kind && { label: "Préparer la sortie", icon: "star", onclick: () => openPlan(p) },
+    data.sheet && !data.vanish && { label: "Tableur (qui fait quoi, prix, payé)", icon: "queue", onclick: () => openSheet(p) },
     p.tracks.length && { label: "Télécharger le projet (.zip)", icon: "download", onclick: () => downloadProject(p) },
     p.mine && { label: "Collaborateurs…", icon: "plus", onclick: () => openCollab(p.id) },
     !data.vanish && { label: "Déplacer vers…", icon: "chevron", onclick: () => moveMenu(anchor, p.folderId, (folderId) => api("PATCH", "/me/sounds/projects/" + p.id, { folderId })) },
@@ -3072,6 +3088,81 @@ function renderPlan() {
         el("label", { className: "switch" }, remindInput, el("span")))));
 }
 lightClose($("plan"));
+
+// ——— Le tableur d’un projet (menu ⋯) : qui fait quoi, le prix promis, l’avancée et la case « Payé ». Aucun paiement en ligne. ———
+const SHEET_STATUS = [["a_demander", "À demander"], ["devis", "Devis reçu"], ["accepte", "Accepté"], ["envoye", "Pistes envoyées"], ["rendu", "Rendu"]];
+const eur = (cents) => cents == null ? "—" : (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: cents % 100 ? 2 : 0 });
+let sheetPid = null;
+function openSheet(p) {
+  sheetPid = p.id;
+  $("sheet").replaceChildren(el("p", { className: "muted", style: "padding:20px", textContent: "Chargement…" }));
+  if (!$("sheet").open) $("sheet").showModal();
+  api("GET", "/me/sounds/projects/" + p.id + "/sheet").then(renderSheet, (error) => { $("sheet").close(); fail(error); });
+}
+function renderSheet(s) {
+  const pid = sheetPid, dialog = $("sheet"), path = "/me/sounds/projects/" + pid + "/sheet";
+  const save = (rid, body) => api("PATCH", path + "/" + rid, body).then(renderSheet, fail);
+  // Une cellule qui s’enregistre quand on la quitte.
+  const cell = (r, key, can, attrs = {}) => {
+    const value = key === "price" ? (r.price == null ? "" : String(r.price / 100)) : r[key] || "";
+    if (!can) return el("span", { textContent: key === "price" ? eur(r.price) : value || "—" });
+    const input = el("input", { value, ...attrs });
+    input.onchange = () => save(r.id, { [key]: input.value });
+    return input;
+  };
+  const memberCell = (r) => {
+    if (!s.owner) return el("span", { textContent: r.name || "—" });
+    const input = el("input", { value: r.name || "", placeholder: "Membre ONIRIQUE…", ariaLabel: "Personne" });
+    const list = el("datalist", { id: "sheet-m-" + r.id });
+    input.setAttribute("list", list.id);
+    let found = [];
+    input.oninput = () => api("GET", "/me/sounds/sheet-members?q=" + encodeURIComponent(input.value)).then(({ members }) => {
+      found = members; list.replaceChildren(...members.map((m) => el("option", { value: m.name })));
+    }, () => {});
+    // Un nom de la liste : le membre ; un autre nom : une personne hors ONIRIQUE, juste notée.
+    input.onchange = () => {
+      const m = found.find((x) => x.name === input.value);
+      save(r.id, m ? { memberId: m.id } : { memberId: null, name: input.value });
+    };
+    return el("span", { className: "sheet-member" }, input, list);
+  };
+  const rows = s.rows.map((r) => {
+    const edit = s.owner || r.mine;
+    const status = el("select", { disabled: !edit, ariaLabel: "Statut" }, ...SHEET_STATUS.map(([v, label]) => el("option", { value: v, textContent: label, selected: r.status === v })));
+    status.onchange = () => save(r.id, { status: status.value });
+    const paid = el("input", { type: "checkbox", checked: r.paid, disabled: !s.owner, ariaLabel: "Payé" });
+    paid.onchange = () => save(r.id, { paid: paid.checked });
+    return el("tr", { className: r.paid ? "paid" : "" },
+      el("td", {}, cell(r, "role", s.owner, { placeholder: "Ingé son, beatmaker…", ariaLabel: "Rôle" })),
+      el("td", {}, memberCell(r)),
+      el("td", {}, cell(r, "task", s.owner, { placeholder: "Mix du titre 3…", ariaLabel: "Tâche" })),
+      el("td", {}, cell(r, "price", edit, { type: "number", min: 0, step: "0.01", placeholder: "€", ariaLabel: "Prix promis en euros" })),
+      el("td", {}, status),
+      el("td", {}, cell(r, "deadline", s.owner, { type: "date", ariaLabel: "Pour le" })),
+      el("td", {}, cell(r, "note", edit, { placeholder: "Lien, détail…", ariaLabel: "Note" })),
+      el("td", { className: "sheet-paid" }, paid, r.paid && r.paidAt ? el("small", { textContent: day(r.paidAt) }) : null),
+      el("td", { className: "sheet-acts" },
+        s.owner && r.memberId && !r.inProject && el("button", { className: "mini-btn", type: "button", textContent: "Inviter",
+          title: "L’ajouter au projet : il voit les pistes et ce tableur", onclick: () => api("POST", path + "/" + r.id + "/invite").then(renderSheet, fail) }),
+        r.inProject && el("small", { className: "muted", textContent: "Dans le projet" }),
+        s.owner && el("button", { className: "x", type: "button", ariaLabel: "Retirer la ligne", onclick: () =>
+          confirm("Retirer cette ligne du tableur ?") && api("DELETE", path + "/" + r.id).then(renderSheet, fail) }, icon("close"))));
+  });
+  const head = ["Rôle", "Personne", "Tâche", "Prix promis", "Statut", "Pour le", "Note", "Payé", ""];
+  dialog.replaceChildren(el("div", { className: "dlg-head" }, el("b", { textContent: "Tableur · " + s.title }),
+    el("button", { className: "x", type: "button", ariaLabel: "Fermer", onclick: () => dialog.close() }, icon("close"))),
+    el("div", { className: "stack" },
+      el("div", { className: "plan-top" },
+        el("div", {}, el("b", { className: "plan-count", textContent: eur(s.total) }), el("span", { className: "muted", textContent: "promis en tout" })),
+        el("div", {}, el("b", { className: "plan-count", textContent: eur(s.paid) }), el("span", { className: "muted", textContent: "payé" })),
+        el("div", {}, el("b", { className: "plan-count", textContent: eur(s.due) }), el("span", { className: "muted", textContent: "reste à payer" })),
+        s.owner && el("button", { className: "mini-btn", type: "button", textContent: "Ajouter une ligne", onclick: () => api("POST", path, {}).then(renderSheet, fail) })),
+      s.rows.length ? el("div", { className: "sheet-wrap" }, el("table", { className: "sheet" },
+        el("thead", {}, el("tr", {}, ...head.map((h) => el("th", { textContent: h })))), el("tbody", {}, ...rows)))
+        : el("p", { className: "muted", textContent: s.owner ? "Ajoute une ligne par personne : beatmaker, ingé son, graphiste… Note le prix promis, invite-la dans le projet pour qu’elle ait les pistes, puis coche « Payé » quand tu l’as réglée." : "Rien dans ce tableur pour l’instant." }),
+      el("p", { className: "muted", style: "margin:0;font-size:13px", textContent: "Les paiements se font entre vous : le prix est une promesse, et seul l’auteur du projet coche « Payé ». La personne d’une ligne peut y donner son prix, le statut et une note." })));
+}
+lightClose($("sheet"));
 
 // La vente d’une prod : en vente ou non, ses fichiers livrés (MP3, WAV, stems) et le prix de chaque licence pour elle.
 let saleId = null;
@@ -4634,7 +4725,7 @@ function renderScan() {
 
 // ——— La cloche : ce qui est arrivé à mes sons et ce qu’ont fait mes collaborateurs ; le « … » choisit ce qui s’y affiche ———
 const NOTICE_KINDS = [["play", "Écoutes"], ["download", "Téléchargements"], ["comment", "Commentaires"], ["save", "Ajouts à un ONIRIQUE CLOUD"],
-  ["add", "Titres ajoutés par un collaborateur"], ["version", "Nouvelles versions d’un collaborateur"], ["rename", "Titres et projets renommés"], ["join", "Nouveaux collaborateurs"]];
+  ["add", "Titres ajoutés par un collaborateur"], ["version", "Nouvelles versions d’un collaborateur"], ["rename", "Titres et projets renommés"], ["join", "Nouveaux collaborateurs"], ["sheet", "Prix proposés dans un tableur"]];
 let notices = [], noticesBox = null;
 const ago = (ms) => {
   const m = Math.max(1, Math.round((Date.now() - ms) / 60000));
