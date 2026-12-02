@@ -29,13 +29,14 @@
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-top: 32px; }
 .tuto-card { display: flex; flex-direction: column; gap: 8px; padding: 24px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--glass), rgba(14,10,12,.55); box-shadow: var(--glass-shadow); color: inherit; text-decoration: none; transition: transform .2s, border-color .2s; }
 .tuto-card:hover { transform: translateY(-2px); border-color: rgba(var(--acc),.6); color: inherit; }
+.tuto-card small { font: 500 11px/1 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--haze); }
 .tuto-card strong { font: 800 16px/1.25 var(--f-display); letter-spacing: .02em; }
 .tuto-card span { color: var(--haze); font-size: 15px; line-height: 1.5; }
 .tuto-card em { margin-top: auto; padding-top: 8px; font: 500 12px/1 var(--f-mono); font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: var(--ember-text); }
 .tuto { margin-top: 72px; scroll-margin-top: 24px; }
 .tuto > h2 { margin: 6px 0 10px; font: 800 clamp(24px, 4vw, 34px)/1.15 var(--f-display); }
 .tuto > .lede { margin: 0 0 24px; max-width: 68ch; text-align: left; }
-/* La place de la vidéo : remplacer .video-soon par une <video> ou un <iframe> du même format quand elle est prête. */
+/* La place de la vidéo, en 16:9 : un tuto sans vidéo encore garde .video-soon (icône et « Vidéo bientôt disponible »). */
 .video { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); background: radial-gradient(80% 90% at 50% 0%, rgba(var(--acc),.18), transparent 70%), rgba(14,10,12,.7); }
 .video > video, .video > iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .video-soon { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; text-align: center; color: var(--haze); }
@@ -78,7 +79,7 @@
     <p class="lede">Les gestes utiles sur ONIRIQUE, expliqués pas à pas, en vidéo et par écrit.</p>
     <!-- Un tutoriel = une carte ici + un <article class="tuto"> plus bas, avec le même id. -->
     <nav class="grid" aria-label="Sommaire des tutoriels">
-      <a class="tuto-card" href="#appweb"><strong>Installer une appweb</strong><span>Mettre ONIRIQUE CLOUD ou ONIRIQUE CUT sur l’écran d’accueil de ton téléphone ou de ton ordinateur, comme une vraie appli.</span><em>Voir le tuto →</em></a>
+      <a class="tuto-card" href="#appweb"><strong>Installer une appweb</strong><small>Vidéo · 45 s</small><span>Mettre ONIRIQUE CLOUD ou ONIRIQUE CUT sur l’écran d’accueil de ton téléphone ou de ton ordinateur, comme une vraie appli.</span><em>Voir le tuto →</em></a>
     </nav>
   </section>
 
@@ -87,12 +88,9 @@
     <h2>Installer une appweb sur l’écran d’accueil</h2>
     <p class="lede">Une appweb, c’est une page du site qui s’installe comme une application : une icône sur ton écran d’accueil, elle s’ouvre en plein écran, sans barre d’adresse. Rien à télécharger sur un store, et elle se met à jour toute seule.</p>
 
+    <!-- data-chapters : où commence chaque appareil dans la vidéo (secondes). -->
     <div class="video">
-      <div class="video-soon" aria-label="Vidéo bientôt disponible">
-        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M26 21v22l18-11z" fill="currentColor" stroke="none"/></svg>
-        <b>Vidéo bientôt disponible</b>
-        <span>En attendant, suis les étapes juste en dessous.</span>
-      </div>
+      <video id="appweb-video" src="assets/tutoriels/appweb.mp4" poster="assets/tutoriels/appweb.jpg" controls playsinline preload="metadata" data-chapters='{"ios":3.2,"android":23.1}' aria-label="Vidéo : installer une appweb sur iPhone puis sur Android"></video>
     </div>
 
     <div class="device">
@@ -150,13 +148,21 @@
   const ua = navigator.userAgent;
   const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const detected = ios ? "ios" : /Android/.test(ua) ? "android" : "pc";
+  // La vidéo saute au chapitre de l'appareil choisi (iPhone ou Android ; l'ordinateur n'y est pas).
+  const seekTo = (device) => document.querySelectorAll("video[data-chapters]").forEach((video) => {
+    const at = JSON.parse(video.dataset.chapters)[device];
+    if (at === undefined) return;
+    if (video.readyState) video.currentTime = at;
+    else video.addEventListener("loadedmetadata", () => { video.currentTime = at; }, { once: true });
+  });
   const show = (device) => {
     document.querySelectorAll("[data-device]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.device === device));
     document.querySelectorAll("[data-steps]").forEach((list) => { list.hidden = list.dataset.steps !== device; });
     document.getElementById("device-note").textContent = device === detected ? "C’est ton appareil." : "";
   };
-  document.querySelectorAll("[data-device]").forEach((b) => { b.onclick = () => show(b.dataset.device); });
+  document.querySelectorAll("[data-device]").forEach((b) => { b.onclick = () => { show(b.dataset.device); seekTo(b.dataset.device); }; });
   show(detected);
+  if (detected === "android") seekTo("android");
 })();
 </script>
 <script src="assets/tools-menu.js?v=22"></script>

@@ -700,6 +700,9 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
 .u-map i::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 1px solid rgb(var(--acc-hi)); opacity: .5; }
 .u-map i:nth-child(1) { left: 12%; top: 30%; } .u-map i:nth-child(2) { left: 30%; top: 62%; } .u-map i:nth-child(3) { left: 47%; top: 22%; }
 .u-map i:nth-child(4) { left: 63%; top: 55%; } .u-map i:nth-child(5) { left: 79%; top: 28%; } .u-map i:nth-child(6) { left: 90%; top: 68%; }
+/* Tutoriels : toute la largeur, l'image de la vidéo à droite */
+.uni-card.u-tuto { grid-column: 1 / -1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); column-gap: clamp(20px, 3vw, 40px); align-items: center; }
+.u-tuto .u-shot { grid-column: 2; grid-row: 1 / span 4; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 14px; border: 1px solid rgba(255,235,238,.12); box-shadow: 0 14px 34px rgba(0,0,0,.5); }
 /* CENTRAL : l'étoile du logo, dans son coin */
 .u-app { background-image: radial-gradient(60% 80% at 100% 100%, rgba(var(--acc),.22), transparent 70%), linear-gradient(160deg, rgba(255,255,255,.075), rgba(255,255,255,.02) 40%, rgba(255,255,255,.035)); }
 .u-app h3, .u-app p { max-width: 30ch; }
@@ -714,6 +717,8 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
   .uni-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .uni-card, .uni-card.u-plugins { grid-column: auto; min-height: 0; border-radius: 22px; }
   .u-app .u-tag::after { width: 140px; height: 140px; right: -24px; bottom: -24px; opacity: .55; }
+  .uni-card.u-tuto { grid-template-columns: minmax(0, 1fr); }
+  .u-tuto .u-shot { grid-column: auto; grid-row: auto; order: -1; }
 }
 
 /* plugins : le potard ONIRIQUE en 360° (assets/potards.js), à droite de la carte */
@@ -838,7 +843,7 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
             <a class="btn btn-ghost" id="heroBuy" href="boutique">Essayer un plugin</a>
           </div>
           <div class="facts">
-            <span class="chip">CLOUD gratuit : 30 sons</span><span class="chip">22 outils sans compte</span><span class="chip">Windows et Mac</span>
+            <span class="chip">CLOUD gratuit : 30 sons</span><span class="chip">22 outils sans compte</span><span class="chip">Windows et Mac</span><span class="chip" id="heroFree" hidden></span>
           </div>
         </div>
         <div class="hero-stage">
@@ -923,6 +928,13 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
           <h3>Une application pour tout</h3>
           <p>Elle installe tes plugins, garde tes licences et ouvre CLOUD et CUT, sur Windows et Mac.</p>
           <span class="u-go">Télécharger, c’est gratuit</span>
+        </a>
+        <a class="uni-card u-tuto" href="tutoriels">
+          <span class="u-tag"><i class="led"></i>Tutoriels · vidéo</span>
+          <h3>Les gestes utiles, en vidéo</h3>
+          <p>Installer une appweb ONIRIQUE sur l’écran d’accueil de ton iPhone ou de ton Android, et les prochains tutos, pas à pas.</p>
+          <span class="u-go">Voir les tutoriels</span>
+          <img class="u-shot" src="assets/tutoriels/appweb.jpg" alt="Le tutoriel vidéo : installer une appweb sur iPhone" width="960" height="540" loading="lazy">
         </a>
       </div>
     </div>
@@ -1276,7 +1288,7 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
     <div class="foot-word" aria-hidden="true">ONIRIQUE</div>
     <div class="foot-row">
       <span>© 2026 Onirique. Plugins audio pour la voix.</span>
-      <nav aria-label="Liens légaux"><a href="outils">Outils gratuits</a><a href="mentions-legales">Mentions légales</a><a href="cgv">CGV et CGU</a><a href="remboursement">Rétractation et remboursement</a><a href="confidentialite">Confidentialité</a><a href="cookies">Cookies</a><a href="support">Contact</a></nav>
+      <nav aria-label="Liens légaux"><a href="outils">Outils gratuits</a><a href="tutoriels">Tutoriels</a><a href="mentions-legales">Mentions légales</a><a href="cgv">CGV et CGU</a><a href="remboursement">Rétractation et remboursement</a><a href="confidentialite">Confidentialité</a><a href="cookies">Cookies</a><a href="support">Contact</a></nav>
     </div>
     <p class="legal-note">1176, LA-2A et Pultec sont des marques de leurs propriétaires respectifs. Elles sont citées uniquement pour décrire un caractère sonore. Onirique n’est affilié à aucune de ces marques, et VocalBox n’utilise aucun de leurs algorithmes ni de leur code.</p>
   </div>
@@ -2262,6 +2274,8 @@ function heroFacts(products, shown, euros, terms) {
     $("#heroMin").textContent = euros(Math.min(...cents));
     $("#heroMax").textContent = euros(Math.max(...cents));
   }
+  const free = products.find(p => p.priceCents === 0);
+  if (free) { $("#heroFree").textContent = free.name + " : gratuit"; $("#heroFree").hidden = false; }
   if (!shown.length) return shot.remove();
   const order = [...shown].sort((a, b) => b.priceCents - a.priceCents);
   let at = 0;
