@@ -1205,6 +1205,34 @@ export function createApp() {
   }));
 
   //============================================================================
+  //  Devis mix et master : la demande part par e-mail aux fondateurs et reste dans le panel admin
+  //============================================================================
+  const DEVIS_SERVICES = ['Mix', 'Master', 'Mix + master'];
+  app.post('/api/devis', wrap(async (req, res) => {
+    const user = optionalUser(req);
+    rateLimit(`devis:${user ? 'u' + user.id : req.ip}`, 6);
+    if (str(req.body.website, 100)) return res.json({ ok: true }); // champ piège rempli : un robot
+    const email = user ? user.email : str(req.body.email, 254).toLowerCase();
+    const name = user ? user.name : str(req.body.name, 80);
+    const service = DEVIS_SERVICES.includes(req.body.service) ? req.body.service : '';
+    const tracks = Math.min(Math.max(int(req.body.tracks, 1), 1), 50);
+    const budget = str(req.body.budget, 60), deadline = str(req.body.deadline, 60), link = str(req.body.link, 300);
+    const message = str(req.body.message, 3500);
+    if (!validEmail(email)) throw new HttpError(400, 'Indiquez une adresse e-mail valide pour recevoir le devis.');
+    if (!service) throw new HttpError(400, 'Choisissez mix, master ou les deux.');
+    if (message.length < 10) throw new HttpError(400, 'Décrivez le projet en quelques mots (10 caractères minimum).');
+    const { lastInsertRowid } = run(`INSERT INTO devis_requests (user_id, email, name, service, tracks, budget, deadline, link, message, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, user?.id ?? null, email, name, service, tracks, budget, deadline, link, message, now());
+    if (mailEnabled) {
+      const text = `Demande de devis n° ${lastInsertRowid} : ${service}, ${tracks} titre${tracks > 1 ? 's' : ''}\n`
+        + `De : ${name ? name + ' — ' : ''}${email}\n` + (budget ? `Budget : ${budget}\n` : '') + (deadline ? `Pour le : ${deadline}\n` : '')
+        + (link ? `Lien : ${link}\n` : '') + `\n${message}\n\n—\nÀ retrouver dans l'administration, onglet « Devis ». Répondre écrit directement à ${email}.`;
+      for (const to of config.founderEmails) sendMail(to, `[Devis] ${service} — ${name || email}`, text, email).catch((e) => console.error('Devis par e-mail :', e.message));
+    }
+    res.json({ ok: true });
+  }));
+
+  //============================================================================
   //  Mot de passe oublié
   //============================================================================
   app.post('/api/auth/forgot', (req, res) => {
@@ -1524,6 +1552,19 @@ export function createApp() {
     res.json({ ok: true });
   });
 
+  admin.get('/devis', (_req, res) => res.json(all(`SELECT id, user_id AS userId, email, name, service, tracks, budget, deadline, link, message,
+    status, created_at AS createdAt FROM devis_requests ORDER BY status = 'nouveau' DESC, created_at DESC LIMIT 300`)));
+  admin.patch('/devis/:id', (req, res) => {
+    const status = ['nouveau', 'devis envoyé', 'accepté', 'refusé'].includes(req.body.status) ? req.body.status : null;
+    if (!status) throw new HttpError(400, 'Statut inconnu.');
+    if (!run('UPDATE devis_requests SET status = ? WHERE id = ?', status, int(req.params.id, 0)).changes) throw new HttpError(404, 'Demande introuvable.');
+    res.json({ ok: true });
+  });
+  admin.delete('/devis/:id', (req, res) => {
+    if (!run('DELETE FROM devis_requests WHERE id = ?', int(req.params.id, 0)).changes) throw new HttpError(404, 'Demande introuvable.');
+    res.json({ ok: true });
+  });
+
   admin.get('/overview', (_req, res) => {
     const count = (sql, ...params) => get(sql, ...params).n;
     res.json({
@@ -1536,6 +1577,7 @@ export function createApp() {
       activations: count('SELECT COUNT(*) AS n FROM activations'),
       revenueCents: count(`SELECT COALESCE(SUM(amount_cents), 0) AS n FROM orders WHERE provider IN ('stripe', 'lemon')`),
       supportMessages: count('SELECT COUNT(*) AS n FROM support_messages WHERE archived_at IS NULL'),
+      devisNew: count("SELECT COUNT(*) AS n FROM devis_requests WHERE status = 'nouveau'"),
       paymentsMode: paymentsMode(),
       disk: diskSpace(),
     });

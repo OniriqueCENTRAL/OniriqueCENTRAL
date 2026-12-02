@@ -351,6 +351,15 @@ button.act.danger:hover { border-color: #ff7a85; background: rgba(255,122,133,.1
     </table></div>
     </section>
 
+    <section class="tab" id="tab-devis" data-label="Devis mix/master" data-staff>
+    <div class="bar"><h2>Demandes de devis</h2><a class="btn" href="/mix-master" target="_blank" rel="noopener">Voir la page ↗</a></div>
+    <p class="sub">Envoyées depuis onirique.store/mix-master. Chaque demande arrive aussi par e-mail aux fondateurs ; « Répondre » ouvre votre messagerie.</p>
+    <div class="table"><table>
+      <thead><tr><th>Reçu le</th><th>De</th><th>Demande</th><th>Statut</th><th><span class="sub">Actions</span></th></tr></thead>
+      <tbody id="devis"></tbody>
+    </table></div>
+    </section>
+
     <section class="tab" id="tab-site" data-label="Site" data-staff>
     <div class="bar"><h2>Annonce sur le site</h2></div>
     <p class="sub">Un bandeau en haut de toutes les pages du site, tout de suite, par exemple « PROMO -20 % SUR TOUTE LA BOUTIQUE ». Un visiteur peut le fermer ; un nouveau texte réapparaît chez tout le monde.</p>
@@ -703,6 +712,27 @@ async function loadUsers(more = false) {
     return row;
   }));
   $("count").textContent = users.length + (users.length > 1 ? " comptes affichés" : " compte affiché") + (extra ? ", d'autres à voir." : ".");
+}
+
+//------------------------------------------------------------------------------ Devis mix et master
+async function loadDevis() {
+  const rows = await api("GET", "/admin/devis");
+  const when = (ms) => new Date(ms).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const fail = (error) => { $("error").textContent = error.message; };
+  $("devis").replaceChildren(...(rows.length ? rows.map((d) => {
+    const status = el("select", {}, ...["nouveau", "devis envoyé", "accepté", "refusé"].map((s) => el("option", { value: s, textContent: s, selected: s === d.status })));
+    status.onchange = () => api("PATCH", "/admin/devis/" + d.id, { status: status.value }).catch(fail);
+    const reply = el("a", { className: "act", href: `mailto:${d.email}?subject=${encodeURIComponent("Ton devis " + d.service + " — ONIRIQUE")}`, textContent: "Répondre" });
+    const remove = el("button", { className: "act", type: "button", textContent: "Supprimer" });
+    remove.onclick = async () => { if (window.confirm("Supprimer cette demande ?")) await api("DELETE", "/admin/devis/" + d.id).then(loadDevis, fail); };
+    const facts = [`${d.tracks} titre${d.tracks > 1 ? "s" : ""}`, d.budget && "budget " + d.budget, d.deadline && "pour " + d.deadline].filter(Boolean).join(" · ");
+    return el("tr", {},
+      el("td", { className: "sub", textContent: when(d.createdAt) }),
+      el("td", {}, el("div", { textContent: d.email }), el("div", { className: "sub", textContent: [d.name, d.userId ? "compte n° " + d.userId : "sans compte"].filter(Boolean).join(" · ") })),
+      el("td", { className: "msg" }, el("strong", { textContent: d.service + " — " + facts }), d.link ? el("div", {}, el("a", { href: d.link, target: "_blank", rel: "noopener noreferrer", textContent: d.link })) : "", d.message),
+      el("td", {}, status),
+      el("td", { className: "actions" }, reply, remove));
+  }) : [el("tr", {}, el("td", { colSpan: 5, className: "sub", textContent: "Aucune demande pour le moment." }))]));
 }
 
 //------------------------------------------------------------------------------ Support
@@ -1821,7 +1851,7 @@ function showDisk(disk) {
     }
     const overview = async () => {
     const o = await api("GET", "/admin/overview");
-    $("tiles").replaceChildren(...[["Comptes", o.users], ["Licences actives", o.licenses], ["Clés en attente", o.unclaimed], ["Abonnés", o.subscribers], ["Machines activées", o.activations], ["Demandes de support", o.supportMessages]]
+    $("tiles").replaceChildren(...[["Comptes", o.users], ["Licences actives", o.licenses], ["Clés en attente", o.unclaimed], ["Abonnés", o.subscribers], ["Machines activées", o.activations], ["Demandes de support", o.supportMessages], ["Devis à traiter", o.devisNew]]
       .map(([label, value]) => el("div", { className: "tile" }, el("b", { textContent: String(value) }), el("span", { textContent: label }))));
     showDisk(o.disk);
     };
@@ -1850,6 +1880,7 @@ function showDisk(disk) {
     add("tab-shop", [loadProducts, loadOrders, loadPlans, loadPacks, loadCredits]);
     add("tab-promo", [loadPromos, loadReferral]);
     add("tab-mail", [loadMailbox, loadSupport, () => loadMailings(true)]);
+    add("tab-devis", [loadDevis]);
     add("tab-site", [loadLive, loadSocials, loadSounds, loadBrandKit]);
     add("tab-gains", [loadGains]);
     add("tab-payouts", [loadPayouts], true);

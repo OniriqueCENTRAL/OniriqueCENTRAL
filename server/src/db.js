@@ -139,6 +139,21 @@ CREATE TABLE IF NOT EXISTS credits (
   created_at INTEGER NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS devis_requests (
+  id         INTEGER PRIMARY KEY,
+  user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  email      TEXT NOT NULL,
+  name       TEXT NOT NULL DEFAULT '',
+  service    TEXT NOT NULL,
+  tracks     INTEGER NOT NULL DEFAULT 1,
+  budget     TEXT NOT NULL DEFAULT '',
+  deadline   TEXT NOT NULL DEFAULT '',
+  link       TEXT NOT NULL DEFAULT '',
+  message    TEXT NOT NULL,
+  status     TEXT NOT NULL DEFAULT 'nouveau',
+  created_at INTEGER NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS support_messages (
   id         INTEGER PRIMARY KEY,
   user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
