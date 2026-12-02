@@ -10,7 +10,7 @@ import { afterPurchase, rewardSponsor } from './promos.js';
 
 const PERIOD_MS = { month: 31 * 86400_000, year: 366 * 86400_000 };
 /** L'abonnement aux outils : ONIRIQUE CLOUD et la page de liens, encaissé par le compte ONIRIQUE. */
-export const TOOLS = { name: 'ONIRIQUE CLOUD et page de liens', prices: { month: 199, year: 1999 } };
+export const TOOLS = { name: 'ONIRIQUE CLOUD et page de liens', prices: { month: 199, year: 1999 }, cockpit: { month: 200, year: 2400 } };
 
 //==============================================================================
 //  Ce qu'un paiement réussi accorde (commun au mode démo et à Stripe)
@@ -140,17 +140,39 @@ export function setSubscription(userId, planId, { status, periodEnd, cancelAtPer
     productIds?.length ? JSON.stringify(productIds) : null, now());
 }
 
-export function setToolsSubscription(userId, { interval, status, periodEnd, cancelAtPeriodEnd = 0, stripeId = null }) {
-  run(`INSERT INTO tool_subscriptions (user_id, interval, status, current_period_end, cancel_at_period_end, stripe_subscription, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+// cockpit : l'option Cockpit (1 ou 0) ; laissée de côté (null), celle déjà enregistrée reste.
+export function setToolsSubscription(userId, { interval, status, periodEnd, cancelAtPeriodEnd = 0, stripeId = null, cockpit = null }) {
+  run(`INSERT INTO tool_subscriptions (user_id, interval, status, current_period_end, cancel_at_period_end, stripe_subscription, updated_at, cockpit)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (user_id) DO UPDATE SET interval = excluded.interval, status = excluded.status, current_period_end = excluded.current_period_end,
-         cancel_at_period_end = excluded.cancel_at_period_end, stripe_subscription = excluded.stripe_subscription, updated_at = excluded.updated_at`,
-    userId, interval === 'year' ? 'year' : 'month', status, periodEnd, cancelAtPeriodEnd ? 1 : 0, stripeId, now());
+         cancel_at_period_end = excluded.cancel_at_period_end, stripe_subscription = excluded.stripe_subscription, updated_at = excluded.updated_at,
+         cockpit = CASE WHEN ? IS NULL THEN tool_subscriptions.cockpit ELSE excluded.cockpit END`,
+    userId, interval === 'year' ? 'year' : 'month', status, periodEnd, cancelAtPeriodEnd ? 1 : 0, stripeId, now(), cockpit ? 1 : 0, cockpit);
 }
 /** L'abonnement aux outils d'un compte, tel que la page le montre ; null s'il n'en a jamais eu. */
 export function toolsSubscription(userId) {
   const s = get('SELECT * FROM tool_subscriptions WHERE user_id = ?', userId);
-  return !s ? null : { interval: s.interval, active: s.status === 'active' && s.current_period_end > now(), periodEnd: s.current_period_end, cancelAtPeriodEnd: !!s.cancel_at_period_end };
+  return !s ? null : { interval: s.interval, active: s.status === 'active' && s.current_period_end > now(), periodEnd: s.current_period_end, cancelAtPeriodEnd: !!s.cancel_at_period_end, cockpit: !!s.cockpit };
+}
+
+/** Ajoute le Cockpit à un abonnement CLOUD en cours : le prix passe à CLOUD + Cockpit, la différence est facturée au prorata. */
+export async function addCockpit(userId) {
+  const s = get('SELECT * FROM tool_subscriptions WHERE user_id = ?', userId);
+  if (!s || s.status !== 'active' || s.current_period_end <= now()) throw new HttpError(404, 'Aucun abonnement ONIRIQUE CLOUD en cours.');
+  if (s.cockpit) throw new HttpError(409, 'Le Cockpit est déjà dans ton abonnement.');
+  const mode = paymentsMode();
+  if (mode === 'demo' && !s.stripe_subscription) return run('UPDATE tool_subscriptions SET cockpit = 1, updated_at = ? WHERE user_id = ?', now(), userId);
+  const platform = stripeAccount('onirique');
+  if (mode !== 'stripe' || !s.stripe_subscription || !platform) throw new HttpError(409, "Cet abonnement ne peut pas changer d'ici : écris au support.");
+  const item = (await stripe('GET', `/subscriptions/${s.stripe_subscription}`, undefined, platform.key)).items.data[0];
+  const updated = await stripe('POST', `/subscriptions/${s.stripe_subscription}`, {
+    items: { 0: { id: item.id, price_data: { currency: 'eur', unit_amount: TOOLS.prices[s.interval] + TOOLS.cockpit[s.interval], recurring: { interval: s.interval },
+      tax_behavior: 'inclusive', product: typeof item.price.product === 'string' ? item.price.product : item.price.product.id } } },
+    proration_behavior: 'always_invoice', payment_behavior: 'pending_if_incomplete',
+  }, platform.key);
+  if (updated.pending_update) throw new HttpError(402, "Le paiement de la différence n'est pas passé : le Cockpit n'est pas ajouté. Vérifie ta carte (Paiement et factures).");
+  // Les métadonnées s'ajoutent à celles déjà là (user_id, tools) : le webhook garde ainsi l'option.
+  applyStripeSubscription(await stripe('POST', `/subscriptions/${s.stripe_subscription}`, { metadata: { cockpit: '1' } }, platform.key));
 }
 
 //==============================================================================
@@ -357,7 +379,7 @@ async function stripeCheckout(user, kind, item) {
     // Les plugins d'un abonnement à la carte voyagent avec l'abonnement : c'est Stripe qui les rend au webhook.
     subscription_data: kind === 'plan'
       ? { metadata: { user_id: user.id, plan_id: item.id, product_ids: item.productIds ? JSON.stringify(item.productIds) : undefined } }
-      : kind === 'tools' ? { metadata: { user_id: user.id, tools: item.interval } }
+      : kind === 'tools' ? { metadata: { user_id: user.id, tools: item.interval, ...(item.cockpit ? { cockpit: '1' } : {}) } }
         : kind === 'monthly' ? { metadata: { user_id: user.id, monthly_product: item.id } }
           : kind === 'lease' ? { metadata: { user_id: user.id, lease_product: item.id, lease_months: item.leaseMonths } } : undefined,
     line_items: lineItems(recurring ? 'plan' : kind, item.name, item.price_cents, item.interval),
@@ -446,7 +468,7 @@ function applyStripeSubscription(sub) {
   const userId = Number(sub.metadata?.user_id);
   if (userId && sub.metadata?.tools) {
     return setToolsSubscription(userId, { interval: sub.metadata.tools, status: ['active', 'trialing', 'past_due'].includes(sub.status) ? 'active' : 'ended',
-      periodEnd: stripePeriodEnd(sub), cancelAtPeriodEnd: sub.cancel_at_period_end, stripeId: sub.id });
+      periodEnd: stripePeriodEnd(sub), cancelAtPeriodEnd: sub.cancel_at_period_end, stripeId: sub.id, cockpit: sub.metadata.cockpit === '1' ? 1 : 0 });
   }
   const planId = Number(sub.metadata?.plan_id);
   if (!userId || !planId) return;
@@ -512,7 +534,7 @@ export async function handleStripeEvent(event, account) {
       const sub = await stripe('GET', `/subscriptions/${object.subscription}`, undefined, account.key);
       applyStripeSubscription(sub);
       if (event.type === 'checkout.session.completed' && recordOrder(userId, 'tools', 0, object.amount_total ?? 0, 'stripe', object.id)) {
-        confirmOrder(userId, `Abonnement ${TOOLS.name}`, object.amount_total ?? 0,
+        confirmOrder(userId, `Abonnement ${TOOLS.name}${sub.metadata?.cockpit === '1' ? ' + Cockpit' : ''}`, object.amount_total ?? 0,
           `, puis le même montant chaque ${sub.metadata?.tools === 'year' ? 'année' : 'mois'} jusqu'à résiliation (${config.siteUrl}/cloud)`, stripeProvider(account),
           object.currency || 'eur', `ONIRIQUE CLOUD et votre page de liens sont ouverts : ${config.siteUrl}/mes-sons\n`);
       }
@@ -671,7 +693,7 @@ export async function checkout(user, kind, item) {
   }
   if ((kind === 'monthly' || kind === 'lease') && mode !== 'stripe') throw new HttpError(503, 'Les achats ne sont pas encore ouverts.');
   if (kind === 'tools' && mode === 'demo') {
-    setToolsSubscription(user.id, { interval: item.interval, status: 'active', periodEnd: now() + PERIOD_MS[item.interval] });
+    setToolsSubscription(user.id, { interval: item.interval, status: 'active', periodEnd: now() + PERIOD_MS[item.interval], cockpit: item.cockpit ? 1 : 0 });
     return { mode: 'demo', granted: true };
   }
   if (kind === 'tools' && mode !== 'stripe') throw new HttpError(503, 'Les abonnements ne sont pas encore ouverts.');

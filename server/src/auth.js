@@ -107,6 +107,7 @@ export const RIGHTS = {
   engineer: { label: "Profil d'ingé (crédits)", default: [] },
   youtube: { label: 'Shorts YouTube programmés', default: ['vip', 'admin'] },
   instagram: { label: 'Instagram (réponses automatiques, Reels programmés)', default: [] },
+  cockpit: { label: 'Cockpit (et cloud CUT)', default: ['vip', 'admin'] },
 };
 // Les rôles dont les droits se règlent (les fondateurs ont tout).
 export const EDITABLE_ROLES = ['user', 'vip', 'abrasion', 'relic', 'admin'];
@@ -124,10 +125,14 @@ const TOOLS_ACTIVE = `SELECT 1 FROM (SELECT user_id, status, current_period_end 
   UNION ALL SELECT s.user_id, s.status, s.current_period_end FROM subscriptions s JOIN plans p ON p.id = s.plan_id AND p.kind = 'all') ts
   WHERE ts.status = 'active' AND ts.current_period_end > CAST(strftime('%s', 'now') AS INTEGER) * 1000`;
 export const toolsActive = (userId) => !!get(`${TOOLS_ACTIVE} AND ts.user_id = ?`, userId);
-export const can = (user, right) => !!user && (rolesWith(right).includes(user.role) || (TOOL_RIGHTS.includes(right) && toolsActive(user.id)));
+// Le Cockpit s'achète en option de l'abonnement CLOUD (+2 € par mois) : les formules plugins ne l'ouvrent pas.
+const COCKPIT_ACTIVE = `SELECT 1 FROM tool_subscriptions ts WHERE ts.cockpit = 1 AND ts.status = 'active'
+  AND ts.current_period_end > CAST(strftime('%s', 'now') AS INTEGER) * 1000`;
+const paidSql = (right) => (right === 'cockpit' ? COCKPIT_ACTIVE : TOOL_RIGHTS.includes(right) ? TOOLS_ACTIVE : null);
+export const can = (user, right) => !!user && (rolesWith(right).includes(user.role) || (!!paidSql(right) && !!get(`${paidSql(right)} AND ts.user_id = ?`, user.id)));
 /** can() en SQL, pour le compte dont le rôle et l'identifiant sont dans ces colonnes. */
 export const canSql = (right, roleColumn, idColumn) => `(${roleColumn} IN (${rolesWith(right).map((r) => `'${r}'`).join(', ')})`
-  + (TOOL_RIGHTS.includes(right) ? ` OR EXISTS (${TOOLS_ACTIVE} AND ts.user_id = ${idColumn}))` : ')');
+  + (paidSql(right) ? ` OR EXISTS (${paidSql(right)} AND ts.user_id = ${idColumn}))` : ')');
 export const rightsOf = (user) => Object.keys(RIGHTS).filter((right) => can(user, right));
 export const isStaff = (user) => user.role === 'admin' || user.role === 'founder';
 /** Le créateur dont ce compte gère les plugins, pour un partenaire ; null pour tous les autres. */

@@ -13,7 +13,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
-import { HttpError, rateLimit, can, signedUntil } from './auth.js';
+import { HttpError, rateLimit, can, canSql, signedUntil } from './auth.js';
 import { testing } from './mail.js';
 import { db, get, all, run, now, setting, setSetting } from './db.js';
 import { push } from './push.js';
@@ -183,7 +183,7 @@ const tiktokRows = (cols, userId = null) => all(`SELECT ${cols}, (SELECT MAX(p.p
  *  l'heure qui suit au plus : un serveur redémarré ne la rate pas, et une vieille heure ne sonne pas). */
 export function remindTiktok(at = now()) {
   const sent = [];
-  const members = new Set(all("SELECT id FROM users WHERE role IN ('vip', 'beta', 'betaf', 'admin', 'founder')").map((u) => u.id));
+  const members = new Set(all(`SELECT u.id FROM users u WHERE ${canSql('cockpit', 'u.role', 'u.id')}`).map((u) => u.id));
   for (const v of tiktokRows('v.id, v.user_id, v.name, v.tiktok_at, v.tiktok_notified, v.made, v.account')) {
     if (!v.slot || v.slot > at || at - v.slot >= 3600_000 || v.tiktok_notified === v.slot || v.posted_at || !members.has(v.user_id)) continue;
     run('UPDATE cut_videos SET tiktok_notified = ? WHERE id = ?', v.slot, v.id);
@@ -317,8 +317,8 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
   // Les fichiers dont la vidéo n'existe plus (compte supprimé, par exemple) partent au démarrage.
   const kept = new Set(all('SELECT stored_as FROM cut_videos').map((v) => v.stored_as));
   for (const name of fs.readdirSync(libDir)) if (!kept.has(name.replace(/\.jpg$/, ''))) fs.rmSync(path.join(libDir, name), { force: true });
-  // Les membres ONIRIQUE et l'équipe, pas les abonnés CLOUD.
-  const onirique = (req, _res, next) => (['vip', 'beta', 'betaf', 'admin', 'founder'].includes(req.user.role) ? next() : next(new HttpError(403, 'Le cloud CUT est réservé aux membres ONIRIQUE.')));
+  // Les membres ONIRIQUE, l'équipe et les abonnés CLOUD qui ont l'option Cockpit (le Cockpit y range ses vidéos).
+  const onirique = (req, _res, next) => (can(req.user, 'cockpit') ? next() : next(new HttpError(403, 'Le cloud CUT vient avec le Cockpit.')));
   const ownVideo = (req) => {
     const v = get('SELECT * FROM cut_videos WHERE id = ? AND user_id = ?', Number(req.params.id) || 0, req.user.id);
     if (!v) throw new HttpError(404, 'Vidéo introuvable.');

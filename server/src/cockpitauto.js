@@ -9,7 +9,7 @@
 // - Le radar des films et séries (TMDB, clé posée par onirique-tmdb), noté sur 100 : intérêt du moment, saga, genre qui se
 //   prête aux répliques, date proche. C'est une estimation de l'attente, pas une prévision de succès.
 import { db, get, all, run, now, setting, setSetting } from './db.js';
-import { HttpError, rateLimit } from './auth.js';
+import { HttpError, rateLimit, can, canSql } from './auth.js';
 import { config } from './config.js';
 import { testing } from './mail.js';
 import { localNow } from './cut.js';
@@ -333,7 +333,7 @@ export async function collectDue(at = now()) {
     if (setting('cockpit_collect_slot', '') === slot) return null;
     setSetting('cockpit_collect_slot', slot);
     const done = [];
-    for (const { user_id: userId } of all("SELECT s.user_id FROM cockpit_settings s JOIN users u ON u.id = s.user_id WHERE u.role IN ('vip', 'beta', 'betaf', 'admin', 'founder')")) {
+    for (const { user_id: userId } of all(`SELECT s.user_id FROM cockpit_settings s JOIN users u ON u.id = s.user_id WHERE ${canSql('cockpit', 'u.role', 'u.id')}`)) {
       await collectUser(userId, at).catch((error) => console.error('Relevé du Cockpit :', error.message));
       done.push(userId);
     }
@@ -365,8 +365,7 @@ export function autoOf(userId, at = now()) {
 }
 
 export function mountCockpitAuto(app, { requireUser, wrap }) {
-  const member = (req, _res, next) => (['vip', 'beta', 'betaf', 'admin', 'founder'].includes(req.user.role) ? next()
-    : next(new HttpError(403, 'Le Cockpit est réservé aux membres ONIRIQUE.')));
+  const member = (req, _res, next) => (can(req.user, 'cockpit') ? next() : next(new HttpError(403, 'Le Cockpit est réservé aux membres ONIRIQUE et aux abonnés CLOUD qui ont pris l’option Cockpit.')));
   app.get('/api/cockpit/auto', requireUser, member, (req, res) => res.json(autoOf(req.user.id)));
   // Le lien (ou l'identifiant) de l'artiste Spotify et les pseudos TikTok (le principal, puis les autres) ; vides : la source n'est plus relevée.
   app.put('/api/cockpit/settings', requireUser, member, (req, res) => {

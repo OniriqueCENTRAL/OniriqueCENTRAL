@@ -99,6 +99,17 @@ try {
     assert.deepEqual((await call('GET', '/api/me', { token: fan.token })).rights.sort(), ['links', 'sounds']);
     await call('GET', '/api/me/sounds', { token: fan.token });
     await call('GET', '/api/me/links', { token: fan.token });
+    // Le Cockpit est une option (+2 € par mois) : CLOUD seul ne l'ouvre pas, l'ajouter l'ouvre, avec le cloud CUT.
+    assert.equal(tools.cockpit, false);
+    await call('GET', '/api/cockpit/campaigns', { token: fan.token, expect: 403 });
+    assert.equal((await call('POST', '/api/tools/cockpit', { token: fan.token })).subscription.cockpit, true);
+    await call('POST', '/api/tools/cockpit', { token: fan.token, expect: 409 });
+    assert.ok((await call('GET', '/api/me', { token: fan.token })).rights.includes('cockpit'));
+    await call('GET', '/api/cockpit/campaigns', { token: fan.token });
+    await call('POST', '/api/tools/cockpit', { expect: 401 });
+    const both = await account('abonne-cockpit');
+    assert.equal((await call('POST', '/api/tools/checkout', { token: both.token, body: { interval: 'month', cockpit: true } })).granted, true);
+    assert.equal((await call('GET', '/api/tools', { token: both.token })).cockpit, true);
     // Résilié : l'accès reste jusqu'à la fin de la période payée, puis se ferme (les sons restent sur le compte).
     assert.equal((await call('POST', '/api/tools/cancel', { token: fan.token })).subscription.cancelAtPeriodEnd, true);
     await call('GET', '/api/me/sounds', { token: fan.token });

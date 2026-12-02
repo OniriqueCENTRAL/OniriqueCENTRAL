@@ -40,6 +40,17 @@ button.btn:disabled { opacity: .5; cursor: default; }
 .notice { margin-top: 16px; }
 .notice:empty { display: none; }
 .notice.bad { color: var(--danger, #ff8e9a); }
+/* L'offre CLOUD mise en avant, et le détail qui se déplie sous chaque formule */
+.card.star { border-color: rgba(var(--acc), .7); background: radial-gradient(120% 90% at 0 0, rgba(var(--acc), .16), transparent 60%), var(--glass), rgba(14,10,12,.55); }
+.card.star .price { font-size: clamp(30px, 6vw, 40px); }
+.card.star ul, .detail ul { margin: 12px 0 0; padding-left: 18px; color: var(--haze); font-size: 15px; line-height: 1.6; }
+.card.star li b { color: var(--mist, #f6eeee); }
+details.detail { margin-top: 12px; }
+details.detail > summary { display: inline-flex; list-style: none; cursor: pointer; padding: 9px 14px; border: 1px solid var(--line); border-radius: 999px; font: 600 13px/1 var(--f-body); }
+details.detail > summary::-webkit-details-marker { display: none; }
+details.detail > summary::after { content: "+"; margin-left: 8px; }
+details.detail[open] > summary::after { content: "−"; }
+details.detail > summary:hover { border-color: rgba(var(--acc), .6); }
 [hidden] { display: none !important; }
 </style>
 <link rel="stylesheet" href="/assets/da.css?v=9">
@@ -69,6 +80,8 @@ button.btn:disabled { opacity: .5; cursor: default; }
       <p class="muted">Ce que voit un abonné : une formule fictive, rien n’est enregistré et les boutons n’envoient rien.</p>
       <div id="preview"></div>
     </div>
+    <h2 id="tools-title">ONIRIQUE CLOUD, Mes liens, CUT et Cockpit</h2>
+    <div id="tools"></div>
     <div id="mine">
       <h2>Plugins</h2>
       <div id="plugins"></div>
@@ -77,8 +90,6 @@ button.btn:disabled { opacity: .5; cursor: default; }
     <h2 id="plans-title">Formules</h2>
     <div class="plans" id="plans"></div>
     <div id="monthly-box" hidden><h2>Plugins au mois et en plusieurs fois</h2><div id="monthly"></div></div>
-    <h2>ONIRIQUE CLOUD et CUT</h2>
-    <div id="tools"></div>
   </section>
 </main>
 
@@ -122,6 +133,15 @@ function action(label, className, run, question) {
     catch (error) { say(error.message === "Failed to fetch" ? "Serveur injoignable. Réessaie dans un instant." : error.message, true); b.disabled = false; }
   };
   return b;
+}
+
+// « Détail » : une liste qui se déplie sous une carte.
+function detail(lines) {
+  const box = el("details", "detail");
+  const list = el("ul");
+  list.append(...lines.filter(Boolean).map((line) => el("li", "", line)));
+  box.append(el("summary", "", "Détail"), list);
+  return box;
 }
 
 function card(title, pillText, on, lines, buttons) {
@@ -169,6 +189,17 @@ async function load() {
     box.append(el("p", "eyebrow", p.interval === "year" ? "Annuel" : "Mensuel"), el("h3", "", p.name), price);
     if (p.sale && !sub) box.append(el("p", "muted", p.sale.label + " " + p.sale.periodText + " (" + p.sale.name + ", " + p.sale.until + "), puis " + euros(p.priceCents) + " par " + per(p.interval) + "."));
     if (p.description) box.append(el("p", "muted", p.description));
+    // Le détail : les plugins compris (tous les plugins ONIRIQUE quand la formule n'en choisit pas), et ce qui va avec.
+    const ids = p.productIds?.length ? p.productIds : catalog.products.filter((x) => x.creator === "onirique" && x.priceCents > 0).map((x) => x.id);
+    box.append(detail([
+      "Plugins compris : " + (names(ids) || "les plugins ONIRIQUE") + ".",
+      p.productIds?.length ? "" : "Les nouveaux plugins ONIRIQUE s’ajoutent d’eux-mêmes à la formule.",
+      "Mises à jour comprises, tant que l’abonnement est actif.",
+      "ONIRIQUE CLOUD, ta page de liens et ONIRIQUE CUT inclus.",
+      p.interval === "year" ? "Payé une fois par an, soit " + euros(Math.round(p.priceCents / 12)) + " par mois." : "Payé chaque mois.",
+      "Sans engagement : résiliable à tout moment, l’accès reste jusqu’à la fin de la période payée.",
+      "Les plugins des créateurs partenaires s’achètent à l’unité.",
+    ]));
     const row = el("div", "actions");
     if (mine) { const b = el("button", "btn", "Ta formule"); b.disabled = true; row.append(b); }
     else if (sub) {
@@ -207,19 +238,25 @@ async function load() {
         "Résilier l’abonnement à " + l.productName + " ? Plus de prélèvement ; le plugin reste utilisable jusqu’à la fin du mois payé.")]);
   }));
 
-  // L'abonnement aux outils (ONIRIQUE CLOUD, page de liens).
-  const t = tools.subscription;
+  // L'abonnement aux outils, mis en avant : ONIRIQUE CLOUD, la page de liens et CUT, le Cockpit en option.
+  const t = tools.subscription, cp = tools.cockpitPrices || { month: 200, year: 2400 };
+  const link = (label, href, className) => { const a = el("a", "btn " + (className || ""), label); a.href = href; return a; };
+  const cockpitOpen = tools.cockpit ? link("Ouvrir le Cockpit", "cockpit") : null;
   $("tools").replaceChildren(tools.included
-    ? card("ONIRIQUE CLOUD", "Inclus", true, ["Inclus avec ton rôle ONIRIQUE : rien à payer."], [])
+    ? card("ONIRIQUE CLOUD", "Inclus", true, ["Inclus avec ton rôle ONIRIQUE : CLOUD, page de liens et CUT" + (tools.cockpit ? ", Cockpit compris" : "") + ", rien à payer."],
+        [link("Ouvrir ONIRIQUE CLOUD", "mes-sons", "main"), cockpitOpen])
     : t?.active
-      ? card("ONIRIQUE CLOUD " + (t.interval === "year" ? "annuel" : "mensuel"), t.cancelAtPeriodEnd ? "Se termine" : "Actif", true,
-          [t.cancelAtPeriodEnd ? "Résilié : tu gardes l’accès jusqu’au " + date(t.periodEnd) + "." : "Prochaine échéance le " + date(t.periodEnd) + "."],
+      ? card("ONIRIQUE CLOUD " + (t.interval === "year" ? "annuel" : "mensuel") + (t.cockpit ? " + Cockpit" : ""), t.cancelAtPeriodEnd ? "Se termine" : "Actif", true,
+          [t.cancelAtPeriodEnd ? "Résilié : tu gardes l’accès jusqu’au " + date(t.periodEnd) + "." : "Prochaine échéance le " + date(t.periodEnd) + ".",
+            t.cockpit ? "" : "Le Cockpit s’ajoute pour " + euros(cp[t.interval]) + " de plus par " + per(t.interval) + " : ta promo planifiée, tes vidéos montées d’avance et tes chiffres."],
           [t.cancelAtPeriodEnd
             ? action("Reprendre", "main", async () => { await api("POST", "/api/subscription/resume", { tools: true }); return "Abonnement ONIRIQUE CLOUD repris."; })
             : action("Résilier", "danger", async () => { await api("POST", "/api/tools/cancel"); return "Abonnement ONIRIQUE CLOUD résilié."; },
-                "Résilier ONIRIQUE CLOUD ? Tu gardes l’accès jusqu’au " + date(t.periodEnd) + ".")])
-      : (() => { const c = card("ONIRIQUE CLOUD", "Gratuit", false, [token ? "Tu utilises la version gratuite. Plus de place, la page de liens et ONIRIQUE CUT avec l’abonnement." : "Tes projets, tes versions et tes collabs ; plus de place, la page de liens et ONIRIQUE CUT avec l’abonnement."], []);
-          const row = el("div", "actions"); const a = el("a", "btn main", "Voir l’offre"); a.href = "cloud"; row.append(a); c.append(row); return c; })());
+                "Résilier ONIRIQUE CLOUD ? Tu gardes l’accès jusqu’au " + date(t.periodEnd) + "."),
+            t.cockpit ? cockpitOpen : !t.cancelAtPeriodEnd && action("Ajouter le Cockpit (+" + euros(cp[t.interval]) + " / " + per(t.interval) + ")", "main",
+              async () => { await api("POST", "/api/tools/cockpit"); return "Le Cockpit est ajouté à ton abonnement."; },
+              "Ajouter le Cockpit ? " + euros(cp[t.interval]) + " de plus par " + per(t.interval) + " ; la différence jusqu’au " + date(t.periodEnd) + " est facturée tout de suite.")])
+      : offer(tools, cp));
 
   // Un fondateur sans aucun abonnement voit en plus la carte d'un abonné, pour juger la page. Rien n'est appelé.
   const preview = me?.user.role === "founder" && !sub && !t?.active && !monthly.length;
@@ -231,6 +268,35 @@ async function load() {
       ["Tous les plugins ONIRIQUE, mises à jour et nouveautés comprises.", "Prochaine échéance le " + date(Date.now() + 30 * 86400000) + " : " + euros(p.priceCents) + " par " + per(p.interval) + "."],
       [fake("Résilier", "danger"), fake("Reprendre l’abonnement", ""), fake("Passer à une autre formule", "main"), fake("Paiement et factures", "")]));
   }
+}
+
+// L'offre CLOUD mise en avant, pour un compte qui ne l'a pas (ou un visiteur).
+function offer(tools, cp) {
+  const box = el("div", "card star");
+  const top = el("div", "top");
+  top.append(el("p", "eyebrow", "Abonnement outils"), el("span", "pill on", "Sans engagement"));
+  const price = el("div", "price", euros(tools.prices?.month ?? 199));
+  price.append(el("small", "", " / MOIS"));
+  const list = el("ul");
+  const item = (name, text) => { const li = el("li"); li.append(el("b", "", name), " : " + text); return li; };
+  list.append(item("ONIRIQUE CLOUD", "tes projets, tes versions et tes collabs, à faire écouter par un lien."),
+    item("Mes liens", "ta page de liens, tout ce que tu fais derrière une seule adresse."),
+    item("ONIRIQUE CUT", "tes clips montés sur le beat de ton son, en 9:16 pour TikTok."),
+    item("Cockpit, en option", "+" + euros(cp.month) + " par mois : ta promo planifiée, tes vidéos montées d’avance et tes chiffres."));
+  const row = el("div", "actions");
+  row.append((() => { const a = el("a", "btn main", "S’abonner"); a.href = "cloud#abonnement"; return a; })(),
+    (() => { const a = el("a", "btn", "Avec le Cockpit : " + euros((tools.prices?.month ?? 199) + cp.month) + " / mois"); a.href = "cloud?cockpit=1#abonnement"; return a; })());
+  box.append(top, el("h3", "", "ONIRIQUE CLOUD + Mes liens + CUT"), price,
+    el("p", "muted", "ou " + euros(tools.prices?.year ?? 1999) + " par an. " + (tools.subscription && !tools.subscription.active ? "Ton abonnement s’est terminé le " + date(tools.subscription.periodEnd) + " : tes sons t’attendent." : "")),
+    list,
+    detail(["Sans abonnement, le CLOUD gratuit garde jusqu’à 30 sons, avec leurs versions et leurs commentaires.",
+      "L’abonnement ouvre plus de place, la page de liens et ONIRIQUE CUT.",
+      "À l’année : " + euros(tools.prices?.year ?? 1999) + ", soit " + euros(Math.round((tools.prices?.year ?? 1999) / 12)) + " par mois.",
+      "Le Cockpit : " + euros(cp.month) + " de plus par mois, ou " + euros(cp.year) + " de plus par an. Il range aussi tes vidéos dans le cloud CUT.",
+      "Les plugins ne sont pas compris : ils ont leurs propres formules, plus bas.",
+      "Sans engagement : résiliable à tout moment, l’accès reste jusqu’à la fin de la période payée."]),
+    row);
+  return box;
 }
 
 $("portal").onclick = async () => {

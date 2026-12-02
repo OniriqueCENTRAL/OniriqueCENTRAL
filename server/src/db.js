@@ -183,6 +183,7 @@ if (!hasColumn('users', 'email_verified')) {
 // (un tableau JSON d'identifiants) est gardée sur l'abonnement. NULL = tous les plugins, comme avant.
 if (!hasColumn('plans', 'kind')) db.exec(`ALTER TABLE plans ADD COLUMN kind TEXT NOT NULL DEFAULT 'all'`);
 if (!hasColumn('subscriptions', 'product_ids')) db.exec('ALTER TABLE subscriptions ADD COLUMN product_ids TEXT');
+if (!hasColumn('tool_subscriptions', 'cockpit')) db.exec('ALTER TABLE tool_subscriptions ADD COLUMN cockpit INTEGER NOT NULL DEFAULT 0');
 
 // Versions par système : le même numéro peut exister pour Windows ("win") et pour Mac ("mac"). L'unicité
 // (plugin, numéro) d'origine ne peut pas être changée sur place : la table est recopiée, une seule fois.

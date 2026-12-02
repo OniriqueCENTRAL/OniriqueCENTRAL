@@ -5,7 +5,7 @@
 // format, le plan de la semaine, les sorties (S-3 à S+4), l'audience, les contacts, le radar des films et les bilans.
 // Tout se mesure en actions, jamais en vues espérées ; les chiffres d'analyse disent quand ils sont trop peu nombreux.
 import { db, get, all, run, now } from './db.js';
-import { HttpError } from './auth.js';
+import { HttpError, can, canSql } from './auth.js';
 import { localNow } from './cut.js';
 import { push } from './push.js';
 import { songsOf, postSongs, songKey } from './cockpitsongs.js';
@@ -440,7 +440,7 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
  *  à 13 h si rien n'est publié, à 21 h si le minimum n'est pas fait, le lundi à 10 h pour le bilan. Une fois par jour chacun. */
 export function remindCockpit(at = now()) {
   const sent = [];
-  for (const r of all("SELECT r.user_id, r.tz FROM cut_reminders r JOIN users u ON u.id = r.user_id WHERE u.role IN ('vip', 'beta', 'betaf', 'admin', 'founder')")) {
+  for (const r of all(`SELECT r.user_id, r.tz FROM cut_reminders r JOIN users u ON u.id = r.user_id WHERE ${canSql('cockpit', 'u.role', 'u.id')}`)) {
     const { day, minutes } = localNow(at, r.tz), hour = Math.floor(minutes / 60);
     const kind = hour === 13 ? 'midi' : hour === 21 ? 'soir' : hour === 10 && monday(day) === day ? 'lundi' : null;
     if (!kind || get('SELECT 1 FROM cockpit_alerts WHERE user_id = ? AND kind = ? AND day = ?', r.user_id, kind, day)) continue;
@@ -514,8 +514,7 @@ export const csvCell = (v) => {
 };
 
 export function mountCockpit(app, { requireUser }) {
-  const member = (req, _res, next) => (['vip', 'beta', 'betaf', 'admin', 'founder'].includes(req.user.role) ? next()
-    : next(new HttpError(403, 'Le Cockpit est réservé aux membres ONIRIQUE.')));
+  const member = (req, _res, next) => (can(req.user, 'cockpit') ? next() : next(new HttpError(403, 'Le Cockpit est réservé aux membres ONIRIQUE et aux abonnés CLOUD qui ont pris l’option Cockpit.')));
   const own = (table, label) => (req) => {
     const row = get(`SELECT * FROM ${table} WHERE id = ? AND user_id = ?`, Number(req.params.id) || 0, req.user.id);
     if (!row) throw new HttpError(404, `${label} introuvable.`);

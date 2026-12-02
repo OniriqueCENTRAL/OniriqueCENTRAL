@@ -450,7 +450,7 @@ try {
     const { rolesWith, can } = await import('../src/auth.js');
     assert.ok(['beta', 'betaf'].every((r) => rolesWith('sounds').includes(r) && rolesWith('plugins').includes(r)));
     assert.equal(can({ role: 'betaf', id: 0 }, 'links'), true);
-    assert.deepEqual((await call('GET', '/api/me', { token: member.token })).rights.sort(), ['links', 'plugins', 'sounds', 'youtube']);
+    assert.deepEqual((await call('GET', '/api/me', { token: member.token })).rights.sort(), ['cockpit', 'links', 'plugins', 'sounds', 'youtube']);
     assert.ok((await call('GET', '/api/me/sounds', { token: relic.token })).free); // CLOUD gratuit
     // Un admin ne règle pas les droits.
     await call('GET', '/api/admin/rights', { token: admin.token, expect: 403 });

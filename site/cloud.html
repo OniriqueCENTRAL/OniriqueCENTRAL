@@ -51,6 +51,10 @@
 .offer .price small { font: 500 15px var(--f-body); color: var(--haze); }
 .offer .note { min-height: 24px; color: var(--haze); font-size: 14px; }
 .offer .go { margin-top: 8px; }
+.addon { display: flex; gap: 12px; align-items: flex-start; max-width: 640px; margin: 16px auto 0; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--glass); text-align: left; color: var(--haze); font-size: 15px; line-height: 1.5; cursor: pointer; }
+.addon:has(input:checked) { border-color: rgba(var(--acc),.7); }
+.addon input { margin-top: 4px; accent-color: var(--ember); width: 18px; height: 18px; flex: none; }
+.addon b { color: var(--mist, #f6eeee); }
 .status { max-width: 640px; margin: 24px auto 0; padding: 20px 24px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--glass); box-shadow: var(--glass-shadow); }
 .status p { margin: 0; }
 .status .row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin-top: 16px; }
@@ -97,6 +101,7 @@
         <button class="go" type="button" data-interval="year">S’abonner à l’année</button>
       </div>
     </div>
+    <label class="addon" id="addon"><input type="checkbox" id="cockpit-opt"><span><b>Ajouter le Cockpit : +2 € par mois</b> (ou +24 € par an). Ta promo planifiée, tes vidéos montées d’avance depuis CUT, tes chiffres au même endroit.</span></label>
     <p class="msg" id="msg" role="status"></p>
   </section>
 
@@ -177,24 +182,32 @@
     let tools;
     try { tools = await api("GET", "/tools"); } catch (error) { return msg(error.message); }
     const sub = tools.subscription;
-    $("offers").hidden = false;
+    $("offers").hidden = $("addon").hidden = false;
+    const cockpit = tools.cockpit ? [button("Ouvrir le Cockpit", "cockpit", true)] : [];
     if (tools.included) {
-      $("offers").hidden = true;
-      return status("<p>Ton compte de membre ONIRIQUE comprend déjà ONIRIQUE CLOUD et la page de liens.</p>", [button("Ouvrir ONIRIQUE CLOUD", "mes-sons"), button("Ma page de liens", "mes-liens", true)]);
+      $("offers").hidden = $("addon").hidden = true;
+      return status("<p>Ton compte de membre ONIRIQUE comprend déjà ONIRIQUE CLOUD et la page de liens.</p>", [button("Ouvrir ONIRIQUE CLOUD", "mes-sons"), button("Ma page de liens", "mes-liens", true), ...cockpit]);
     }
     if (sub && sub.active) {
-      $("offers").hidden = true;
+      $("offers").hidden = $("addon").hidden = true;
+      // Le Cockpit s'ajoute à un abonnement en cours : la différence jusqu'à l'échéance est facturée tout de suite.
+      const add = Object.assign(document.createElement("button"), { className: "go", type: "button", textContent: "Ajouter le Cockpit (+" + (sub.interval === "year" ? "24 € par an" : "2 € par mois") + ")" });
+      add.onclick = async () => {
+        if (!confirm("Ajouter le Cockpit à ton abonnement ? " + (sub.interval === "year" ? "24 € de plus par an" : "2 € de plus par mois") + " ; la différence jusqu’au " + day(sub.periodEnd) + " est facturée tout de suite.")) return;
+        add.disabled = true;
+        try { await api("POST", "/tools/cockpit"); msg("Le Cockpit est ajouté à ton abonnement."); draw(); } catch (error) { add.disabled = false; msg(error.message); }
+      };
       const cancel = Object.assign(document.createElement("button"), { className: "go ghost", type: "button", textContent: "Résilier" });
       cancel.onclick = async () => {
         if (!confirm("Résilier ? Tu gardes l’accès jusqu’au " + day(sub.periodEnd) + ", sans nouveau prélèvement.")) return;
         cancel.disabled = true;
         try { await api("POST", "/tools/cancel"); draw(); } catch (error) { cancel.disabled = false; msg(error.message); }
       };
-      const formula = sub.interval === "year" ? "annuel (19,99 € par an)" : "mensuel (1,99 € par mois)";
+      const formula = (sub.interval === "year" ? "annuel (19,99 € par an" : "mensuel (1,99 € par mois") + (sub.cockpit ? ", plus le Cockpit)" : ")");
       return status("<p>Ton abonnement " + formula + " est en cours. " + (sub.cancelAtPeriodEnd
         ? "Il est résilié : l’accès reste ouvert jusqu’au <b>" + day(sub.periodEnd) + "</b>, sans nouveau prélèvement."
         : "Prochain renouvellement le <b>" + day(sub.periodEnd) + "</b>.") + "</p>",
-        [button("Ouvrir ONIRIQUE CLOUD", "mes-sons"), button("Ma page de liens", "mes-liens", true), ...(sub.cancelAtPeriodEnd ? [] : [cancel])]);
+        [button("Ouvrir ONIRIQUE CLOUD", "mes-sons"), button("Ma page de liens", "mes-liens", true), ...cockpit, ...(sub.cockpit || sub.cancelAtPeriodEnd ? [] : [add]), ...(sub.cancelAtPeriodEnd ? [] : [cancel])]);
     }
     if (sub && !sub.active) status("<p>Ton abonnement s’est terminé le " + day(sub.periodEnd) + ". Tes sons t’attendent : réabonne-toi pour les retrouver.</p>");
     if (!tools.open) msg("Les abonnements ne sont pas encore ouverts.");
@@ -205,7 +218,7 @@
       if (!token()) { location.href = "compte?next=cloud"; return; }
       b.disabled = true; msg("");
       try {
-        const r = await fetch("/api/tools/checkout", { method: "POST", headers: { Authorization: "Bearer " + token(), "Content-Type": "application/json" }, body: JSON.stringify({ interval: b.dataset.interval }) });
+        const r = await fetch("/api/tools/checkout", { method: "POST", headers: { Authorization: "Bearer " + token(), "Content-Type": "application/json" }, body: JSON.stringify({ interval: b.dataset.interval, cockpit: $("cockpit-opt").checked }) });
         const data = await r.json().catch(() => ({}));
         if (r.status === 401) { location.href = "compte?next=cloud"; return; }
         if (!r.ok) throw new Error(data.error || "Erreur " + r.status);
@@ -215,6 +228,7 @@
       b.disabled = false;
     };
   });
+  if (new URLSearchParams(location.search).has("cockpit")) $("cockpit-opt").checked = true;
   if (new URLSearchParams(location.search).has("merci")) msg("Merci, ton abonnement s’active dans quelques secondes.");
   draw();
 })();

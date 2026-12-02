@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
 import { db, all, get, run, now, setting } from './db.js';
-import { HttpError, rateLimit, can } from './auth.js';
+import { HttpError, rateLimit, can, canSql } from './auth.js';
 import { testing } from './mail.js';
 import { push } from './push.js';
 import { cockpitOf, accountsOf, tiktokOthers, shift, MODES } from './cockpit.js';
@@ -37,9 +37,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS cut_bg_scans (
 )`);
 
 const DAY = 86_400_000, HOUR = 3_600_000, AHEAD = 2; // les vidéos d'aujourd'hui et des deux jours suivants
-const ROLES = ['vip', 'beta', 'betaf', 'admin', 'founder'];
 /** Les membres qui se servent du Cockpit : pilote en marche, page ouverte ou publication relevée depuis `days` jours. */
-const activeMembers = (at, days) => all(`SELECT s.user_id FROM cockpit_settings s JOIN users u ON u.id = s.user_id WHERE s.pilot = 1 AND u.role IN (${ROLES.map((r) => `'${r}'`).join()})
+const activeMembers = (at, days) => all(`SELECT s.user_id FROM cockpit_settings s JOIN users u ON u.id = s.user_id WHERE s.pilot = 1 AND ${canSql('cockpit', 'u.role', 'u.id')}
   AND MAX(COALESCE(s.seen_at, 0), COALESCE((SELECT MAX(p.posted_at) FROM cockpit_posts p WHERE p.user_id = s.user_id), 0)) >= ? ORDER BY s.seen_at DESC`, at - days * DAY);
 const bgDir = path.join(config.dataDir, 'cut-backgrounds'), work = path.join(config.dataDir, 'cut');
 const zone = (tz) => { try { new Intl.DateTimeFormat('fr', { timeZone: String(tz) }); return String(tz); } catch { return 'Europe/Paris'; } };
@@ -474,7 +473,7 @@ export const seen = (userId, tz, at = now()) => run(`INSERT INTO cockpit_setting
 
 const tidied = new Map();
 export function mountPilote(app, { requireUser }) {
-  const member = (req, _res, next_) => (ROLES.includes(req.user.role) ? next_() : next_(new HttpError(403, 'Le Cockpit est réservé aux membres ONIRIQUE.')));
+  const member = (req, _res, next_) => (can(req.user, 'cockpit') ? next_() : next_(new HttpError(403, 'Le Cockpit est réservé aux membres ONIRIQUE et aux abonnés CLOUD qui ont pris l’option Cockpit.')));
   const own = (req) => { const v = get('SELECT * FROM cut_videos WHERE id = ? AND user_id = ?', Number(req.params.id) || 0, req.user.id); if (!v) throw new HttpError(404, 'Vidéo introuvable.'); return v; };
   // La page Cockpit passe ici d'abord : tout est rangé avant qu'elle se lise.
   app.get('/api/cockpit/pilot', requireUser, member, (req, res) => {

@@ -9,6 +9,9 @@
   ceux des partenaires s'achètent à l'unité. Aucun argent ne circule entre marques.
 - Prix du 16 nov. 2026 (table `plans`) : ESSENTIAL 14,99 €/mois ou 129 €/an, ALL ACCESS 29,99 €/mois ou 249 €/an,
   tous deux avec ONIRIQUE CLOUD inclus (`TOOLS_ACTIVE`, `auth.js`) ; CLOUD seul 1,99 €/mois ou 19,99 €/an (`TOOLS`).
+- Option Cockpit (2 déc. 2026) : +2 €/mois ou +24 €/an sur l'abonnement CLOUD (`TOOLS.cockpit`, colonne
+  `tool_subscriptions.cockpit`, métadonnée Stripe `cockpit: '1'`), à l'achat ou ajoutée ensuite (`addCockpit`, au prorata).
+  Elle ouvre le droit `cockpit` (Cockpit et cloud CUT), que les membres ONIRIQUE ont par leur rôle ; ESSENTIAL et ALL ACCESS ne le donnent pas.
 - Paiement en 10 fois (`LEASE`, `payments.js`) : prix du plugin (soldé s'il l'est, 30 € au moins) en 10 mensualités,
   licence `lease:<abonnement>` au mois puis définitive à la dixième ; les mensualités sont comptées chez Stripe
   (`invoice.paid`, ajouté aux webhooks au démarrage par `syncStripeHooks`).

@@ -9,7 +9,7 @@
 // Les conditions de Spotify et de TikTok viennent de leurs pages d'aide (SOURCES) ; les seuils de stade, les notes, les
 // répartitions et les coûts par clic sont des repères, présentés comme tels dans la page.
 import { db, get, all, run, now } from './db.js';
-import { HttpError, rateLimit } from './auth.js';
+import { HttpError, rateLimit, can } from './auth.js';
 import { cockpitOf, shift, median, norm, BORROWED, TARGETS } from './cockpit.js';
 import { autoOf, historyOf } from './cockpitauto.js';
 import { songsOf, songKey } from './cockpitsongs.js';
@@ -346,8 +346,7 @@ export async function runCampaignAgent(userId, key, tz) {
 }
 
 export function mountCampaigns(app, { requireUser }) {
-  const member = (req, _res, next) => (['vip', 'beta', 'betaf', 'admin', 'founder'].includes(req.user.role) ? next()
-    : next(new HttpError(403, 'Le Cockpit est réservé aux membres ONIRIQUE.')));
+  const member = (req, _res, next) => (can(req.user, 'cockpit') ? next() : next(new HttpError(403, 'Le Cockpit est réservé aux membres ONIRIQUE et aux abonnés CLOUD qui ont pris l’option Cockpit.')));
   const whole = (v, label, max) => {
     if (v === null || v === undefined || v === '') return null;
     const x = Number(v);

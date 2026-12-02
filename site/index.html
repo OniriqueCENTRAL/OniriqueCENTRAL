@@ -2453,11 +2453,11 @@ $$("[data-buy]").forEach(a => {
 <script src="assets/potards.js?v=1" defer></script>
 <script src="assets/tools-menu.js?v=22" defer></script>
 <script>
-// Raccourcis : CLOUD et CUT (même droit) aux comptes qui y ont droit, le Cockpit aux membres ONIRIQUE, une fois leur compte lu.
+// Raccourcis : CLOUD et CUT (même droit) aux comptes qui y ont droit, le Cockpit aux membres ONIRIQUE et aux abonnés qui l'ont pris, une fois leur compte lu.
 document.addEventListener("onirique:account", (event) => {
   const me = event.detail || {};
   document.getElementById("sonsShortcuts").hidden = !(me.rights || []).includes("sounds");
-  document.getElementById("cockpitShortcut").hidden = !["vip", "beta", "betaf", "admin", "founder"].includes(me.user && me.user.role);
+  document.getElementById("cockpitShortcut").hidden = !(me.rights || []).includes("cockpit");
 });
 </script>
 <script src="assets/account.js?v=19" defer></script>

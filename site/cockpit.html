@@ -821,7 +821,7 @@ async function load() {
     const kept = (!error.status || error.status >= 500) && lastSeen();
     if (kept) { if (!state) ({ pilot, state, auto } = kept); offline(kept.at); open_(); }
     else if (error.status === 401) { store.set(LAST, "null"); gate('<h2>Ta session a expiré</h2><p class="muted" style="margin:8px 0 14px">Reconnecte-toi pour retrouver ton Cockpit.</p><a class="b main big" href="compte?next=cockpit">Se reconnecter</a>'); }
-    else if (error.status === 403) gate('<h2>Réservé aux membres ONIRIQUE</h2><p class="muted" style="margin-top:8px">Le Cockpit suit la promo des membres ONIRIQUE.</p>');
+    else if (error.status === 403) gate('<h2>Le Cockpit, pour 2 € de plus par mois</h2><p class="muted" style="margin:8px 0 14px">Il s’ajoute à l’abonnement ONIRIQUE CLOUD : ta promo planifiée, tes vidéos montées d’avance depuis CUT et tes chiffres. Inclus pour les membres ONIRIQUE.</p><a class="b main big" href="cloud?cockpit=1#abonnement">Ajouter le Cockpit</a>');
     else { gate(""); $("gate").append(el("p", { textContent: error.message }), el("button", { className: "b main big", type: "button", textContent: "Réessayer", onclick: load, style: "margin-top:14px" })); }
   } finally { if (turn === loads) $("h-refresh").classList.remove("spin"); }
 }

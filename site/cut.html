@@ -642,6 +642,11 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
   .chips.presets button { grid-template-columns: 28px 1fr; padding: 10px 12px; }
   .look { width: 28px; }
 }
+/* Appel vers le Cockpit, en bas de la page */
+.cockpit-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px; margin: 40px 0 24px; padding: clamp(20px, 4vw, 30px); border: 1px solid rgba(var(--acc), .55); border-radius: 22px; background: radial-gradient(120% 120% at 0 0, rgba(var(--acc), .16), transparent 60%), rgba(14,10,12,.55); }
+.cockpit-cta h2 { margin: 4px 0 6px; }
+.cockpit-cta .cta-eyebrow { margin: 0; font: 500 11px/1 var(--f-mono, ui-monospace, monospace); letter-spacing: .16em; text-transform: uppercase; color: var(--ember-text, #ff6b78); }
+.cockpit-cta .go { text-decoration: none; }
 </style>
 <link rel="stylesheet" href="/assets/da.css?v=9">
 <script src="/assets/accent.js?v=1"></script>
@@ -1300,6 +1305,14 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
       <p class="muted" id="plan-rest"></p>
     </div>
   </section>
+  <section class="cockpit-cta" id="cockpit-cta" hidden aria-label="Le Cockpit">
+    <div>
+      <p class="cta-eyebrow">Et après le montage</p>
+      <h2>Publie régulièrement avec le <em>Cockpit</em></h2>
+      <p class="muted">Ta promo planifiée jour par jour, les vidéos montées d’avance depuis CUT, et tes chiffres au même endroit.</p>
+    </div>
+    <a class="go" id="cockpit-cta-go" href="cloud?cockpit=1#abonnement">Ajouter le Cockpit : +2 € par mois</a>
+  </section>
 </main>
 
 <dialog id="bdlg" aria-labelledby="bdlg-title">
@@ -1454,7 +1467,10 @@ async function gate() {
   if (!response || response.status === 401) return lock("Connecte-toi pour ouvrir ONIRIQUE CUT", "Ta session a expiré.", "compte?next=cut", "Me connecter");
   const me = await response.json().catch(() => ({}));
   if (!(me.rights || []).includes("sounds")) return lock("ONIRIQUE CUT est réservé aux membres", $("locked-text").textContent, "cloud", "Voir l’abonnement");
-  isFounder = !!(me.user && ["vip", "beta", "betaf", "admin", "founder"].includes(me.user.role));
+  isFounder = (me.rights || []).includes("cockpit"); // membres ONIRIQUE, équipe, et abonnés avec l'option Cockpit
+  $("cockpit-cta-go").textContent = isFounder ? "Ouvrir le Cockpit" : "Ajouter le Cockpit : +2 € par mois";
+  $("cockpit-cta-go").href = isFounder ? "cockpit" : "cloud?cockpit=1#abonnement";
+  $("cockpit-cta").hidden = false;
   role = me.user?.role || "";
   $("studio").hidden = false;
   start();
