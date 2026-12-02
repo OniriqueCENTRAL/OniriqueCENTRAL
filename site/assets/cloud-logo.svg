@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="30 60 452 400"><defs>
+<clipPath id="ca"><path d="M-214.9 1039.2L738.9 -487.2L1502.2 -10.3L548.3 1516.2Z"/></clipPath><clipPath id="cb"><path d="M-214.9 1039.2L738.9 -487.2L-24.3 -964.2L-978.2 562.3Z"/></clipPath>
+<mask id="fente" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+<rect width="512" height="512" fill="#fff"/>
+<path d="M-214.9 1039.2L738.9 -487.2" stroke="#000" stroke-width="24"/>
+<circle cx="262" cy="276" r="46" fill="#000"/>
+<g clip-path="url(#ca)" fill="none" stroke="#000" stroke-width="10"><circle cx="262" cy="276" r="76"/><circle cx="262" cy="276" r="108"/><circle cx="262" cy="276" r="140"/></g></mask>
+<mask id="trou" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+<rect width="512" height="512" fill="#fff"/><circle cx="262" cy="276" r="27" fill="#000"/></mask></defs>
+<g mask="url(#fente)">
+<g clip-path="url(#cb)" fill="#fff6f4"><circle cx="170" cy="286" r="80"/><circle cx="268" cy="222" r="108"/><circle cx="364" cy="292" r="74"/><rect x="90" y="290" width="348" height="80" rx="40"/><path d="M118.0 244.0Q85.2 268.0 40.0 268.0Q85.2 268.0 118.0 292.0Z"/><path d="M242.8 145.0Q211.8 127.8 193.5 91.7Q211.8 127.8 207.2 163.0Z"/></g>
+<g clip-path="url(#ca)" fill="#e63546"><circle cx="170" cy="286" r="80"/><circle cx="268" cy="222" r="108"/><circle cx="364" cy="292" r="74"/><rect x="90" y="290" width="348" height="80" rx="40"/><path d="M410.0 353.0Q441.9 330.0 486.0 330.0Q441.9 330.0 410.0 307.0Z"/></g>
+</g>
+<path fill="#fff6f4" mask="url(#trou)" d="M150.7 454.1Q267.0 285.0 368.0 106.4Q251.7 275.5 150.7 454.1Z"/>
+<circle cx="262" cy="276" r="33" fill="none" stroke="#fff6f4" stroke-width="12"/></svg>

@@ -50,7 +50,7 @@
       document.body.append(box);
       if (!document.hasFocus() && "Notification" in window && Notification.permission === "granted") {
         try {
-          const n = new Notification(title, { body: says(x) + " : « " + x.name + " »", icon: "assets/app-icon-192.png", tag: base + x.id });
+          const n = new Notification(title, { body: says(x) + " : « " + x.name + " »", icon: "assets/app-icon-192.png?v=2", tag: base + x.id });
           n.onclick = () => { window.focus(); n.close(); };
         } catch { /* le navigateur ne montre les notifications que par sw.js : le pop-up suffit */ }
       }

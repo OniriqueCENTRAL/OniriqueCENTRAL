@@ -4,8 +4,8 @@ self.addEventListener("push", (event) => {
   try { data = event.data.json(); } catch {}
   event.waitUntil(self.registration.showNotification(data.title || "ONIRIQUE CLOUD", {
     body: data.body || "",
-    icon: "/assets/app-icon-192.png",
-    badge: "/assets/app-icon-192.png",
+    icon: "/assets/app-icon-192.png?v=2",
+    badge: "/assets/app-icon-192.png?v=2",
     data: { url: data.url || "/mes-sons" },
     // Une invitation au HM ou à la WATCHPARTY se rejoint ou se refuse depuis la notification.
     ...(/#\/hm\/|\/watchparty#/.test(data.url || "") ? { tag: data.url, actions: [{ action: "join", title: "Rejoindre" }, { action: "no", title: "Refuser" }] } : {}),

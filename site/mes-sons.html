@@ -8,9 +8,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ONIRIQUE CLOUD</title>
 <meta name="robots" content="noindex">
-<link rel="manifest" href="assets/mes-sons.json">
+<link rel="manifest" href="assets/mes-sons.json?v=2">
 <meta name="theme-color" content="#09080A">
-<link rel="apple-touch-icon" href="assets/app-icon-180.png">
+<link rel="apple-touch-icon" href="assets/app-icon-180.png?v=2">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ONIRIQUE CLOUD">
@@ -47,6 +47,11 @@ header { border-bottom: 1px solid var(--line); background: rgba(9,8,10,.6); back
 .vanish-accounts .install img { border-radius: 50%; }
 .install img { width: 22px; height: 22px; border-radius: 6px; }
 #install-help { width: 400px; }
+.app-card { display: none; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; margin-bottom: 14px; padding: 12px 14px; border: 1px solid rgba(var(--acc-hi), .5); border-radius: var(--r-card); background: rgba(var(--acc), .1); color: var(--mist); text-align: left; font: inherit; cursor: pointer; }
+.app-card.on { display: grid; }
+.app-card img { width: 52px; height: 52px; border-radius: 12px; }
+.app-card b { display: block; font: 700 16px/1.25 var(--f-body); } .app-card small { display: block; margin-top: 2px; color: var(--haze); font-size: 13.5px; line-height: 1.35; }
+.app-card svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 /* Réglages : l'en-tête et sa croix restent en haut, seul le contenu défile ; sur téléphone, un panneau qui monte du bas. */
 #settings, #trash, #pick { width: 440px; }
 #settings[open], #trash[open], #pick[open] { display: flex; flex-direction: column; overflow: hidden; }
@@ -796,7 +801,7 @@ body { overflow-x: clip; }
 <div id="page-bg" aria-hidden="true"></div>
 <header>
   <div class="wrap">
-    <a class="brand" href="/"><img src="assets/logo-small.png" alt="Logo Onirique" width="160" height="145">ONIRIQUE</a>
+    <a class="brand" href="/"><img src="assets/cloud-logo.svg?v=1" alt="Logo ONIRIQUE CLOUD" width="452" height="400">ONIRIQUE</a>
     <div class="row"><button class="round bell" id="bell" type="button" aria-label="Notifications" aria-expanded="false" hidden></button><a class="btn btn-ghost" href="compte">Mon compte</a><a href="compte" data-account data-account-manual hidden>Compte</a></div>
   </div>
 </header>
@@ -814,6 +819,7 @@ body { overflow-x: clip; }
       <div style="flex:1;min-width:0"><b id="folder-title"></b><small id="folder-count"></small></div>
       <button class="round" id="folder-more" type="button" aria-label="Options du dossier"></button>
     </div>
+    <button class="app-card" id="app-card" type="button"><img src="assets/app-icon-180.png?v=2" alt="" width="180" height="180"><span><b>Mets le CLOUD sur ton écran d’accueil</b><small>Il s’ouvre comme une appli, en plein écran, avec tes sons et tes notifications.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
     <div class="top" id="grid-top">
       <div>
         <div class="eyebrow">Membres ONIRIQUE</div>
@@ -823,7 +829,7 @@ body { overflow-x: clip; }
       </div>
       <div>
         <div class="quota" id="quota"></div>
-        <button class="install" id="install" type="button" hidden><img src="assets/app-icon-180.png" alt="">Ajouter à l’écran d’accueil</button>
+        <button class="install" id="install" type="button" hidden><img src="assets/app-icon-180.png?v=2" alt="">Ajouter à l’écran d’accueil</button>
         <a class="install" href="profil" style="text-decoration:none">Mon profil</a>
         <a class="install" href="messages" style="text-decoration:none">Messages</a>
         <button class="install" id="hm-open" type="button" aria-pressed="false" title="HM : écouter à plusieurs, en même temps, avec une file partagée">HM</button>
@@ -4357,13 +4363,16 @@ const standalone = matchMedia("(display-mode: standalone)").matches || navigator
 const phone = matchMedia("(pointer: coarse)").matches;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 $("install").hidden = standalone || !phone;
+$("app-card").classList.toggle("on", !standalone && phone);
+$("app-card").onclick = () => $("install").onclick();
+$("install").hidden = true; // la carte du haut le remplace
 addEventListener("beforeinstallprompt", (event) => { event.preventDefault(); installEvent = event; });
-addEventListener("appinstalled", () => { $("install").hidden = true; });
+addEventListener("appinstalled", () => { $("install").hidden = true; $("app-card").classList.remove("on"); });
 $("install").onclick = async () => {
   if (installEvent) {
     installEvent.prompt();
     const { outcome } = await installEvent.userChoice.catch(() => ({}));
-    if (outcome === "accepted") $("install").hidden = true;
+    if (outcome === "accepted") { $("install").hidden = true; $("app-card").classList.remove("on"); }
     installEvent = null;
     return;
   }
