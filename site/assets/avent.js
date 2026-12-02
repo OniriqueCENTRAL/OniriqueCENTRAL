@@ -47,14 +47,16 @@ body.av-open { overflow: hidden; }
 @keyframes av-sway { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
 #avent .av-pin { position: absolute; left: 50%; top: -10px; width: 34px; height: 46px; margin-left: -17px; z-index: 2; transform-origin: 50% 12%;
   background: linear-gradient(180deg, #fff, var(--mist) 60%, #d9c6c9); clip-path: polygon(0 0, 100% 0, 50% 100%); filter: drop-shadow(0 0 10px var(--ember)); }
-#avent .av-hub { position: absolute; inset: 38.5%; border-radius: 50%; display: grid; place-items: center; z-index: 1; padding: 5px;
+#avent .av-hub { position: absolute; inset: 37%; border-radius: 50%; display: grid; place-items: center; z-index: 1; padding: 5px;
   background: var(--night); box-shadow: 0 0 0 4px rgba(var(--acc), .35), 0 10px 30px rgba(0,0,0,.6); }
-#avent .av-spin { position: relative; width: 100%; height: 100%; border-radius: 50%; border: 0; padding: 0; cursor: pointer; display: grid; place-content: center; gap: 5px;
-  color: #fff; text-decoration: none; text-align: center; font: 800 clamp(12px, 1.35vw, 16px)/1 var(--f-display); letter-spacing: .05em; text-transform: uppercase;
+#avent .av-spin { position: relative; width: 100%; height: 100%; border-radius: 50%; border: 0; padding: 0; cursor: pointer; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 6px; color: #fff; text-decoration: none; text-align: center;
+  font: 800 clamp(10px, 1.05vw, 13px)/1 var(--f-display); letter-spacing: .04em; text-transform: uppercase;
+  text-box: trim-both cap alphabetic; /* centre les majuscules elles-mêmes, pas leur boîte (la police laisse plus d'air au-dessus) */
   background: radial-gradient(circle at 50% 30%, rgb(var(--acc-hi)), rgb(var(--acc)) 48%, rgb(var(--acc-lo)) 100%);
   box-shadow: inset 0 2px 0 rgba(255,255,255,.4), inset 0 -8px 16px rgba(0,0,0,.35), 0 0 34px rgba(var(--acc), .75);
   transition: transform .18s cubic-bezier(.2,1.6,.4,1), box-shadow .2s; }
-#avent .av-spin small { font: 500 9px/1 var(--f-mono); letter-spacing: .14em; opacity: .85; }
+#avent .av-spin small { font: 500 8px/1 var(--f-mono); letter-spacing: .14em; opacity: .85; text-box: trim-both cap alphabetic; }
 #avent .av-spin::before, #avent .av-spin::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid rgba(var(--acc), .8);
   animation: av-ring 2.2s ease-out infinite; pointer-events: none; }
 #avent .av-spin::after { animation-delay: 1.1s; }
