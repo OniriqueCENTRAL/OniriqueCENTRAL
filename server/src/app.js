@@ -1526,7 +1526,9 @@ export function createApp() {
       users: count('SELECT COUNT(*) AS n FROM users'),
       licenses: count(`SELECT COUNT(*) AS n FROM licenses WHERE status = 'active'`),
       unclaimed: count(`SELECT COUNT(*) AS n FROM licenses WHERE status = 'active' AND user_id IS NULL`),
-      subscribers: count(`SELECT COUNT(*) AS n FROM subscriptions WHERE status = 'active' AND current_period_end > ?`, now()),
+      // Comptes abonnés à au moins une offre : plugins (All Access, à la carte) ou outils (ONIRIQUE CLOUD, page de liens).
+      subscribers: count(`SELECT COUNT(*) AS n FROM (SELECT user_id FROM subscriptions WHERE status = 'active' AND current_period_end > ?
+        UNION SELECT user_id FROM tool_subscriptions WHERE status = 'active' AND current_period_end > ?)`, now(), now()),
       activations: count('SELECT COUNT(*) AS n FROM activations'),
       revenueCents: count(`SELECT COALESCE(SUM(amount_cents), 0) AS n FROM orders WHERE provider IN ('stripe', 'lemon')`),
       supportMessages: count('SELECT COUNT(*) AS n FROM support_messages WHERE archived_at IS NULL'),
