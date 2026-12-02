@@ -39,6 +39,44 @@
 /* La place de la vidéo, en 16:9 : un tuto sans vidéo encore garde .video-soon (icône et « Vidéo bientôt disponible »). */
 .video { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); background: radial-gradient(80% 90% at 50% 0%, rgba(var(--acc),.18), transparent 70%), rgba(14,10,12,.7); }
 .video > video, .video > iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+/* Le lecteur ONIRIQUE : gros bouton au départ, barre en bas (chapitres, temps, son, plein écran), cachée pendant la lecture. */
+.vp video { cursor: pointer; background: #000; }
+.vp-big { position: absolute; left: 50%; top: 50%; z-index: 2; display: grid; place-items: center; width: clamp(72px, 11vw, 104px); aspect-ratio: 1; translate: -50% -50%; border: 0; border-radius: 50%; padding: 0; cursor: pointer; color: #fff;
+  background: radial-gradient(circle at 50% 35%, rgba(var(--acc-hi),.95), rgb(var(--acc)) 55%, rgb(122,13,28)); box-shadow: 0 0 0 10px rgba(var(--acc),.18), 0 0 0 22px rgba(var(--acc),.08), 0 18px 50px rgba(0,0,0,.6); transition: scale .25s, opacity .25s; }
+.vp-big:hover, .vp-big:focus-visible { scale: 1.06; outline: none; box-shadow: 0 0 0 12px rgba(var(--acc),.28), 0 0 0 26px rgba(var(--acc),.1), 0 18px 50px rgba(0,0,0,.6); }
+.vp-big svg { width: 38%; height: 38%; margin-left: 8%; fill: currentColor; }
+.vp-tag { position: absolute; left: 50%; top: calc(50% + clamp(56px, 8vw, 78px)); z-index: 2; translate: -50% 0; padding: 7px 12px; border-radius: 99px; background: rgba(9,8,10,.7); border: 1px solid var(--line); font: 500 11px/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mist); white-space: nowrap; pointer-events: none; transition: opacity .25s; }
+.vp-tag:empty { display: none; }
+.vp.started .vp-big, .vp.started .vp-tag { opacity: 0; pointer-events: none; }
+.vp-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: grid; gap: 6px; padding: 34px clamp(10px, 2vw, 18px) clamp(8px, 1.4vw, 14px); background: linear-gradient(transparent, rgba(9,8,10,.88) 60%); transition: opacity .3s, translate .3s; }
+.vp:not(.started) .vp-bar { opacity: 0; pointer-events: none; }
+.vp.idle .vp-bar { opacity: 0; translate: 0 8px; pointer-events: none; }
+.vp.idle video { cursor: none; }
+.vp-track { position: relative; height: 18px; cursor: pointer; touch-action: none; }
+.vp-track::before, .vp-fill, .vp-load { content: ""; position: absolute; left: 0; top: 7px; height: 4px; border-radius: 4px; transition: height .15s, top .15s; }
+.vp-track::before { right: 0; background: rgba(255,255,255,.16); }
+.vp-load { background: rgba(255,255,255,.22); }
+.vp-fill { background: linear-gradient(90deg, rgb(var(--acc)), rgb(var(--acc-hi))); box-shadow: 0 0 12px rgba(var(--acc),.6); }
+.vp-track:hover::before, .vp-track:hover .vp-fill, .vp-track:hover .vp-load, .vp-track:focus-visible .vp-fill { top: 6px; height: 6px; }
+.vp-track:focus-visible { outline: none; }
+.vp-knob { position: absolute; top: 9px; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(var(--acc),.35); scale: 0; transition: scale .15s; }
+.vp-track:hover .vp-knob, .vp-track:focus-visible .vp-knob, .vp-track.drag .vp-knob { scale: 1; }
+.vp-mark { position: absolute; top: 5px; width: 3px; height: 10px; margin-left: -1.5px; background: #000; }
+.vp-hover { position: absolute; bottom: 22px; translate: -50% 0; padding: 5px 8px; border-radius: 8px; background: rgba(9,8,10,.92); border: 1px solid var(--line); font: 500 11px/1 var(--f-mono); color: var(--mist); white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.vp-track:hover .vp-hover { opacity: 1; }
+.vp-row { display: flex; align-items: center; gap: clamp(4px, 1vw, 10px); }
+.vp-row button { display: inline-grid; place-items: center; min-width: 40px; height: 40px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--mist); cursor: pointer; }
+.vp-row button:hover, .vp-row button:focus-visible { background: rgba(255,255,255,.1); outline: none; }
+.vp-row svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.vp-row svg.solid { fill: currentColor; stroke: none; }
+.vp-time { font: 500 12px/1 var(--f-mono); letter-spacing: .06em; color: var(--haze); white-space: nowrap; }
+.vp-time b { color: var(--mist); font-weight: 500; }
+.vp-chaps { display: flex; gap: 6px; margin-left: auto; }
+.vp-chaps button { min-width: 0; height: 30px; padding: 0 12px; border: 1px solid var(--line); border-radius: 99px; font: 500 11px/1 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--haze); }
+.vp-chaps button[aria-current="true"] { border-color: transparent; background: rgba(var(--acc),.85); color: #fff; }
+.vp:fullscreen { border-radius: 0; border: 0; }
+@media (max-width: 560px) { .vp-chaps { display: none; } .vp-full { margin-left: auto; } .vp-row button { min-width: 36px; height: 36px; } }
+@media (prefers-reduced-motion: reduce) { .vp-big, .vp-bar, .vp-tag { transition: none; } }
 .video-soon { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; text-align: center; color: var(--haze); }
 .video-soon svg { width: 64px; height: 64px; color: var(--mist); opacity: .85; }
 .video-soon b { font: 500 12px/1 var(--f-mono); letter-spacing: .16em; text-transform: uppercase; }
@@ -90,7 +128,7 @@
 
     <!-- data-chapters : où commence chaque appareil dans la vidéo (secondes). -->
     <div class="video">
-      <video id="appweb-video" src="assets/tutoriels/appweb.mp4" poster="assets/tutoriels/appweb.jpg" controls playsinline preload="metadata" data-chapters='{"ios":3.2,"android":23.1}' aria-label="Vidéo : installer une appweb sur iPhone puis sur Android"></video>
+      <video id="appweb-video" src="assets/tutoriels/appweb.mp4?v=2" poster="assets/tutoriels/appweb.jpg" controls playsinline preload="metadata" data-chapters='{"ios":3.2,"android":23.1}' aria-label="Vidéo : installer une appweb sur iPhone puis sur Android"></video>
     </div>
 
     <div class="device">
@@ -161,9 +199,124 @@
     document.getElementById("device-note").textContent = device === detected ? "C’est ton appareil." : "";
   };
   document.querySelectorAll("[data-device]").forEach((b) => { b.onclick = () => { show(b.dataset.device); seekTo(b.dataset.device); }; });
+  document.querySelectorAll(".video video[data-chapters]").forEach((video) => player(video, show));
   show(detected);
   if (detected === "android") seekTo("android");
 })();
+
+// Le lecteur ONIRIQUE, posé sur une <video data-chapters> : sans ce script, la vidéo garde les contrôles du navigateur.
+function player(video, show) {
+  const box = video.parentElement;
+  const LABELS = { ios: "iPhone", android: "Android", pc: "Ordinateur" };
+  const chapters = Object.entries(JSON.parse(video.dataset.chapters)).sort((a, b) => a[1] - b[1]);
+  const icon = (d, solid) => `<svg viewBox="0 0 24 24" class="${solid ? "solid" : ""}" aria-hidden="true">${d}</svg>`;
+  const PLAY = icon('<path d="M7 4.5v15l12.5-7.5z"/>', true);
+  const PAUSE = icon('<rect x="6" y="4.5" width="4" height="15" rx="1"/><rect x="14" y="4.5" width="4" height="15" rx="1"/>', true);
+  const SOUND = icon('<path d="M4 9.5h4l5-4v13l-5-4H4z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>');
+  const MUTED = icon('<path d="M4 9.5h4l5-4v13l-5-4H4z"/><path d="M17 9.5l5 5M22 9.5l-5 5"/>');
+  const FULL = icon('<path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>');
+  const fmt = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+  video.controls = false;
+  box.classList.add("vp");
+  box.insertAdjacentHTML("beforeend", `
+    <button class="vp-big" type="button" aria-label="Lire la vidéo">${PLAY}</button>
+    <span class="vp-tag"></span>
+    <div class="vp-bar">
+      <div class="vp-track" role="slider" tabindex="0" aria-label="Position dans la vidéo" aria-valuemin="0">
+        <span class="vp-load"></span><span class="vp-fill"></span>${chapters.map(() => '<i class="vp-mark"></i>').join("")}<span class="vp-knob"></span><span class="vp-hover"></span>
+      </div>
+      <div class="vp-row">
+        <button class="vp-play" type="button" aria-label="Lecture">${PLAY}</button>
+        <button class="vp-mute" type="button" aria-label="Couper le son">${SOUND}</button>
+        <span class="vp-time"><b>0:00</b> / 0:00</span>
+        <span class="vp-chaps">${chapters.map(([key]) => `<button type="button" data-chap="${key}">${LABELS[key] || key}</button>`).join("")}</span>
+        <button class="vp-full" type="button" aria-label="Plein écran">${FULL}</button>
+      </div>
+    </div>`);
+  const $ = (sel) => box.querySelector(sel);
+  const track = $(".vp-track");
+  const play = () => video.play().catch(() => {});
+  const toggle = () => (video.paused ? play() : video.pause());
+  const at = (event) => { const r = track.getBoundingClientRect(); return Math.max(0, Math.min(1, (event.clientX - r.left) / r.width)) * (video.duration || 0); };
+
+  function paint() {
+    const d = video.duration || 0, t = video.currentTime, pct = d ? (100 * t) / d : 0;
+    $(".vp-fill").style.width = $(".vp-knob").style.left = pct + "%";
+    if (video.buffered.length && d) $(".vp-load").style.width = (100 * video.buffered.end(video.buffered.length - 1)) / d + "%";
+    $(".vp-time").innerHTML = `<b>${fmt(t)}</b> / ${fmt(d)}`;
+    track.setAttribute("aria-valuemax", Math.round(d));
+    track.setAttribute("aria-valuenow", Math.round(t));
+    track.setAttribute("aria-valuetext", `${fmt(t)} sur ${fmt(d)}`);
+    let current = null;
+    for (const [key, start] of chapters) if (t >= start - 0.05) current = key;
+    box.querySelectorAll("[data-chap]").forEach((b) => b.setAttribute("aria-current", String(b.dataset.chap === current)));
+  }
+  function state() {
+    $(".vp-play").innerHTML = video.paused ? PLAY : PAUSE;
+    $(".vp-play").setAttribute("aria-label", video.paused ? "Lecture" : "Pause");
+    if (!video.paused) box.classList.add("started");
+    wake();
+  }
+  function ready() {
+    $(".vp-tag").textContent = `Vidéo · ${fmt(video.duration)} · avec le son`;
+    box.querySelectorAll(".vp-mark").forEach((mark, i) => { mark.style.left = (100 * chapters[i][1]) / video.duration + "%"; });
+    paint();
+  }
+  video.addEventListener("loadedmetadata", ready);
+  if (video.readyState) ready();
+  ["timeupdate", "progress", "seeked"].forEach((name) => video.addEventListener(name, paint));
+  ["play", "pause", "ended"].forEach((name) => video.addEventListener(name, state));
+  video.addEventListener("seeked", () => box.classList.add("started"));
+  video.addEventListener("volumechange", () => {
+    $(".vp-mute").innerHTML = video.muted ? MUTED : SOUND;
+    $(".vp-mute").setAttribute("aria-label", video.muted ? "Remettre le son" : "Couper le son");
+  });
+
+  // La barre se cache pendant la lecture, et revient au moindre mouvement.
+  let idle = 0;
+  function wake() {
+    box.classList.remove("idle");
+    clearTimeout(idle);
+    if (!video.paused) idle = setTimeout(() => { if (!box.querySelector(".vp-bar").contains(document.activeElement)) box.classList.add("idle"); }, 2600);
+  }
+  ["pointermove", "pointerdown", "focusin"].forEach((name) => box.addEventListener(name, wake));
+
+  $(".vp-big").onclick = play;
+  video.onclick = toggle;
+  $(".vp-play").onclick = toggle;
+  $(".vp-mute").onclick = () => { video.muted = !video.muted; };
+  $(".vp-full").onclick = () => {
+    if (document.fullscreenElement) return document.exitFullscreen();
+    if (box.requestFullscreen) return box.requestFullscreen().catch(() => video.webkitEnterFullscreen?.());
+    video.webkitEnterFullscreen?.(); // iPhone : seule la vidéo peut passer en plein écran
+  };
+  box.querySelectorAll("[data-chap]").forEach((b) => {
+    b.onclick = () => { video.currentTime = chapters.find(([key]) => key === b.dataset.chap)[1]; show(b.dataset.chap); play(); };
+  });
+  track.addEventListener("pointerdown", (event) => {
+    track.setPointerCapture(event.pointerId);
+    track.classList.add("drag");
+    video.currentTime = at(event);
+  });
+  track.addEventListener("pointermove", (event) => {
+    const t = at(event), r = track.getBoundingClientRect();
+    $(".vp-hover").textContent = fmt(t);
+    $(".vp-hover").style.left = Math.max(24, Math.min(r.width - 24, event.clientX - r.left)) + "px";
+    if (track.classList.contains("drag")) video.currentTime = t;
+  });
+  ["pointerup", "pointercancel"].forEach((name) => track.addEventListener(name, () => track.classList.remove("drag")));
+  box.addEventListener("keydown", (event) => {
+    if (event.target.closest(".vp-row button") && (event.key === " " || event.key === "Enter")) return;
+    const step = { ArrowLeft: -5, ArrowRight: 5 }[event.key];
+    if (step) video.currentTime = Math.max(0, Math.min(video.duration || 0, video.currentTime + step));
+    else if (event.key === " " || event.key === "k") toggle();
+    else if (event.key === "m") $(".vp-mute").click();
+    else if (event.key === "f") $(".vp-full").click();
+    else return;
+    event.preventDefault();
+  });
+  paint();
+}
 </script>
 <script src="assets/tools-menu.js?v=22"></script>
 <script src="assets/account.js?v=19"></script>
