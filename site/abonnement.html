@@ -60,7 +60,7 @@ button.btn:disabled { opacity: .5; cursor: default; }
   <p class="notice" id="notice" role="status"></p>
 
   <section id="out" hidden>
-    <div class="card"><p>Connecte-toi pour voir ton abonnement.</p><div class="actions"><a class="btn main" href="compte">Se connecter</a></div></div>
+    <div class="card"><p>Connecte-toi pour voir et gérer ton abonnement.</p><div class="actions"><a class="btn main" href="compte">Se connecter</a></div></div>
   </section>
 
   <section id="in" hidden>
@@ -69,13 +69,15 @@ button.btn:disabled { opacity: .5; cursor: default; }
       <p class="muted">Ce que voit un abonné : une formule fictive, rien n’est enregistré et les boutons n’envoient rien.</p>
       <div id="preview"></div>
     </div>
-    <h2>Plugins</h2>
-    <div id="plugins"></div>
-    <div class="actions"><button class="btn" type="button" id="portal">Paiement et factures</button></div>
+    <div id="mine">
+      <h2>Plugins</h2>
+      <div id="plugins"></div>
+      <div class="actions"><button class="btn" type="button" id="portal">Paiement et factures</button></div>
+    </div>
     <h2 id="plans-title">Formules</h2>
     <div class="plans" id="plans"></div>
     <div id="monthly-box" hidden><h2>Plugins au mois et en plusieurs fois</h2><div id="monthly"></div></div>
-    <h2>ONIRIQUE CLOUD</h2>
+    <h2>ONIRIQUE CLOUD et CUT</h2>
     <div id="tools"></div>
   </section>
 </main>
@@ -132,13 +134,16 @@ function card(title, pillText, on, lines, buttons) {
 }
 
 async function load() {
-  if (!token) { $("out").hidden = false; return; }
-  let me, catalog, tools;
+  // Sans compte : les formules et l'offre CLOUD restent visibles ; « S'abonner » renvoie vers la connexion.
+  $("out").hidden = !!token;
+  $("mine").hidden = !token;
+  let me = null, catalog, tools = {};
   try {
-    [me, catalog, tools] = await Promise.all([api("GET", "/api/me"), fetch("/api/catalog").then((r) => r.json()), fetch("/api/tools", { headers: { Authorization: "Bearer " + token } }).then((r) => r.json())]);
+    [me, catalog, tools] = await Promise.all([token ? api("GET", "/api/me") : null, fetch("/api/catalog").then((r) => r.json()),
+      token ? fetch("/api/tools", { headers: { Authorization: "Bearer " + token } }).then((r) => r.json()) : {}]);
   } catch (error) { say(error.message, true); return; }
   $("in").hidden = false;
-  const sub = me.subscription?.status === "active" ? me.subscription : null;
+  const sub = me?.subscription?.status === "active" ? me.subscription : null;
   const names = (ids) => ids.map((id) => catalog.products.find((p) => p.id === id)?.name).filter(Boolean).join(", ");
 
   // L'abonnement aux plugins.
@@ -182,7 +187,7 @@ async function load() {
   $("plans-title").hidden = !catalog.plans.length;
 
   // Les plugins pris au mois, chacun à part.
-  const monthly = me.licenses.filter((l) => /^(sub|lease):/.test(l.bundle || "") && l.type === "timed" && l.status === "active" && l.expiresAt > Date.now());
+  const monthly = (me?.licenses || []).filter((l) => /^(sub|lease):/.test(l.bundle || "") && l.type === "timed" && l.status === "active" && l.expiresAt > Date.now());
   $("monthly-box").hidden = !monthly.length;
   $("monthly").replaceChildren(...monthly.map((l) => {
     // En plusieurs fois : la note dit où en sont les mensualités (« Paiement en 10 fois · 4/10 »).
@@ -213,11 +218,11 @@ async function load() {
             ? action("Reprendre", "main", async () => { await api("POST", "/api/subscription/resume", { tools: true }); return "Abonnement ONIRIQUE CLOUD repris."; })
             : action("Résilier", "danger", async () => { await api("POST", "/api/tools/cancel"); return "Abonnement ONIRIQUE CLOUD résilié."; },
                 "Résilier ONIRIQUE CLOUD ? Tu gardes l’accès jusqu’au " + date(t.periodEnd) + ".")])
-      : (() => { const c = card("ONIRIQUE CLOUD", "Gratuit", false, ["Tu utilises la version gratuite. Plus de place et la page de liens avec l’abonnement."], []);
+      : (() => { const c = card("ONIRIQUE CLOUD", "Gratuit", false, [token ? "Tu utilises la version gratuite. Plus de place, la page de liens et ONIRIQUE CUT avec l’abonnement." : "Tes projets, tes versions et tes collabs ; plus de place, la page de liens et ONIRIQUE CUT avec l’abonnement."], []);
           const row = el("div", "actions"); const a = el("a", "btn main", "Voir l’offre"); a.href = "cloud"; row.append(a); c.append(row); return c; })());
 
   // Un fondateur sans aucun abonnement voit en plus la carte d'un abonné, pour juger la page. Rien n'est appelé.
-  const preview = me.user.role === "founder" && !sub && !t?.active && !monthly.length;
+  const preview = me?.user.role === "founder" && !sub && !t?.active && !monthly.length;
   $("preview-box").hidden = !preview;
   if (preview) {
     const p = catalog.plans.find((x) => !x.productIds?.length) || catalog.plans[0] || { name: "ALL ACCESS ONIRIQUE — MENSUEL", priceCents: 3999, interval: "month" };
@@ -235,7 +240,7 @@ $("portal").onclick = async () => {
 };
 load();
 </script>
-<script src="assets/tools-menu.js?v=21"></script>
+<script src="assets/tools-menu.js?v=22"></script>
 <script src="assets/account.js?v=19"></script>
 <script src="assets/site-nav.js?v=25"></script>
 </html>

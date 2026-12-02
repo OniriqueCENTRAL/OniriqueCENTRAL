@@ -3,9 +3,8 @@
 // Ajouter un outil : une ligne dans le bon groupe de OniriqueTools. Un 4e champ (un droit de /api/me) le cache aux
 // comptes qui ne l'ont pas : chaque liste marque ces liens data-right, montrés quand le compte est connu.
 window.OniriqueTools = [
-  ["Abonnement", [
-    ["ONIRIQUE CLOUD et page de liens", "cloud", "Tes projets, tes versions, tes collabs et ta page de liens : 1,99 € par mois ou 19,99 € par an."],
-    ["ONIRIQUE CUT", "cut", "Tes clips montés sur le beat de ton son, en vidéo 9:16 pour TikTok. Inclus pour les membres et avec CLOUD."],
+  ["", [
+    ["Abonnements", "abonnement", "Toutes les formules : les plugins au mois, ONIRIQUE CLOUD et sa page de liens, ONIRIQUE CUT."],
   ]],
   ["Analyser", [
     ["BPM et tonalité", "bpm-tonalite", "Le tempo, la gamme et le detune d'un morceau, et un WAV calé sur la grille."],
