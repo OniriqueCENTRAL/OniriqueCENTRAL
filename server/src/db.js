@@ -331,6 +331,19 @@ CREATE TABLE IF NOT EXISTS promo_redemptions (
 CREATE INDEX IF NOT EXISTS promo_owner ON promo_codes(owner_id);
 `);
 
+// Calendrier de l'Avent (avent.js) : un tour de roue par compte et par jour de Paris, et ce qu'il a donné.
+db.exec(`
+CREATE TABLE IF NOT EXISTS avent_tours (
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  jour       TEXT NOT NULL,
+  gain       TEXT NOT NULL,
+  code       TEXT,
+  product_id INTEGER,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, jour)
+);
+`);
+
 // Parrainage : le code d'invitation de chaque compte, son parrain, la remise de bienvenue déjà prise, et si son
 // premier achat payé a déjà récompensé le parrain.
 if (!hasColumn('users', 'referral_code')) {

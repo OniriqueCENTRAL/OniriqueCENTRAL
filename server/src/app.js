@@ -65,6 +65,7 @@ import { mountRocky } from './rocky.js';
 import { mountTraductions, fichesEn, translateMissing } from './traductions.js';
 import { planSaleOf, saleOf } from './soldes.js';
 import { noelView, offrirNoel } from './noel.js';
+import { aventView, tourner } from './avent.js';
 import { mountVocalBrain } from './vocalbrain.js';
 import { applyPluginFiches, applyRetouches } from './fiches.js';
 import { autoriser as autoriserVpn, jetonVpn, VPN_RELAIS } from './vpn.js';
@@ -570,6 +571,10 @@ export function createApp() {
       noel: noelView(req.user.id), // le cadeau de Noël, pour l'animation de l'application
     });
   });
+
+  // Calendrier de l'Avent : la roue de la page d'accueil, un tour par jour (avent.js).
+  app.get('/api/avent', (req, res) => res.json(aventView(optionalUser(req)?.id)));
+  app.post('/api/avent/tourner', requireVerified, (req, res) => res.json(tourner(req.user.id)));
 
   // Parrainage choisi après l'inscription : avant le premier achat, dans les 30 jours.
   app.post('/api/me/referrer', requireUser, (req, res) => {

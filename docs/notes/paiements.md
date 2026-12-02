@@ -16,6 +16,9 @@
   encaissée par ONIRIQUE se partage en 20 % charges, 50 % au fondateur créateur du plugin (`products.founder_id`),
   15 % à chacun des deux autres. Calcul à l'affichage, aucun virement automatique.
 - Restent à faire côté légal : identité de l'éditeur dans les mentions légales, médiateur, achat réel d'essai.
+- Calendrier de l'Avent (`server/src/avent.js`, roue de la page d'accueil, 1er-24 déc.) : un tour par compte et par
+  jour de Paris ; les remises sont des codes personnels `kind = 'avent'` (plugins ONIRIQUE, 30 jours, une fois),
+  « 1 mois offert » une licence `trial` de 30 jours (`source = 'avent'`, ne consomme pas l'essai). Chances dans `GAINS`.
 
 ## Packs de prods (ONIRIQUE CLOUD, `sound_projects.kind = 'pack'`)
 - Vente dans `server/src/beatstore.js` : licences par compte (MP3, WAV, stems, Exclusive…), prix par prod
