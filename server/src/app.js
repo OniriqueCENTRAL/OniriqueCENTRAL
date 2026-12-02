@@ -573,8 +573,8 @@ export function createApp() {
   });
 
   // Calendrier de l'Avent : la roue de la page d'accueil, un tour par jour (avent.js).
-  app.get('/api/avent', (req, res) => res.json(aventView(optionalUser(req)?.id)));
-  app.post('/api/avent/tourner', requireVerified, (req, res) => res.json(tourner(req.user.id)));
+  app.get('/api/avent', (req, res) => { const user = optionalUser(req); res.json(aventView(user?.id, undefined, !!user && isStaff(user))); });
+  app.post('/api/avent/tourner', requireVerified, (req, res) => res.json(tourner(req.user.id, undefined, undefined, isStaff(req.user))));
 
   // Parrainage choisi après l'inscription : avant le premier achat, dans les 30 jours.
   app.post('/api/me/referrer', requireUser, (req, res) => {

@@ -71,4 +71,19 @@ assert.match(view.tours.find((t) => t.jour === '2026-12-03').detail, /offert pen
 assert.equal(aventView(null, d2).tours.length, 0);
 assert.equal(all(`SELECT * FROM promo_codes WHERE kind = 'avent'`).length, 2);
 
+// L'équipe : relances sans limite, seul le premier tour du jour compte ; le compteur ne sert qu'à elle.
+const { aventStats } = await import('../src/avent.js');
+run('INSERT INTO users (email, name, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)', 'admin@test.local', 'Ad', 'x', 'admin', 1);
+const admin = get(`SELECT * FROM users WHERE email = 'admin@test.local'`);
+const d7 = at('2026-12-07T10:00:00+01:00');
+for (let i = 0; i < 3; i++) tourner(admin.id, d7 + i, 0, true);
+assert.equal(all('SELECT * FROM avent_tours WHERE user_id = ?', admin.id).length, 1);
+assert.equal(aventView(admin.id, d7, true).dejaTourne, false);
+assert.equal(aventView(user.id, d7).stats, undefined);
+tourner(user.id, d7, 0);
+const stats = aventView(admin.id, d7, true).stats;
+assert.equal(stats.aujourdHui, 2);
+assert.equal(stats.personnes, 2);
+assert.equal(stats.tours, 6);
+assert.deepEqual(aventStats('2026-12-07').parGain.p10, 2);
 console.log('avent : ok');

@@ -95,6 +95,11 @@ body.av-open { overflow: hidden; }
 #avent .av-list li { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 #avent .av-list .av-used { text-decoration: line-through; opacity: .6; }
 #avent .av-odds { font-size: 13px; color: var(--muted); margin: 0; }
+#avent .av-admin { margin: 18px 0 0; padding: 14px 16px; border: 1px dashed rgba(var(--acc), .55); border-radius: 14px; font-size: 14px; color: var(--soft); }
+#avent .av-admin .eyebrow { margin-bottom: 10px; }
+#avent .av-admin .av-nums { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-bottom: 8px; }
+#avent .av-admin .av-nums b { display: block; font: 700 26px/1.1 var(--f-display); color: var(--mist); }
+#avent .av-admin p { margin: 0; font-size: 13px; color: var(--muted); }
 #avent .av-msg { color: var(--rose); margin: 0 0 14px; min-height: 1em; }
 @media (prefers-reduced-motion: reduce) { #avent .av-wheel.ready svg.av-disc, .av-bulb, #avent .av-spin::before, #avent .av-spin::after { animation: none; } }
 ` }));
@@ -168,6 +173,13 @@ body.av-open { overflow: hidden; }
         t.code ? codeLine(t.code, t.used ? "utilisé" : t.expiresAt ? `jusqu'au ${dateFr(t.expiresAt)}` : "") : null))));
     }
     side.append(el("p", { className: "av-odds", textContent: "Chances : " + s.gains.map((g) => `${g.label} (${g.chances} %)`).join(" · ") + ". Codes valables 30 jours, une fois, sur un plugin ONIRIQUE." }));
+    if (s.stats) {
+      const st = s.stats, num = (n, label) => el("span", {}, el("b", { textContent: n }), label);
+      side.append(el("div", { className: "av-admin" },
+        el("span", { className: "eyebrow", textContent: "Admin · tours illimités" }),
+        el("div", { className: "av-nums" }, num(st.aujourdHui, "personnes aujourd'hui"), num(st.personnes, "personnes depuis le 1er"), num(st.tours, "tours"), num(st.codesUtilises, "codes utilisés")),
+        el("p", { textContent: s.gains.map((g) => `${g.label} : ${st.parGain[g.id] || 0}`).join(" · ") + ". Tes relances ne comptent pas." })));
+    }
     hub();
     tag.textContent = !token() || !s.dejaTourne ? "Tourne la roue" : "";
   }
@@ -199,7 +211,7 @@ body.av-open { overflow: hidden; }
       countdown = setInterval(tickClock, 1000);
       return center.replaceChildren(el("div", { className: "av-wait" }, el("small", { textContent: "Prochain tour" }), time));
     }
-    const button = el("button", { className: "av-spin", type: "button" }, "Tourner", el("small", { textContent: "1 tour / jour" }));
+    const button = el("button", { className: "av-spin", type: "button" }, "Tourner", el("small", { textContent: s.stats ? "illimité" : "1 tour / jour" }));
     button.onclick = spin;
     center.replaceChildren(button);
   }

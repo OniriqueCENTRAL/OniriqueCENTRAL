@@ -2,6 +2,8 @@
 // d'accueil une fois par jour (jour de Paris). Le tirage se fait ici, la page ne fait que l'animer. Les remises sont des
 // codes promo personnels (kind « avent », un seul usage, plugins ONIRIQUE) que le paiement accepte comme les autres ;
 // « un mois offert » est une licence de 30 jours sur un plugin ONIRIQUE que le compte n'a pas encore.
+// Les admins et fondateurs relancent autant qu'ils veulent (pour essayer) : leurs tours ne sont pas comptés, et ils
+// voient le compteur des joueurs.
 import crypto from 'node:crypto';
 import { all, get, run, now, transaction } from './db.js';
 import { HttpError } from './auth.js';
@@ -45,12 +47,12 @@ function donnerCode(userId, gain, at) {
   return code;
 }
 
-/** Tourne la roue pour ce compte. Une fois par jour ; rand (0-99) seulement pour les tests. */
-export function tourner(userId, at = now(), rand) {
+/** Tourne la roue pour ce compte. Une fois par jour, sans limite pour l'équipe (admin) ; rand (0-99) seulement pour les tests. */
+export function tourner(userId, at = now(), rand, admin = false) {
   if (!aventOuvert(at)) throw new HttpError(410, 'Le calendrier de l\'Avent est fermé : rendez-vous du 1er au 24 décembre.');
   const jour = jourDeParis(at);
   return transaction(() => {
-    if (get('SELECT 1 AS yes FROM avent_tours WHERE user_id = ? AND jour = ?', userId, jour)) {
+    if (!admin && get('SELECT 1 AS yes FROM avent_tours WHERE user_id = ? AND jour = ?', userId, jour)) {
       throw new HttpError(409, 'Tu as déjà tourné la roue aujourd\'hui. Reviens demain !');
     }
     let gain = tirer(rand), code = null, licence = null;
@@ -66,14 +68,15 @@ export function tourner(userId, at = now(), rand) {
       } else gain = GAINS.find((g) => g.id === 'p20');
     }
     if (gain.percent) code = donnerCode(userId, gain, at);
-    run('INSERT INTO avent_tours (user_id, jour, gain, code, product_id, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    // Le premier tour du jour d'un admin est gardé comme les autres ; ses relances ne comptent pas.
+    run('INSERT OR IGNORE INTO avent_tours (user_id, jour, gain, code, product_id, created_at) VALUES (?, ?, ?, ?, ?, ?)',
       userId, jour, gain.id, code, licence?.productId ?? null, at);
     return { gain: gain.id, index: GAINS.indexOf(gain), label: gain.label, detail: gain.detail, code, licence };
   });
 }
 
 /** Ce que montre la page d'accueil : la roue, si ce compte a déjà joué aujourd'hui, et ses gains. */
-export function aventView(userId, at = now()) {
+export function aventView(userId, at = now(), admin = false) {
   const jour = jourDeParis(at);
   const tours = userId ? all(`SELECT t.*, p.name AS plugin, c.expires_at,
       EXISTS (SELECT 1 FROM promo_redemptions r WHERE r.promo_id = c.id) AS used
@@ -82,11 +85,24 @@ export function aventView(userId, at = now()) {
   return {
     ouvert: aventOuvert(at), jour, premier: AVENT.premier, dernier: AVENT.dernier,
     gains: GAINS.map(({ id, label, detail, poids }) => ({ id, label, detail, chances: poids })),
-    dejaTourne: tours.some((t) => t.jour === jour),
+    dejaTourne: !admin && tours.some((t) => t.jour === jour),
+    stats: admin ? aventStats(jour) : undefined,
     tours: tours.map((t) => {
       const g = GAINS.find((x) => x.id === t.gain);
       return { jour: t.jour, gain: t.gain, label: g.label, detail: t.plugin ? `${t.plugin} offert pendant 1 mois` : g.detail,
         code: t.code, used: !!t.used, expiresAt: t.expires_at ?? null };
     }),
+  };
+}
+
+/** Pour l'équipe : combien de personnes ont tourné la roue (aujourd'hui, depuis le 1er), et ce qu'elles ont gagné. */
+export function aventStats(jour = jourDeParis()) {
+  const n = (sql, ...params) => get(sql, ...params).n;
+  return {
+    aujourdHui: n('SELECT COUNT(*) AS n FROM avent_tours WHERE jour = ?', jour),
+    personnes: n('SELECT COUNT(DISTINCT user_id) AS n FROM avent_tours'),
+    tours: n('SELECT COUNT(*) AS n FROM avent_tours'),
+    codesUtilises: n(`SELECT COUNT(*) AS n FROM promo_codes c WHERE c.kind = 'avent' AND EXISTS (SELECT 1 FROM promo_redemptions r WHERE r.promo_id = c.id)`),
+    parGain: Object.fromEntries(all('SELECT gain, COUNT(*) AS n FROM avent_tours GROUP BY gain').map((r) => [r.gain, r.n])),
   };
 }
