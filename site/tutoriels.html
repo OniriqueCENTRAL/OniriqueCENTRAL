@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<script src="assets/i18n.js?v=ee4b3182"></script>
+<script src="assets/ui.js?v=4"></script>
+<script src="assets/annonce.js?v=7"></script>
+<script src="/api/announce.js" async></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tutoriels — ONIRIQUE</title>
+<meta name="description" content="Les tutoriels ONIRIQUE pas à pas : installer une appweb sur l’écran d’accueil de ton téléphone ou de ton ordinateur, et bientôt d’autres.">
+<link rel="canonical" href="https://onirique.store/tutoriels">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ONIRIQUE">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Tutoriels — ONIRIQUE">
+<meta property="og:description" content="Les tutoriels ONIRIQUE pas à pas : installer une appweb sur l’écran d’accueil de ton téléphone ou de ton ordinateur, et bientôt d’autres.">
+<meta property="og:url" content="https://onirique.store/tutoriels">
+<meta property="og:image" content="https://onirique.store/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="assets/favicon.png?v=2">
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/pages.css?v=3">
+<link rel="stylesheet" href="assets/tools.css?v=3">
+<style>
+/* Les tutoriels : un sommaire en cartes, puis un bloc par tutoriel (vidéo, étapes par appareil). */
+.wrap { max-width: 1040px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-top: 32px; }
+.tuto-card { display: flex; flex-direction: column; gap: 8px; padding: 24px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--glass), rgba(14,10,12,.55); box-shadow: var(--glass-shadow); color: inherit; text-decoration: none; transition: transform .2s, border-color .2s; }
+.tuto-card:hover { transform: translateY(-2px); border-color: rgba(var(--acc),.6); color: inherit; }
+.tuto-card strong { font: 800 16px/1.25 var(--f-display); letter-spacing: .02em; }
+.tuto-card span { color: var(--haze); font-size: 15px; line-height: 1.5; }
+.tuto-card em { margin-top: auto; padding-top: 8px; font: 500 12px/1 var(--f-mono); font-style: normal; letter-spacing: .1em; text-transform: uppercase; color: var(--ember-text); }
+.tuto { margin-top: 72px; scroll-margin-top: 24px; }
+.tuto > h2 { margin: 6px 0 10px; font: 800 clamp(24px, 4vw, 34px)/1.15 var(--f-display); }
+.tuto > .lede { margin: 0 0 24px; max-width: 68ch; text-align: left; }
+/* La place de la vidéo : remplacer .video-soon par une <video> ou un <iframe> du même format quand elle est prête. */
+.video { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-card); background: radial-gradient(80% 90% at 50% 0%, rgba(var(--acc),.18), transparent 70%), rgba(14,10,12,.7); }
+.video > video, .video > iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.video-soon { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 20px; text-align: center; color: var(--haze); }
+.video-soon svg { width: 64px; height: 64px; color: var(--mist); opacity: .85; }
+.video-soon b { font: 500 12px/1 var(--f-mono); letter-spacing: .16em; text-transform: uppercase; }
+.device { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 32px 0 20px; }
+.device p { margin: 0; color: var(--haze); font-size: 15px; }
+.steps { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.steps li { display: flex; gap: 16px; align-items: flex-start; padding: 18px 20px; border: 1px solid var(--line); border-radius: 16px; background: rgba(14,10,12,.45); font-size: 16px; line-height: 1.55; counter-increment: step; }
+.steps li::before { content: counter(step); flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--ember); color: #fff; font: 600 14px/1 var(--f-mono); }
+.steps svg { width: 1.2em; height: 1.2em; vertical-align: -.2em; }
+.steps[hidden] { display: none; }
+.apps { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; margin-top: 14px; }
+.apps a { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; color: inherit; text-decoration: none; }
+.apps a:hover { border-color: rgba(var(--acc),.6); color: inherit; }
+.apps img { width: 48px; height: 48px; border-radius: 12px; }
+.apps b { display: block; font: 800 15px/1.3 var(--f-display); }
+.apps small { color: var(--haze); font-size: 14px; }
+.tuto h3 { margin: 40px 0 0; font: 500 12px/1 var(--f-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--haze); }
+.tuto details { margin-top: 10px; border-bottom: 1px solid var(--line); }
+.tuto summary { padding: 14px 0; font-weight: 600; cursor: pointer; }
+.tuto details p { margin: 0 0 16px; color: var(--haze); line-height: 1.6; }
+@media (prefers-reduced-motion: reduce) { .tuto-card { transition: none; } }
+</style>
+<link rel="stylesheet" href="/assets/da.css?v=9">
+<script src="/assets/accent.js?v=1"></script>
+
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/"><img src="assets/logo-small.png" alt="Logo Onirique" width="160" height="145">ONIRIQUE</a>
+    <nav aria-label="Navigation"><a class="btn" href="boutique">Boutique</a><a class="btn" href="outils" data-tools>Outils</a><a class="btn" href="compte" data-account>Compte</a></nav>
+  </div>
+</header>
+
+<main class="wrap" id="contenu">
+  <section class="hero">
+    <p class="eyebrow">Aide</p>
+    <h1><em>Tutoriels</em></h1>
+    <p class="lede">Les gestes utiles sur ONIRIQUE, expliqués pas à pas, en vidéo et par écrit.</p>
+    <!-- Un tutoriel = une carte ici + un <article class="tuto"> plus bas, avec le même id. -->
+    <nav class="grid" aria-label="Sommaire des tutoriels">
+      <a class="tuto-card" href="#appweb"><strong>Installer une appweb</strong><span>Mettre ONIRIQUE CLOUD ou ONIRIQUE CUT sur l’écran d’accueil de ton téléphone ou de ton ordinateur, comme une vraie appli.</span><em>Voir le tuto →</em></a>
+    </nav>
+  </section>
+
+  <article class="tuto" id="appweb">
+    <p class="eyebrow">Tutoriel</p>
+    <h2>Installer une appweb sur l’écran d’accueil</h2>
+    <p class="lede">Une appweb, c’est une page du site qui s’installe comme une application : une icône sur ton écran d’accueil, elle s’ouvre en plein écran, sans barre d’adresse. Rien à télécharger sur un store, et elle se met à jour toute seule.</p>
+
+    <div class="video">
+      <div class="video-soon" aria-label="Vidéo bientôt disponible">
+        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M26 21v22l18-11z" fill="currentColor" stroke="none"/></svg>
+        <b>Vidéo bientôt disponible</b>
+        <span>En attendant, suis les étapes juste en dessous.</span>
+      </div>
+    </div>
+
+    <div class="device">
+      <div class="chips" role="group" aria-label="Ton appareil">
+        <button type="button" data-device="ios">iPhone et iPad</button>
+        <button type="button" data-device="android">Android</button>
+        <button type="button" data-device="pc">Ordinateur</button>
+      </div>
+      <p id="device-note"></p>
+    </div>
+
+    <ol class="steps" data-steps="ios">
+      <li><span>Ouvre la page de l’appweb dans <b>Safari</b> (les liens sont plus bas) et connecte-toi à ton compte ONIRIQUE.</span></li>
+      <li><span>Touche le bouton <b>Partager</b> <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-label="Partager"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg> en bas de l’écran (en haut sur iPad).</span></li>
+      <li><span>Fais défiler la liste et touche <b>« Sur l’écran d’accueil »</b>.</span></li>
+      <li><span>Touche <b>« Ajouter »</b> en haut à droite. L’icône apparaît sur ton écran d’accueil.</span></li>
+      <li><span>Ouvre l’appweb depuis cette icône et connecte-toi une fois : elle garde ta session ensuite.</span></li>
+    </ol>
+    <ol class="steps" data-steps="android" hidden>
+      <li><span>Ouvre la page de l’appweb dans <b>Chrome</b> (les liens sont plus bas) et connecte-toi à ton compte ONIRIQUE.</span></li>
+      <li><span>Si la page te propose son bouton d’installation (« Mets … en appweb »), touche-le, puis <b>« Installer »</b> : c’est fini.</span></li>
+      <li><span>Sinon, ouvre le menu du navigateur <b>⋮</b> en haut à droite.</span></li>
+      <li><span>Touche <b>« Ajouter à l’écran d’accueil »</b> ou <b>« Installer l’application »</b>, puis confirme.</span></li>
+      <li><span>L’icône apparaît sur ton écran d’accueil : ouvre l’appweb depuis là.</span></li>
+    </ol>
+    <ol class="steps" data-steps="pc" hidden>
+      <li><span>Ouvre la page de l’appweb dans <b>Chrome</b> ou <b>Edge</b> et connecte-toi à ton compte ONIRIQUE.</span></li>
+      <li><span>Clique sur l’icône d’installation <b>à droite de la barre d’adresse</b> (un écran avec une flèche), puis sur <b>« Installer »</b>.</span></li>
+      <li><span>Sur Mac avec Safari : menu <b>Fichier</b>, puis <b>« Ajouter au Dock »</b>.</span></li>
+      <li><span>L’appweb s’ouvre dans sa propre fenêtre et se retrouve dans tes applications (menu Démarrer, Dock).</span></li>
+    </ol>
+
+    <h3>Les appweb ONIRIQUE</h3>
+    <div class="apps">
+      <a href="mes-sons"><img src="assets/app-icon-180.png" alt="" width="48" height="48"><span><b>ONIRIQUE CLOUD</b><small>Tes sons, tes versions et tes collabs dans la poche.</small></span></a>
+      <a href="mes-videos?installer=1"><img src="assets/cut-icon-180.png?v=2" alt="" width="48" height="48"><span><b>ONIRIQUE CUT</b><small>Tes vidéos montées, prêtes à poster sur TikTok, YouTube et Instagram.</small></span></a>
+    </div>
+
+    <h3>Questions fréquentes</h3>
+    <details><summary>Je ne vois pas « Sur l’écran d’accueil » sur iPhone</summary><p>La page doit être ouverte dans Safari : depuis Instagram, TikTok ou un autre navigateur, ouvre d’abord le lien dans Safari. Dans le menu Partager, l’option est plus bas dans la liste, sous les applications.</p></details>
+    <details><summary>Je dois me reconnecter dans l’appweb</summary><p>Sur iPhone, l’appweb a sa propre mémoire, séparée de Safari : il faut se connecter une fois à la première ouverture. Ensuite elle reste connectée.</p></details>
+    <details><summary>Comment l’enlever ?</summary><p>Comme une appli : sur téléphone, appui long sur l’icône puis « Supprimer » ; sur ordinateur, dans la fenêtre de l’appweb, menu ⋮ puis « Désinstaller ». Ton compte et tes fichiers ne bougent pas.</p></details>
+  </article>
+</main>
+
+<footer>
+  <nav class="wrap" aria-label="Pages légales">
+    <a href="outils">Tous les outils</a><a href="mentions-legales">Mentions légales</a><a href="cgv">CGV et CGU</a><a href="confidentialite">Confidentialité</a><a href="cookies">Cookies</a><a href="support">Support</a>
+  </nav>
+</footer>
+
+<script>
+// Les étapes de l'appareil détecté s'ouvrent d'abord ; les boutons permettent de voir celles d'un autre appareil.
+(() => {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const detected = ios ? "ios" : /Android/.test(ua) ? "android" : "pc";
+  const show = (device) => {
+    document.querySelectorAll("[data-device]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.device === device));
+    document.querySelectorAll("[data-steps]").forEach((list) => { list.hidden = list.dataset.steps !== device; });
+    document.getElementById("device-note").textContent = device === detected ? "C’est ton appareil." : "";
+  };
+  document.querySelectorAll("[data-device]").forEach((b) => { b.onclick = () => show(b.dataset.device); });
+  show(detected);
+})();
+</script>
+<script src="assets/tools-menu.js?v=21"></script>
+<script src="assets/account.js?v=19"></script>
+<script src="assets/site-nav.js?v=25"></script>
+</html>

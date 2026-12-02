@@ -45,6 +45,9 @@ window.OniriqueTools = [
   ["Pro", [
     ["Devis", "devis", "Un devis de beatmaker, graphiste ou ingé son, total et TVA calculés, en PDF."],
   ]],
+  ["Aide", [
+    ["Tutoriels", "tutoriels", "Les gestes utiles pas à pas, en vidéo : installer une appweb sur l’écran d’accueil, et bientôt d’autres."],
+  ]],
 ];
 
 window.OniriqueTools.restrict = (node, right) => {
