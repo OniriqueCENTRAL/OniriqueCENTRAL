@@ -26,6 +26,8 @@ for (const [slug, creator] of [['vocalbox', 'onirique'], ['onirique-vocal-mini',
   run('INSERT INTO products (slug, name, tagline, description, price_cents, published, creator, created_at) VALUES (?, ?, ?, ?, ?, 1, ?, 0)',
     slug, slug.toUpperCase(), 't', 'd', 4999, creator);
 }
+// Un plugin réservé aux fondateurs : jamais offert pour un mois (personne d'autre ne pourrait l'ouvrir).
+run(`INSERT INTO products (slug, name, tagline, description, price_cents, published, founders_only, creator, created_at) VALUES ('reserve', 'RESERVE', 't', 'd', 4999, 1, 1, 'onirique', 0)`);
 const vocalbox = get(`SELECT * FROM products WHERE slug = 'vocalbox'`);
 const autre = get(`SELECT * FROM products WHERE slug = 'autre'`);
 run('INSERT INTO users (email, name, password_hash, created_at) VALUES (?, ?, ?, ?)', 'a@test.local', 'A', 'x', 1);
@@ -57,6 +59,7 @@ assert.equal(m.code, null);
 assert.ok(m.licence && m.licence.productId !== autre.id);
 const right = entitlement(user.id, m.licence.productId);
 assert.ok(right && right.expiresAt === d3 + 30 * 86400_000);
+assert.equal(right.via, 'license');
 
 // Le 4 et le 5 : encore un mois, puis plus rien à offrir → -20 % à la place.
 tourner(user.id, at('2026-12-04T10:00:00+01:00'), 30);

@@ -57,8 +57,10 @@ export function tourner(userId, at = now(), rand, admin = false) {
     }
     let gain = tirer(rand), code = null, licence = null;
     if (gain.id === 'mois') {
-      // Un plugin ONIRIQUE payant que le compte n'a pas encore ; s'il les a tous, -20 % à la place.
-      const libres = all(`SELECT id, name FROM products WHERE creator = 'onirique' AND published = 1 AND price_cents > 0`)
+      // Un plugin ONIRIQUE payant, en vente pour tous (pas un plugin réservé aux fondateurs ou aux bêta-testeurs, que
+      // personne d'autre ne peut ouvrir), que le compte n'a pas encore ; s'il les a tous, -20 % à la place.
+      const libres = all(`SELECT id, name FROM products WHERE creator = 'onirique' AND published = 1 AND price_cents > 0
+                          AND founders_only = 0 AND beta_only = 0`)
         .filter((p) => !entitlement(userId, p.id));
       const plugin = libres[crypto.randomInt(libres.length || 1)];
       if (plugin) {

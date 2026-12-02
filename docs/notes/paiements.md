@@ -32,6 +32,7 @@
   indisponible fin octobre. Réglages par `onirique-stripe-connect` sur le VPS.
 
 ## Pièges
+- Offrir un plugin : exclure `founders_only` et `beta_only` ; `entitlement()` refuse ces plugins à tout autre rôle, licence ou pas (roue de l'Avent, 2 déc. 2026).
 - Stripe Connect : une clé restreinte `rk_` est refusée par OAuth ; une clé d'un autre environnement que le `ca_`
   donne « Authorization code provided does not belong to you » ; un collage dans le terminal peut ajouter des
   caractères invisibles.
