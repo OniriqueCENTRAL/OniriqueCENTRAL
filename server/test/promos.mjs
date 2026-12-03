@@ -291,9 +291,13 @@ try {
     assert.equal((await call('GET', '/api/me', { token: bob.token })).user.newsletter, true);
   });
 
-  await step('boîte mail et charte graphique : réservées aux fondateurs ; une réponse part mise en page', async () => {
+  await step('boîte mail (ONIRIQUE, admins, fondateurs) et charte graphique (fondateurs) ; une réponse part mise en page', async () => {
     const founder = await account('fondatrice', 'founder');
-    await call('GET', '/api/admin/mailbox', { token: admin.token, expect: 403 });
+    const vip = await account('membre-onirique', 'vip');
+    assert.equal((await call('GET', '/api/admin/mailbox', { token: admin.token })).enabled, false);
+    assert.equal((await call('GET', '/api/mailbox', { token: vip.token })).enabled, false);
+    await call('GET', '/api/mailbox', { token: bob.token, expect: 403 });
+    await call('GET', '/api/mailbox', { expect: 401 });
     await call('GET', '/api/admin/brand-kit/info', { token: admin.token, expect: 403 });
     assert.equal((await call('GET', '/api/admin/mailbox', { token: founder.token })).enabled, false); // pas d'IMAP en test
     await call('GET', '/api/admin/brand-kit', { token: founder.token, expect: 404 });
