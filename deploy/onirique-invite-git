@@ -1,0 +1,11 @@
+#!/bin/bash
+# Commande imposée par sshd aux comptes git-<nom> (onirique-invite) : seulement push, clone et pull de leur propre
+# dépôt « page.git ». Tout autre chemin est refusé (les autres dépôts du VPS sont lisibles par tous les comptes).
+set -euo pipefail
+nom=${USER#git-}
+depot=/srv/invites/git/$nom/page.git
+case "${SSH_ORIGINAL_COMMAND:-}" in
+  "git-receive-pack 'page.git'" | "git-receive-pack '/page.git'" | "git-receive-pack '~/page.git'") exec git-receive-pack "$depot" ;;
+  "git-upload-pack 'page.git'" | "git-upload-pack '/page.git'" | "git-upload-pack '~/page.git'") exec git-upload-pack "$depot" ;;
+  *) echo "Seul le dépôt page.git est ouvert : git clone $USER@<serveur>:page.git" >&2; exit 1 ;;
+esac
