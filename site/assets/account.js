@@ -138,7 +138,7 @@ ${spark(1)}${spark(2)}${spark(3)}
             rights.includes("links") && item("Mes liens", "mes-liens"),
             rights.includes("youtube") && item("Shorts YouTube", "compte#youtube")]),
           ...group("ONIRIQUE", [item("Boutique", "boutique"), download, item("Support", "support"),
-            ["vip", "admin", "founder"].includes(user.role) ? item("Boîte mail", "boite-mail") : null]), // la boîte d'ONIRIQUE (server/src/app.js, /api/mailbox)
+            ["vip", "beta", "betaf", "admin", "founder"].includes(user.role) ? item("Boîte mail", "boite-mail") : null]), // sa propre boîte mail (server/src/app.js, /api/mailbox)
           ...(ROLES[user.role] && !["vip", "beta", "betaf"].includes(user.role) ? [el("hr"), item("Administration", "admin")] : []),
         ];
       })(),

@@ -2066,10 +2066,10 @@ export function createApp() {
     : { enabled: false, address: config.imapUser || config.mailFrom }));
   admin.use('/mailbox', shared);
 
-  // Sa boîte à soi : membres ONIRIQUE, admins et fondateurs. Le mot de passe est tapé par le membre, vérifié auprès
+  // Sa boîte à soi : membres ONIRIQUE, beta-testeurs, admins et fondateurs. Le mot de passe est tapé par le membre, vérifié auprès
   // d'IONOS, gardé chiffré, et ne ressort jamais.
   const own = express.Router();
-  own.use((req, _res, next) => next(['vip', 'admin', 'founder'].includes(req.user.role) ? undefined : new HttpError(403, "Réservé à l'équipe ONIRIQUE.")));
+  own.use((req, _res, next) => next(['vip', 'beta', 'betaf', 'admin', 'founder'].includes(req.user.role) ? undefined : new HttpError(403, "Réservé à l'équipe ONIRIQUE.")));
   const ownRow = (req) => get('SELECT * FROM user_mailboxes WHERE user_id = ?', req.user.id);
   own.put('/account', wrap(async (req, res) => {
     rateLimit(`mailbox-login:${req.user.id}`, 10, 15 * 60_000);
