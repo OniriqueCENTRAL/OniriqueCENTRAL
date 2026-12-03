@@ -96,7 +96,14 @@ try {
   assert.equal((await call(me.token, 'PATCH', '/cockpit/posts/' + l.untied[1].id, { song: '-' })).status, 200);
   assert.equal(campaignsOf(me.id, 'Europe/Paris').songs[1].videos, 1);
 
+  // Hors campagne, rien ne se lance et l'agent refuse ; l'artiste les met en campagne.
+  await call(me.token, 'PUT', '/cockpit/campaigns?tz=Europe/Paris', { budget: 600, market: 'France', streams28: 12000, active28: 6200, smartlink: true });
   let c = await song();
+  assert.equal(c.campaign, 'off'); assert.ok(c.recos.every((r) => r.verdict !== 'lancer'));
+  assert.equal((await call(me.token, 'POST', '/cockpit/campaigns/dead/agent')).status, 400, 'pas d’agent hors campagne');
+  await call(me.token, 'PUT', '/cockpit/campaigns', { budget: null, market: null, streams28: null, active28: null, smartlink: false });
+  for (const k of ['dead', 'mgl']) assert.equal((await call(me.token, 'PUT', '/cockpit/morceaux/' + k, { status: 'active' })).status, 200);
+  c = await song();
   assert.ok(c.recos.length === 5 && c.recos.every((r) => r.steps.length && r.stop));
   assert.equal(reco(c, 'marquee').verdict, 'preparer', 'chiffres Spotify pas notés');
   await call(me.token, 'PUT', '/cockpit/campaigns?tz=Europe/Paris', { budget: 600, market: 'France', streams28: 12000, active28: 6200, smartlink: true });

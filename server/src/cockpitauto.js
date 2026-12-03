@@ -19,9 +19,12 @@ import { instagramAccess } from './social.js';
 import { youtubeStats, youtubeHistory } from './youtube.js';
 import { ytdlp, videoOf } from './cutaccount.js';
 import { collectSongs, postSongs, songKey } from './cockpitsongs.js';
+import { snapPost } from './selection.js';
 
 const addColumn = (table, column, type) => { if (!all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); };
-for (const [column, type] of [['likes', 'INTEGER'], ['shares', 'INTEGER'], ['comments', 'INTEGER'], ['caption', "TEXT NOT NULL DEFAULT ''"], ['stats_at', 'INTEGER'], ['ext_id', 'TEXT']]) addColumn('cockpit_posts', column, type);
+for (const [column, type] of [['likes', 'INTEGER'], ['shares', 'INTEGER'], ['comments', 'INTEGER'], ['caption', "TEXT NOT NULL DEFAULT ''"], ['stats_at', 'INTEGER'], ['ext_id', 'TEXT'],
+  // music_id : l'identifiant du son TikTok, qui prouve le morceau ; generation_id : la génération du Cockpit publiée (morceaux.js).
+  ['music_id', 'TEXT'], ['generation_id', 'TEXT']]) addColumn('cockpit_posts', column, type);
 for (const column of ['spotify_followers', 'spotify_popularity', 'tiktok_likes']) addColumn('cockpit_audience', column, 'INTEGER');
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS cockpit_posts_ext ON cockpit_posts (user_id, ext_id) WHERE ext_id IS NOT NULL');
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_settings (
@@ -33,6 +36,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS cockpit_settings (
 )`);
 addColumn('cockpit_settings', 'lyrics_hash', 'TEXT'); // les paroles déjà lues (accroches.js)
 addColumn('cockpit_settings', 'history', 'TEXT'); // le dernier historique récupéré : { at, report }
+addColumn('cockpit_settings', 'campaigns_at', 'INTEGER'); // les morceaux en campagne sont posés (morceaux.js)
 // La popularité Spotify de chaque titre, jour après jour (pour voir si la promo d'un titre le fait monter).
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_tracks (
   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -86,11 +90,12 @@ export function parseEmbed(html) {
 /** La page d'une vidéo TikTok : vues, j'aime, commentaires, partages, enregistrements. null si illisible. */
 export function parseVideo(html) {
   const m = /<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/.exec(String(html));
-  let s = null;
-  if (m) { try { const it = JSON.parse(m[1]).__DEFAULT_SCOPE__?.['webapp.video-detail']?.itemInfo?.itemStruct; s = it?.statsV2 || it?.stats || null; } catch { s = null; } }
+  let s = null, music = null;
+  if (m) { try { const it = JSON.parse(m[1]).__DEFAULT_SCOPE__?.['webapp.video-detail']?.itemInfo?.itemStruct; s = it?.statsV2 || it?.stats || null; music = it?.music?.id ? { id: String(it.music.id).slice(0, 40), title: String(it.music.title || '').slice(0, 160) } : null; } catch { s = null; } }
   if (!s) { const r = /"stats":(\{[^{}]*"playCount"[^{}]*\})/.exec(String(html)); if (r) { try { s = JSON.parse(r[1]); } catch { s = null; } } }
   if (!s || num(s.playCount) === null) return null;
-  return { views: num(s.playCount), likes: num(s.diggCount), comments: num(s.commentCount), shares: num(s.shareCount), saves: num(s.collectCount) };
+  // Le son TikTok utilisé (son identifiant) : la preuve du morceau d'une vidéo (morceaux.js).
+  return { views: num(s.playCount), likes: num(s.diggCount), comments: num(s.commentCount), shares: num(s.shareCount), saves: num(s.collectCount), ...(music ? { music } : {}) };
 }
 
 // Les genres qui donnent les meilleures répliques (émotion, héros, tension) : TMDB, films et séries.
@@ -167,7 +172,10 @@ export function matchPhrase(userId, postId) {
   return found ? found.id : null;
 }
 /** Ce que seul l'historique donne d'un coup : partages, enregistrements, musique. */
-const details = (id, f) => run('UPDATE cockpit_posts SET shares = COALESCE(?, shares), saves = COALESCE(?, saves), music = COALESCE(?, music) WHERE id = ?', f.shares ?? null, f.saves ?? null, f.music || null, id);
+const details = (id, f) => {
+  run('UPDATE cockpit_posts SET shares = COALESCE(?, shares), saves = COALESCE(?, saves), music = COALESCE(?, music) WHERE id = ?', f.shares ?? null, f.saves ?? null, f.music || null, id);
+  snapPost(id, f); // les chiffres du moment, pour les bilans à 24 h, 72 h et 7 jours
+};
 /** Une publication venue d'un réseau (ext_id unique) : créée, ou rattachée à celle notée à la main dans les 12 h, ou mise à jour. */
 function upsertPost(userId, network, extId, fields) {
   const known = get('SELECT * FROM cockpit_posts WHERE user_id = ? AND ext_id = ?', userId, extId);
@@ -235,7 +243,9 @@ export async function collectUser(userId, at = now(), quick = false) {
       await pause(1500);
       const stats = parseVideo(await page(`${config.tiktokBase}/@${encodeURIComponent(handle)}/video/${p.ext_id.slice(7)}`).catch(() => ''));
       if (!stats) continue;
-      run('UPDATE cockpit_posts SET views = ?, likes = ?, comments = ?, shares = ?, saves = ?, stats_at = ? WHERE id = ?', stats.views, stats.likes, stats.comments, stats.shares, stats.saves, at, p.id);
+      run('UPDATE cockpit_posts SET views = ?, likes = ?, comments = ?, shares = ?, saves = ?, stats_at = ?, music_id = COALESCE(?, music_id), music = COALESCE(?, music) WHERE id = ?',
+        stats.views, stats.likes, stats.comments, stats.shares, stats.saves, at, stats.music?.id || null, stats.music?.title || null, p.id);
+      snapPost(p.id, stats, at);
       measured++;
     }
     return { followers: profile.followers, ...counts, measured, due: due.length };

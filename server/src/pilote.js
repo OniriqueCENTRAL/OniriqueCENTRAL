@@ -18,11 +18,13 @@ import { settingsOf, matchPhrase } from './cockpitauto.js';
 import { askLocal } from './cutagent.js';
 import { foundReplicas, affinity, listenNext, canListen, judgeReplicas } from './repliques.js';
 import { syncPhrases, promotable, parseLyrics, plain } from './accroches.js';
-import { MOUNTED, detectFormat, lifts, rankFormats, nextFormat, bestTimes, jitter, orderPhrases, frankOpinion, EMOJIS } from './pilotregles.js';
+import { MOUNTED, detectFormat, lifts, nextFormat, bestTimes, jitter, orderPhrases, frankOpinion, EMOJIS } from './pilotregles.js';
 import { kindOf, setKind, usesOf, noteUses, freeUses, freshOf, seenIn, filmOrder } from './extraits.js';
 import { recipesOf, publicRecipes, writeCaption } from './descriptions.js';
 import { treeOf, lessonTexts } from './cutbrain.js';
-import { drawGenes, learnedOf, keepGenes, findings, study, lessonsFor, saveLessons, testName } from './apprentissage.js';
+import { drawGenes, learnedOf, keepGenes, findings, study, lessonsFor, saveLessons, testName, GENES } from './apprentissage.js';
+import { activeSongs, startGeneration, finishGeneration, failGeneration, endVideo, linkGenerations } from './selection.js';
+import { songLearned, songFormats, recipeFor, explainVideos } from './morceaux.js';
 import { passageOf, cutsOf, shotsOf, scanClip, goodStarts, lightOf, sceneStart, probe, quiet, render } from './atelier.js';
 
 const addColumn = (table, column, type) => { if (!all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); };
@@ -78,6 +80,7 @@ export function linkPosts(userId, at = now()) {
 export function tidy(userId, at = now()) {
   const moved = syncPhrases(userId, at);
   linkPosts(userId, at);
+  linkGenerations(userId);
   keepGenes(userId);
   for (const p of all("SELECT c.id, c.caption, c.format, v.edit, v.format AS made FROM cockpit_posts c LEFT JOIN cut_videos v ON v.id = c.cut_video_id AND v.user_id = c.user_id WHERE c.user_id = ? AND (c.format = '' OR c.format_auto = 1)", userId)) {
     const format = p.made || detectFormat({ caption: p.caption, edit: json(p.edit) });
@@ -129,13 +132,15 @@ export function rewrite(userId) {
 /** Ce qu'il reste à monter pour aujourd'hui et les deux jours suivants, le plus pressé d'abord. */
 export function needsOf(userId, at = now()) {
   const x = contextOf(userId, at), c = cockpitOf(userId, x.tz, at), last = shift(x.today, AHEAD), late = localNow(at, x.tz).minutes > 22 * 60 + 30;
-  const ranked = rankFormats(x.of(''), x.lift, at), recent = [...all(`SELECT v.format FROM cut_videos v WHERE v.user_id = ? AND v.account = '' AND v.made = 1 AND NOT ${postedOnTiktok} ORDER BY v.id DESC`, userId), ...x.of('')].map((v) => v.format);
+  const recent = [...all(`SELECT v.format FROM cut_videos v WHERE v.user_id = ? AND v.account = '' AND v.made = 1 AND NOT ${postedOnTiktok} ORDER BY v.id DESC`, userId), ...x.of('')].map((v) => v.format);
   const busy = new Map(); // jour → formats déjà montés ou publiés
   for (const v of [...all(`SELECT v.scheduled_day AS day, v.format FROM cut_videos v WHERE v.user_id = ? AND v.account = '' AND v.scheduled_day >= ? AND NOT ${postedOnTiktok}`, userId, x.today), ...x.of('').filter((p) => p.day === x.today)]) { if (!busy.has(v.day)) busy.set(v.day, []); busy.get(v.day).push(v.format); }
-  const main = c.toMount.filter((i) => i.phraseId && i.day <= last && !(i.day === x.today && late)).map((i) => { const format = x.s.pilot_films === 0 ? MOUNTED[1] : nextFormat(ranked, recent, busy.get(i.day)); recent.unshift(format); if (!busy.has(i.day)) busy.set(i.day, []); busy.get(i.day).push(format); return { account: '', day: i.day, format, phraseId: i.phraseId }; });
+  // Le format se choisit sur ce qui marche pour CE morceau (ses vidéos prouvées) ; les autres morceaux n'y entrent pas.
+  const songRanked = new Map(), rankedFor = (title) => { const k = songKey(title); if (!songRanked.has(k)) songRanked.set(k, songFormats(userId, k, x.tz, at)); return songRanked.get(k); };
+  const main = c.toMount.filter((i) => i.phraseId && i.day <= last && !(i.day === x.today && late)).map((i) => { const format = x.s.pilot_films === 0 ? MOUNTED[1] : nextFormat(rankedFor(i.title), recent, busy.get(i.day)); recent.unshift(format); if (!busy.has(i.day)) busy.set(i.day, []); busy.get(i.day).push(format); return { account: '', day: i.day, format, phraseId: i.phraseId }; });
   const taken = new Set([...c.plan.items, ...c.toMount].map((i) => i.phraseId)), spare = [];
   const focus = new Set([...x.songs.values()].filter((s) => s.last_day && s.last_day <= x.today && s.last_day >= shift(x.today, -28)).map((s) => s.key));
-  const list = c.mode.perDay ? orderPhrases(c.phrases, { focus, at, keyOf: (p) => songKey(p.title) }) : [];
+  const active = activeSongs(userId, at), list = c.mode.perDay ? orderPhrases(c.phrases.filter((p) => active.has(songKey(p.title))), { focus, at, keyOf: (p) => songKey(p.title) }) : [];
   for (const account of x.others) for (let d = late ? shift(x.today, 1) : x.today; d <= last; d = shift(d, 1)) {
     if (x.posts.some((p) => p.account === account && p.day === d) || get(`SELECT 1 FROM cut_videos v WHERE v.user_id = ? AND v.account = ? AND v.scheduled_day = ? AND NOT ${postedOnTiktok}`, userId, account, d)) continue;
     const used = new Set(all('SELECT phrase_id FROM cut_videos WHERE user_id = ? AND account = ? AND created_at >= ?', userId, account, at - 14 * DAY).map((v) => v.phrase_id));
@@ -186,6 +191,9 @@ const fail = (message) => Object.assign(new Error(message), { plain: true });
 export async function make(userId, need, at = now()) {
   const phrase = get('SELECT * FROM cockpit_phrases WHERE id = ? AND user_id = ?', need.phraseId, userId);
   if (!phrase) throw fail('phrase disparue');
+  // La règle des campagnes : jamais une vidéo pour un morceau que l'artiste n'a pas mis en campagne (morceaux.js).
+  const songOfPhrase = songKey(phrase.title);
+  if (!activeSongs(userId, at).has(songOfPhrase)) throw fail(`« ${phrase.title} » n’est pas en campagne : ajoute-le dans Campagnes, « Mes morceaux en campagne »`);
   const track = [...promotable(userId, at).values()].find((t) => t.key === songKey(phrase.title));
   const version = track && get('SELECT * FROM sound_versions WHERE id = ?', track.versionId), audio = version && path.join(soundsDir, version.stored_as);
   if (!track) throw fail(`« ${phrase.title} » : pas de son avec ses paroles dans ONIRIQUE CLOUD`);
@@ -194,86 +202,112 @@ export async function make(userId, need, at = now()) {
   if (spot == null) { const want = plain(phrase.text); spot = parseLyrics(track.lyrics).find((l) => l.at != null && (plain(l.text).includes(want) || want.includes(plain(l.text))))?.at ?? null; }
   if (spot == null) throw fail(`« ${phrase.title} » : paroles pas calées sur le son (bouton « Caler » dans ONIRIQUE CLOUD)`);
   const edits = all('SELECT edit FROM cut_videos WHERE user_id = ? AND edit IS NOT NULL ORDER BY created_at DESC LIMIT 30', userId).map((v) => json(v.edit, {}));
-  // Les réglages de la vidéo : l'arborescence de CUT au départ, corrigée par les résultats des vidéos publiées et les essais de la semaine.
-  const x = contextOf(userId, at), learned = learnedOf(userId, x.posts, at), seed = userId + '|' + nextVideoSeed() + '|' + need.day + need.account;
-  const genes = drawGenes({ tree: treeOf(), learned, tests: lessonsFor(userId)?.tests || [], seed }), target = Number(genes.length);
+  // Les réglages de la vidéo : l'arborescence de CUT au départ, corrigée par les résultats des vidéos publiées de CE morceau seulement (ses
+  // recettes) ; les essais d'un autre morceau ou de tout le compte n'y entrent pas.
+  const x = contextOf(userId, at), learned = songLearned(userId, songOfPhrase, x.tz, at), seed = userId + '|' + nextVideoSeed() + '|' + need.day + need.account;
+  const genes = drawGenes({ tree: treeOf(), learned, tests: [], seed }), target = Number(genes.length);
   let passage = passageOf(track.lyrics, spot, target, version.duration || Infinity);
   if (!passage) throw fail(`« ${phrase.text} » : pas de passage assez long sans phrase que TikTok bride`);
+  // La génération est notée dès maintenant : un échec reste dans l'historique du morceau.
+  const generation = startGeneration(userId, { song: songOfPhrase, phraseId: phrase.id, format: need.format, via: 'atelier' }, at);
+  try {
 
-  const bank = await backgroundsOf(userId), turn = get('SELECT COUNT(*) AS n FROM cut_videos WHERE user_id = ? AND made = 1', userId).n;
-  // Les extraits de films d'un côté, les univers visuels de l'autre ; et ce qui a déjà été montré, pour ne pas le refaire.
-  const noFilms = settingsOf(userId).pilot_films === 0, uses = usesOf(userId);
-  const films = noFilms ? [] : bank.filter((b) => b.kind === 'film' && !b.image && b.duration >= 8), shorts = bank.filter((b) => b.kind === 'univers' || (b.image && !noFilms));
-  const pool = shorts.length || noFilms ? shorts : bank; // une banque sans univers : ses clips, à tour de rôle
-  if (noFilms && need.format !== MOUNTED[1]) need = { ...need, format: MOUNTED[1] };
-  if (noFilms && !shorts.length) throw fail('aucun fond d’univers visuel (low poly, 3D, animation) dans ta banque de fonds : ajoutes-en dans CUT, ou rallume les extraits de films');
-  let format = need.format, replica = null, clips = null, topic = '';
-  if (format === MOUNTED[0]) {
-    // Une réplique ne sert qu'une fois : ni celle d'une vidéo de l'atelier, ni un autre bout du même moment. Choisies dans CUT ou trouvées dans les
-    // films, celle qui va avec les paroles, la mieux notée, passe d'abord.
-    const told = new Set(all('SELECT detail FROM cut_videos WHERE user_id = ? AND made = 1', userId).map((v) => json(v.detail, {}).replica)), mine = all('SELECT bg_id, start, end FROM cut_bg_uses WHERE user_id = ?', userId);
-    const chosen = replicasOf(edits, films), sung = passage.lines.map((l) => l.text).join(' '), worth = (r) => (r.score ?? 75) + 8 * Math.min(3, affinity(r.lines.map((l) => l.text).join(' '), sung));
-    replica = [...chosen, ...foundReplicas(films, chosen, at)].filter((r) => !told.has(r.key) && !mine.some((u) => u.bg_id === r.film.id && u.start < r.in + r.len && u.end > r.in)).sort((a, b) => worth(b) - worth(a))[0] || null;
-    if (replica && replica.len > 18) passage = passageOf(track.lyrics, spot, 12, version.duration || Infinity) || passage; // 35 s en tout, pas plus
-    if (replica) { const cold = genes.cold === 'oui'; clips = [{ ...replica.film, zone: replica.in + replica.len, cold }]; topic = replica.film.folder; if (replica.in + replica.len + target > replica.film.duration - 1) clips = [{ ...replica.film, zone: Math.max(0, replica.in - target), cold }]; }
-    else format = MOUNTED[2]; // plus de réplique à soi : le film seul, sous les paroles
-  }
-  if (!clips && (format === MOUNTED[2] || !shorts.length) && films.length) {
-    format = MOUNTED[2];
-    // Le film le moins montré qui a encore un moment jamais vu ; quand tout a été vu, celui qu'on a le moins montré.
-    const len = passage.end - passage.start, ranked = filmOrder(films.filter((f) => f.duration > len + 2), uses), starts = (f) => goodStarts({ ...f, duration: f.duration * .92 }, len);
-    const film = ranked.find((f) => freshOf(starts(f), len, uses.get(f.id)).length) || ranked[0];
-    if (film) {
-      const all_ = starts(film), fresh = freshOf(all_, len, uses.get(film.id)), list = fresh.length ? fresh : [...all_].sort((a, b) => seenIn(uses.get(film.id), a, a + len) - seenIn(uses.get(film.id), b, b + len)).slice(0, 3);
-      const from = list[Math.floor((turn * .618 % 1) * list.length)], scene = Math.min(await sceneStart(film.file, from), film.duration - len - .5);
-      clips = [{ ...film, zone: freshOf([scene], len, uses.get(film.id)).length ? scene : from }]; topic = film.folder;
+    const bank = await backgroundsOf(userId), turn = get('SELECT COUNT(*) AS n FROM cut_videos WHERE user_id = ? AND made = 1', userId).n;
+    // Les extraits de films d'un côté, les univers visuels de l'autre ; et ce qui a déjà été montré, pour ne pas le refaire.
+    const noFilms = settingsOf(userId).pilot_films === 0, uses = usesOf(userId);
+    const films = noFilms ? [] : bank.filter((b) => b.kind === 'film' && !b.image && b.duration >= 8), shorts = bank.filter((b) => b.kind === 'univers' || (b.image && !noFilms));
+    const pool = shorts.length || noFilms ? shorts : bank; // une banque sans univers : ses clips, à tour de rôle
+    if (noFilms && need.format !== MOUNTED[1]) need = { ...need, format: MOUNTED[1] };
+    if (noFilms && !shorts.length) throw fail('aucun fond d’univers visuel (low poly, 3D, animation) dans ta banque de fonds : ajoutes-en dans CUT, ou rallume les extraits de films');
+    let format = need.format, replica = null, clips = null, topic = '';
+    if (format === MOUNTED[0]) {
+      // Une réplique ne sert qu'une fois : ni celle d'une vidéo de l'atelier, ni un autre bout du même moment. Choisies dans CUT ou trouvées dans les
+      // films, celle qui va avec les paroles, la mieux notée, passe d'abord.
+      const told = new Set(all('SELECT detail FROM cut_videos WHERE user_id = ? AND made = 1', userId).map((v) => json(v.detail, {}).replica)), mine = all('SELECT bg_id, start, end FROM cut_bg_uses WHERE user_id = ?', userId);
+      const chosen = replicasOf(edits, films), sung = passage.lines.map((l) => l.text).join(' '), worth = (r) => (r.score ?? 75) + 8 * Math.min(3, affinity(r.lines.map((l) => l.text).join(' '), sung));
+      replica = [...chosen, ...foundReplicas(films, chosen, at)].filter((r) => !told.has(r.key) && !mine.some((u) => u.bg_id === r.film.id && u.start < r.in + r.len && u.end > r.in)).sort((a, b) => worth(b) - worth(a))[0] || null;
+      if (replica && replica.len > 18) passage = passageOf(track.lyrics, spot, 12, version.duration || Infinity) || passage; // 35 s en tout, pas plus
+      if (replica) { const cold = genes.cold === 'oui'; clips = [{ ...replica.film, zone: replica.in + replica.len, cold }]; topic = replica.film.folder; if (replica.in + replica.len + target > replica.film.duration - 1) clips = [{ ...replica.film, zone: Math.max(0, replica.in - target), cold }]; }
+      else format = MOUNTED[2]; // plus de réplique à soi : le film seul, sous les paroles
     }
-  }
-  if (!clips && pool.length) {
-    // Les images d'un même dossier, pour un univers qui se tient ; le moins montré récemment.
-    const groups = new Map();
-    for (const b of pool) { if (!groups.has(b.folder)) groups.set(b.folder, []); groups.get(b.folder).push(b); }
-    const worn = (list) => list.reduce((s, b) => s + (uses.get(b.id) || []).length, 0) / list.length;
-    const folder = [...groups].sort((a, b) => (b[1].length >= 2) - (a[1].length >= 2) || worn(a[1]) - worn(b[1]))[0];
-    clips = folder[1]; topic = folder[0]; format = shorts.length ? MOUNTED[1] : MOUNTED[2];
-  }
-  if (!clips) {
-    const cover = get('SELECT p.cover FROM sound_tracks t JOIN sound_projects p ON p.id = t.project_id WHERE t.id = ?', track.id)?.cover, file = cover && path.join(config.mediaDir, path.basename(cover));
-    if (!file || !fs.existsSync(file)) throw fail('ta banque de fonds est vide : garde trois vidéos dans CUT (Banque de fonds), l’atelier s’en sert ensuite tout seul');
-    clips = [{ file, image: true, duration: 0, name: 'pochette' }]; format = MOUNTED[2];
-  }
+    if (!clips && (format === MOUNTED[2] || !shorts.length) && films.length) {
+      format = MOUNTED[2];
+      // Le film le moins montré qui a encore un moment jamais vu ; quand tout a été vu, celui qu'on a le moins montré.
+      const len = passage.end - passage.start, ranked = filmOrder(films.filter((f) => f.duration > len + 2), uses), starts = (f) => goodStarts({ ...f, duration: f.duration * .92 }, len);
+      const film = ranked.find((f) => freshOf(starts(f), len, uses.get(f.id)).length) || ranked[0];
+      if (film) {
+        const all_ = starts(film), fresh = freshOf(all_, len, uses.get(film.id)), list = fresh.length ? fresh : [...all_].sort((a, b) => seenIn(uses.get(film.id), a, a + len) - seenIn(uses.get(film.id), b, b + len)).slice(0, 3);
+        const from = list[Math.floor((turn * .618 % 1) * list.length)], scene = Math.min(await sceneStart(film.file, from), film.duration - len - .5);
+        clips = [{ ...film, zone: freshOf([scene], len, uses.get(film.id)).length ? scene : from }]; topic = film.folder;
+      }
+    }
+    if (!clips && pool.length) {
+      // Les images d'un même dossier, pour un univers qui se tient ; le moins montré récemment.
+      const groups = new Map();
+      for (const b of pool) { if (!groups.has(b.folder)) groups.set(b.folder, []); groups.get(b.folder).push(b); }
+      const worn = (list) => list.reduce((s, b) => s + (uses.get(b.id) || []).length, 0) / list.length;
+      const folder = [...groups].sort((a, b) => (b[1].length >= 2) - (a[1].length >= 2) || worn(a[1]) - worn(b[1]))[0];
+      clips = folder[1]; topic = folder[0]; format = shorts.length ? MOUNTED[1] : MOUNTED[2];
+    }
+    if (!clips) {
+      const cover = get('SELECT p.cover FROM sound_tracks t JOIN sound_projects p ON p.id = t.project_id WHERE t.id = ?', track.id)?.cover, file = cover && path.join(config.mediaDir, path.basename(cover));
+      if (!file || !fs.existsSync(file)) throw fail('ta banque de fonds est vide : garde trois vidéos dans CUT (Banque de fonds), l’atelier s’en sert ensuite tout seul');
+      clips = [{ file, image: true, duration: 0, name: 'pochette' }]; format = MOUNTED[2];
+    }
 
-  for (const c of clips) if (c.zone != null && (lightOf(c, c.zone, c.zone + passage.end - passage.start) ?? 60) < 55) c.dark = true;
-  const tree = treeOf().values, name = 'atelier-' + crypto.randomBytes(8).toString('hex'), mono = clips.length === 1 && clips[0].zone != null;
-  const style = { ...styleOf(edits, !!replica, turn), mode: genes.mode, font: genes.font, frame: genes.frame, place: genes.place, size: Number(genes.size) / 100, caps: genes.caps === 'oui', rhyme: genes.rhyme === 'oui', rhymeColor: tree.rhymeColor || '#ff2525' };
-  if (!replica) for (const k of ['black', 'cold', 'transition']) delete genes[k];
-  if (mono) delete genes.pace;
-  const bpm = Number(edits.find((e) => Number(e.cloudTrack) === track.id)?.bpm) || 0, dark = replica ? (bpm ? Math.min(1.4, Number(genes.black) * 60 / bpm) : genes.transition === 'black' ? .4 : 0) : 0;
-  const hookBase = String(edits.find((e) => Number(e.cloudTrack) === track.id && e.prefs?.hookOn)?.prefs?.hook || `${x.artist} - ${track.title}`).slice(0, 80);
-  fs.mkdirSync(work, { recursive: true });
-  let made = null, shots = [];
-  // Le contrôle refuse parfois des images (trop noires…) : une seconde tentative avec d'autres moments.
-  for (let k = 0; k < 2; k++) {
-    const cuts = mono ? [{ from: 0, len: passage.end - passage.start }] : cutsOf(passage, genes.pace);
-    shots = shotsOf(cuts, clips, turn + k * 3, uses);
-    made = await render({ work, name, passage, style, shots, audio, hook: hookBase, blackStart: dark, transition: genes.transition, replica: replica && { ...replica, file: replica.film.file, font: tree.iFont, size: (Number(tree.iSize) || 80) / 100, color: replica.color || tree.iColor } });
-    if (!made.problems.length) break;
-    fs.rmSync(made.file, { force: true });
-  }
-  if (made.problems.length) throw fail(`« ${phrase.text} » : refusée au contrôle (${made.problems.join(', ')})`);
+    for (const c of clips) if (c.zone != null && (lightOf(c, c.zone, c.zone + passage.end - passage.start) ?? 60) < 55) c.dark = true;
+    const tree = treeOf().values, name = 'atelier-' + crypto.randomBytes(8).toString('hex'), mono = clips.length === 1 && clips[0].zone != null;
+    const style = { ...styleOf(edits, !!replica, turn), mode: genes.mode, font: genes.font, frame: genes.frame, place: genes.place, size: Number(genes.size) / 100, caps: genes.caps === 'oui', rhyme: genes.rhyme === 'oui', rhymeColor: tree.rhymeColor || '#ff2525' };
+    if (!replica) for (const k of ['black', 'cold', 'transition']) delete genes[k];
+    if (mono) delete genes.pace;
+    const bpm = Number(edits.find((e) => Number(e.cloudTrack) === track.id)?.bpm) || 0, dark = replica ? (bpm ? Math.min(1.4, Number(genes.black) * 60 / bpm) : genes.transition === 'black' ? .4 : 0) : 0;
+    const hookBase = String(edits.find((e) => Number(e.cloudTrack) === track.id && e.prefs?.hookOn)?.prefs?.hook || `${x.artist} - ${track.title}`).slice(0, 80);
+    fs.mkdirSync(work, { recursive: true });
+    let made = null, shots = [];
+    // Le contrôle refuse parfois des images (trop noires…) : une seconde tentative avec d'autres moments.
+    for (let k = 0; k < 2; k++) {
+      const cuts = mono ? [{ from: 0, len: passage.end - passage.start }] : cutsOf(passage, genes.pace);
+      shots = shotsOf(cuts, clips, turn + k * 3, uses);
+      made = await render({ work, name, passage, style, shots, audio, hook: hookBase, blackStart: dark, transition: genes.transition, replica: replica && { ...replica, file: replica.film.file, font: tree.iFont, size: (Number(tree.iSize) || 80) / 100, color: replica.color || tree.iColor } });
+      if (!made.problems.length) break;
+      fs.rmSync(made.file, { force: true });
+    }
+    if (made.problems.length) throw fail(`« ${phrase.text} » : refusée au contrôle (${made.problems.join(', ')})`);
 
-  const mine = x.of(need.account), words = { quote: replica ? replica.quote : '', artist: x.artist, folder: topic, names: [...new Set(clips.map((c) => c.name))].slice(0, 3) };
-  const caption = writeCaption({ ...words, text: phrase.text, emoji: phrase.emoji, title: track.title, kind: format === MOUNTED[1] ? 'univers' : 'film', recipes: recipesOf(userId, at) });
-  const perDay = need.account ? 1 : MODES[cockpitOf(userId, x.tz, at).mode.key]?.perDay || 1, times = timesOf(x, need.account, need.day, perDay);
-  const busy = mine.filter((p) => p.day === need.day).length + get(`SELECT COUNT(*) AS n FROM cut_videos v WHERE v.user_id = ? AND v.account = ? AND v.scheduled_day = ? AND NOT ${postedOnTiktok}`, userId, need.account, need.day).n;
-  const slot = localTime(need.day, times[Math.min(busy, times.length - 1)] ?? 18 * 60, x.tz);
-  const storedAs = crypto.randomBytes(16).toString('hex'), size = fs.statSync(made.file).size;
-  fs.renameSync(made.file, path.join(libDir, storedAs));
-  const label = `${track.title} - ${phrase.text}`.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').slice(0, 100);
-  const videoId = Number(run(`INSERT INTO cut_videos (id, user_id, name, stored_as, size, duration, caption, phrase_id, format, scheduled_day, account, made, detail, tiktok_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
-    nextVideoId(), userId, label, storedAs, size, made.duration, caption, phrase.id, format, need.day, need.account, JSON.stringify({ replica: replica?.key, found: replica?.id, folder: topic, mode: style.mode, genes, why: phrase.why, score: phrase.score, note: phrase.note, hq: 1, film: format !== MOUNTED[1] && clips[0].id ? 1 : 0, words, caption }), slot > at + 60_000 ? slot : 0, at).lastInsertRowid);
-  noteUses(userId, videoId, [...shots.map((s) => ({ id: s.clip.id, from: s.in, to: s.in + s.len })), ...(replica ? [{ id: replica.film.id, from: replica.in, to: replica.in + replica.len }] : [])], at);
-  return videoId;
+    const mine = x.of(need.account), words = { quote: replica ? replica.quote : '', artist: x.artist, folder: topic, names: [...new Set(clips.map((c) => c.name))].slice(0, 3) };
+    const caption = writeCaption({ ...words, text: phrase.text, emoji: phrase.emoji, title: track.title, kind: format === MOUNTED[1] ? 'univers' : 'film', recipes: recipesOf(userId, at) });
+    const perDay = need.account ? 1 : MODES[cockpitOf(userId, x.tz, at).mode.key]?.perDay || 1, times = timesOf(x, need.account, need.day, perDay);
+    const busy = mine.filter((p) => p.day === need.day).length + get(`SELECT COUNT(*) AS n FROM cut_videos v WHERE v.user_id = ? AND v.account = ? AND v.scheduled_day = ? AND NOT ${postedOnTiktok}`, userId, need.account, need.day).n;
+    const slot = localTime(need.day, times[Math.min(busy, times.length - 1)] ?? 18 * 60, x.tz);
+    const storedAs = crypto.randomBytes(16).toString('hex'), size = fs.statSync(made.file).size;
+    fs.renameSync(made.file, path.join(libDir, storedAs));
+    const label = `${track.title} - ${phrase.text}`.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').slice(0, 100);
+    const edit = cutEditOf({ track, passage, genes, clips, replica, bpm, title: track.title });
+    const videoId = Number(run(`INSERT INTO cut_videos (id, user_id, name, stored_as, size, duration, caption, phrase_id, format, scheduled_day, account, made, origin, song, generation_id, edit, detail, tiktok_at, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'cockpit', ?, ?, ?, ?, ?, ?)`,
+      nextVideoId(), userId, label, storedAs, size, made.duration, caption, phrase.id, format, need.day, need.account, songOfPhrase, generation, JSON.stringify(edit), JSON.stringify({ replica: replica?.key, found: replica?.id, folder: topic, mode: style.mode, genes, why: phrase.why, score: phrase.score, note: phrase.note, hq: 1, film: format !== MOUNTED[1] && clips[0].id ? 1 : 0, words, caption }), slot > at + 60_000 ? slot : 0, at).lastInsertRowid);
+    noteUses(userId, videoId, [...shots.map((s) => ({ id: s.clip.id, from: s.in, to: s.in + s.len })), ...(replica ? [{ id: replica.film.id, from: replica.in, to: replica.in + replica.len }] : [])], at);
+    finishGeneration(generation, { videoId, format, sources: [...shots.map((s) => s.clip.id), replica?.film.id],
+      recipe: recipeFor(learned, genes, { format, accroche: phrase.text, extrait: `${Math.round(passage.start)} s à ${Math.round(passage.end)} s du morceau`, compte: need.account ? '@' + need.account : 'compte principal' }) }, at);
+    return videoId;
+  } catch (error) { failGeneration(generation, error.message, at); throw error; }
+}
+/** Le montage d'une vidéo de l'atelier, dans la forme que CUT relit (« Rééditer ce montage ») : le son du CLOUD, le passage, les réglages,
+ *  et les fonds de la banque (bg) que CUT va chercher dans la banque quand ils ne sont pas sur l'appareil. */
+export function cutEditOf({ track, passage, genes, clips, replica, bpm, title }) {
+  const prefs = {};
+  for (const [gene, value] of Object.entries(genes)) {
+    const g = GENES[gene];
+    if (!g || value == null) continue;
+    prefs[g.leaf] = g.options.includes('oui') ? value === 'oui' : ['size', 'length'].includes(gene) ? Number(value) : String(value);
+  }
+  prefs.duration = Math.round((passage.end - passage.start) * 10) / 10;
+  const stamp = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(2).padStart(5, '0')}`;
+  if (replica) Object.assign(prefs, { introOn: true, introClip: 0, introIn: replica.in, introLen: replica.len, introLyrics: replica.lines.map((l) => `[${stamp(Math.max(0, l.at))}] ${l.text}`).join('\n') });
+  else prefs.introOn = false;
+  const list = replica ? [replica.film, ...clips.filter((c) => c.id !== replica.film.id)] : clips;
+  return { v: 1, cockpit: true, title, start: passage.start, bpm: bpm || undefined, prefs, cloudTrack: track.id, sound: null, lyrics: null,
+    clips: list.filter((c) => c.id).map((c) => ({ key: null, bg: c.id, name: c.name, zone: c.zone ?? null })), manual: null, focus: 0 };
 }
 
 let making = null, listening = false; // { userId, day, account } pendant un montage ; un film est en train d'être écouté
@@ -326,8 +360,9 @@ export async function listenDue(at = now(), listen) {
     return null;
   } finally { listening = false; }
 }
-/** Retire une vidéo ; jamais publiée (free), ses moments pourront resservir. */
-function dropVideo(v, free = false) {
+/** Retire une vidéo ; jamais publiée (free), ses moments pourront resservir. Sa génération garde la trace (status) ; les fonds ne bougent pas. */
+function dropVideo(v, free = false, status = 'remplacee') {
+  endVideo(v, status);
   run('DELETE FROM cut_videos WHERE id = ?', v.id);
   if (free) freeUses(v.id);
   for (const f of [v.stored_as, v.stored_as + '.jpg']) fs.rmSync(path.join(libDir, f), { force: true });
@@ -335,7 +370,7 @@ function dropVideo(v, free = false) {
 /** Les vidéos de l'atelier jamais publiées, vieilles de 14 jours, et celles publiées depuis 45 jours, quittent le cloud CUT (leur publication reste au journal). */
 export function purge(userId, at = now()) {
   const old = all(`SELECT v.* FROM cut_videos v WHERE v.user_id = ? AND v.made = 1 AND ((v.created_at < ? AND NOT ${postedOnTiktok}) OR v.created_at < ?)`, userId, at - 14 * DAY, at - 45 * DAY);
-  for (const v of old) dropVideo(v, !get('SELECT 1 FROM cockpit_posts WHERE cut_video_id = ?', v.id));
+  for (const v of old) dropVideo(v, !get('SELECT 1 FROM cockpit_posts WHERE cut_video_id = ?', v.id), 'expiree');
   return old.length;
 }
 
@@ -413,7 +448,8 @@ export async function reread(userId, at = now(), ask = askLocal) {
 }
 let judging = false;
 export async function judge(userId, ask = askLocal) {
-  const song = get('SELECT title FROM cockpit_phrases WHERE user_id = ? AND auto = 1 AND hidden = 0 AND note IS NULL GROUP BY title ORDER BY MAX(score) DESC', userId)?.title;
+  const active = activeSongs(userId);
+  const song = all('SELECT title FROM cockpit_phrases WHERE user_id = ? AND auto = 1 AND hidden = 0 AND note IS NULL GROUP BY title ORDER BY MAX(score) DESC', userId).find((p) => active.has(songKey(p.title)))?.title;
   if (!song) return 0;
   const list = all('SELECT id, text FROM cockpit_phrases WHERE user_id = ? AND title = ? AND auto = 1 AND hidden = 0 AND note IS NULL ORDER BY score DESC LIMIT 12', userId, song), ids = new Set(list.map((p) => p.id));
   const format = { type: 'object', required: ['notes'], properties: { notes: { type: 'array', items: { type: 'object', required: ['id', 'note', 'raison', 'emoji'],
@@ -440,18 +476,22 @@ export async function judgeDue(at = now()) {
 
 // ——— La journée : ce que montre le téléphone ———
 export function dayOf(userId, tz, at = now()) {
-  const x = contextOf(userId, at), c = cockpitOf(userId, tz || x.tz, at), today = c.today.day, s = x.s;
+  const x = contextOf(userId, at), c = cockpitOf(userId, tz || x.tz, at), today = c.today.day, s = x.s, active = new Set(c.campaigns.active);
+  const shown = [];
   const view = (v) => {
     const d = json(v.detail, {}), p = v.phrase_id ? get('SELECT * FROM cockpit_phrases WHERE id = ?', v.phrase_id) : null;
+    shown.push(v);
     return { ...videoView(v), handle: v.account || s.tiktok_handle || '', at: v.tiktok_at || null, text: p?.text || '', song: p?.title || '',
       why: [p?.why, p?.note != null ? `note du juge ${p.note}/10` : '', d.found ? 'réplique trouvée dans ton film' : d.replica ? 'réplique déjà choisie dans CUT' : ''].filter(Boolean).join(' · ') };
   };
   const byId = (id) => get('SELECT * FROM cut_videos WHERE id = ? AND user_id = ?', id, userId);
+  /** Le morceau d'une vidéo, pour ne proposer que ceux en campagne. */
+  const songOfVideo = (v) => v.song || songKey(get('SELECT title FROM cockpit_phrases WHERE id = ?', v.phrase_id)?.title || '');
   const plan = c.plan.items.filter((i) => i.day === today), items = [];
   for (const i of plan) items.push(i.videoId ? { state: 'ready', format: i.format, video: view(byId(i.videoId)) } : { state: 'making', format: i.format, text: i.text, song: i.title, account: '', handle: s.tiktok_handle || '' });
   for (const account of c.mode.perDay ? x.others : []) {
     if (x.posts.some((p) => p.account === account && p.day === today)) continue;
-    const v = get(`SELECT v.* FROM cut_videos v WHERE v.user_id = ? AND v.account = ? AND v.scheduled_day <= ? AND NOT ${postedOnTiktok} ORDER BY v.scheduled_day DESC LIMIT 1`, userId, account, today);
+    const v = all(`SELECT v.* FROM cut_videos v WHERE v.user_id = ? AND v.account = ? AND v.scheduled_day <= ? AND NOT ${postedOnTiktok} ORDER BY v.scheduled_day DESC LIMIT 20`, userId, account, today).find((w) => active.has(songOfVideo(w)));
     items.push(v ? { state: 'ready', format: v.format, video: view(v) } : { state: 'making', format: MOUNTED[1], account, handle: account });
   }
   items.sort((a, b) => (b.state === 'ready') - (a.state === 'ready') || (a.video?.at || Infinity) - (b.video?.at || Infinity));
@@ -462,7 +502,11 @@ export function dayOf(userId, tz, at = now()) {
   const noFilms = s.pilot_films === 0, folders = new Map(all('SELECT id, name FROM cut_bg_folders WHERE user_id = ?', userId).map((f) => [f.id, f.name]));
   const bank = all('SELECT id, name, folder_id FROM cut_backgrounds WHERE user_id = ? ORDER BY name', userId).filter((b) => !/ONIRIQUE CUT/i.test(b.name)).map((b) => ({ id: b.id, name: b.name, folder: folders.get(b.folder_id) || '', kind: kindOf(b, folders.get(b.folder_id) || '') }));
   if (noFilms) for (const i of items) if (i.state === 'making') i.format = MOUNTED[1];
-  return { day: today, learned: findings(learned), study: read && { at: read.at, understood: read.understood || [], tests: (read.tests || []).map((t) => ({ text: testName(t), why: t.why })) }, studying: studying === userId, films: !noFilms, filmVideos: filmVideos(userId).length, bank, captions: publicRecipes(recipesOf(userId, at)), on: !!(s.pilot ?? 1), youtube: !!s.pilot_youtube, canYoutube: !!get('SELECT 1 FROM youtube_accounts WHERE user_id = ?', userId), mode: c.mode, items, done,
+  // Chaque vidéo proposée dit son morceau, sa recette, pourquoi, ce qu'ont fait les vidéos semblables, et où la retrouver (morceaux.js).
+  const why = explainVideos(userId, shown, x.tz, at);
+  for (const i of items) if (i.video && why.has(i.video.id)) i.video.campaign = why.get(i.video.id);
+  if (!active.size) for (const i of items) if (i.state === 'making') i.blocked = 'aucun morceau en campagne';
+  return { day: today, campaigns: c.campaigns, learned: findings(learned), study: read && { at: read.at, understood: read.understood || [], tests: (read.tests || []).map((t) => ({ text: testName(t), why: t.why })) }, studying: studying === userId, films: !noFilms, filmVideos: filmVideos(userId).length, bank, captions: publicRecipes(recipesOf(userId, at)), on: !!(s.pilot ?? 1), youtube: !!s.pilot_youtube, canYoutube: !!get('SELECT 1 FROM youtube_accounts WHERE user_id = ?', userId), mode: c.mode, items, done,
     replies: { done: c.today.replies, url: replyTo?.url || '' }, ahead: ahead.length, nextAt: ahead.find((v) => v.tiktok_at > at)?.tiktok_at || null,
     note: s.pilot_note || '', busy: making?.userId === userId, phrases: c.phrases.filter((p) => p.auto).length,
     opinion: frankOpinion({ posts: x.of(''), lift: x.lift, at, perWeek: c.mode.perWeek }) };
@@ -489,7 +533,7 @@ export function mountPilote(app, { requireUser }) {
     run('UPDATE cockpit_settings SET pilot = ?, pilot_youtube = ?, pilot_films = ? WHERE user_id = ?', on ? 1 : 0, youtube ? 1 : 0, films ? 1 : 0, req.user.id);
     // Les films viennent d'être coupés : les vidéos de l'atelier qui en montrent sont refaites (leur phrase peut resservir).
     const dropped = !films && s.pilot_films !== 0 ? filmVideos(req.user.id) : [];
-    for (const v of dropped) dropVideo(v, true);
+    for (const v of dropped) dropVideo(v, true, 'remplacee');
     wake(req.user.id);
     res.json({ on, youtube, films, dropped: dropped.length });
   });
@@ -516,8 +560,8 @@ export function mountPilote(app, { requireUser }) {
   app.post('/api/cockpit/pilot/:id/posted', requireUser, member, (req, res) => {
     const v = own(req);
     if (get("SELECT 1 FROM cockpit_posts WHERE user_id = ? AND cut_video_id = ? AND network = 'tiktok'", req.user.id, v.id)) throw new HttpError(409, 'Cette vidéo est déjà notée comme publiée.');
-    const id = Number(run(`INSERT INTO cockpit_posts (user_id, network, cut_video_id, phrase_id, format, hook, url, posted_at, created_at) VALUES (?, 'tiktok', ?, ?, ?, '', ?, ?, ?)`,
-      req.user.id, v.id, v.phrase_id, v.format, v.account ? `https://www.tiktok.com/@${v.account}` : '', now(), now()).lastInsertRowid);
+    const id = Number(run(`INSERT INTO cockpit_posts (user_id, network, cut_video_id, phrase_id, format, hook, url, posted_at, generation_id, created_at) VALUES (?, 'tiktok', ?, ?, ?, '', ?, ?, ?, ?)`,
+      req.user.id, v.id, v.phrase_id, v.format, v.account ? `https://www.tiktok.com/@${v.account}` : '', now(), v.generation_id || null, now()).lastInsertRowid);
     let short = null;
     // Le même clip en Short deux heures plus tard, si c'est demandé (compte principal seulement). Un refus de YouTube ne bloque rien.
     if (settingsOf(req.user.id).pilot_youtube && !v.account && can(req.user, 'youtube')) {

@@ -71,6 +71,17 @@
 - Campagnes du Cockpit (`server/src/campaigns.js`, `cockpitsongs.js`) : le moteur décide (verdicts, budgets, conditions lues
   sur l'aide de Spotify en novembre 2026, à relire de temps en temps), l'IA du VPS (même file que le superviseur) ne fait que
   conseiller, son par son. Catalogue : page Spotify réglée, puis API publique de Deezer (jamais les pages internes de Spotify).
+- Morceaux en campagne (`server/src/selection.js`, léger ; analyses et routes `/api/cockpit/morceaux` dans `morceaux.js`) : la sélection de
+  l'artiste (`cockpit_campaign_songs`, active / pause / off, historique dans `cockpit_campaign_log`) est la seule source : plan, journée,
+  atelier (`make` refuse), juge et agent des campagnes ne servent que les morceaux actifs. Au premier passage, un membre qui se servait déjà du
+  pilote retrouve ses sons « repris » en campagne ; un nouveau part de zéro. Chaque vidéo montée par le Cockpit a une génération
+  (`cockpit_generations` : morceau, recette, sources, statut), gardée quand la vidéo part du cloud. `cut_videos.origin = 'cockpit'` range une
+  vidéo dans « Générées par Cockpit » (cloud CUT, `mes-videos`, CUT) ; un import ou un montage à la main ne l'est jamais, une retouche
+  (`?from_video=`) garde l'origine et la génération. Recettes et réglages de l'atelier : seulement les vidéos prouvées du morceau (sa phrase,
+  sa vidéo CUT, la musique TikTok, le son TikTok d'une vidéo prouvée, ou choisi par l'artiste), jamais sur moins de 3 vidéos. Qualité d'une
+  vidéo : rendement de vues (45 %) corrigé par enregistrements, partages, commentaires et j'aime pour 1 000 vues ; beaucoup de vues sans
+  engagement = vidéo faible. Bilans 24 h, 72 h, 7 jours : `cockpit_post_snaps`, relevés des 10 premiers jours. Temps de visionnage et
+  complétion : absents des pages publiques de TikTok, donc jamais affichés. Essais : `server/test/morceaux.mjs` (plusieurs artistes).
 - Monter la semaine (`cut#plan`, `site/assets/plan-cut.js`) : le plan du Cockpit (7 jours glissants, `toMount`) passe en file dans AUTOMATIQUE
   (fondateurs), chaque vidéo partant de sa phrase ; gardée avec phrase, format et jour (`cut_videos`), elle prend sa place dans le
   plan et les donne à sa publication. Formats montés : réplique → drop, univers visuel en série, clip + paroles.
@@ -100,6 +111,7 @@
   plus vues et la moins vue pour 3 images ffmpeg et leurs sous-titres, puis l'IA du VPS compare (forme de réponse imposée).
   Une analyse à la fois, file commune avec le superviseur, tout en priorité basse ; gardée un an.
 - Piège : les polices de l’atelier (woff2) passent par libass, dont la taille compte la hauteur de ligne : facteur `line` de chaque police.
+- Piège : un `ALTER TABLE` en tête d'un module importé par `cockpit.js` s'exécute avant la création de `cockpit_posts` (imports ESM d'abord) : toutes les bases neuves cassent ; garder ces modules légers (`selection.js`) et les analyses à part.
 - Piège : `clips.length = 0` sans vider `segments` fait planter l'aperçu de CUT ; passer par `dropClips()`.
 - Pièges : le `fetch` de Node abandonne une requête sans réponse au bout de 5 minutes (délai d'en-têtes d'undici), or
   Ollama ne répond qu'une fois tout calculé : appeler l'IA par `node:http`. Sur le VPS (3 cœurs bridés : à 5, mesuré le 30/11/2026, l’IA écrit deux à trois fois moins vite, le VPS n’a que 4 vrais cœurs), gemma3:4b lit

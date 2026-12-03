@@ -19,6 +19,8 @@ import { db, get, all, run, now, setting, setSetting } from './db.js';
 import { push } from './push.js';
 import { platformConfigured, instagramAccess, instagramName } from './social.js';
 import { stockOf, TARGETS } from './cockpit.js';
+import { provenanceOf, noteUpload, endVideo, campaignsOfUser, STATUSES } from './selection.js';
+import { songsOf } from './cockpitsongs.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS cut_videos (
   id         INTEGER PRIMARY KEY,
@@ -146,7 +148,10 @@ if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === 'phrase_id')) d
 if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === 'format')) db.exec("ALTER TABLE cut_videos ADD COLUMN format TEXT NOT NULL DEFAULT ''");
 if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === 'edit')) db.exec('ALTER TABLE cut_videos ADD COLUMN edit TEXT');
 // Le compte TikTok à qui la vidéo est destinée ('' : le principal) ; made : montée par l'atelier du Cockpit (pilote.js), detail : comment.
-for (const [column, type] of [['account', "TEXT NOT NULL DEFAULT ''"], ['made', 'INTEGER NOT NULL DEFAULT 0'], ['detail', 'TEXT']]) {
+// origin : 'cockpit' pour une vidéo générée par le Cockpit (atelier, ou « Monter la semaine »), '' pour une vidéo importée ou montée à la main ;
+// song : la clé du morceau, generation_id : sa génération (morceaux.js) ; edited_from : la vidéo du Cockpit dont celle-ci est une retouche dans CUT.
+for (const [column, type] of [['account', "TEXT NOT NULL DEFAULT ''"], ['made', 'INTEGER NOT NULL DEFAULT 0'], ['detail', 'TEXT'],
+  ['origin', "TEXT NOT NULL DEFAULT ''"], ['song', 'TEXT'], ['generation_id', 'TEXT'], ['edited_from', 'INTEGER']]) {
   if (!all('PRAGMA table_info(cut_videos)').some((c) => c.name === column)) db.exec(`ALTER TABLE cut_videos ADD COLUMN ${column} ${type}`);
 }
 // Le TikTok d'une vidéo gardée, jamais envoyé tout seul : tiktok_at NULL = à l'heure de son Short YouTube, 0 = pas de rappel,
@@ -216,6 +221,8 @@ const videoUrl = (id, download = false) => { const e = signedUntil(), d = downlo
 const DAY = 86_400_000;
 const posterUrl = (id) => { const e = (Math.floor(now() / DAY) + 2) * DAY; return `/api/cut/poster/${id}?e=${e}&s=${sign(`cutposter.${id}.${e}`)}`; };
 export const videoView = (v) => ({ id: v.id, name: v.name, size: v.size, duration: v.duration, createdAt: v.created_at, scheduledDay: v.scheduled_day || null, phraseId: v.phrase_id ?? null, format: v.format || '', caption: v.caption || '', account: v.account || '', made: !!v.made, hasEdit: !!v.edit,
+  // La catégorie du cloud CUT : 'cockpit' (générée par le Cockpit, retouchée ou non dans CUT) ou '' (importée, ou montée à la main).
+  origin: v.origin === 'cockpit' ? 'cockpit' : '', song: v.song || null, generationId: v.generation_id || null, editedFrom: v.edited_from || null,
   url: videoUrl(v.id), downloadUrl: videoUrl(v.id, true), poster: posterUrl(v.id) });
 const shortUrl = (id) => { const e = signedUntil(); return `/api/cut/short/${id}?e=${e}&s=${sign(`cutshort.${id}.${e}`)}`; };
 const reelUrl = (id, hours = 6) => { const e = now() + hours * 3600_000; return `/api/cut/reel/${id}?e=${e}&s=${sign(`cutreel.${id}.${e}`)}`; };
@@ -348,18 +355,29 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
     const phrase = req.query.phrase ? get('SELECT id FROM cockpit_phrases WHERE id = ? AND user_id = ?', Number(req.query.phrase) || 0, req.user.id) : null;
     const format = phrase ? String(req.query.format || '').replace(/[\u0000-\u001f]+/g, ' ').trim().slice(0, 60) : '';
     const day = phrase && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(String(req.query.day)) ? String(req.query.day) : null;
-    const id = run('INSERT INTO cut_videos (id, user_id, name, stored_as, size, duration, caption, phrase_id, format, scheduled_day, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      nextVideoId(), req.user.id, name, stored.storedAs, stored.size, duration, caption, phrase?.id ?? null, format, day, now()).lastInsertRowid;
+    // Sa catégorie, fixée à l'entrée : une vidéo du plan du Cockpit (« Monter la semaine ») ou la retouche d'une vidéo du Cockpit (?from_video=)
+    // est rangée dans « Générées par Cockpit » ; tout le reste dans « Mes vidéos ».
+    const prov = provenanceOf(req.user.id, { phraseId: phrase?.id ?? null, format, fromVideo: req.query.from_video || null });
+    const id = run('INSERT INTO cut_videos (id, user_id, name, stored_as, size, duration, caption, phrase_id, format, scheduled_day, origin, song, generation_id, edited_from, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      nextVideoId(), req.user.id, name, stored.storedAs, stored.size, duration, caption, phrase?.id ?? null, format, day, prov.origin, prov.song, prov.generationId, prov.editedFrom, now()).lastInsertRowid;
+    noteUpload(prov, Number(id));
     res.status(201).json(videoView(get('SELECT * FROM cut_videos WHERE id = ?', id)));
   }));
   app.get('/api/cut/library', requireUser, member, onirique, (req, res) => {
     // tiktokAt : le jour où la vidéo est partie sur TikTok, d'après le Cockpit (« J'ai posté sur TikTok ») ; tiktokSlot : l'heure
     // prévue, tiktokChoice : le réglage (null : comme YouTube, 0 : pas de rappel, sinon l'heure choisie).
-    res.json({ videos: tiktokRows('v.*', req.user.id).map((v) => ({ ...videoView(v), tiktokAt: v.posted_at, tiktokSlot: v.slot, tiktokChoice: v.tiktok_at, youtubeAt: v.youtube_at })),
-      stock: stockOf(req.user.id), devices: get('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?', req.user.id).n });
+    // cockpit : les morceaux de la catégorie « Générées par Cockpit » (ceux de la discographie qui ont des vidéos générées, et ceux en campagne).
+    const songs = songsOf(req.user.id), campaigns = campaignsOfUser(req.user.id), list = tiktokRows('v.*', req.user.id).map((v) => ({ ...videoView(v), songTitle: v.song ? songs.get(v.song)?.title || null : null, tiktokAt: v.posted_at, tiktokSlot: v.slot, tiktokChoice: v.tiktok_at, youtubeAt: v.youtube_at }));
+    const keys = new Set([...list.filter((v) => v.origin === 'cockpit' && v.song).map((v) => v.song), ...[...campaigns].filter(([, c]) => c.status !== 'off').map(([k]) => k)]);
+    res.json({ videos: list, stock: stockOf(req.user.id), devices: get('SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?', req.user.id).n,
+      cockpit: [...keys].filter((k) => songs.has(k)).map((k) => ({ key: k, title: songs.get(k).title, status: campaigns.get(k)?.status || 'off', label: STATUSES[campaigns.get(k)?.status || 'off'], count: list.filter((v) => v.origin === 'cockpit' && v.song === k).length }))
+        .sort((a, b) => (a.status === 'active' ? 0 : 1) - (b.status === 'active' ? 0 : 1) || a.title.localeCompare(b.title, 'fr')) });
   });
+  // Supprimer une vidéo n'efface que ce fichier : jamais les fonds ni les clips dont elle est faite. Générée par le Cockpit, sa génération
+  // reste dans l'historique de la campagne (morceaux.js).
   app.delete('/api/cut/library/:id', requireUser, member, onirique, (req, res) => {
     const v = ownVideo(req);
+    endVideo(v, 'supprimee');
     run('DELETE FROM cut_videos WHERE id = ?', v.id);
     fs.rmSync(path.join(libDir, v.stored_as), { force: true });
     fs.rmSync(path.join(libDir, v.stored_as + '.jpg'), { force: true });

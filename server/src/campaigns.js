@@ -14,6 +14,7 @@ import { cockpitOf, shift, median, norm, BORROWED, TARGETS } from './cockpit.js'
 import { autoOf, historyOf } from './cockpitauto.js';
 import { songsOf, songKey } from './cockpitsongs.js';
 import { askLocal, NoAI } from './cutagent.js';
+import { campaignsOfUser, STATUSES } from './selection.js';
 import { push } from './push.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_campaigns (
@@ -119,7 +120,7 @@ function contextOf(userId, tz, at) {
   const stage = stageOf(audience.spotify?.now ?? null, audience.spotify_popularity?.now ?? null);
   const ranks = new Map();
   for (const r of all('SELECT day, key, rank FROM cockpit_song_days WHERE user_id = ? AND day >= ? ORDER BY day', userId, shift(c.today.day, -40))) { if (!ranks.has(r.key)) ranks.set(r.key, []); ranks.get(r.key).push(r); }
-  return { userId, at, c, auto, p, audience, stage, s: Math.max(0, stage.index), today: c.today.day, posts: c.posts, songs: songsOf(userId), ranks,
+  return { userId, at, c, auto, p, audience, stage, campaigns: campaignsOfUser(userId, at), s: Math.max(0, stage.index), today: c.today.day, posts: c.posts, songs: songsOf(userId), ranks,
     plays: new Map((read?.topTracks || []).map((t) => [songKey(t.name), t.plays])), tracks: new Map(auto.tracks.map((t) => [songKey(t.name), t])),
     planned: new Map(c.releases.map((r) => [songKey(r.title), r.day])), best: auto.tracks[0]?.popularity || 0, baseRate: c.analysis.baseline.rate,
     stale: p.updated_at != null && at - p.updated_at > 35 * DAY };
@@ -271,8 +272,9 @@ function guessOf(x, at) {
 export function campaignsOf(userId, tz, at = now()) {
   const x = contextOf(userId, tz, at);
   const songs = [...x.songs.values()].map((song) => {
-    const v = songView(x, song), { recos } = recosOf(x, v);
-    return { ...lean(v), go: recos.filter((r) => r.verdict === 'lancer').map((r) => r.id), advised: adviceOf(userId, song.key).at || null };
+    const v = songView(x, song), { recos } = recosOf(x, v), status = x.campaigns.get(song.key)?.status || 'off';
+    // Hors campagne, le Cockpit ne pousse rien pour ce son : ni campagne à lancer, ni vidéo (règle des morceaux en campagne).
+    return { ...lean(v), campaign: status, go: status === 'active' ? recos.filter((r) => r.verdict === 'lancer').map((r) => r.id) : [], advised: adviceOf(userId, song.key).at || null };
   }).sort((a, b) => b.score - a.score || (b.lastDay || '').localeCompare(a.lastDay || '') || a.title.localeCompare(b.title, 'fr'));
   return { stage: x.stage, stages: STAGES.map((k) => k.label), songs, running: running.get(userId) ?? null,
     history: historyOf(userId),
@@ -284,10 +286,11 @@ export function campaignsOf(userId, tz, at = now()) {
 export function songOf(userId, key, tz, at = now()) {
   const x = contextOf(userId, tz, at), song = x.songs.get(key);
   if (!song) return null;
-  const v = songView(x, song), { recos, spend } = recosOf(x, v), proof = v.tiktok.best || v.reels.best, p = x.p;
+  const v = songView(x, song), { recos, spend } = recosOf(x, v), proof = v.tiktok.best || v.reels.best, p = x.p, status = x.campaigns.get(key)?.status || 'off';
+  if (status !== 'active') for (const r of recos) { if (r.verdict === 'lancer') r.verdict = 'attendre'; r.missing.unshift(`Ce son est ${STATUSES[status].toLowerCase()} : remets-le en campagne (« Mes morceaux en campagne ») pour que le Cockpit le pousse.`); }
   const videos = x.posts.filter((q) => q.song === key).slice(0, 60).sort((a, b) => (b.views ?? -1) - (a.views ?? -1)).slice(0, 8)
     .map(({ id, network, caption, hook, format, postedAt, views, rate, likes, url }) => ({ id, network, caption, hook, format, postedAt, views, rate, likes, url }));
-  return { ...lean(v), stage: x.stage, recos, spend, videos: undefined, top: videos, count: v.videos, baseline: { views: x.c.analysis.baseline.views, rate: x.baseRate }, audience: x.audience,
+  return { ...lean(v), campaign: status, stage: x.stage, recos, spend, videos: undefined, top: videos, count: v.videos, baseline: { views: x.c.analysis.baseline.views, rate: x.baseRate }, audience: x.audience,
     signals: [
       { ok: !!proof, label: 'Une vidéo qui a fait ses preuves', text: proof ? `« ${proof.name} » : ${times(proof.times)} fois ta médiane` : recos.find((r) => r.id === 'tiktok').missing[0] },
       { ok: !!v.rising, label: 'Le son monte', text: v.rising || (v.popularity != null ? `Popularité ${v.popularity}/100, ${v.change > 0 ? '+' : ''}${v.change} en un mois.` : 'Pas dans tes titres les plus écoutés sur Spotify ; son rang Deezer se suit dès deux relevés.') },
@@ -302,8 +305,8 @@ export function songOf(userId, key, tz, at = now()) {
 const SYSTEM = `Tu es le conseiller en promotion d'un artiste de rap indépendant français. On te donne, en JSON, son stade et UN de ses sons : ses
 chiffres, ses vidéos, sa place parmi ses autres sons, et ce qu'un moteur a déjà décidé pour chaque campagne (Spotify Marquee, Spotify Showcase, Meta, TikTok,
 Instagram) : verdict (lancer, preparer, attendre), raisons, ce qui manque, budget.
-Ton rôle : lui dire, en français simple et direct, quoi faire maintenant pour CE son, à son stade, et pourquoi. Si un autre son
-mérite mieux le budget, dis-le.
+Ton rôle : lui dire, en français simple et direct, quoi faire maintenant pour CE son, à son stade, et pourquoi. Si un autre de ses sons
+en campagne (liste « autres_sons ») mérite mieux le budget, dis-le ; ne parle jamais d'un son qui n'est pas dans cette liste.
 - Respecte les verdicts et les budgets donnés ; n'invente aucun chiffre, aucun seuil, aucun prix, aucun titre.
 - diagnostic : où en est ce son vraiment, ce qui bloque, ce qui est prometteur (3 phrases au plus).
 - semaine : 3 à 5 actions concrètes pour ce son cette semaine, dans l'ordre.
@@ -333,7 +336,7 @@ export async function runCampaignAgent(userId, key, tz) {
     const view = { stade: v.stage, chiffres_de_l_artiste: v.audience, budget_du_mois: v.spend, signaux: v.signals,
       son: { titre: v.title, sortie: v.lastDay, sur: v.album, popularite_spotify: v.popularity, evolution_un_mois: v.change, ecoutes_totales: v.plays, videos: v.count, tiktoks_28_jours: v.videos28, vues_medianes: v.views, enregistrements_pour_1000: v.rate, note: v.score },
       reperes_tous_sons: v.baseline, meilleures_videos: v.top.slice(0, 5).map((q) => ({ texte: (q.caption || q.hook || '').slice(0, 120), format: q.format, vues: q.views, enregistrements_pour_1000: q.rate })),
-      autres_sons: list.filter((k) => k.key !== key).slice(0, 5).map((k) => ({ titre: k.title, note: k.score, raisons: k.reasons })),
+      autres_sons: list.filter((k) => k.key !== key && k.campaign === 'active').slice(0, 5).map((k) => ({ titre: k.title, note: k.score, raisons: k.reasons })),
       campagnes: v.recos.map((r) => ({ id: r.id, nom: r.name, verdict: r.verdict, pourquoi: r.why, manque: r.missing, budget: r.budget, jours: r.days, video: r.video ? { texte: r.video.name, format: r.video.format, fois_la_mediane: r.video.times } : null })) };
     const advice = cleanAdvice(await askLocal(SYSTEM, JSON.stringify(view), [], SCHEMA));
     if (!advice.diagnostic) throw new Error('réponse vide');
@@ -366,7 +369,8 @@ export function mountCampaigns(app, { requireUser }) {
   app.get('/api/cockpit/campaigns/:key', requireUser, member, (req, res) => res.json(song(req)));
   // Le conseil de l'agent sur un son : en arrière-plan (une dizaine de minutes sur le VPS), six fois par jour au plus.
   app.post('/api/cockpit/campaigns/:key/agent', requireUser, member, (req, res) => {
-    const { key } = song(req), busy = running.get(req.user.id);
+    const { key, campaign } = song(req), busy = running.get(req.user.id);
+    if (campaign !== 'active') throw new HttpError(400, 'Ce son n’est pas en campagne : ajoute-le à « Mes morceaux en campagne » pour demander l’avis de l’agent.');
     if (busy && busy !== key) throw new HttpError(409, 'L’agent étudie déjà un autre de tes sons : attends qu’il ait fini.');
     if (!busy) {
       rateLimit(`campaign-agent:${req.user.id}`, 6, DAY);

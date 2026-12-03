@@ -126,6 +126,9 @@ try {
   run("INSERT INTO cockpit_songs (user_id, key, title, released, last_day) VALUES (?, 'dead', 'DEAD', '2026-01-02', '2026-01-02')", me.id);
   assert.deepEqual([...promotable(me.id).values()].map((t) => [t.key, t.id]), [['dead', dead]], 'un inédit ne se propose pas ; la version calée passe d’abord');
   // La banque se remplit seule, une fois, et une phrase écartée ne revient pas.
+  // Aucun morceau en campagne : le plan n'a rien à monter. L'artiste met DEAD en campagne.
+  assert.ok((await call(me.token, 'GET', '/cockpit?tz=Europe/Paris')).data.toMount.every((i) => !i.phraseId), 'sans campagne, rien à monter');
+  assert.equal((await call(me.token, 'PUT', '/cockpit/morceaux/dead', { status: 'active' })).status, 200);
   const first = await call(me.token, 'GET', '/cockpit/pilot?tz=Europe/Paris');
   assert.equal(first.status, 200);
   assert.ok(first.data.phrases >= 3 && first.data.on && first.data.items.every((i) => i.state === 'making'));

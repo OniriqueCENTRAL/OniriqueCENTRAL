@@ -247,6 +247,8 @@ ol.how svg { width: 20px; height: 20px; vertical-align: -4px; }
 .camp .sum strong { font: 800 30px/1 var(--f-display); }
 .camp dl { display: grid; grid-template-columns: 92px 1fr; gap: 8px 14px; margin: 14px 0 0; font-size: 15px; }
 .camp dt { color: var(--haze); } .camp dd { margin: 0; overflow-wrap: anywhere; }
+.camp-dl { display: grid; grid-template-columns: 92px 1fr; gap: 8px 14px; margin: 4px 0 6px; font-size: 15px; }
+.camp-dl dt { color: var(--haze); } .camp-dl dd { margin: 0; overflow-wrap: anywhere; }
 .camp .fold { margin-top: 16px; } .camp .fold > summary { font-size: 15px; }
 .why { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
 .why li { display: grid; grid-template-columns: 20px 1fr; gap: 8px; }
@@ -346,7 +348,7 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
   <section class="view" id="v-jour" hidden>
     <div class="card" id="p-day"></div>
     <div class="card" id="p-opinion-card" hidden><div class="hd"><h2>L’avis franc</h2></div><ul class="alerts" id="p-opinion"></ul></div>
-    <div class="card" id="p-learn-card" hidden><div class="hd"><h2>Ce que le pilote a appris</h2><span class="kicker" id="p-learn-n"></span></div><div class="form" id="p-learn"></div></div>
+    <div class="card" id="p-learn-card" hidden><div class="hd"><h2>Ce que le pilote a appris</h2><span class="kicker" id="p-learn-n"></span></div><div id="p-learn-seg" style="margin-bottom:12px"></div><div class="form" id="p-learn"></div></div>
     <details class="fold flat" id="j-more"><summary>Le détail du jour</summary><div class="rows">
     <div class="card" id="j-hero"></div>
     <div class="card" id="j-alerts-card"><div class="hd"><h2>À savoir</h2><span class="kicker" id="j-alerts-count"></span></div><ul class="alerts" id="j-alerts"></ul></div>
@@ -412,6 +414,11 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
   <section class="view" id="v-campagnes" hidden>
     <div class="sub" id="cp-home">
     <div class="card" id="cp-hero"></div>
+    <div class="card" id="cp-m" hidden><div class="hd"><h2>Mes morceaux en campagne</h2><span class="kicker" id="cp-m-count"></span></div>
+      <p class="muted small lead">Seuls les morceaux « En campagne » reçoivent des vidéos : le plan, l’atelier, CUT et l’agent ne travaillent que pour eux. En pause ou hors campagne, rien n’est effacé.</p>
+      <div class="kpis" id="cp-m-totals" style="margin-bottom:14px"></div>
+      <div class="rows" id="cp-m-list"></div>
+      <details class="fold flat" id="cp-m-off" hidden style="margin-top:12px"><summary id="cp-m-off-n"></summary><div class="rows" id="cp-m-off-list"></div></details></div>
     <div class="card" id="cp-past" hidden><div class="hd"><h2>Avant le Cockpit</h2><span class="kicker" id="cp-past-at"></span></div>
       <p class="muted small lead">Va chercher toutes tes anciennes vidéos (TikTok, et Instagram ou YouTube s’ils sont reliés) avec leurs vues et leurs enregistrements, et les range par son.</p>
       <div class="actions"><button class="b main" type="button" id="cp-past-go">Récupérer l’historique</button><button class="b" type="button" id="cp-past-sort" hidden></button></div>
@@ -625,7 +632,8 @@ const AIDE = {
   "Pilote": "Ce qui se fait sans toi : les accroches, les montages, l’heure, le compte et la description.",
   "#pi-films": "Coché : les vidéos montées seules (ici, et « Monter la semaine » de CUT) n’utilisent plus aucun extrait de film, seulement tes fonds low poly, 3D ou animés. Celles qui en montrent et ne sont pas publiées sont refaites.",
   "Mes fonds : film ou univers": "Ce que l’atelier pense de chaque fond de ta banque CUT, d’après son nom, son dossier ou une image regardée par l’IA. Touche pour corriger.",
-  "Ce que le pilote a appris": "Les réglages de tes vidéos publiées (paroles, police, cadre, longueur, format…) et l’effet de chacun sur tes vues, tous comparés ensemble. Les montages suivants s’en servent. Une fois par semaine, l’IA du serveur relit ces chiffres, propose des essais, et une seconde lecture retire ce que les chiffres ne prouvent pas.",
+  "Ce que le pilote a appris": "Les réglages de tes vidéos publiées (paroles, police, cadre, longueur, format…) et l’effet de chacun sur tes vues. « Tout le compte » compare toutes tes vidéos ensemble ; choisis un morceau pour voir ce qui marche pour lui seul : ce sont ces résultats-là que l’atelier suit pour ses prochaines vidéos. Une recette demande au moins 3 vidéos.",
+  "Mes morceaux en campagne": "Les morceaux que tu choisis de pousser sur TikTok. Le Cockpit ne génère, ne propose et ne conseille que pour eux. Chaque morceau a ses propres chiffres et ses propres recettes, jamais mélangés avec ceux d’un autre.",
   "#pi-on": "L’atelier du serveur monte une à deux vidéos par jour et par compte, deux jours d’avance, contrôlées avant d’arriver ici. Coupé : il ne monte plus rien.",
   "#pi-youtube": "Quand tu confirmes une publication sur ton compte principal, la même vidéo part sur ta chaîne YouTube deux heures plus tard.",
   "puce:mode": "Le rythme de la semaine : combien de TikTok par jour on te demande. Il se change dans Semaine. « auto » : le Cockpit a baissé le rythme après deux semaines difficiles.",
@@ -935,10 +943,16 @@ function nowPost(i) {
     el("button", { className: "b", type: "button", onclick: posted(v) }, icon("check"), "Déjà publiée"),
     v.made ? el("button", { className: "b", type: "button", textContent: "Pas celle-là", onclick: act(async () => { if (!await ask("Remplacer cette vidéo ?", { text: "L’atelier en monte une autre, avec une autre phrase.", ok: "Remplacer" })) return false; await api("POST", "/cockpit/pilot/" + v.id + "/replace"); current = null; }) }) : el("a", { className: "b", href: "mes-videos?v=" + v.id, textContent: "Ouvrir" })));
   box.append(el("p", { className: "muted small", textContent: [v.song, i.format, v.why].filter(Boolean).join(" · ") }));
+  const w = v.campaign;
+  if (w) box.append(el("div", { className: "advice" }, el("b", { textContent: "Pourquoi cette vidéo" }),
+    el("p", { className: "small", textContent: "Pour « " + w.song + " », en campagne." + (w.recipe.length ? " " + w.recipe.join(" · ") + "." : "") }),
+    el("p", { className: "small", style: "margin-top:6px", textContent: w.similar.n ? plural(w.similar.n, "vidéo semblable", "vidéos semblables") + (w.similar.format ? " (" + w.similar.format + ")" : "") + " de ce morceau : " + n(w.similar.medianViews) + " vues médianes" + (w.similar.quality != null ? ", " + qualityText(w.similar.quality) : "") + "." : "Aucune vidéo semblable de ce morceau n’est encore mesurée : c’est un essai." }),
+    el("div", { className: "actions", style: "margin-top:10px" }, el("a", { className: "b small", href: w.cloud, textContent: "Dans le cloud CUT" }), el("a", { className: "b small", href: w.cut, textContent: "Retoucher dans CUT" }))));
   return box;
 }
 function stepRow(i) {
   const v = i.video, where = (i.video ? v.handle : i.handle) ? "@" + (i.video ? v.handle : i.handle) : "TikTok";
+  if (!v && i.blocked) return el("a", { className: "step", href: "#campagnes" }, icon("info"), el("span", {}, el("b", { textContent: "Rien à monter" }), el("small", { textContent: "Aucun morceau en campagne : choisis-en dans Campagnes" })), icon("open"));
   if (!v) return el("div", { className: "step" }, icon("refresh"), el("span", {}, el("b", { textContent: "L’atelier monte la vidéo" }), el("small", { textContent: where + (i.text ? " · « " + i.text + " »" : "") })), el("span"));
   const img = el("img", { src: v.poster, alt: "", loading: "lazy" });
   img.onerror = () => { img.style.visibility = "hidden"; };
@@ -966,7 +980,8 @@ function renderPilot() {
       el("div", { className: "day-head" }, el("div", {}, el("p", { className: "kicker", textContent: dayText(pilot.day) }), el("h1", { textContent: "Aujourd’hui" })),
         el("div", { className: "day-count", ariaLabel: pilot.done.length + " publiées sur " + total }, pilot.done.length + "/" + total)),
       now ? nowPost(now) : el("div", { className: "over" }, left ? null : icon("check"),
-        el("p", { className: "status-line", textContent: pilot.mode.perDay === 0 ? "Pause annoncée : rien à publier." : pilot.items.length ? "L’atelier prépare tes vidéos : quelques minutes par vidéo." : left ? "Tout est publié. Il reste les commentaires." : "Journée finie." }),
+        el("p", { className: "status-line", textContent: pilot.mode.perDay === 0 ? "Pause annoncée : rien à publier." : pilot.campaigns && !pilot.campaigns.count ? "Aucun morceau en campagne : le Cockpit ne génère et ne propose rien." : pilot.items.length ? "L’atelier prépare tes vidéos : quelques minutes par vidéo." : left ? "Tout est publié. Il reste les commentaires." : "Journée finie." }),
+        pilot.campaigns && !pilot.campaigns.count && pilot.mode.perDay ? el("a", { className: "b main", href: "#campagnes", textContent: "Choisir mes morceaux" }) : null,
         pilot.nextAt ? el("p", { className: "muted", textContent: "La prochaine : " + slotText(pilot.nextAt) + "." }) : null),
       pilot.note && pilot.items.some((i) => i.state === "making") ? el("p", { className: "muted small", style: "margin-top:12px", textContent: "Atelier : " + pilot.note + "." }) : "",
       el("label", { className: "switch", style: "margin-top:14px" }, "Sans extraits de films", el("input", { type: "checkbox", checked: !pilot.films, id: "now-films", onchange: (event) => setFilms(!event.target.checked, event.target) })),
@@ -1000,19 +1015,33 @@ function renderBank() {
     b.kind ? null : el("p", { className: "meta", textContent: "Pas encore reconnu : compté comme un film en attendant." }),
     seg([["film", "Film"], ["univers", "Univers"]], b.kind, act(async (kind) => { await api("PUT", "/cockpit/pilot/fonds/" + b.id, { kind }); }, "C’est noté")))));
 }
-let learnDrawn = "";
-function renderLearned() {
-  const l = pilot?.learned, s = pilot?.study, key = JSON.stringify([l, s, pilot?.studying]);
-  $("p-learn-card").hidden = !l || (!l.videos && !s);
-  if (key === learnDrawn || !l) return;
+let learnDrawn = "", learnSong = store.get("onirique.cockpit.learn", ""), learnData = null;
+function renderLearned(force) {
+  const l = pilot?.learned, s = pilot?.study, active = (morceaux?.songs || []).filter((x) => x.status === "active"), key = JSON.stringify([l, s, pilot?.studying, learnSong, learnData?.key, active.map((x) => x.key)]);
+  if (learnSong && morceaux && !active.some((x) => x.key === learnSong)) learnSong = "";
+  $("p-learn-card").hidden = !l || (!l.videos && !s && !active.length);
+  if ((key === learnDrawn && !force) || !l) return;
   learnDrawn = key;
+  const pickLearn = (k) => { learnSong = k; store.set("onirique.cockpit.learn", k); renderLearned(); aides(); };
+  $("p-learn-seg").replaceChildren(active.length ? seg([["", "Tout le compte"], ...active.map((x) => [x.key, x.title])], learnSong, pickLearn, active.length > 2 ? "wrapy" : "") : "");
+  if (learnSong) {
+    if (learnData?.key !== learnSong) {
+      const want = learnSong;
+      $("p-learn").replaceChildren(el("p", { className: "muted", textContent: "Chargement…" }));
+      api("GET", "/cockpit/morceaux/" + encodeURIComponent(want) + inTz).then((m) => { if (learnSong === want) { learnData = m; renderLearned(true); aides(); } }).catch((error) => $("p-learn").replaceChildren(el("p", { className: "muted", textContent: error.message })));
+      return;
+    }
+    $("p-learn-n").textContent = plural(learnData.recipes.videos, "vidéo mesurée", "vidéos mesurées");
+    $("p-learn").replaceChildren(...learnedBlocks(learnData, true), el("div", { className: "actions" }, el("a", { className: "b", href: "#campagnes/" + encodeURIComponent(learnData.key), textContent: "Toute sa campagne" })));
+    return;
+  }
   $("p-learn-n").textContent = plural(l.videos, "vidéo");
   const line = (f, cls) => el("li", { className: cls }, el("span", { className: "chip " + (cls === "yes" ? "ok" : "bad"), textContent: f.change }), el("span", { textContent: f.text + " (" + plural(f.n, "vidéo") + ")" }));
   const list = (title, items, cls) => (items.length ? el("div", {}, el("h3", { textContent: title, style: "margin-top:0" }), el("ul", { className: "why learned" }, ...items.map((f) => line(f, cls)))) : null);
   $("p-learn").replaceChildren(...[list("Ce qui monte les vues", l.good, "yes"), list("Ce qui les baisse", l.bad, "no"),
     !l.good.length && !l.bad.length ? el("p", { className: "muted", textContent: "Rien de net encore : chaque vidéo publiée avec le Cockpit apprend quelque chose au montage suivant." }) : null,
     s?.understood.length ? el("div", {}, el("h3", { textContent: "Ce que l’IA en comprend" }), el("ul", { className: "alerts" }, ...s.understood.map((t) => el("li", {}, icon("info"), el("span", { textContent: t }))))) : null,
-    s?.tests.length ? el("div", {}, el("h3", { textContent: "À l’essai dans les prochains montages" }), el("div", { className: "chips" }, ...s.tests.map((t) => el("span", { className: "chip acc", title: t.why, textContent: t.text })))) : null,
+    s?.tests.length ? el("div", {}, el("h3", { textContent: "Idées de l’IA pour tout le compte" }), el("p", { className: "muted small", textContent: "Pas appliquées d’office : les vidéos de chaque morceau suivent ses propres résultats." }), el("div", { className: "chips" }, ...s.tests.map((t) => el("span", { className: "chip acc", title: t.why, textContent: t.text })))) : null,
     el("div", { className: "actions" }, el("button", { className: "b", type: "button", disabled: !!pilot.studying || l.videos < 15, textContent: pilot.studying ? "L’IA relit tes résultats…" : "Relire mes résultats", onclick: act(async () => { await api("POST", "/cockpit/pilot/study"); pilot.studying = true; renderLearned(); }, "L’IA relit : une dizaine de minutes ou plus") })),
     s ? el("p", { className: "muted small", textContent: "Dernière relecture : " + when(s.at) + "." }) : null].filter(Boolean));
 }
@@ -1334,6 +1363,7 @@ const VERDICT = { lancer: ["Lancer", "ok"], preparer: ["Préparer", "acc"], atte
 const inTz = "?tz=" + encodeURIComponent(tz);
 let campTimer = 0, pastTimer = 0, untiedShown = 8, songSort = store.get("onirique.cockpit.songs", "score");
 async function loadCampaigns() {
+  api("GET", "/cockpit/morceaux" + inTz).then((m) => { morceaux = m; renderMorceaux(); renderLearned(true); aides(); }).catch(() => {});
   try { camp = await api("GET", "/cockpit/campaigns" + inTz); render(); } catch (error) { $("cp-hero").replaceChildren(el("p", { className: "muted", textContent: "Campagnes indisponibles : " + error.message })); }
   if (campSong) loadSong();
 }
@@ -1362,7 +1392,10 @@ $("cp-untied-more").onclick = () => { untiedShown += 20; renderCampagnes(); aide
 async function loadSong() {
   const key = campSong;
   if (songData?.key !== key) { songData = { key }; $("cp-song").replaceChildren(el("div", { className: "card muted", textContent: "Chargement…" })); }
-  try { const d = await api("GET", "/cockpit/campaigns/" + encodeURIComponent(key) + inTz); if (key === campSong) { songData = d; renderSong(); aides(); } }
+  try {
+    const [d, m] = await Promise.all([api("GET", "/cockpit/campaigns/" + encodeURIComponent(key) + inTz), api("GET", "/cockpit/morceaux/" + encodeURIComponent(key) + inTz).catch(() => null)]);
+    if (key === campSong) { songData = { ...d, morceau: m }; renderSong(); aides(); }
+  }
   catch (error) { if (key === campSong) $("cp-song").replaceChildren(el("div", { className: "card" }, el("p", { textContent: error.message }), el("button", { className: "b", type: "button", style: "margin-top:12px", textContent: "Tous mes sons", onclick: () => go("campagnes") }))); }
 }
 const sleeve = (x) => (x.cover ? el("img", { className: "sleeve", src: x.cover, alt: "", loading: "lazy" }) : el("span", { className: "sleeve", innerHTML: svg("disc") }));
@@ -1388,7 +1421,8 @@ function renderCampagnes() {
   const sorted = songSort === "date" ? [...c.songs].sort((a, b) => (b.lastDay || "").localeCompare(a.lastDay || "")) : songSort === "videos" ? [...c.songs].sort((a, b) => b.videos28 - a.videos28 || b.videos - a.videos) : c.songs;
   $("cp-list").replaceChildren(...(sorted.length ? sorted.map((x) => el("a", { className: "song", href: "#campagnes/" + encodeURIComponent(x.key) }, sleeve(x),
     el("div", {}, el("b", { textContent: x.title }), el("span", { className: "meta", textContent: [outOn(x), plural(x.videos, "vidéo"), x.views != null && n(x.views) + " vues méd.", x.popularity != null && "pop. " + x.popularity].filter(Boolean).join(" · ") }),
-      el("div", { className: "chips" }, x.go.length ? el("span", { className: "chip ok", textContent: x.go.length + " à lancer" }) : null, c.running === x.key ? el("span", { className: "chip acc", textContent: "L’agent lit…" }) : x.advised ? el("span", { className: "chip acc", textContent: "Avis du " + new Date(x.advised).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) }) : null,
+      el("div", { className: "chips" }, x.campaign === "active" ? el("span", { className: "chip ok", textContent: "En campagne" }) : x.campaign === "pause" ? el("span", { className: "chip acc", textContent: "En pause" }) : null,
+        x.go.length ? el("span", { className: "chip ok", textContent: x.go.length + " à lancer" }) : null, c.running === x.key ? el("span", { className: "chip acc", textContent: "L’agent lit…" }) : x.advised ? el("span", { className: "chip acc", textContent: "Avis du " + new Date(x.advised).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) }) : null,
         ...x.reasons.slice(0, 2).map((t) => el("span", { className: "chip", textContent: t })))),
     el("span", { className: "note", textContent: x.score }, el("small", { textContent: "/ 100" }))))
     : [el("p", { className: "muted", textContent: "Aucun son encore : colle le lien de ta page artiste Spotify, toutes tes sorties arrivent au prochain relevé." }), el("div", { className: "actions" }, el("button", { className: "b main", type: "button", textContent: "Brancher ma page Spotify", onclick: () => go("plus", "reglages") }))]));
@@ -1443,8 +1477,9 @@ function renderSong() {
       el("div", { className: "kpis", style: "margin-top:16px" }, kpi("Vidéos sur ce son", n(d.count), d.videos28 + " TikTok en 28 jours"), kpi("Vues médianes", n(d.views), viewsHint, viewsCls), kpi("Enreg. pour 1 000 vues", n(d.rate), rateHint, rateCls),
         d.popularity != null ? kpi("Popularité Spotify", d.popularity + "/100", (d.change > 0 ? "+" : "") + d.change + " en un mois", d.change > 0 ? "ok" : d.change < 0 ? "bad" : "muted", d.points) : kpi("Rang Deezer", d.rankPct == null ? "—" : (d.rankPct > 0 ? "+" : "") + d.rankPct + " %", d.rankPct == null ? "se suit au prochain relevé" : "en un mois", d.rankPct > 0 ? "ok" : "muted", d.points),
         d.total ? kpi("Vues au total", n(d.total), plural(d.measured, "vidéo mesurée", "vidéos mesurées")) : null, d.plays != null ? kpi("Écoutes Spotify", n(d.plays), "depuis la sortie") : null),
-      !d.measured && camp && d.age > 0 ? el("div", { style: "margin-top:16px" }, el("p", { className: "muted small lead", textContent: camp.history.at ? "Aucune vidéo rattachée à ce son : regarde « Vidéos sans son » dans Tous mes sons." : "Ce son est sorti avant ton Cockpit : ses vidéos ne sont pas encore là." }),
+      !d.measured && camp && d.age > 0 && !d.morceau?.stats.published ? el("div", { style: "margin-top:16px" }, el("p", { className: "muted small lead", textContent: camp.history.at ? "Aucune vidéo rattachée à ce son : regarde « Vidéos sans son » dans Tous mes sons." : "Ce son est sorti avant ton Cockpit : ses vidéos ne sont pas encore là." }),
         el("button", { className: "b main", type: "button", disabled: camp.history.running, textContent: camp.history.running ? "Lecture de tes anciennes vidéos…" : "Récupérer l’historique", onclick: (event) => getPast(event.currentTarget) })) : null),
+    ...morceauCards(d.morceau),
     el("div", { className: "card" }, el("div", { className: "hd" }, el("h2", { textContent: "Les feux de ce son" }), el("span", { className: "kicker", textContent: d.signals.filter((x) => x.ok).length + " sur " + d.signals.length })),
       el("ul", { className: "lights" }, ...d.signals.map((x) => el("li", { className: x.ok ? "ok" : "" }, icon(x.ok ? "check" : "info"), el("div", {}, el("b", { textContent: x.label }), el("span", { className: "meta", textContent: x.text }))))),
       el("p", { className: "status-line", style: "margin-top:18px", textContent: d.spend.asked == null ? "Donne ton budget dans « Mon profil de campagne » pour voir les montants." : (d.spend.used ? "Environ " + n(d.spend.used) + " € à mettre sur ce son, sur " + n(d.spend.asked) + " € ce mois-ci." : "Rien à dépenser sur ce son pour l’instant : garde tes " + n(d.spend.asked) + " €.") + (d.spend.cap != null && d.spend.cap < d.spend.asked ? " À ton stade, pas plus de " + n(d.spend.cap) + " €." : "") })),
@@ -1477,6 +1512,96 @@ $("cp-form").onsubmit = async (event) => {
     songData = null; render(); toast("Recommandations recalculées"); scrollTo({ top: 0, behavior: "smooth" });
   } catch (error) { toast(error.message, true); }
 };
+
+// ——— Mes morceaux en campagne : la sélection de l'artiste, la seule que le plan, l'atelier, CUT et l'agent suivent ———
+let morceaux = null;
+const CAMP = [["active", "En campagne"], ["pause", "En pause"], ["off", "Hors campagne"]];
+const FOUND_BY = { hashtag: "un hashtag", legende: "la légende", paroles: "une ligne de tes paroles", jumelles: "une vidéo à la même légende" };
+/** La qualité d'une vidéo par rapport à la normale du compte (1 = sa normale), en mots. */
+const qualityText = (q) => (Math.abs(q - 1) < .05 ? "dans ta normale" : (q > 1 ? "+" : "−") + Math.round(Math.abs(q - 1) * 100) + " % par rapport à ta normale");
+const qualityChip = (q) => (q == null ? null : el("span", { className: "chip " + (q >= 1.1 ? "ok" : q <= .9 ? "bad" : ""), title: "Vues, enregistrements, partages et commentaires, par rapport à ta normale", textContent: (q >= 1 ? "+" : "−") + Math.round(Math.abs(q - 1) * 100) + " %" }));
+const headOf = (title, kicker) => el("div", { className: "hd" }, el("h2", { textContent: title }), kicker ? el("span", { className: "kicker", textContent: kicker }) : null);
+const kpiOf = (label_, value, hint) => el("div", { className: "kpi" }, el("span", { textContent: label_ }), el("strong", { textContent: value == null ? "—" : typeof value === "number" ? n(value) : value }), hint ? el("em", { className: "muted", textContent: hint }) : null);
+async function setCampaign(key, status) {
+  try {
+    morceaux = await api("PUT", "/cockpit/morceaux/" + encodeURIComponent(key) + inTz, { status });
+    toast(status === "active" ? "En campagne : l’atelier s’y met" : status === "pause" ? "En pause : plus de nouvelle vidéo, rien n’est effacé" : "Hors campagne : son historique reste");
+  } catch (error) { toast(error.message, true); }
+  renderMorceaux(); learnData = null; load();
+}
+function morceauRow(x) {
+  const meta = [x.published ? plural(x.published, "vidéo vérifiée", "vidéos vérifiées") : "aucune vidéo vérifiée", x.medianViews != null && n(x.medianViews) + " vues méd.", x.savesPer1000 != null && x.savesPer1000 + " enreg./1 000", x.generated && plural(x.generated, "générée", "générées")].filter(Boolean).join(" · ");
+  return el("div", { className: "item" }, el("div", { className: "item-top" }, el("a", { href: "#campagnes/" + encodeURIComponent(x.key), textContent: x.title }), qualityChip(x.quality)),
+    el("p", { className: "meta", textContent: meta }),
+    x.toConfirm ? el("p", { className: "meta", textContent: plural(x.toConfirm, "vidéo à confirmer", "vidéos à confirmer") + " (rattachées par leur légende seulement)" }) : null,
+    x.origin === "reprise" && x.status === "active" ? el("p", { className: "meta", textContent: "Repris de ton pilote d’avant : garde-le ou retire-le." }) : null,
+    el("div", { style: "margin-top:8px" }, seg(CAMP, x.status, (st) => st !== x.status && setCampaign(x.key, st))));
+}
+function renderMorceaux() {
+  const m = morceaux;
+  $("cp-m").hidden = !m;
+  if (!m) return;
+  const on = m.songs.filter((x) => x.status !== "off"), off = m.songs.filter((x) => x.status === "off");
+  $("cp-m-count").textContent = m.active ? m.active + " en campagne" : "";
+  $("cp-m-totals").hidden = !m.totals.published && !m.totals.generated;
+  $("cp-m-totals").replaceChildren(kpiOf("Morceaux suivis", m.totals.songs), kpiOf("Vidéos vérifiées", m.totals.published), kpiOf("Vues au total", m.totals.views), kpiOf("Vidéos générées", m.totals.generated));
+  $("cp-m-list").replaceChildren(...(on.length ? on.map(morceauRow) : [el("p", { className: "muted", textContent: m.songs.length ? "Aucun morceau en campagne : le Cockpit ne génère et ne propose rien. Choisis ci-dessous ceux à pousser." : "Ta discographie est vide : branche ta page Spotify (Plus, Réglages) ou range un son avec ses paroles dans ONIRIQUE CLOUD." })]));
+  $("cp-m-off").hidden = !off.length;
+  if (!on.length) $("cp-m-off").open = true;
+  $("cp-m-off-n").textContent = (on.length ? "Ajouter un morceau" : "Ta discographie") + " (" + off.length + ")";
+  $("cp-m-off-list").replaceChildren(...off.map(morceauRow));
+}
+/** Ce que les vidéos d'un morceau ont appris : le résumé, ses meilleurs choix, les recettes à reproduire ou abandonner, les pistes. */
+function learnedBlocks(m, short) {
+  const r = m.recipes, b = m.best, valueOf = (f) => f.text.replace(/^[^:]+ : /, "");
+  const best = [["Accroche", b.hook && { text: "« " + b.hook.text + " »", n: b.hook.n, confidence: b.hook.confidence }], ["Format", b.format], ["Extrait", b.extrait], ["Durée", b.duree], ["Montage", b.montage], ["Horaire", b.horaire], ["Jour", b.jour]].filter(([, f]) => f);
+  const line = (f, cls) => el("li", { className: cls }, el("span", { className: "chip " + (cls === "yes" ? "ok" : cls === "no" ? "bad" : ""), textContent: f.change }), el("span", { textContent: f.text + " (" + plural(f.n, "vidéo") + ", " + f.confidence + ")" }));
+  const list = (title, items, cls) => (items.length ? [el("h3", { textContent: title }), el("ul", { className: "why learned" }, ...items.map((f) => line(f, cls)))] : []);
+  const lesson = m.lesson;
+  return [el("p", { textContent: m.summary }),
+    lesson?.status === "ok" ? el("div", { className: "advice" }, el("b", { textContent: "L’IA, " + when(lesson.at) }), lesson.text) : null,
+    best.length ? el("dl", { className: "camp-dl" }, ...best.flatMap(([k, f]) => [el("dt", { textContent: k }), el("dd", { textContent: (f.change ? valueOf(f) + " (" + f.change + ")" : f.text) + " · " + plural(f.n, "vidéo") + ", " + f.confidence })])) : null,
+    ...list("À reproduire", r.reproduce, "yes"), ...list("À abandonner", r.drop, "no"), ...(short ? [] : list("Pistes à vérifier : des corrélations, pas encore des recettes", r.leads, "")),
+    el("p", { className: "muted small", textContent: "Une recette demande au moins " + r.min + " vidéos de ce morceau ; « fiable », au moins 5 et un écart net. Les autres morceaux n’y entrent pas." })].filter(Boolean);
+}
+/** La campagne TikTok d'un morceau, sur sa fiche : statut, chiffres à lui, bilans, apprentissage, vidéos générées, vidéos à confirmer. */
+function morceauCards(m) {
+  if (!m) return [];
+  const s = m.stats, c = m.campaign, cloud = "mes-videos?cockpit=1&song=" + encodeURIComponent(m.key);
+  const cards = [el("div", { className: "card" }, el("div", { className: "hd" }, el("h2", { textContent: "Sa campagne TikTok" }), el("span", { className: "chip " + (c.status === "active" ? "ok" : c.status === "pause" ? "acc" : ""), textContent: c.label })),
+    el("p", { className: "muted small lead", textContent: c.status === "active" ? "Le Cockpit génère et propose des vidéos pour ce morceau, d’après ses propres résultats." : c.status === "pause" ? "En pause : plus de nouvelle vidéo, tout est gardé. Reprends quand tu veux." : "Hors campagne : aucune vidéo n’est générée ni proposée pour ce morceau." }),
+    seg(CAMP, c.status, (st) => st !== c.status && setCampaign(m.key, st)),
+    el("div", { className: "kpis", style: "margin-top:16px" }, kpiOf("Vidéos vérifiées", s.published, s.toConfirm ? s.toConfirm + " à confirmer" : plural(s.measured, "mesurée", "mesurées")), kpiOf("Vues au total", s.views), kpiOf("Vues médianes", s.medianViews, "à 48 h et plus"),
+      kpiOf("Enreg. pour 1 000 vues", s.savesPer1000), kpiOf("Partages pour 1 000", s.sharesPer1000), kpiOf("J’aime", s.likes), kpiOf("Commentaires", s.comments), kpiOf("Partages", s.shares)),
+    el("p", { className: "muted small", style: "margin-top:12px", textContent: s.unavailable }),
+    el("h3", { textContent: "Les bilans" }),
+    m.checkpoints.all.some((x) => x.n) ? el("div", { className: "kpis" }, ...m.checkpoints.all.map((x) => kpiOf("Vues à " + x.label, x.views, x.n ? "médiane de " + plural(x.n, "vidéo") : "pas encore de relevé")))
+      : el("p", { className: "muted small", textContent: "Les bilans à 24 h, 72 h et 7 jours se font avec les relevés des prochaines vidéos de ce morceau." }),
+    m.best.video ? el("p", { className: "small", style: "margin-top:14px" }, "Sa meilleure vidéo : ", m.best.video.url ? el("a", { href: m.best.video.url, target: "_blank", rel: "noopener", textContent: m.best.video.caption || "sur TikTok" }) : m.best.video.caption, " · " + n(m.best.video.views) + " vues, " + qualityText(m.best.video.quality) + ".") : null,
+    m.weak.length ? el("div", {}, el("h3", { textContent: "Des vues, peu d’engagement" }), el("ul", { className: "why" }, ...m.weak.map((w) => el("li", { className: "warn" }, icon("alert"), el("span", {}, w.url ? el("a", { href: w.url, target: "_blank", rel: "noopener", textContent: w.caption || "La vidéo" }) : w.caption, " · " + n(w.views) + " vues : " + w.why))))) : null,
+    c.log.length ? el("details", { className: "fold flat" }, el("summary", { textContent: "Historique de la campagne" }), el("ul", { className: "rows" }, ...c.log.map((l) => el("li", { className: "item small", textContent: when(l.at) + " · " + (CAMP.find(([k]) => k === l.status)?.[1] || l.status) })))) : null)];
+
+  const ask = el("button", { className: "b", type: "button", disabled: m.recipes.videos < 3, textContent: m.lesson?.status === "ok" ? "Refaire le résumé de l’IA" : "Résumé de l’IA" });
+  ask.onclick = async () => { ask.disabled = true; try { await api("POST", "/cockpit/morceaux/" + encodeURIComponent(m.key) + "/resume" + inTz); toast("L’IA résume ce morceau : quelques minutes."); setTimeout(() => { if (campSong === m.key) loadSong(); }, 90_000); } catch (error) { toast(error.message, true); ask.disabled = false; } };
+  cards.push(el("div", { className: "card" }, headOf("Ce que l’IA a appris de ce morceau", plural(m.recipes.videos, "vidéo mesurée", "vidéos mesurées")), ...learnedBlocks(m),
+    m.evolution.length > 1 ? el("div", {}, el("h3", { textContent: "Son évolution" }), el("ul", { className: "rows" }, ...m.evolution.map((e) => el("li", { className: "item small", textContent: new Date(e.month + "-15").toLocaleDateString("fr-FR", { month: "long", year: "numeric" }) + " · " + plural(e.n, "vidéo") + " · " + n(e.views) + " vues méd." + (e.quality != null ? " · " + qualityText(e.quality) : "") })))) : null,
+    m.lesson && m.lesson.status !== "ok" && m.lesson.error ? el("p", { className: "muted small", textContent: "Dernière demande à l’IA : " + m.lesson.error }) : null,
+    el("div", { className: "actions" }, ask)));
+
+  if (m.generated.length) cards.push(el("div", { className: "card" }, headOf("Générées par Cockpit", plural(m.generated.length, "vidéo")), el("div", { className: "rows" }, ...m.generated.slice(0, 12).map((g) => el("div", { className: "item" },
+    el("div", { className: "item-top" }, g.videoId ? el("a", { href: cloud + "&v=" + g.videoId, textContent: g.name || "Vidéo générée" }) : el("b", { textContent: g.name || g.format || "Vidéo générée" }), el("span", { className: "chip " + (g.status === "prete" ? "ok" : g.status === "echec" ? "bad" : ""), textContent: g.statusText })),
+    el("p", { className: "meta", textContent: [when(g.at), g.format, g.publication.status === "publiée" ? "publiée" + (g.publication.views != null ? ", " + n(g.publication.views) + " vues" : "") : g.publication.status, g.sources && plural(g.sources, "source"), g.edits && plural(g.edits, "retouche")].filter(Boolean).join(" · ") }),
+    g.recipe.length ? el("p", { className: "meta", textContent: g.recipe.join(" · ") }) : null, g.error ? el("p", { className: "meta bad", textContent: g.error }) : null,
+    g.videoId || g.publication.url ? el("div", { className: "tools" }, g.videoId ? el("a", { className: "b small", href: "cut#reediter/" + g.videoId, textContent: "Retoucher dans CUT" }) : null, g.publication.url ? el("a", { className: "b small", href: g.publication.url, target: "_blank", rel: "noopener", textContent: "Sur TikTok" }) : null) : null))),
+    el("div", { className: "actions", style: "margin-top:12px" }, el("a", { className: "b", href: cloud, textContent: "Toutes dans le cloud CUT" }))));
+
+  if (m.toConfirm.length) cards.push(el("div", { className: "card" }, headOf("À confirmer", plural(m.toConfirm.length, "vidéo")),
+    el("p", { className: "muted small lead", textContent: "Rattachées à ce morceau par leur légende ou leurs hashtags seulement : leurs chiffres ne comptent pas tant que tu ne confirmes pas." }),
+    el("div", { className: "rows" }, ...m.toConfirm.map((q) => el("div", { className: "item" }, el("div", { className: "item-top" }, q.url ? el("a", { href: q.url, target: "_blank", rel: "noopener", textContent: q.caption || "Publication" }) : el("b", { textContent: q.caption || "Publication" })),
+      el("p", { className: "meta", textContent: [when(q.postedAt), q.views != null && n(q.views) + " vues", FOUND_BY[q.how] && "trouvé par " + FOUND_BY[q.how]].filter(Boolean).join(" · ") }),
+      el("div", { className: "tools" }, el("button", { className: "b small", type: "button", textContent: "Oui, c’est « " + m.title + " »", onclick: () => setSong(q.id, m.key) }), el("button", { className: "b small", type: "button", textContent: "Non", onclick: () => setSong(q.id, "-") })))))));
+  return cards;
+}
 
 // ——— Contenu : phrases ———
 let phraseFilter = "all";

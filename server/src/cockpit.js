@@ -10,6 +10,7 @@ import { localNow } from './cut.js';
 import { push } from './push.js';
 import { songsOf, postSongs, songKey } from './cockpitsongs.js';
 import { MOUNTED, lifts, rankFormats, orderPhrases } from './pilotregles.js';
+import { activeSongs } from './selection.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_posts (
   id           INTEGER PRIMARY KEY,
@@ -379,20 +380,23 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
   const accounts = [...new Set([...tiktokOthers(userId), ...settled.map((p) => p.account)])].filter(Boolean)
     .map((handle) => ({ handle, analysis: analysisOf(settled.filter((p) => p.account === handle)) }));
   const analysis = analysisOf(measured), wear = wearOf(measured);
-  const release = releaseOf(thisWeek);
+  // Seuls les morceaux en campagne active entrent dans le plan, la journée et l'atelier (morceaux.js) : leurs accroches, leur sortie, leurs vidéos prêtes.
+  const active = activeSongs(userId, at), inCampaign = (title) => active.has(songKey(title));
+  const release = releaseOf(thisWeek), releasePlanned = release && inCampaign(release.title) ? release : null;
   // Les vidéos montées pour le plan (« Monter la semaine », CUT) et pas encore sur TikTok.
   const ready = all(`SELECT v.id, v.phrase_id, v.format, v.scheduled_day FROM cut_videos v WHERE v.user_id = ? AND v.phrase_id IS NOT NULL AND v.account = ''
     AND NOT EXISTS (SELECT 1 FROM cockpit_posts p WHERE p.user_id = v.user_id AND p.cut_video_id = v.id AND p.network = 'tiktok') ORDER BY v.created_at`, userId)
-    .filter((v) => phraseById.has(v.phrase_id)).map((v) => { const ph = phraseById.get(v.phrase_id); return { videoId: v.id, day: v.scheduled_day, format: v.format, phraseId: ph.id, title: ph.title, text: ph.text }; });
+    .filter((v) => phraseById.has(v.phrase_id) && inCampaign(phraseById.get(v.phrase_id).title)).map((v) => { const ph = phraseById.get(v.phrase_id); return { videoId: v.id, day: v.scheduled_day, format: v.format, phraseId: ph.id, title: ph.title, text: ph.text }; });
   // Les formats qui rendent le mieux en ce moment, parmi ceux qui se montent seuls ; les accroches dans l'ordre où les essayer. Une « gagnante »
   // fait au moins 1,3 fois le taux d'enregistrements habituel ; une accroche des paroles attend trois semaines avant de revenir.
   const mine = posts.filter((p) => p.network === 'tiktok' && !p.account), noFilms = get('SELECT * FROM cockpit_settings WHERE user_id = ?', userId)?.pilot_films === 0;
   const formats = rankFormats(mine, lift, at).filter((f) => (noFilms ? [MOUNTED[1]] : MOUNTED).some((m) => norm(m) === norm(f.key)));
   const focus = new Set([...songs.values()].filter((s) => s.last_day && s.last_day <= today && s.last_day >= shift(today, -28)).map((s) => s.key)), recent = new Map();
   for (const p of mine) if (p.songKey && p.posted_at >= at - 7 * DAY) recent.set(p.songKey, (recent.get(p.songKey) || 0) + 1);
-  const ordered = orderPhrases(phrases, { focus, recent, at, keyOf: (p) => songKey(p.title) }).map((p) => ({ ...p, best: p.best != null && p.best >= 1.3 * (analysis.baseline.rate ?? 0) && !(p.auto && at - p.lastUsed < 21 * DAY) ? p.best : null }));
-  const planning = { today, perDay: MODES[mode].perDay, postedToday: todayEntry.tiktoks, phrases: ordered, formats, candidates: noFilms ? [MOUNTED[1]] : MOUNTED, releaseTitle: release ? release.title : null, ready };
+  const ordered = orderPhrases(phrases.filter((p) => inCampaign(p.title)), { focus, recent, at, keyOf: (p) => songKey(p.title) }).map((p) => ({ ...p, best: p.best != null && p.best >= 1.3 * (analysis.baseline.rate ?? 0) && !(p.auto && at - p.lastUsed < 21 * DAY) ? p.best : null }));
+  const planning = { today, perDay: MODES[mode].perDay, postedToday: todayEntry.tiktoks, phrases: ordered, formats, candidates: noFilms ? [MOUNTED[1]] : MOUNTED, releaseTitle: releasePlanned ? releasePlanned.title : null, ready };
   const plan = planWeek(planning);
+  if (!active.size) for (const i of plan.items) if (!i.phraseId && !i.videoId) i.why = 'aucun morceau en campagne';
   // Ce qu'il reste à monter : les 7 prochains jours, semaine suivante comprise.
   const toMount = planWeek({ ...planning, end: shift(today, 6), perDayOf: (d) => MODES[monday(d) === thisWeek ? mode : modeOf(monday(d))].perDay }).items.filter((i) => !i.videoId);
 
@@ -430,7 +434,7 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
     tz, today: { ...todayEntry, others: tiktoksOn(today, true) }, mode: { key: mode, ...MODES[mode], auto: autoReduced }, modes: MODES, targets: TARGETS, stock, alerts,
     week: current, weeks: weeks.map(({ days, ...w }) => w), calendar: allDays,
     level: { count: tiktokTotal, levels: LEVELS, next: LEVELS.find((l) => l > tiktokTotal) || null },
-    plan, toMount, release: release ? { title: release.title, day: release.day, s: weeksBetween(release.day, thisWeek) } : null,
+    campaigns: { active: [...active], count: active.size }, plan, toMount, release: release ? { title: release.title, day: release.day, s: weeksBetween(release.day, thisWeek) } : null,
     analysis, accounts, wear, toFill, posts: posts.slice(0, maxPosts * (1 + accounts.length)).map(postView), songs: [...songs.values()].map((s) => ({ key: s.key, title: s.title })).sort((a, b) => a.title.localeCompare(b.title, 'fr')), phrases, releases: releasesView, releasePlan: RELEASE_PLAN,
     audience, contacts, contactStatuses: CONTACT_STATUSES, events, evenings: evenings.map((e) => ({ day: e.day, best: e.best, lesson: e.lesson })),
   };

@@ -276,6 +276,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 5px 
 .cloud-head h2 { margin: 0; font: 800 24px var(--f-display); }
 .cloud-head p { margin: 4px 0 0; }
 .cloud-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 26px 16px; }
+.lib-cats { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; }
+.lib-cats .mini[aria-pressed="true"] { background: var(--lit); border-color: transparent; color: #fff; box-shadow: var(--lit-shadow); }
+.vorigin { display: block; margin-top: 2px; color: var(--ember); font: 500 11px/1.3 var(--f-mono); letter-spacing: .04em; }
 .vcard { position: relative; display: grid; gap: 10px; align-content: start; }
 .vthumb { position: relative; aspect-ratio: 9 / 16; border-radius: 14px; overflow: hidden; background: #000; cursor: pointer; border: 1px solid var(--line); }
 .vthumb img, .vthumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -1239,6 +1242,8 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
         <div class="plan" data-plan="ig" data-title id="cloud-ig" hidden></div>
         <button class="mini redo" type="button" hidden>Tout reprogrammer</button>
       </div>
+      <div class="lib-cats" id="lib-cats" role="group" aria-label="Catégorie" hidden></div>
+      <div class="lib-cats" id="lib-songs" role="group" aria-label="Morceau" hidden></div>
       <div class="cloud-grid" id="lib-list"></div>
       <p class="muted cloud-foot">Sur ton téléphone : <a href="mes-videos" target="_blank" rel="noopener">onirique.store/mes-videos</a> (appweb ONIRIQUE CUT) pour envoyer tes vidéos vers TikTok et les programmer.</p>
     </section>
@@ -1994,6 +1999,7 @@ function renderPassages() {
 }
 
 async function loadSound(file, extra = {}) {
+  reeditFrom = null;
   stop(); stopStemHear(); fullStems = fullJob = null;
   $("audio-state").textContent = "Analyse de « " + file.name + " »…";
   $("audio-pick").disabled = $("cloud-pick").disabled = true;
@@ -2053,6 +2059,7 @@ async function download(url, onProgress) {
 }
 /** Charge un titre de CLOUD (la version en avant), avec son BPM, ses paroles et, pour une reprise, le passage choisi. */
 async function loadCloud({ t, v }, keep = {}) {
+  reeditFrom = null;
   const state = (p) => { $("audio-state").textContent = "Téléchargement de « " + t.title + " »…" + (p == null ? "" : " " + pct(p)); };
   state();
   let blob;
@@ -2221,6 +2228,7 @@ function dropClips() {
 }
 /** Rouvre le montage d’une vidéo du cloud CUT : sa recette, ou, pour une vidéo plus ancienne, le dernier montage gardé sur
  *  cet appareil pour ce son (retrouvé par son titre). On corrige, puis on réexporte. */
+let reeditFrom = null; // la vidéo du Cockpit rééditée : son réexport reste dans « Générées par Cockpit »
 async function reopenEdit(v) {
   let edit = null;
   const response = await fetch("/api/cut/library/" + v.id + "/edit", { headers: { Authorization: "Bearer " + TOKEN } }).catch(() => null);
@@ -2237,11 +2245,21 @@ async function reopenEdit(v) {
   if (edit.cloudTrack) await loadCloudId(edit.cloudTrack, { start: edit.start, bpm: edit.bpm });
   else { const file = edit.sound && await KEEP.get("files", edit.sound).catch(() => null); if (file) await loadSound(file, { start: edit.start, bpm: edit.bpm, title: edit.title }); }
   if (!sound.buffer) return alert("Le son de ce montage n’est plus sur cet appareil : ouvre-le, puis réessaie « Rééditer ce montage ».");
+  reeditFrom = v.origin === "cockpit" ? v.id : null;
   dropClips(); // ouvrir le son peut reprendre d’autres clips : on repart de ceux de la vidéo
   Object.assign(prefs, { wordStack: false }, edit.prefs); savePrefs(); syncAll();
   if (edit.lyrics != null && !cloud) { $("lyrics").value = edit.lyrics; readLyrics(); }
   if (edit.title) $("title").value = edit.title;
-  const found = await Promise.all(edit.clips.map((c) => (c.key ? KEEP.get("files", c.key).catch(() => null) : null)));
+  // Un montage de l'atelier du Cockpit désigne ses fonds dans la banque (bg) : ils sont téléchargés, la banque n'est pas copiée.
+  const bank = edit.clips.some((c) => c.bg) ? (await bankFetch("/api/cut/backgrounds").catch(() => ({ backgrounds: [] }))).backgrounds : [];
+  if (bank.length) $("batch-help").textContent = "Récupération des fonds de ta banque…";
+  const fromBank = async (c) => {
+    const b = bank.find((x) => x.id === c.bg);
+    if (!b) return null;
+    try { const blob = await download(b.url, () => {}); return new File([blob], b.name, { type: b.type, lastModified: b.createdAt }); } catch { return null; }
+  };
+  const found = [];
+  for (const c of edit.clips) found.push(c.key ? await KEEP.get("files", c.key).catch(() => null) : c.bg ? await fromBank(c) : null);
   await addClips(found.filter(Boolean));
   // Les zones choisies dans chaque clip, et les coupes retouchées (seulement si tous les clips sont là, dans le même ordre).
   const all = found.every(Boolean);
@@ -4145,12 +4163,12 @@ async function exportVideo(series = null, high = false) {
       if (folder) { const file = await folder.getFileHandle(name, { create: true }), response = await fetch(made.url); if (!response.ok) throw new Error("La vidéo n’a pas pu être téléchargée : relance l’export."); await response.body.pipeTo(await file.createWritable()); }
       else if (!planJob) saveUrl(made.url, name); // une vidéo du plan va seulement dans le cloud CUT
       // Fondateurs : la vidéo part aussi dans le cloud CUT.
-      if (isFounder && (prefs.keepCloud || planJob)) {
+      if (isFounder && (prefs.keepCloud || planJob || reeditFrom)) {
         try {
           setStatus(label + "Enregistrement dans ton cloud CUT…", (n + .95) / list.length);
           const caption = series ? captionIdea(n) : $("caption").value;
           const keptVideo = await upload("/api/cut/library?from=" + made.id + "&name=" + encodeURIComponent(name.replace(/\.mp4$/, "")) + "&duration=" + total().toFixed(2) + "&caption=" + encodeURIComponent(caption)
-            + (planJob ? "&phrase=" + planJob.phraseId + "&format=" + encodeURIComponent(planJob.format) + "&day=" + planJob.day : ""), null, "json", () => {});
+            + (planJob ? "&phrase=" + planJob.phraseId + "&format=" + encodeURIComponent(planJob.format) + "&day=" + planJob.day : reeditFrom ? "&from_video=" + reeditFrom : ""), null, "json", () => {});
           savedToCloud++;
           // La recette du montage, pour pouvoir le rééditer depuis « Mes vidéos CUT ».
           fetch("/api/cut/library/" + keptVideo.id + "/edit", { method: "PUT", headers: { Authorization: "Bearer " + TOKEN, "Content-Type": "application/json" },
@@ -4681,6 +4699,7 @@ function mirrorAdv() {
 /** « Short · mar. 3 nov. · 18:04 » : quand la vidéo part (ou « publié », « raté »). */
 const slotText = (name, slot) => !slot ? name : name + " · " + (slot.status === "published" ? "publié" : slot.status === "failed" ? "raté, à reprogrammer" : slot.status === "uploading" ? "en cours d’envoi" : !slot.at ? "sans date"
   : new Date(slot.at).toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) + " · " + new Date(slot.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }));
+let libCat = "mine", libSong = "all"; // la catégorie et le morceau affichés dans « Mes vidéos CUT »
 async function renderLibrary() {
   if (!isFounder) return;
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k !== null)); return n; };
@@ -4689,7 +4708,15 @@ async function renderLibrary() {
   try {
     const response = await fetch("/api/cut/library", { headers: { Authorization: "Bearer " + TOKEN } });
     if (!response.ok) throw new Error();
-    const { videos } = await response.json();
+    const { videos: everything, cockpit = [] } = await response.json();
+    // La catégorie : une vidéo générée par le Cockpit (retouchée ou non) n'est jamais mêlée aux vidéos importées ou montées à la main.
+    const generated = everything.filter((v) => v.origin === "cockpit"), handmade = everything.filter((v) => v.origin !== "cockpit");
+    if (!generated.length && !cockpit.length) libCat = "mine";
+    if (!cockpit.some((x) => x.key === libSong)) libSong = "all";
+    const pills = (box, list, current, pick) => { box.hidden = list.length < 2; box.replaceChildren(...list.map(([key, label]) => el("button", { className: "mini", type: "button", textContent: label, ariaPressed: String(key === current), onclick: () => { pick(key); renderLibrary(); } }))); };
+    pills($("lib-cats"), generated.length || cockpit.length ? [["mine", "Mes vidéos · " + handmade.length], ["cockpit", "Générées par Cockpit · " + generated.length]] : [], libCat, (k) => { libCat = k; });
+    pills($("lib-songs"), libCat === "cockpit" && cockpit.length ? [["all", "Tous les morceaux"], ...cockpit.map((x) => [x.key, x.title + " · " + x.count])] : [], libSong, (k) => { libSong = k; });
+    const videos = libCat === "cockpit" ? generated.filter((v) => libSong === "all" || v.song === libSong) : handmade;
     $("lib-info").textContent = videos.length ? videos.length + " vidéo" + (videos.length > 1 ? "s" : "") + " · touche une vidéo pour la lire, « ⋮ » pour tout le reste." : "Aucune vidéo pour l’instant : coche « Garder aussi dans mon cloud CUT » avant d’exporter.";
     // Déjà publiées partout où elles étaient prévues : on peut les retirer du cloud pour faire de la place
     // (le Short et le Reel restent en ligne, et leur phrase reste « déjà prise »).
@@ -4745,7 +4772,7 @@ async function renderLibrary() {
           sep(),
           item("trash", "Supprimer", async () => {
             closeMenu();
-            if (!confirm("Supprimer « " + v.name + " » de ton cloud CUT ?")) return;
+            if (!confirm("Supprimer « " + v.name + " » de ton cloud CUT ?" + (v.origin === "cockpit" ? "\nLes vidéos sources restent dans ta banque, et le Cockpit garde son historique." : ""))) return;
             await fetch("/api/cut/library/" + v.id, { method: "DELETE", headers: { Authorization: "Bearer " + TOKEN } });
             renderLibrary();
           }, { className: "danger" })));
@@ -4754,7 +4781,8 @@ async function renderLibrary() {
         if (card.getBoundingClientRect().left < innerWidth / 2) { menu.style.left = "0"; menu.style.right = "auto"; }
         more.ariaExpanded = "true";
       };
-      const info = el("div", { className: "vrow" }, el("div", {}, el("div", { className: "vtitle", textContent: v.name }), el("div", { className: "vsub", textContent: ago(v.createdAt) + " · " + mo(v.size) })), more);
+      const info = el("div", { className: "vrow" }, el("div", {}, el("div", { className: "vtitle", textContent: v.name }), el("div", { className: "vsub", textContent: ago(v.createdAt) + " · " + mo(v.size) }),
+        v.origin === "cockpit" ? el("span", { className: "vorigin", textContent: "Cockpit · " + (v.songTitle || "morceau inconnu") + (v.editedFrom ? " · retouchée" : "") }) : null), more);
       card.append(thumb, info);
       return card;
     }));
@@ -6376,6 +6404,15 @@ function start() {
   };
   $("canvas-short").onclick = openCanvas;
   if (location.hash === "#canvas") openCanvas();
+  const reedit = /^#reediter\/(\d+)$/.exec(location.hash);
+  if (reedit && isFounder) {
+    history.replaceState(null, "", location.pathname);
+    fetch("/api/cut/library", { headers: { Authorization: "Bearer " + TOKEN } }).then((r) => (r.ok ? r.json() : { videos: [] })).then(({ videos }) => {
+      const v = videos.find((x) => x.id === Number(reedit[1]));
+      if (!v) return alert("Cette vidéo n’est plus dans ton cloud CUT.");
+      return reopenEdit(v);
+    }).catch((error) => alert("Le montage n’a pas pu être repris : " + error.message));
+  }
   if (role === "founder") {
     $("tree-short").hidden = false;
     const openTree = () => { $("tree-page").hidden = false; document.body.style.overflow = "hidden"; renderTree(); };

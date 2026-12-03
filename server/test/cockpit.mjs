@@ -158,6 +158,8 @@ try {
   // Monter la semaine : la vidéo gardée pour le plan apporte sa phrase et son format à sa publication, et sort de ce qu'il reste à monter.
   const planned = (await call(me.token, 'POST', '/cockpit/phrases', { title: 'DEAD', text: 'Je me sens déjà dead' })).data;
   const readyId = Number(run('INSERT INTO cut_videos (user_id, name, stored_as, size, phrase_id, format, scheduled_day, created_at) VALUES (?, ?, ?, 1, ?, ?, ?, ?)', me.id, 'DEAD', 'dead-plan', planned.id, 'Réplique → drop', null, Date.now()).lastInsertRowid);
+  assert.ok(!(await call(me.token, 'GET', '/cockpit')).data.plan.items.some((i) => i.videoId === readyId), 'hors campagne : le morceau n’entre pas dans le plan');
+  assert.equal((await call(me.token, 'PUT', '/cockpit/morceaux/dead', { status: 'active' })).status, 200);
   const seen = (await call(me.token, 'GET', '/cockpit')).data;
   assert.equal(seen.canMount, true);
   assert.equal((await call(other.token, 'GET', '/cockpit')).data.canMount, false, 'AUTOMATIQUE est aux fondateurs');
@@ -236,6 +238,9 @@ try {
   assert.equal(w.release.s, -2);
   const step = w.releases[0].weeks.find((x) => x.s === -2);
   assert.equal(step.done, 1); assert.equal(step.current, true);
+  assert.ok(!w.plan.items.some((i) => i.title === 'enma'), 'une sortie hors campagne n’est pas poussée d’office');
+  assert.equal((await call(me.token, 'PUT', '/cockpit/morceaux/enma', { status: 'active' })).status, 200);
+  w = cockpitOf(me.id, 'Europe/Paris', at);
   assert.equal(w.plan.items[0].title, 'enma', 'le plan pousse le titre qui sort');
   await call(me.token, 'DELETE', `/cockpit/releases/${rel.id}`);
 
