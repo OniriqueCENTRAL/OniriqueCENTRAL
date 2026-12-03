@@ -1,0 +1,63 @@
+#!/bin/bash
+# Donne à un invité sa page onirique.store/invite/<nom> : un compte SFTP seul (pas de terminal), enfermé dans
+# /srv/invites/invite-<nom>, où il écrit dans page/ (servi sous /invite-contenu/<nom>/) et lit le site en lecture seule dans
+# onirique-site/. nginx ne sert page/ qu'avec le cookie donné par l'API aux membres ONIRIQUE, bêta-testeurs et admins,
+# et l'impose en cadre isolé (CSP sandbox) : ses scripts n'ont jamais la session d'un visiteur.
+# En root, plusieurs fois sans risque :  onirique-invite <nom> "<clé publique ssh>"
+set -euo pipefail
+nom=${1:?nom de l invité}
+cle=${2:?clé publique ssh}
+[[ "$nom" =~ ^[a-z][a-z0-9]{1,30}$ ]] || { echo "Nom invalide (minuscules et chiffres)."; exit 1; }
+[[ "$cle" =~ ^ssh-(ed25519|rsa)\ [A-Za-z0-9+/=]+ ]] || { echo "Clé publique invalide."; exit 1; }
+compte="invite-$nom"
+racine=/srv/invites/$compte
+
+# Le compte : pas de mot de passe, pas de shell, groupe commun des invités.
+getent group invites > /dev/null || groupadd invites
+id "$compte" > /dev/null 2>&1 || useradd --system --home-dir / --shell /usr/sbin/nologin --gid invites "$compte"
+passwd -l "$compte" > /dev/null
+
+# La prison : la racine appartient à root (exigé par sshd), seul page/ est à l'invité.
+install -d -o root -g root -m 755 /srv/invites "$racine" "$racine/onirique-site"
+install -d -o "$compte" -g invites -m 755 "$racine/page"
+[ -e "$racine/page/index.html" ] || { printf '<!doctype html>\n<meta charset="utf-8">\n<title>Page de %s</title>\n<link rel="stylesheet" href="/invite-contenu/%s/charte/fonts.css">\n<body style="background:#0D0809;color:#F6EEEE;font-family:Hanken Grotesk,sans-serif">\n<h1>Page de %s</h1>\n<p>Remplace ce fichier par le tien.</p>\n' "$nom" "$nom" "$nom" > "$racine/page/index.html"; chown "$compte":invites "$racine/page/index.html"; }
+
+# Le site en lecture seule (le déploiement met /var/www/site à jour sur place, le montage suit).
+ligne="/var/www/site $racine/onirique-site none bind,ro 0 0"
+grep -qF "$ligne" /etc/fstab || echo "$ligne" >> /etc/fstab
+mountpoint -q "$racine/onirique-site" || { mount --bind /var/www/site "$racine/onirique-site"; mount -o remount,bind,ro "$racine/onirique-site"; }
+
+# Sa clé, posée hors de sa portée.
+install -d -m 755 /etc/ssh/cles-invites
+echo "$cle" > "/etc/ssh/cles-invites/$compte"
+chmod 644 "/etc/ssh/cles-invites/$compte"
+
+# sshd : SFTP seul, enfermé, sans redirection ni tunnel. Un seul bloc pour tous les invités.
+conf=/etc/ssh/sshd_config.d/90-invites.conf
+printf '%s\n' '# Invités (onirique-invite) : SFTP seul, chacun dans /srv/invites/invite-<nom>.' \
+  'Match Group invites' \
+  '    ChrootDirectory /srv/invites/%u' \
+  '    AuthorizedKeysFile /etc/ssh/cles-invites/%u' \
+  '    ForceCommand internal-sftp -u 022' \
+  '    PasswordAuthentication no' \
+  '    AllowTcpForwarding no' \
+  '    AllowAgentForwarding no' \
+  '    PermitTTY no' \
+  '    X11Forwarding no' > "$conf"
+sshd -t
+systemctl reload ssh 2> /dev/null || systemctl reload sshd
+
+# nginx : la page de garde vient du dépôt (site/invite/<nom>.html) ; le contenu, seulement avec le cookie.
+site=/etc/nginx/sites-enabled/onirique
+if ! grep -q 'location /invite-contenu/' "$site"; then
+  copie=/root/nginx-onirique.$(date +%F-%H%M%S).site
+  cp -a "$site" "$copie"
+  bloc='    # Pages des invités (onirique-invite) : contenu servi seulement avec le cookie de l API, toujours en cadre isolé.\n    location = /invites-verifier { internal; proxy_pass http://127.0.0.1:4850/api/invites/verifier; proxy_pass_request_body off; proxy_set_header Content-Length ""; proxy_set_header Cookie $http_cookie; }\n    location ~ ^/invite-contenu/([a-z][a-z0-9]*)/charte/(.*)$ { auth_request /invites-verifier; alias /var/www/site/assets/$2; add_header Access-Control-Allow-Origin "*"; add_header Cache-Control "no-cache"; }\n    location ~ ^/invite-contenu/([a-z][a-z0-9]*)/(.*)$ { auth_request /invites-verifier; alias /srv/invites/invite-$1/page/$2; index index.html; add_header Content-Security-Policy "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads" always; add_header X-Content-Type-Options nosniff always; add_header Access-Control-Allow-Origin "*"; add_header Cache-Control "no-cache"; }'
+  sed -i "0,/^    location \/api\/ {/s||$bloc\n    location /api/ {|" "$site"
+  if ! nginx -t 2> /dev/null; then cp -a "$copie" "$site"; echo "nginx refuse la configuration : l ancienne est remise."; nginx -t; exit 1; fi
+  systemctl reload nginx
+  sleep 2
+fi
+curl -sS -o /dev/null -w "https://onirique.store/invite/$nom : %{http_code}\n" "https://onirique.store/invite/$nom"
+curl -sS -o /dev/null -w "contenu sans cookie (403 attendu) : %{http_code}\n" "https://onirique.store/invite-contenu/$nom/"
+echo "Connexion de l invité : sftp $compte@$(hostname -I | awk '{print $1}')"
