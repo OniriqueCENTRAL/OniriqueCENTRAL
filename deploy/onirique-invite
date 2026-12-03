@@ -43,6 +43,8 @@ done
 chown -R "git-$nom:git-$nom" "$depot"
 chown root:root "$depot/hooks" "$depot/hooks/post-receive" "$depot/config"
 chmod 755 "$depot/hooks/post-receive"
+# Premier commit avec la page actuelle : un clone a tout de suite sa branche main.
+git --git-dir="$depot" rev-parse -q --verify main > /dev/null || runuser -u "git-$nom" -- sh -c "umask 002; cd '$racine/page' && git --git-dir='$depot' --work-tree=. add -A && git --git-dir='$depot' --work-tree=. -c user.name=ONIRIQUE -c user.email=contact@onirique.store commit -qm 'Page de départ'"
 
 # Le site en lecture seule (le déploiement met /var/www/site à jour sur place, le montage suit).
 ligne="/var/www/site $racine/onirique-site none bind,ro 0 0"
