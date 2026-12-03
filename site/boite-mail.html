@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<script src="assets/i18n.js?v=ee4b3182"></script>
+<script src="assets/ui.js?v=4"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ONIRIQUE — Boîte mail</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="assets/favicon.png?v=2">
+<link rel="stylesheet" href="assets/fonts.css">
+<style>
+/* Mêmes tokens que messages.html ; la boîte reprend l'onglet Mail de l'administration. */
+:root {
+  --night: #0D0809; --deep: rgba(0,0,0,.35); --line: rgba(255,210,214,.13); --mist: #F6EEEE; --haze: #A88F92; --ember: rgb(var(--acc));
+  --f-display: "Unbounded", "Arial Black", system-ui, sans-serif;
+  --f-body: "Hanken Grotesk", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; color: var(--mist); font: 400 16px/1.6 var(--f-body); -webkit-font-smoothing: antialiased; background: var(--night); padding-bottom: 90px; }
+body::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background: radial-gradient(120% 60% at 50% -10%, rgba(var(--acc-lo),.8), rgba(var(--acc-lo),.45) 36%, transparent 72%); }
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; border-radius: 6px; }
+.wrap { width: 100%; max-width: 1180px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 40px); }
+header { border-bottom: 1px solid var(--line); background: rgba(13,8,9,.6); backdrop-filter: blur(14px); }
+header .wrap { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 16px; }
+.brand { display: inline-flex; align-items: center; gap: 12px; text-decoration: none; font: 800 17px/1 var(--f-display); letter-spacing: .16em; }
+.brand img { width: 44px; height: auto; margin-block: -12px; filter: drop-shadow(0 0 6px rgba(var(--acc),.8)); }
+.btn { display: inline-flex; align-items: center; padding: 11px 18px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: var(--mist); font: 600 14px/1 var(--f-body); text-decoration: none; }
+.btn:hover { border-color: var(--ember); }
+main { padding-block: clamp(20px, 4vw, 40px) 40px; }
+h1 { font: 800 22px/1.2 var(--f-display); margin: 0; }
+.bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+.sub { color: var(--haze); font-size: 13px; }
+.error { color: #ff8a8a; font-size: 14px; min-height: 1.2em; }
+.act { padding: 8px 13px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.04); color: var(--mist); font: 600 13px/1 var(--f-body); cursor: pointer; }
+.act:hover:not(:disabled) { border-color: var(--ember); }
+.act:disabled { opacity: .45; cursor: default; }
+select, input, textarea { border-radius: 10px; border: 1px solid var(--line); background: rgba(0,0,0,.42); color: var(--mist); font: 500 15px var(--f-body); padding: 8px 12px; width: 100%; }
+select { width: auto; }
+label { display: grid; gap: 4px; font-size: 13px; color: var(--haze); }
+.mail { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 14px; margin-top: 14px; }
+.mail-list { border: 1px solid var(--line); border-radius: 14px; background: var(--deep); max-height: 720px; overflow-y: auto; }
+.mail-item { display: block; width: 100%; padding: 12px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--haze); text-align: left; cursor: pointer; font: 400 13px/1.35 var(--f-body); }
+.mail-item:hover, .mail-item[aria-current="true"] { background: rgba(var(--acc),.12); }
+.mail-item.unread { color: var(--mist); }
+.mail-item.unread strong::before { content: "\25CF  "; color: var(--ember); }
+.mail-item strong { display: block; color: var(--mist); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-item span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-item small { font: 500 11px var(--f-mono); color: var(--haze); }
+.mail-read { border: 1px solid var(--line); border-radius: 14px; background: var(--deep); padding: 16px; min-height: 420px; }
+.mail-read iframe { width: 100%; height: 560px; border: 1px solid var(--line); border-radius: 10px; background: #fff; margin-top: 12px; }
+.mail-read pre { white-space: pre-wrap; overflow-wrap: anywhere; font: 400 14px/1.6 var(--f-body); color: var(--mist); margin-top: 12px; }
+.mail-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+@media (max-width: 800px) { .mail { grid-template-columns: minmax(0, 1fr); } .mail-list { max-height: 360px; } }
+</style>
+<link rel="stylesheet" href="/assets/da.css?v=7">
+<script src="/assets/accent.js?v=1"></script>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="/"><img src="assets/logo-small.png" alt="Logo Onirique" width="160" height="145">ONIRIQUE</a>
+    <a class="btn" href="compte">Mon compte</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="bar"><h1>Boîte mail</h1><span class="sub" id="mail-address"></span></div>
+  <div class="mail-tools" id="tools" hidden>
+    <select id="mail-folder" aria-label="Dossier"></select>
+    <button class="act" id="mail-refresh" type="button">Actualiser</button>
+    <button class="act" id="mail-new" type="button">Nouveau message</button>
+    <span class="sub" id="mail-page"></span>
+    <button class="act" id="mail-prev" type="button">← Plus récents</button>
+    <button class="act" id="mail-next" type="button">Plus anciens →</button>
+  </div>
+  <p class="error" id="mailbox-error" role="alert"></p>
+  <div class="mail"><div class="mail-list" id="mail-list"></div><div class="mail-read" id="mail-read"><p class="sub">Choisissez un message.</p></div></div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const TOKEN = "onirique.token";
+const token = sessionStorage.getItem(TOKEN) || localStorage.getItem(TOKEN);
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k != null && k !== false)); return n; };
+async function api(method, path, body) {
+  const response = await fetch("/api" + path, { method, headers: { Authorization: "Bearer " + token, ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined })
+    .catch(() => { throw new Error("Serveur injoignable. Réessayez dans un instant."); });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Erreur " + response.status);
+  return data;
+}
+
+// La boîte de l'adresse d'ONIRIQUE, lue par le serveur (IMAP IONOS). Les messages en HTML s'affichent dans un cadre
+// isolé, sans script ni requête vers l'extérieur sauf les images ; les réponses partent de l'adresse d'ONIRIQUE.
+const box = { folder: "INBOX", page: 1, pages: 1, open: null };
+const when = (ms) => new Date(ms).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const who = (list) => list.map((a) => (a.name ? `${a.name} <${a.address}>` : a.address)).join(", ");
+const fail = (error) => { $("mailbox-error").textContent = error.message; };
+async function loadMailbox() {
+  try {
+    const info = await api("GET", "/mailbox");
+    $("mail-address").textContent = info.address ? "Adresse : " + info.address : "";
+    if (!info.enabled) { $("mail-read").replaceChildren(el("p", { className: "sub", textContent: "Aucune boîte mail n'est reliée au serveur." })); return; }
+    $("tools").hidden = false;
+    $("mail-folder").replaceChildren(...info.folders.map((f) => el("option", { value: f.path, textContent: f.name + (f.unseen ? ` (${f.unseen})` : "") })));
+    $("mail-folder").value = box.folder;
+    await mailList();
+  } catch (error) { fail(error); }
+}
+async function mailList() {
+  $("mailbox-error").textContent = "";
+  $("mail-list").replaceChildren(el("p", { className: "sub", style: "padding:14px", textContent: "Chargement…" }));
+  const data = await api("GET", `/mailbox/messages?folder=${encodeURIComponent(box.folder)}&page=${box.page}`);
+  box.pages = data.pages;
+  $("mail-page").textContent = `${data.total} message(s) · page ${data.page}/${data.pages}`;
+  $("mail-prev").disabled = box.page <= 1;
+  $("mail-next").disabled = box.page >= box.pages;
+  $("mail-list").replaceChildren(...(data.messages.length ? data.messages.map((m) => {
+    const item = el("button", { type: "button", className: "mail-item" + (m.seen ? "" : " unread") },
+      el("strong", { textContent: m.from || m.fromAddress || "(inconnu)" }), el("span", { textContent: (m.attachments ? "📎 " : "") + m.subject }), el("small", { textContent: when(m.date) }));
+    item.setAttribute("aria-current", String(box.open === m.uid));
+    item.onclick = () => readMail(m.uid, item);
+    return item;
+  }) : [el("p", { className: "sub", style: "padding:14px", textContent: "Aucun message dans ce dossier." })]));
+}
+async function readMail(uid, item) {
+  box.open = uid;
+  document.querySelectorAll(".mail-item").forEach((i) => i.setAttribute("aria-current", String(i === item)));
+  item.classList.remove("unread");
+  const read = $("mail-read");
+  read.replaceChildren(el("p", { className: "sub", textContent: "Ouverture…" }));
+  try {
+    const m = await api("GET", `/mailbox/message?folder=${encodeURIComponent(box.folder)}&uid=${uid}`);
+    const head = el("div", {}, el("h3", { textContent: m.subject, style: "margin:0 0 8px;font:800 18px/1.3 var(--f-display)" }),
+      el("div", { className: "sub", textContent: "De : " + who(m.from) }), el("div", { className: "sub", textContent: "À : " + who(m.to) + (m.cc.length ? " · Cc : " + who(m.cc) : "") }),
+      el("div", { className: "sub", textContent: m.date ? when(m.date) : "" }));
+    const reply = el("button", { className: "act", type: "button", textContent: "Répondre" });
+    reply.onclick = () => compose({
+      to: (m.replyTo.length ? m.replyTo : m.from).map((a) => a.address).join(", "),
+      subject: /^re\s*:/i.test(m.subject) ? m.subject : "Re: " + m.subject, inReplyTo: m.messageId, references: [...m.references, m.messageId].filter(Boolean),
+      quote: `\n\n\nLe ${m.date ? when(m.date) : ""}, ${who(m.from)} a écrit :\n` + (m.text || "").split("\n").map((l) => "> " + l).join("\n"),
+    });
+    const unread = el("button", { className: "act", type: "button", textContent: "Marquer non lu" });
+    unread.onclick = async () => { try { await api("POST", "/mailbox/seen", { folder: box.folder, uid, seen: false }); await mailList(); } catch (e) { fail(e); } };
+    const bin = el("button", { className: "act", type: "button", textContent: "Corbeille" });
+    bin.onclick = async () => {
+      if (!window.confirm("Mettre ce message à la corbeille ?")) return;
+      try { await api("POST", "/mailbox/trash", { folder: box.folder, uid }); box.open = null; read.replaceChildren(el("p", { className: "sub", textContent: "Message mis à la corbeille." })); await mailList(); } catch (e) { fail(e); }
+    };
+    const files = m.attachments.map((a) => {
+      const b = el("button", { className: "act", type: "button", textContent: `📎 ${a.filename} (${Math.max(1, Math.round(a.size / 1024))} Ko)` });
+      b.onclick = async () => {
+        const r = await fetch(`/api/mailbox/attachment?folder=${encodeURIComponent(box.folder)}&uid=${uid}&index=${a.index}`, { headers: { Authorization: "Bearer " + token } });
+        if (!r.ok) { $("mailbox-error").textContent = (await r.json().catch(() => ({}))).error || "Pièce jointe indisponible."; return; }
+        const url = URL.createObjectURL(await r.blob());
+        Object.assign(document.createElement("a"), { href: url, download: a.filename }).click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      };
+      return b;
+    });
+    let body;
+    if (m.html) {
+      body = el("iframe", { title: "Contenu du message" });
+      body.setAttribute("sandbox", "allow-popups allow-popups-to-escape-sandbox");
+      body.srcdoc = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: data: cid:; style-src 'unsafe-inline'; font-src https: data:"><base target="_blank">` + m.html;
+    } else {
+      body = el("pre", { textContent: m.text });
+    }
+    read.replaceChildren(head, el("div", { className: "mail-tools", style: "margin-top:12px" }, reply, unread, bin, ...files), body);
+  } catch (error) {
+    read.replaceChildren(el("p", { className: "error", textContent: error.message }));
+  }
+}
+function compose({ to = "", subject = "", inReplyTo = null, references = [], quote = "" }) {
+  const f = { to: el("input", { type: "text", value: to, placeholder: "adresse@exemple.com, autre@exemple.com" }), cc: el("input", { type: "text", placeholder: "Facultatif" }),
+    subject: el("input", { type: "text", value: subject, maxLength: 200 }), text: el("textarea", { value: quote, style: "min-height:260px" }) };
+  const send = el("button", { className: "act", type: "submit", textContent: "Envoyer" });
+  const cancel = el("button", { className: "act", type: "button", textContent: "Annuler" });
+  const note = el("p", { className: "sub", textContent: "Envoyé depuis l'adresse d'ONIRIQUE, mis en page aux couleurs de la marque ; une copie va dans « Envoyés »." });
+  const form = el("form", { style: "margin:0;display:grid;gap:10px" }, el("label", {}, "À", f.to), el("label", {}, "Cc", f.cc), el("label", {}, "Objet", f.subject), el("label", {}, "Message", f.text), note,
+    el("div", { className: "mail-tools" }, send, cancel));
+  cancel.onclick = () => $("mail-read").replaceChildren(el("p", { className: "sub", textContent: "Choisissez un message." }));
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    send.disabled = true;
+    try {
+      await api("POST", "/mailbox/send", { to: f.to.value, cc: f.cc.value, subject: f.subject.value, text: f.text.value, inReplyTo, references });
+      $("mail-read").replaceChildren(el("p", { className: "sub", textContent: "Message envoyé." }));
+    } catch (error) { fail(error); send.disabled = false; }
+  };
+  $("mail-read").replaceChildren(form);
+  f.text.focus();
+  f.text.setSelectionRange(0, 0);
+}
+
+$("mail-folder").onchange = () => { box.folder = $("mail-folder").value; box.page = 1; mailList().catch(fail); };
+$("mail-refresh").onclick = () => loadMailbox();
+$("mail-new").onclick = () => compose({});
+$("mail-prev").onclick = () => { if (box.page > 1) { box.page--; mailList().catch(fail); } };
+$("mail-next").onclick = () => { if (box.page < box.pages) { box.page++; mailList().catch(fail); } };
+if (!token) $("mailbox-error").innerHTML = 'Connectez-vous d\'abord : <a href="compte">Mon compte</a>.';
+else loadMailbox();
+</script>
+<script src="assets/site-nav.js?v=25"></script>
+</html>

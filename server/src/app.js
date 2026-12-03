@@ -2040,38 +2040,35 @@ export function createApp() {
     res.json({ ok: true });
   });
 
-  // La boîte mail d'ONIRIQUE (IONOS), pour les fondateurs : dossiers, messages, pièces jointes, réponses.
-  const founderOnly = (req) => { if (req.user.role !== 'founder') throw new HttpError(403, 'Réservé aux fondateurs.'); };
+  // La boîte mail d'ONIRIQUE (IONOS), pour les membres ONIRIQUE, les admins et les fondateurs : dossiers, messages,
+  // pièces jointes, réponses. Servie sur /api/mailbox (page boite-mail) et /api/admin/mailbox (onglet Mail du panel).
+  const mail = express.Router();
+  mail.use((req, _res, next) => next(['vip', 'admin', 'founder'].includes(req.user.role) ? undefined : new HttpError(403, "Réservé à l'équipe ONIRIQUE.")));
+  app.use('/api/mailbox', requireUser, mail);
+  admin.use('/mailbox', mail);
   const uidOf = (value) => { const uid = int(value, 0); if (uid < 1) throw new HttpError(400, 'Message invalide.'); return uid; };
-  admin.get('/mailbox', wrap(async (req, res) => {
-    founderOnly(req);
+  mail.get('/', wrap(async (req, res) => {
     if (!mailbox.mailboxEnabled) return res.json({ enabled: false, address: config.imapUser || config.mailFrom });
     res.json({ enabled: true, address: config.imapUser, folders: await mailbox.folders() });
   }));
-  admin.get('/mailbox/messages', wrap(async (req, res) => {
-    founderOnly(req);
+  mail.get('/messages', wrap(async (req, res) => {
     res.json(await mailbox.messages(str(req.query.folder, 200) || 'INBOX', Math.max(1, int(req.query.page, 1))));
   }));
-  admin.get('/mailbox/message', wrap(async (req, res) => {
-    founderOnly(req);
+  mail.get('/message', wrap(async (req, res) => {
     res.json(await mailbox.message(str(req.query.folder, 200) || 'INBOX', uidOf(req.query.uid)));
   }));
-  admin.get('/mailbox/attachment', wrap(async (req, res) => {
-    founderOnly(req);
+  mail.get('/attachment', wrap(async (req, res) => {
     const file = await mailbox.attachment(str(req.query.folder, 200) || 'INBOX', uidOf(req.query.uid), int(req.query.index, 0));
     res.set('X-Content-Type-Options', 'nosniff');
     res.attachment(file.filename).type('application/octet-stream').send(file.content);
   }));
-  admin.post('/mailbox/seen', wrap(async (req, res) => {
-    founderOnly(req);
+  mail.post('/seen', wrap(async (req, res) => {
     res.json(await mailbox.setSeen(str(req.body.folder, 200) || 'INBOX', uidOf(req.body.uid), req.body.seen !== false));
   }));
-  admin.post('/mailbox/trash', wrap(async (req, res) => {
-    founderOnly(req);
+  mail.post('/trash', wrap(async (req, res) => {
     res.json(await mailbox.trash(str(req.body.folder, 200) || 'INBOX', uidOf(req.body.uid)));
   }));
-  admin.post('/mailbox/send', wrap(async (req, res) => {
-    founderOnly(req);
+  mail.post('/send', wrap(async (req, res) => {
     if (!mailEnabled) throw new HttpError(503, "Aucun serveur de messagerie n'est relié au serveur.");
     res.json(await mailbox.send(req.user, req.body));
   }));
