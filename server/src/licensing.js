@@ -111,7 +111,7 @@ export function pickPlan() {
 /** Ce qui donne à l'utilisateur le droit d'utiliser ce produit, ou null. */
 export function entitlement(userId, productId) {
   // Un plugin réservé (fondateurs, beta-testeurs) n'est à personne d'autre, quelle que soit la licence ou l'abonnement.
-  const reserved = get('SELECT founders_only, beta_only FROM products WHERE id = ?', productId);
+  const reserved = get('SELECT founders_only, beta_only, onirique_only FROM products WHERE id = ?', productId);
   if (reserved && reservedAway(reserved, get('SELECT role FROM users WHERE id = ?', userId)?.role)) return null;
   const license = get(
     `SELECT * FROM licenses WHERE user_id = ? AND product_id = ? AND status = 'active'

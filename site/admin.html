@@ -828,8 +828,10 @@ function sheetForm(p) {
   const published = el("input", { type: "checkbox", checked: p?.published ?? true });
   // Réservé aux fondateurs : un plugin en développement ou en test, que personne d'autre ne voit ni ne télécharge.
   const foundersOnly = el("input", { type: "checkbox", checked: p?.foundersOnly ?? false });
-  // Réservé aux beta-testeurs (Beta-Testeur, Beta-Testeuse), au rôle ONIRIQUE et aux fondateurs : une version de test à faire essayer.
+  // Réservé aux beta-testeurs (Beta-Testeur, Beta-Testeuse) et aux fondateurs : une version de test à faire essayer.
   const betaOnly = el("input", { type: "checkbox", checked: p?.betaOnly ?? false });
+  // Réservé au rôle ONIRIQUE (et aux beta-testeurs, qui en ont les droits) et aux fondateurs.
+  const oniriqueOnly = el("input", { type: "checkbox", checked: p?.oniriqueOnly ?? false });
   // Le créateur ne se choisit que par l'équipe : les plugins d'un partenaire portent toujours son nom.
   const creator = el("select", {}, ...Object.entries(CREATORS).map(([id, label]) => el("option", { value: id, textContent: label, selected: id === (p?.creator ?? "onirique") })));
   // Catégorie de la boutique : une seule par plugin ; « Automatique » la devine à partir du nom et du texte.
@@ -845,7 +847,8 @@ function sheetForm(p) {
     el("label", {}, "Catégorie", category),
     el("div", { className: "row" }, el("label", { className: "inline" }, published, "Visible dans la boutique et l'application"),
       me.role === "founder" ? el("label", { className: "inline" }, foundersOnly, "Fondateurs seulement") : null,
-      me.role === "founder" ? el("label", { className: "inline" }, betaOnly, "Beta-testeurs et ONIRIQUE seulement") : null, submit, saved));
+      me.role === "founder" ? el("label", { className: "inline" }, betaOnly, "Beta-testeurs seulement") : null,
+      me.role === "founder" ? el("label", { className: "inline" }, oniriqueOnly, "ONIRIQUE seulement") : null, submit, saved));
   form.onsubmit = async (event) => {
     event.preventDefault();
     $("product-error").textContent = "";
@@ -858,7 +861,7 @@ function sheetForm(p) {
     const body = { name: name.value.trim(), tagline: tagline.value.trim(), description: description.value.trim(), priceCents: cents,
       monthlyCents: Math.round(Number(perMonth) * 100), published: published.checked,
       category: category.value,
-      ...(me.role === "founder" ? { foundersOnly: foundersOnly.checked, betaOnly: betaOnly.checked } : {}),
+      ...(me.role === "founder" ? { foundersOnly: foundersOnly.checked, betaOnly: betaOnly.checked, oniriqueOnly: oniriqueOnly.checked } : {}),
       ...(isStaff(me) ? { creator: creator.value } : {}) };
     try {
       await api(p ? "PATCH" : "POST", p ? "/admin/products/" + p.id : "/admin/products", body);
@@ -894,7 +897,7 @@ function showOrder(products) {
     const arrow = (text, label, to, focus) => Object.assign(el("button", { className: "act", type: "button", textContent: text, disabled: to < 0 || to >= products.length }),
       { onclick: () => place(i, to, focus), ariaLabel: label + " " + p.name });
     const li = el("li", { draggable: true, title: "Glisser pour changer sa place" }, el("span", { className: "grip", textContent: "⋮⋮", ariaHidden: "true" }),
-      el("span", { textContent: p.name }), p.published ? null : el("small", { textContent: "masqué" }), p.foundersOnly ? el("small", { textContent: "fondateurs" }) : null, p.betaOnly ? el("small", { textContent: "beta-testeurs" }) : null,
+      el("span", { textContent: p.name }), p.published ? null : el("small", { textContent: "masqué" }), p.foundersOnly ? el("small", { textContent: "fondateurs" }) : null, p.betaOnly ? el("small", { textContent: "beta-testeurs" }) : null, p.oniriqueOnly ? el("small", { textContent: "ONIRIQUE" }) : null,
       arrow("↑", "Monter", i - 1, "button"), arrow("↓", "Descendre", i + 1, "button:last-child"));
     const after = (event) => event.clientY > li.getBoundingClientRect().top + li.offsetHeight / 2; // déposé sous le milieu : après ce plugin
     li.ondragstart = (event) => { dragged = i; event.dataTransfer.effectAllowed = "move"; event.dataTransfer.setData("text/plain", p.name); li.classList.add("dragging"); };
@@ -979,7 +982,7 @@ async function loadProducts() {
       el("div", {}, shot, pictureTools, el("div", { className: "sub", style: "margin-top:8px", textContent: p.demo ? "Démo interactive en ligne" : p.latest && /\.vst3$/i.test(p.latest.filename) ? "Aperçu et démo : créés tout seuls dès qu'un admin ouvre l'application CENTRAL" : "Pas encore de démo interactive" })),
       el("div", {},
         el("h3", { textContent: p.name }),
-        el("div", { className: "sub", textContent: [CREATORS[p.creator] || CREATORS.onirique, p.published ? (p.foundersOnly ? "Fondateurs seulement" : p.betaOnly ? "Beta-testeurs et ONIRIQUE seulement" : "Visible dans la boutique") : "Masqué", euros(p.priceCents), p.latest ? `version actuelle ${p.latest.version} du ${date(p.latest.createdAt)}` : "aucune version en ligne", `${p.versions.length} version(s)`,
+        el("div", { className: "sub", textContent: [CREATORS[p.creator] || CREATORS.onirique, p.published ? (p.foundersOnly ? "Fondateurs seulement" : p.betaOnly ? "Beta-testeurs seulement" : p.oniriqueOnly ? "ONIRIQUE seulement" : "Visible dans la boutique") : "Masqué", euros(p.priceCents), p.latest ? `version actuelle ${p.latest.version} du ${date(p.latest.createdAt)}` : "aucune version en ligne", `${p.versions.length} version(s)`,
           // le plugin vérifie-t-il sa licence ? d'après le fichier de la version actuelle de chaque système
           ...[["win", "Windows"], ["mac", "Mac"]].filter(([key]) => p.licensed && p.licensed[key] !== undefined)
             .map(([key, label]) => p.licensed[key] === true ? `licence ${label} : oui` : p.licensed[key] === false ? `SANS LICENCE ${label}` : `licence ${label} : illisible`)].join(" · ") }),

@@ -49,7 +49,7 @@ export function planSaleOf(plan, at = now()) {
 }
 
 /** Les plugins en soldes que tout le monde peut acheter : le dernier sorti d'abord, puis du plus cher au moins cher. */
-export const salePlugins = (at = now()) => all('SELECT slug, name, tagline, price_cents, creator, image FROM products WHERE published = 1 AND founders_only = 0 AND beta_only = 0')
+export const salePlugins = (at = now()) => all('SELECT slug, name, tagline, price_cents, creator, image FROM products WHERE published = 1 AND founders_only = 0 AND beta_only = 0 AND onirique_only = 0')
   .map((p) => ({ slug: p.slug, name: p.name, tagline: p.tagline, priceCents: p.price_cents, sale: saleOf(p, at), image: p.image ? `/api/media/${p.image}` : null }))
   .filter((d) => d.sale)
   .sort((a, b) => (b.slug === SOLDES.enTete) - (a.slug === SOLDES.enTete) || b.sale.percent - a.sale.percent || b.priceCents - a.priceCents);

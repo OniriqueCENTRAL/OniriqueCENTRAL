@@ -303,6 +303,7 @@ if (!hasColumn('products', 'demo_off')) db.exec('ALTER TABLE products ADD COLUMN
 if (!hasColumn('products', 'founders_only')) db.exec('ALTER TABLE products ADD COLUMN founders_only INTEGER NOT NULL DEFAULT 0');
 // Pareil pour « beta-testeurs seulement » : seuls les rôles beta, betaf et les fondateurs le voient, l'installent et l'activent.
 if (!hasColumn('products', 'beta_only')) db.exec('ALTER TABLE products ADD COLUMN beta_only INTEGER NOT NULL DEFAULT 0');
+if (!hasColumn('products', 'onirique_only')) db.exec('ALTER TABLE products ADD COLUMN onirique_only INTEGER NOT NULL DEFAULT 0');
 if (!hasColumn('products', 'monthly_cents')) db.exec('ALTER TABLE products ADD COLUMN monthly_cents INTEGER NOT NULL DEFAULT 0');
 // L'ordre de la boutique et de l'application, choisi par l'équipe dans le panel. Au départ : l'ordre d'ajout.
 if (!hasColumn('products', 'position')) {
