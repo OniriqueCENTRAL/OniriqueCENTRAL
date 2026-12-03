@@ -702,6 +702,8 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
 .u-map i:nth-child(4) { left: 63%; top: 55%; } .u-map i:nth-child(5) { left: 79%; top: 28%; } .u-map i:nth-child(6) { left: 90%; top: 68%; }
 /* Tutoriels : toute la largeur, l'image de la vidéo à droite */
 .uni-card.u-tuto { grid-column: 1 / -1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 400px); column-gap: clamp(20px, 3vw, 40px); align-items: center; }
+.u-covers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; overflow: hidden; }
+.u-covers img { width: 100%; aspect-ratio: 1; object-fit: cover; display: block; }
 .u-tuto .u-shot { grid-column: 2; grid-row: 1 / span 4; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 14px; border: 1px solid rgba(255,235,238,.12); box-shadow: 0 14px 34px rgba(0,0,0,.5); }
 /* CENTRAL : l'étoile du logo, dans son coin */
 .u-app { background-image: radial-gradient(60% 80% at 100% 100%, rgba(var(--acc),.22), transparent 70%), linear-gradient(160deg, rgba(255,255,255,.075), rgba(255,255,255,.02) 40%, rgba(255,255,255,.035)); }
@@ -941,6 +943,7 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
           <h3>Fais mixer ton son par l’équipe</h3>
           <p>Mix, master ou les deux, par ceux qui font les plugins. Devis gratuit, réponse par e-mail, et des titres déjà sortis avec nous.</p>
           <span class="u-go">Demander un devis</span>
+          <span class="u-shot u-covers" id="mmCovers" aria-hidden="true"></span>
         </a>
       </div>
     </div>
@@ -1302,6 +1305,10 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
 </footer>
 
 <script src="assets/demo-player.js?v=4" defer></script>
+<script>
+// Carte Mix · master : les pochettes des titres déjà sortis avec nous, en mosaïque.
+fetch("/api/credits").then((r) => (r.ok ? r.json() : [])).catch(() => []).then((list) => { const box = document.getElementById("mmCovers"); const covers = list.filter((c) => c.cover).slice(0, 6); if (covers.length < 3) return box.remove(); for (const c of covers.slice(0, covers.length >= 6 ? 6 : 3)) box.append(Object.assign(document.createElement("img"), { src: c.cover, alt: "", loading: "lazy" })); });
+</script>
 <script src="assets/credits.js?v=8" defer></script>
 <script src="assets/avent.js?v=5" defer></script>
 <script>
