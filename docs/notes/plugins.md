@@ -2,7 +2,7 @@
 
 ## Propriétaires (chacun décide de la D.A des siens)
 - ONIRIQUE (compte git « ONIRIQUE ») : TUNER, CHANNEL STRIP, VERB, ENHANCER, PRISME.
-- Tom (tomgurdian) : RESOBOX, ECHOBOX, MODBOX, METERBOX, DOUBLEBOX, PITCHBOX.
+- Tom (tomgurdian) : RESOBOX, ECHOBOX, MODBOX, METERBOX, DOUBLEBOX, PITCHBOX, WISP.
 - Nov : VOCALBOX, VOCAL SPACER, THE CHOIR, EQ, RISER, PLAYER, BROADCAST, STREAM.
 - RELIC : BLOOM. ABRASION : MIMIC, RAW, TAMA VOX.
 - Un changement de `plugin-ui/` passe par `node tools/plugin-ui.mjs` (`--mes` / `--tous`) ; versions
@@ -11,8 +11,9 @@
 ## Sources
 - Dépôts privés `https://github.com/OniriqueCENTRAL/Onirique<NOM>.git` (RAW et TAMA-VOX sans préfixe).
   THE CHOIR est archivé (lecture seule).
-- VOCALBOX, VOCAL SPACER, CHANNEL STRIP, EQ : un push sur `main` compile et publie tout seul ; le message du
-  dernier commit devient la note de version.
+- VOCALBOX, VOCAL SPACER, CHANNEL STRIP, EQ, WISP : un push sur `main` compile et publie tout seul ; le message du
+  dernier commit devient la note de version. WISP (en bêta seulement) ne publie qu'une fois le secret
+  `ONIRIQUE_PUBLISH_KEY` posé sur son dépôt ; d'ici là, ses binaires sont dans les artefacts de la compilation.
 - PITCHBOX, RESOBOX, DOUBLEBOX, METERBOX, MODBOX, MIMIC : binaires sur les branches `ci-build-Windows` /
   `ci-build-macOS`, puis `deploy/publish-plugin.mjs` sur le serveur (dossiers `win/`, `mac/`, `notes.txt`).
 - Les autres : compilés sur un PC Windows, publiés avec `deploy/add-version.mjs` (aussi pour le Mac : `… mac`).
