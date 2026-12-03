@@ -18,7 +18,8 @@ id "$compte" > /dev/null 2>&1 || useradd --system --home-dir / --shell /usr/sbin
 passwd -l "$compte" > /dev/null
 
 # La prison : la racine appartient à root (exigé par sshd), seul page/ est à l'invité.
-install -d -o root -g root -m 755 /srv/invites "$racine" "$racine/onirique-site"
+install -d -o root -g root -m 755 /srv/invites "$racine"
+mountpoint -q "$racine/onirique-site" || install -d -o root -g root -m 755 "$racine/onirique-site"
 # Le compte git-<nom> (push par Git) écrit aussi dans page/, par son groupe.
 getent group invites-git > /dev/null || groupadd invites-git
 id "git-$nom" > /dev/null 2>&1 || useradd --system --user-group --groups invites-git --home-dir "/srv/invites/git/$nom" --shell /bin/sh "git-$nom"
