@@ -123,6 +123,22 @@
   25 ms de blanc (retard de l'encodeur) dans les logiciels qui ignorent son en-tête LAME : le WAV est exact partout.
   Les MP3 exportés par FL Studio n'ont pas cet en-tête (~29 ms de blanc au début).
 
+## Page mix et master (`site/mix-master.html`, `assets/mix-master.js` et `.css`)
+- Prestations : Mix, Master, Mix + master, les trois de `/api/devis` (`DEVIS_SERVICES`). Une nouvelle prestation s'ajoute
+  aux deux endroits (`SERVICES` du script, liste du serveur). Pas de prix affiché : tout est sur devis.
+- Réalisations : les crédits de l'administration où un ingé de l'équipe est coché. Ceux sans ingé sont nommés à part
+  (« Faits avec nos plugins »), jamais comme des clients. Genre et prestation faite : champs du crédit dans l'admin ; le
+  filtre par genre n'apparaît qu'à partir de deux genres renseignés.
+- Avant / après : `site/assets/mix-demos.json`, vide tant qu'aucun artiste n'a donné son accord (la section reste cachée).
+  Une démo : `{ "titre", "artiste", "genre", "prestation", "lien", "accord", "versions": { "original", "mix", "master" } }`,
+  deux versions au moins, des extraits de 30 à 45 s calés au même départ (MP3 192 kbit/s ou WAV), dans
+  `site/assets/mix-demos/`. Sans `accord` (qui, quand : « accord écrit de X, 2026-12-03 »), la démo n'est pas montrée.
+  Le volume de chaque version est mesuré dans le navigateur et la plus forte est baissée au niveau de la plus faible.
+  Monter le `?v=` de `mix-demos.json` dans `mix-master.js` après un changement.
+- Mesure : `POST /api/devis/event`, un compteur par jour et par étape (table `devis_funnel`), sans cookie ni IP ; l'envoi
+  réussi est compté par le serveur. Tableau dans l'admin, onglet Devis, « Parcours de la page ».
+- Délais, retouches, livraison : la page et la FAQ renvoient au devis. Si l'équipe fixe une règle, la mettre dans la FAQ.
+
 ## Application CENTRAL et navigateur
 - L'application reste sur Electron ; son coût vient de l'application elle-même, pas du moteur.
 - Navigateur : ~20 % de RAM en moins que Chrome, même CPU sur la page active. Ne pas promettre plus.

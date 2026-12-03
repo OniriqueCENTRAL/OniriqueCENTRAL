@@ -182,6 +182,11 @@ try {
     await call('POST', '/api/admin/credits', { token: admin.token, body: { spotifyUrl: 'https://open.spotify.com/track/0123456789abcdefghijkl', artist: 'Novi', title: 'Cinéma', productIds: [a.id, b.id], engineerId: founder.id }, expect: 201 });
     const album = await call('POST', '/api/admin/credits', { token: admin.token, body: { spotifyUrl: 'https://open.spotify.com/album/abcdefghijkl0123456789', artist: 'Novi', title: 'Nuit' }, expect: 201 });
     assert.equal(album.kind, 'Album');
+    // Page mix et master : le genre et la prestation de l'équipe, vides au départ ; une prestation inconnue ne s'enregistre pas.
+    assert.deepEqual([album.genre, album.service], ['', '']);
+    const tagged = await call('PATCH', `/api/admin/credits/${album.id}`, { token: admin.token, body: { genre: 'Rap', service: 'Mix + master' } });
+    assert.deepEqual([tagged.genre, tagged.service], ['Rap', 'Mix + master']);
+    assert.equal((await call('PATCH', `/api/admin/credits/${album.id}`, { token: admin.token, body: { service: 'Clip' } })).service, '');
     assert.equal(album.spotifyType, 'album');
     run('UPDATE credits SET popularity = 80 WHERE id = ?', album.id);
     const list = await call('GET', '/api/credits');

@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
-<script src="assets/i18n.js?v=ee4b3182"></script>
+<script src="assets/i18n.js?v=f53eb953"></script>
 <script src="assets/ui.js?v=4"></script>
 <script src="assets/annonce.js?v=7"></script>
 <script src="/api/announce.js" async></script>
@@ -358,6 +358,12 @@ button.act.danger:hover { border-color: #ff7a85; background: rgba(255,122,133,.1
       <thead><tr><th>Reçu le</th><th>De</th><th>Demande</th><th>Statut</th><th><span class="sub">Actions</span></th></tr></thead>
       <tbody id="devis"></tbody>
     </table></div>
+    <details style="margin-top:20px"><summary>Parcours de la page (compteurs anonymes)</summary>
+    <p class="sub">Une ligne par étape : le nombre de fois où elle a été atteinte, et la part des visites. Aucun identifiant ni cookie : deux étapes ne se relient pas à une même personne.</p>
+    <div class="table"><table>
+      <thead><tr><th>Étape</th><th>7 jours</th><th>30 jours</th><th>90 jours</th></tr></thead>
+      <tbody id="devis-funnel"></tbody>
+    </table></div></details>
     </section>
 
     <section class="tab" id="tab-site" data-label="Site" data-staff>
@@ -716,7 +722,17 @@ async function loadUsers(more = false) {
 
 //------------------------------------------------------------------------------ Devis mix et master
 async function loadDevis() {
-  const rows = await api("GET", "/admin/devis");
+  const [rows, funnel] = await Promise.all([api("GET", "/admin/devis"), api("GET", "/admin/devis/funnel").catch(() => null)]);
+  // Le parcours de la page : combien de fois chaque étape a été atteinte, et la part des visites qui y arrivent.
+  if (funnel) {
+    const steps = [["visite", "Visites"], ["cta_hero", "Clic « Faire mixer » (haut)"], ["cta_ecouter", "Clic « Écouter nos résultats »"], ["demo_lecture", "Démo A/B lancée"],
+      ["demo_ab", "Bascule A/B"], ["extrait", "Extrait d'une réalisation"], ["cta_prestation", "Clic sur une carte de prestation"], ["cta_mobile", "Bouton fixe (téléphone)"],
+      ["cta_fin", "Clic du bas de page"], ["prestation", "Prestation choisie"], ["form_debut", "Formulaire commencé"], ["etape_2", "Étape 2 (projet)"],
+      ["etape_3", "Étape 3 (coordonnées)"], ["etape_4", "Étape 4 (récapitulatif)"], ["envoi", "Demandes envoyées"]];
+    const pct = (n, of) => (of ? Math.round(100 * (n || 0) / of) + " %" : "—");
+    $("devis-funnel").replaceChildren(...steps.map(([k, label]) => el("tr", {}, el("td", { textContent: label }),
+      ...["d7", "d30", "d90"].map((p) => el("td", { textContent: `${funnel[p][k] || 0}` + (k === "visite" ? "" : ` · ${pct(funnel[p][k], funnel[p].visite)}`) })))));
+  }
   const when = (ms) => new Date(ms).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   const fail = (error) => { $("error").textContent = error.message; };
   $("devis").replaceChildren(...(rows.length ? rows.map((d) => {
@@ -725,7 +741,7 @@ async function loadDevis() {
     const reply = el("a", { className: "act", href: `mailto:${d.email}?subject=${encodeURIComponent("Ton devis " + d.service + " — ONIRIQUE")}`, textContent: "Répondre" });
     const remove = el("button", { className: "act", type: "button", textContent: "Supprimer" });
     remove.onclick = async () => { if (window.confirm("Supprimer cette demande ?")) await api("DELETE", "/admin/devis/" + d.id).then(loadDevis, fail); };
-    const facts = [`${d.tracks} titre${d.tracks > 1 ? "s" : ""}`, d.budget && "budget " + d.budget, d.deadline && "pour " + d.deadline].filter(Boolean).join(" · ");
+    const facts = [`${d.tracks} titre${d.tracks > 1 ? "s" : ""}`, d.genre, d.budget && "budget " + d.budget, d.deadline && "pour " + d.deadline].filter(Boolean).join(" · ");
     return el("tr", {},
       el("td", { className: "sub", textContent: when(d.createdAt) }),
       el("td", {}, el("div", { textContent: d.email }), el("div", { className: "sub", textContent: [d.name, d.userId ? "compte n° " + d.userId : "sans compte"].filter(Boolean).join(" · ") })),
@@ -1250,6 +1266,10 @@ async function loadCredits() {
     const engineer = el("div", { className: "chips" }, ...engineerBoxes.map((b) => el("label", {}, b.box, b.name)));
     engineer.style.cssText = "display:flex;flex-wrap:wrap;gap:8px";
     const usedOn = el("input", { type: "text", maxLength: 60, placeholder: "Voix, chœurs, mix…", value: c?.usedOn ?? "" });
+    // Page mix et master : le genre (filtre des réalisations) et ce que l'équipe a vraiment fait sur le titre.
+    const genre = el("input", { type: "text", maxLength: 40, placeholder: "Rap, trap, R&B, pop…", value: c?.genre ?? "" });
+    const service = el("select", {}, ...[["", "Pas renseignée"], ["Mix", "Mix"], ["Master", "Master"], ["Mix + master", "Mix + master"]].map(([v, t]) => el("option", { value: v, textContent: t })));
+    service.value = c?.service ?? "";
     const apple = el("input", { type: "text", maxLength: 400, placeholder: "https://music.apple.com/… (facultatif)", value: c?.appleMusic ?? "" });
     const released = el("input", { type: "text", maxLength: 40, placeholder: "9 octobre 2026", value: c?.released ?? "" });
     const duration = el("input", { type: "text", maxLength: 10, placeholder: "2:39", value: c?.duration ?? "" });
@@ -1262,6 +1282,7 @@ async function loadCredits() {
       el("label", { style: "grid-column:1/-1" }, "Plugins utilisés", plugins),
       el("label", {}, "Utilisé sur", usedOn), el("label", {}, "Date de sortie", released),
       el("label", {}, "Durée", duration), el("label", {}, "Format", kind),
+      el("label", {}, "Genre (page mix et master)", genre), el("label", {}, "Prestation faite par l'équipe", service),
       el("div", { className: "row" }, submit));
     form.onsubmit = async (event) => {
       event.preventDefault();
@@ -1271,7 +1292,7 @@ async function loadCredits() {
         await api(c ? "PATCH" : "POST", c ? "/admin/credits/" + c.id : "/admin/credits", { spotifyUrl: link.value.trim(), artist: artist.value.trim(), title: title.value.trim(),
           productIds: boxes.filter((b) => b.box.checked).map((b) => b.id), engineerIds: engineerBoxes.filter((b) => b.box.checked).map((b) => b.id),
           usedOn: usedOn.value.trim(), released: released.value.trim(), appleMusic: apple.value.trim(),
-          duration: duration.value.trim(), kind: kind.value });
+          duration: duration.value.trim(), kind: kind.value, genre: genre.value.trim(), service: service.value });
         if (!c) $("new-credit").open = false;
         await loadCredits();
       } catch (error) { fail(error); submit.disabled = false; }
@@ -1302,7 +1323,7 @@ async function loadCredits() {
         el("strong", { textContent: c.title }), el("span", { className: "sub", textContent: " · " + c.artist }),
         c.pinned ? el("span", { className: "pill on", textContent: "Accueil", style: "margin-left:8px" }) : null),
       el("td", {}, c.plugins?.length ? c.plugins.map((p) => p.name).join(", ") : "—",
-        el("div", { className: "sub", textContent: [c.usedOn, (c.engineers || []).length ? "Ingé : " + c.engineers.map((e) => e.name).join(", ") : "", c.popularity !== null ? "Popularité " + c.popularity + "/100" : ""].filter(Boolean).join(" · ") })),
+        el("div", { className: "sub", textContent: [c.genre, c.service && "Prestation : " + c.service, c.usedOn, (c.engineers || []).length ? "Ingé : " + c.engineers.map((e) => e.name).join(", ") : "", c.popularity !== null ? "Popularité " + c.popularity + "/100" : ""].filter(Boolean).join(" · ") })),
       el("td", { className: "sub", textContent: c.released || "—" }),
       el("td", { className: "actions" }, el("a", { className: "act", href: spotifyLink(c), target: "_blank", rel: "noopener", textContent: "Spotify ↗" }), pin, edit, remove));
     return row;
@@ -1766,7 +1787,7 @@ $("gains-reload").onclick = loadGains;
 //------------------------------------------------------------------------------ Rubriques
 // Une barre d'onglets : la rubrique choisie est gardée dans l'adresse (#boutique…) et sur l'appareil.
 const frames = {}; // les grosses pages (potards, DA) : chargées quand on ouvre leur rubrique
-const TAB_SLUGS = { "tab-db": "base", "tab-shop": "boutique", "tab-promo": "promos", "tab-mail": "mail", "tab-site": "site", "tab-payouts": "versements", "tab-gains": "gains", "tab-knob": "knob", "tab-da": "da" };
+const TAB_SLUGS = { "tab-db": "base", "tab-shop": "boutique", "tab-promo": "promos", "tab-mail": "mail", "tab-site": "site", "tab-payouts": "versements", "tab-gains": "gains", "tab-knob": "knob", "tab-da": "da", "tab-devis": "devis" };
 function markTab(id, badge) {
   const button = document.querySelector(`#tabs [aria-controls="${id}"]`);
   if (!button) return;

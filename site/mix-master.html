@@ -1,58 +1,32 @@
 <!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
-<script src="assets/i18n.js?v=ee4b3182"></script>
+<script src="assets/i18n.js?v=f53eb953"></script>
 <script src="assets/ui.js?v=4"></script>
 <script src="assets/annonce.js?v=7"></script>
 <script src="/api/announce.js" async></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Mix et master sur devis — ONIRIQUE</title>
-<meta name="description" content="Faites mixer et masteriser vos titres par l'équipe Onirique : demande de devis gratuite, réponse par e-mail. Découvrez les titres déjà sortis avec nous.">
+<title>Mixage et mastering sur devis, par l’équipe des plugins — ONIRIQUE</title>
+<meta name="description" content="Fais mixer et masteriser ton titre par l’équipe qui développe les plugins ONIRIQUE (VOCALBOX, DOUBLEBOX…). Écoute nos réalisations, choisis mix, master ou les deux : devis gratuit et sans engagement.">
 <link rel="canonical" href="https://onirique.store/mix-master">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ONIRIQUE">
 <meta property="og:locale" content="fr_FR">
-<meta property="og:title" content="Mix et master sur devis — ONIRIQUE">
-<meta property="og:description" content="Mix et master sur devis par l’équipe Onirique, avec les titres déjà sortis.">
+<meta property="og:title" content="Ton son, mixé par ceux qui font les plugins — ONIRIQUE">
+<meta property="og:description" content="Mix, master ou les deux, par l’équipe ONIRIQUE. Écoute les titres déjà sortis avec nous ; devis gratuit et sans engagement.">
 <meta property="og:url" content="https://onirique.store/mix-master">
 <meta property="og:image" content="https://onirique.store/assets/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
-<script type="application/ld+json" data-seo>{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Accueil","item":"https://onirique.store/"},{"@type":"ListItem","position":2,"name":"Mix et master","item":"https://onirique.store/mix-master"}]}]}</script>
+<script type="application/ld+json" data-seo>{"@context":"https://schema.org","@graph":[
+{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Accueil","item":"https://onirique.store/"},{"@type":"ListItem","position":2,"name":"Mix et master","item":"https://onirique.store/mix-master"}]},
+{"@type":"Service","name":"Mixage et mastering sur devis","serviceType":"Mixage et mastering audio","url":"https://onirique.store/mix-master","areaServed":"FR","availableLanguage":"fr","provider":{"@type":"Organization","name":"ONIRIQUE","url":"https://onirique.store/"},"hasOfferCatalog":{"@type":"OfferCatalog","name":"Prestations","itemListElement":[{"@type":"Offer","itemOffered":{"@type":"Service","name":"Mix"}},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Master"}},{"@type":"Offer","itemOffered":{"@type":"Service","name":"Mix + master"}}]}}
+]}</script>
 <link rel="icon" type="image/png" href="assets/favicon.png?v=2">
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="assets/pages.css?v=3">
-<link rel="stylesheet" href="assets/credits.css?v=4">
-<style>
-/* Formulaire de contact, sur la base des pages de texte. */
-header nav { display: flex; align-items: center; gap: 10px; }
-form, .done { margin-top: 24px; padding: clamp(20px, 3vw, 24px); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--glass), rgba(14,10,12,.55); box-shadow: var(--glass-shadow); }
-form { display: grid; gap: 16px; }
-.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-label { display: grid; gap: 8px; font: 500 11px/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--haze); }
-input, select, textarea { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0,0,0,.42); color: var(--mist); font: 500 16px/1.4 var(--f-body); }
-textarea { min-height: 170px; resize: vertical; }
-select option { background: var(--deep); }
-.trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
-.send { justify-self: start; padding: 14px 24px; cursor: pointer; }
-.send:disabled { opacity: .5; cursor: default; }
-.info { margin: 0; font-size: 14px; color: var(--haze); }
-.error { margin: 0; color: var(--danger); font-size: 15px; }
-.lede { color: var(--haze); font-size: 16px; }
-.done h2 { margin-top: 0; }
-.done p { margin: 0; }
-.error:empty { display: none; }
-@media (max-width: 620px) { .two { grid-template-columns: 1fr; } }
-[hidden] { display: none !important; }
-.wrap { max-width: 1180px; }
-.split { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(24px, 4vw, 48px); align-items: start; }
-.proof h2 { margin: 24px 0 6px; }
-.stats { display: flex; flex-wrap: wrap; gap: 10px 26px; margin: 14px 0 0; font: 500 12px/1.3 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--haze); }
-.stats b { display: block; font: 700 28px/1 var(--f-body); letter-spacing: 0; color: var(--mist); }
-.steps { margin: 18px 0 0; padding-left: 20px; color: var(--haze); line-height: 1.6; }
-.split > form, .split > .done { max-width: 760px; }
-</style>
+<link rel="stylesheet" href="assets/mix-master.css?v=1">
 <link rel="stylesheet" href="/assets/da.css?v=9">
 <script src="/assets/accent.js?v=1"></script>
 
@@ -64,45 +38,198 @@ select option { background: var(--deep); }
   </div>
 </header>
 
-<main class="wrap" id="contenu">
-  <p class="eyebrow">Mix et master</p>
-  <h1>Ton son, mixé par ceux qui font les plugins.</h1>
-  <p class="lede">Envoie ta demande : on écoute, on te répond par e-mail avec un devis. Gratuit et sans engagement.</p>
-  <div class="stats" id="stats" hidden></div>
-  <div class="split">
-  <form id="form" novalidate>
-    <p class="info" id="as" hidden></p>
-    <div class="two" id="identity">
-      <label>Nom d'artiste (facultatif)<input id="name" maxlength="80" autocomplete="name"></label>
-      <label>Ton e-mail<input id="email" type="email" required maxlength="254" autocomplete="email"></label>
+<main id="contenu">
+
+  <!-- 1. Ce qu'est le service, pour qui, pourquoi nous, comment commencer -->
+  <section class="mm-hero wrap" aria-labelledby="hero-title">
+    <div class="hero-text">
+      <p class="eyebrow"><i class="led" aria-hidden="true"></i>Mix · Master · par l’équipe ONIRIQUE</p>
+      <h1 id="hero-title">Ton son, mixé par <em>ceux qui font les plugins.</em></h1>
+      <p class="hero-lede">Mix, master ou les deux, pour les artistes indépendants. L’équipe qui développe VOCALBOX, DOUBLEBOX et VOCAL SPACER écoute ton titre et te propose un travail fait pour lui.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary btn-lg" href="#commande" data-go="commande" data-track="cta_hero">Faire mixer mon titre</a>
+        <a class="btn btn-lg" href="#realisations" id="cta-listen" data-track="cta_ecouter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>Écouter nos résultats</a>
+      </div>
+      <p class="hero-sure"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.2 4.2L19 7"/></svg>Devis gratuit et sans engagement · réponse par e-mail des fondateurs</p>
+      <div class="hero-proof" id="hero-proof" aria-live="polite"></div>
     </div>
-    <div class="two">
-      <label>Prestation<select id="service" required><option>Mix + master</option><option>Mix</option><option>Master</option></select></label>
-      <label>Nombre de titres<input id="tracks" type="number" min="1" max="50" value="1" required></label>
+    <div class="hero-scope" aria-hidden="true">
+      <canvas id="scope" width="640" height="360"></canvas>
+      <div class="scope-legend"><span>Prise brute</span><span class="on">Après le mix</span></div>
     </div>
-    <div class="two">
-      <label>Budget (facultatif)<input id="budget" maxlength="60" placeholder="ex. 150 € par titre"></label>
-      <label>Pour quand (facultatif)<input id="deadline" maxlength="60" placeholder="ex. sortie le 15 janvier"></label>
-    </div>
-    <label>Lien vers les pistes ou une démo (facultatif)<input id="link" type="url" maxlength="300" placeholder="WeTransfer, Drive, ONIRIQUE ENVOI…"></label>
-    <label>Ton projet<textarea id="message" required minlength="10" maxlength="3500" placeholder="Style, références, nombre de pistes par titre, ce que tu attends du mix…"></textarea></label>
-    <div class="trap" aria-hidden="true"><label>Ne pas remplir<input id="website" tabindex="-1" autocomplete="off"></label></div>
-    <p class="info">Ta demande et ton e-mail servent uniquement à te répondre. Voir la <a href="confidentialite">politique de confidentialité</a>.</p>
-    <p class="error" id="error" role="alert"></p>
-    <button class="send btn btn-primary" id="send" type="submit">Demander un devis</button>
-  </form>
-  <div class="done" id="done" role="status" hidden>
-    <h2>Demande envoyée</h2>
-    <p>Merci ! Les fondateurs reviennent vers toi à <strong id="done-email"></strong> avec un devis. Pense à regarder dans tes courriers indésirables.</p>
-  </div>
-  <section class="proof" aria-labelledby="proof-title">
-    <h2 id="proof-title">Ils nous ont fait confiance</h2>
-    <p class="info">Des titres déjà sortis, mixés avec la chaîne Onirique. Écoute un extrait.</p>
-    <div class="credit-list" id="list"><p class="info">Chargement…</p></div>
-    <p><a href="credits">Voir tous les crédits →</a></p>
   </section>
-  </div>
+
+  <!-- 2. Entendre la différence : n'apparaît que s'il y a de vraies démos autorisées (assets/mix-demos.json) -->
+  <section class="mm-section wrap" id="ecouter" aria-labelledby="ab-title" hidden>
+    <p class="eyebrow">Avant / après</p>
+    <h2 id="ab-title">Entends <em>la différence.</em></h2>
+    <p class="section-lede">Le même passage, au même instant : passe d’une version à l’autre sans couper la lecture. Les versions sont jouées au même volume perçu, pour que tu entendes le travail, pas un son simplement plus fort.</p>
+    <div class="ab-demos chips" id="ab-demos" role="group" aria-label="Choisir une démo"></div>
+    <div class="ab-player" id="ab-player">
+      <div class="ab-head">
+        <button class="ab-play" id="ab-play" type="button" aria-label="Lecture"><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+        <div class="ab-info"><b id="ab-name"></b><span id="ab-meta"></span></div>
+        <span class="ab-time"><span id="ab-now">0:00</span> / <span id="ab-end">0:00</span></span>
+      </div>
+      <div class="ab-wave" id="ab-wave" role="slider" tabindex="0" aria-label="Position dans l’extrait" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0:00">
+        <canvas id="ab-canvas" width="1100" height="140"></canvas>
+        <p class="ab-status" id="ab-status"></p>
+      </div>
+      <div class="ab-versions" role="group" aria-label="Version écoutée" id="ab-versions"></div>
+      <p class="ab-now-playing" id="ab-listening" aria-live="polite"></p>
+      <label class="ab-match"><input type="checkbox" id="ab-match" checked> Égaliser les volumes (mesure LUFS, norme UIT-R BS.1770)</label>
+      <p class="ab-link" id="ab-link"></p>
+    </div>
+  </section>
+
+  <!-- 3. Les prestations : les mêmes que le formulaire et que l'API (Mix, Master, Mix + master) -->
+  <section class="mm-section wrap" id="prestations" aria-labelledby="offer-title">
+    <p class="eyebrow">Les prestations</p>
+    <h2 id="offer-title">Ce dont ton morceau <em>a besoin.</em></h2>
+    <p class="section-lede">Trois façons de travailler ton titre. Tu ne sais pas laquelle choisir ? Décris ton projet : l’équipe te dira après écoute.</p>
+    <div class="offers" id="offers"></div>
+    <div class="why-quote">
+      <h3>Pourquoi sur devis ?</h3>
+      <p>Un titre avec dix pistes de voix propres et un projet de quarante pistes enregistrées à la maison ne demandent pas le même travail. L’équipe écoute d’abord, puis chiffre ton titre au juste prix. Tu peux indiquer ton budget dans ta demande.</p>
+    </div>
+  </section>
+
+  <!-- 4. Les réalisations : les crédits du site où un ingé de l'équipe est crédité -->
+  <section class="mm-section wrap" id="realisations" aria-labelledby="work-title">
+    <p class="eyebrow">Réalisations</p>
+    <h2 id="work-title">Déjà sortis, <em>travaillés par l’équipe.</em></h2>
+    <p class="section-lede" id="work-lede">Chaque titre ici est crédité à un ingé de l’équipe ONIRIQUE, avec la chaîne de plugins utilisée. Les extraits viennent de Spotify.</p>
+    <div class="chips work-filter" id="work-filter" role="group" aria-label="Filtrer par genre" hidden></div>
+    <div class="works" id="works"><p class="info">Chargement des réalisations…</p></div>
+    <div class="works-more"><button class="btn" type="button" id="works-more" hidden>Voir plus de titres</button><a class="btn" href="credits">Tous les crédits</a></div>
+    <div class="plugin-only" id="plugin-only" hidden></div>
+  </section>
+
+  <!-- 5. Le parcours, tel qu'il se passe aujourd'hui -->
+  <section class="mm-section wrap" id="parcours" aria-labelledby="path-title">
+    <p class="eyebrow">Comment ça se passe</p>
+    <h2 id="path-title">De ton morceau à <em>sa version finale.</em></h2>
+    <ol class="path" id="path">
+      <li><span class="path-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg></span>
+        <div><h3>Tu présentes ton projet</h3><p>Le formulaire plus bas, en quatre étapes. Un lien vers tes pistes ou une démo aide l’équipe à te répondre juste.</p></div></li>
+      <li><span class="path-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3M4 15h3v5H4zM17 15h3v5h-3z"/></svg></span>
+        <div><h3>L’équipe écoute</h3><p>Ta demande arrive directement aux fondateurs, qui écoutent ce que tu as envoyé et regardent ce dont ton titre a besoin.</p></div></li>
+      <li><span class="path-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg></span>
+        <div><h3>Tu reçois un devis par e-mail</h3><p>Une proposition adaptée à ton titre. Rien n’est lancé et rien ne t’engage tant que tu ne l’as pas acceptée.</p></div></li>
+      <li><span class="path-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 4v16M12 4v16M18 4v16M3.5 14h5M9.5 8h5M15.5 12h5"/></svg></span>
+        <div><h3>Ton titre est travaillé</h3><p>Une fois le devis accepté, l’équipe mixe ou masterise ton titre selon ce qui a été convenu avec toi.</p></div></li>
+      <li><span class="path-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 12h2l2-6 3 12 3-9 2 5 2-2h4"/></svg></span>
+        <div><h3>Tu récupères ta version finale</h3><p>Les fichiers finaux te sont transmis comme prévu au devis, prêts pour la suite de ta sortie.</p></div></li>
+    </ol>
+  </section>
+
+  <!-- 6. Pourquoi nous -->
+  <section class="mm-section wrap" id="pourquoi" aria-labelledby="why-title">
+    <p class="eyebrow">Pourquoi ONIRIQUE</p>
+    <h2 id="why-title">On connaît chaque réglage, <em>on les a écrits.</em></h2>
+    <div class="whys">
+      <article><span class="why-n">01</span><h3>On fait les plugins</h3><p>VOCALBOX, DOUBLEBOX, VOCAL SPACER, CHANNEL STRIP : les outils de la chaîne, c’est l’équipe qui les développe. Elle sait ce que fait chaque traitement et jusqu’où le pousser.</p></article>
+      <article><span class="why-n">02</span><h3>La voix au centre</h3><p>Nettoyage, justesse, compression, doublage, espace : les chaînes vocales sont le cœur de notre travail, et de nos plugins.</p></article>
+      <article><span class="why-n">03</span><h3>Ton titre, pas un preset</h3><p>Rap, trap, mélodique ou chanté : l’équipe part de ton son et de tes références, et adapte le travail au genre et au projet.</p></article>
+      <article><span class="why-n">04</span><h3>Une écoute avant un prix</h3><p>Chaque demande est écoutée par les fondateurs avant le devis. Et nos outils de mesure sont gratuits : <a href="volume-lufs">volume LUFS</a>, <a href="comparer-mix">comparer ton mix à une référence</a>.</p></article>
+    </div>
+  </section>
+
+  <!-- 7. La commande : quatre étapes, le même envoi que l'ancien formulaire (/api/devis) -->
+  <section class="mm-section wrap" id="commande" aria-labelledby="order-title">
+    <p class="eyebrow">Ta demande</p>
+    <h2 id="order-title">Envoie ton projet <em>à l’équipe.</em></h2>
+    <p class="section-lede">Quatre étapes, deux minutes. Gratuit et sans engagement.</p>
+    <div class="order">
+      <ol class="stepper" id="stepper" aria-label="Étapes de la demande">
+        <li data-step="1" aria-current="step"><span>1</span><b>Prestation</b></li>
+        <li data-step="2"><span>2</span><b>Ton projet</b></li>
+        <li data-step="3"><span>3</span><b>Contact</b></li>
+        <li data-step="4"><span>4</span><b>Récapitulatif</b></li>
+      </ol>
+      <div class="stepper-bar" aria-hidden="true"><i id="stepper-fill"></i></div>
+      <form id="form" novalidate>
+        <fieldset class="step" data-step="1">
+          <legend>Quelle prestation t’intéresse ?</legend>
+          <div class="pick" id="pick"></div>
+          <p class="hint">Tu hésites ? Choisis « Mix + master » et explique ton projet : l’équipe te conseillera.</p>
+        </fieldset>
+        <fieldset class="step" data-step="2" hidden>
+          <legend>Parle-nous de ton projet</legend>
+          <div class="two">
+            <label>Nombre de titres<input id="tracks" type="number" inputmode="numeric" min="1" max="50" value="1" required></label>
+            <label><span>Genre musical <small>facultatif</small></span><input id="genre" maxlength="40" list="genres" placeholder="ex. rap, trap, R&amp;B…" autocomplete="off"></label>
+          </div>
+          <datalist id="genres"><option value="Rap"><option value="Trap"><option value="Drill"><option value="R&amp;B"><option value="Pop"><option value="Afro"><option value="Électro"><option value="Variété"><option value="Rock"></datalist>
+          <div class="two">
+            <label><span>Budget <small>facultatif</small></span><input id="budget" maxlength="60" placeholder="ex. 150 € par titre"></label>
+            <label><span>Sortie souhaitée <small>facultatif</small></span><input id="deadline" maxlength="60" placeholder="ex. le 15 janvier"></label>
+          </div>
+          <label><span>Lien vers tes pistes ou une démo <small>facultatif</small></span><input id="link" inputmode="url" maxlength="300" placeholder="WeTransfer, Drive, Dropbox, ONIRIQUE ENVOI…" autocomplete="off"></label>
+          <p class="hint">Pas encore de lien ? <a href="envoi" target="_blank" rel="noopener">ONIRIQUE ENVOI</a> envoie jusqu’à 10 Go par un lien, gratuitement.</p>
+          <label>Ton projet<textarea id="message" required minlength="10" maxlength="3500" placeholder="Le style, tes références, le nombre de pistes par titre, ce que tu attends du mix…"></textarea></label>
+          <p class="count" id="count" aria-live="polite"></p>
+        </fieldset>
+        <fieldset class="step" data-step="3" hidden>
+          <legend>Où t’envoyer le devis ?</legend>
+          <p class="info" id="as" hidden></p>
+          <div class="two" id="identity">
+            <label><span>Nom d’artiste <small>facultatif</small></span><input id="name" maxlength="80" autocomplete="nickname"></label>
+            <label>Ton e-mail<input id="email" type="email" required maxlength="254" autocomplete="email" inputmode="email"></label>
+          </div>
+          <div class="trap" aria-hidden="true"><label>Ne pas remplir<input id="website" tabindex="-1" autocomplete="off"></label></div>
+          <p class="hint">Ta demande et ton e-mail servent uniquement à te répondre. Voir la <a href="confidentialite">politique de confidentialité</a>.</p>
+        </fieldset>
+        <fieldset class="step" data-step="4" hidden>
+          <legend>Tout est bon ?</legend>
+          <dl class="recap" id="recap"></dl>
+        </fieldset>
+        <p class="error" id="error" role="alert"></p>
+        <div class="form-nav">
+          <button class="btn" type="button" id="back" hidden>Retour</button>
+          <button class="btn btn-primary" type="submit" id="next">Continuer</button>
+        </div>
+      </form>
+      <div class="done" id="done" role="status" tabindex="-1" hidden>
+        <div class="done-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21"/><path d="M14 24.5l7 7 13-14"/></svg></div>
+        <h3>Demande bien reçue.</h3>
+        <p>Merci <span id="done-name"></span>! Ta demande <b id="done-service"></b> est arrivée chez les fondateurs. Ils te répondent par e-mail à <strong id="done-email"></strong>.</p>
+        <ol class="done-next">
+          <li>L’équipe écoute ton projet et ce que tu as envoyé.</li>
+          <li>Tu reçois un devis par e-mail. Pense à regarder dans tes courriers indésirables.</li>
+          <li>Tu décides : rien n’est lancé sans ton accord.</li>
+        </ol>
+        <p class="hint">En attendant, prépare tes pistes : la <a href="#faq">FAQ</a> dit ce qu’il faut envoyer.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8. Les questions qu'on se pose avant d'envoyer son titre -->
+  <section class="mm-section wrap" id="faq" aria-labelledby="faq-title">
+    <p class="eyebrow">Questions fréquentes</p>
+    <h2 id="faq-title">Avant de <em>te lancer.</em></h2>
+    <div class="faq">
+      <details><summary>Quelle est la différence entre mixage et mastering ?</summary><div><p>Le <b>mix</b> part de tes pistes séparées (voix, chœurs, prod) et les fait sonner ensemble : niveaux, égalisation, compression, effets, place de chaque élément. Le <b>master</b> part du mix fini, en une seule piste stéréo, et le prépare pour la sortie : équilibre général, volume, cohérence entre les titres d’un projet.</p></div></details>
+      <details><summary>Puis-je envoyer un morceau déjà mixé ?</summary><div><p>Oui : choisis « Master ». Si tu n’es pas sûr que ton mix soit terminé, dis-le dans ta demande : après écoute, l’équipe te dira ce qui convient le mieux.</p></div></details>
+      <details><summary>Quels fichiers dois-je fournir ?</summary><div><p>Pour ta demande, une démo ou un lien d’écoute suffit. Pour un mix, il faudra ensuite chaque piste exportée à part (voix lead, back, chœurs, prod ou ses stems), toutes depuis le même point de départ, et si possible les voix sans effets. Pour un master, le mix final en une piste stéréo. L’équipe te confirme ce dont elle a besoin après écoute.</p></div></details>
+      <details><summary>Quels formats audio sont acceptés ?</summary><div><p>Pour le travail, du WAV ou de l’AIFF, à la fréquence et à la résolution de ta session (par exemple 48 kHz, 24 bits), plutôt que du MP3. Pour présenter ton projet, un MP3 ou un lien d’écoute convient très bien.</p></div></details>
+      <details><summary>Combien coûte une prestation ?</summary><div><p>Le prix est fixé sur devis : il dépend du nombre de titres, du nombre de pistes et de ce que demande ton projet. L’équipe écoute avant de chiffrer. Tu peux indiquer ton budget dans ta demande ; la demande et le devis sont gratuits.</p></div></details>
+      <details><summary>Combien de temps prend le travail ?</summary><div><p>Le délai dépend du projet et du planning de l’équipe : il est fixé avec toi dans le devis. Indique ta date de sortie souhaitée dans ta demande pour qu’elle soit prise en compte dès le départ.</p></div></details>
+      <details><summary>Comment se passent les retouches ?</summary><div><p>Ce qui est compris, retouches incluses, est précisé dans le devis, avant que tu t’engages. Si c’est important pour toi, pose la question dès ta demande.</p></div></details>
+      <details><summary>Puis-je envoyer plusieurs morceaux ?</summary><div><p>Oui : indique le nombre de titres dans ta demande (jusqu’à 50). Pour un EP ou un album, précise-le dans la description, avec le lien vers les titres.</p></div></details>
+      <details><summary>Comment récupérer les fichiers finaux ?</summary><div><p>La livraison est convenue avec l’équipe au moment du devis. Pour les fichiers lourds, ONIRIQUE a son propre envoi par lien, <a href="envoi">ONIRIQUE ENVOI</a> (jusqu’à 10 Go).</p></div></details>
+      <details><summary>Puis-je demander un devis avant de m’engager ?</summary><div><p>Oui, c’est le principe : ta demande et le devis sont gratuits et sans engagement. Rien n’est lancé tant que tu n’as pas accepté le devis.</p></div></details>
+    </div>
+  </section>
+
+  <section class="mm-final wrap" aria-labelledby="final-title">
+    <h2 id="final-title">Ton prochain titre mérite <em>d’être fini.</em></h2>
+    <a class="btn btn-primary btn-lg" href="#commande" data-go="commande" data-track="cta_fin">Faire mixer mon titre</a>
+    <p class="hero-sure">Devis gratuit et sans engagement</p>
+  </section>
 </main>
+
+<div class="sticky-cta" id="sticky-cta" hidden><a class="btn btn-primary" href="#commande" data-go="commande" data-track="cta_mobile">Faire mixer mon titre</a></div>
 
 <footer>
   <nav class="wrap" aria-label="Pages légales">
@@ -116,60 +243,7 @@ select option { background: var(--deep); }
   </nav>
 </footer>
 
-<script src="assets/credits.js?v=8"></script>
-<script>
-const $ = (id) => document.getElementById(id);
-const token = sessionStorage.getItem("onirique.token") || localStorage.getItem("onirique.token");
-const auth = token ? { Authorization: "Bearer " + token } : {};
-let account = null;
-// Choix arrivé d'un lien (?service=Master).
-const pre = new URLSearchParams(location.search).get("service");
-if (pre) $("service").value = pre;
-
-(async () => {
-  if (!token) return;
-  const response = await fetch("/api/me", { headers: auth }).catch(() => null);
-  if (!response?.ok) return;
-  account = (await response.json()).user;
-  $("identity").hidden = true;
-  $("email").required = false;
-  $("as").textContent = "Tu écris en tant que " + account.email + ". Le devis arrivera à cette adresse.";
-  $("as").hidden = false;
-})();
-
-// Les crédits mettent la confiance : les plus connus d'abord, avec quelques chiffres.
-fetch("/api/credits").then((r) => (r.ok ? r.json() : [])).catch(() => []).then((list) => {
-  if (!list.length) { $("list").innerHTML = '<p class="info">Les premiers crédits arrivent bientôt.</p>'; return; }
-  OniriqueCredits.render($("list"), list.slice(0, 6));
-  const artists = new Set(list.map((c) => c.artist)).size;
-  $("stats").innerHTML = `<span><b>${list.length}</b>titres sortis</span><span><b>${artists}</b>artistes</span>`;
-  $("stats").hidden = false;
-});
-
-$("form").onsubmit = async (event) => {
-  event.preventDefault();
-  $("error").textContent = "";
-  if (!$("form").checkValidity()) { $("form").reportValidity(); return; }
-  $("send").disabled = true;
-  const email = account ? account.email : $("email").value.trim();
-  try {
-    const response = await fetch("/api/devis", {
-      method: "POST",
-      headers: { ...(account ? auth : {}), "Content-Type": "application/json" },
-      body: JSON.stringify({ email, name: $("name").value.trim(), service: $("service").value, tracks: $("tracks").value, budget: $("budget").value.trim(),
-        deadline: $("deadline").value.trim(), link: $("link").value.trim(), message: $("message").value.trim(), website: $("website").value }),
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "Envoi impossible. Réessaie dans un instant.");
-    $("done-email").textContent = email;
-    $("form").hidden = true;
-    $("done").hidden = false;
-  } catch (error) {
-    $("error").textContent = error.message;
-    $("send").disabled = false;
-  }
-};
-</script>
+<script src="assets/mix-master.js?v=1"></script>
 <script src="assets/tools-menu.js?v=22"></script>
 <script src="assets/account.js?v=21"></script>
 <script src="assets/site-nav.js?v=25"></script>

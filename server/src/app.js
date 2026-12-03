@@ -423,6 +423,7 @@ export function createApp() {
         id: c.id, title: c.title, artist: c.artist, kind: c.kind, released: c.released, duration: c.duration,
         spotifyId: c.spotify_id, spotifyType: c.spotify_type || 'track', cover: c.cover ? `/api/media/${c.cover}` : null, usedOn: c.used_on,
         popularity: c.popularity ?? null, pinned: !!c.pinned, appleMusic: c.apple_music || null, plugins, plugin: plugins[0] || null,
+        genre: c.genre || '', service: c.service || '',
         engineers, engineer: engineers[0] || null, // `engineer` : le premier, pour les pages qui n'en lisent qu'un
       };
     });
@@ -1220,21 +1221,38 @@ export function createApp() {
     const name = user ? user.name : str(req.body.name, 80);
     const service = DEVIS_SERVICES.includes(req.body.service) ? req.body.service : '';
     const tracks = Math.min(Math.max(int(req.body.tracks, 1), 1), 50);
-    const budget = str(req.body.budget, 60), deadline = str(req.body.deadline, 60), link = str(req.body.link, 300);
+    const budget = str(req.body.budget, 60), deadline = str(req.body.deadline, 60), link = str(req.body.link, 300), genre = str(req.body.genre, 40);
     const message = str(req.body.message, 3500);
-    if (!validEmail(email)) throw new HttpError(400, 'Indiquez une adresse e-mail valide pour recevoir le devis.');
-    if (!service) throw new HttpError(400, 'Choisissez mix, master ou les deux.');
-    if (message.length < 10) throw new HttpError(400, 'Décrivez le projet en quelques mots (10 caractères minimum).');
-    const { lastInsertRowid } = run(`INSERT INTO devis_requests (user_id, email, name, service, tracks, budget, deadline, link, message, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, user?.id ?? null, email, name, service, tracks, budget, deadline, link, message, now());
+    if (!validEmail(email)) throw new HttpError(400, 'Indique une adresse e-mail valide pour recevoir le devis.');
+    if (!service) throw new HttpError(400, 'Choisis mix, master ou les deux.');
+    if (message.length < 10) throw new HttpError(400, 'Décris ton projet en quelques mots (10 caractères au moins).');
+    run('DELETE FROM devis_requests WHERE created_at < ?', now() - THREE_YEARS); // durée annoncée dans la politique de confidentialité
+    const { lastInsertRowid } = run(`INSERT INTO devis_requests (user_id, email, name, service, tracks, genre, budget, deadline, link, message, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, user?.id ?? null, email, name, service, tracks, genre, budget, deadline, link, message, now());
+    countDevisStep('envoi');
     if (mailEnabled) {
-      const text = `Demande de devis n° ${lastInsertRowid} : ${service}, ${tracks} titre${tracks > 1 ? 's' : ''}\n`
+      const text = `Demande de devis n° ${lastInsertRowid} : ${service}, ${tracks} titre${tracks > 1 ? 's' : ''}${genre ? ` (${genre})` : ''}\n`
         + `De : ${name ? name + ' — ' : ''}${email}\n` + (budget ? `Budget : ${budget}\n` : '') + (deadline ? `Pour le : ${deadline}\n` : '')
-        + (link ? `Lien : ${link}\n` : '') + `\n${message}\n\n—\nÀ retrouver dans l'administration, onglet « Devis ». Répondre écrit directement à ${email}.`;
+        + (link ? `Lien : ${link}\n` : '') + `\n${message}\n\n—\nÀ retrouver dans l'administration, onglet « Devis mix/master ». Répondre écrit directement à ${email}.`;
       for (const to of config.founderEmails) sendMail(to, `[Devis] ${service} — ${name || email}`, text, email).catch((e) => console.error('Devis par e-mail :', e.message));
     }
     res.json({ ok: true });
   }));
+
+  // Parcours de la page mix et master : chaque étape ajoute un au compteur du jour. Rien ne permet de relier deux
+  // étapes à une même personne (pas d'identifiant, pas d'adresse IP gardée, pas de cookie) : pas de consentement à
+  // demander. L'envoi réussi est compté par le serveur lui-même, au moment où la demande est enregistrée.
+  const DEVIS_STEPS = ['visite', 'cta_hero', 'cta_ecouter', 'cta_prestation', 'cta_mobile', 'cta_fin', 'demo_lecture', 'demo_ab',
+    'extrait', 'prestation', 'form_debut', 'etape_2', 'etape_3', 'etape_4', 'envoi'];
+  const countDevisStep = (event) => run(`INSERT INTO devis_funnel (day, event, n) VALUES (?, ?, 1)
+    ON CONFLICT (day, event) DO UPDATE SET n = n + 1`, new Date().toISOString().slice(0, 10), event);
+  app.post('/api/devis/event', (req, res) => {
+    const event = String(req.body?.event || '');
+    if (!DEVIS_STEPS.includes(event) || event === 'envoi') return res.status(204).end();
+    try { rateLimit(`devis-event:${req.ip}`, 200); } catch { return res.status(204).end(); } // au-delà, on ne compte plus, sans erreur
+    countDevisStep(event);
+    res.status(204).end();
+  });
 
   //============================================================================
   //  Mot de passe oublié
@@ -1411,6 +1429,8 @@ export function createApp() {
 
   admin.get('/credits', (_req, res) => res.json(creditRows()));
 
+  // La prestation faite par l'équipe sur un crédit : l'une de celles de la page mix et master, ou rien (pas renseignée).
+  const creditServiceOf = (value) => (['Mix', 'Master', 'Mix + master'].includes(value) ? value : '');
   admin.post('/credits', wrap(async (req, res) => {
     const ref = spotifyRef(req.body.spotifyUrl);
     const artist = str(req.body.artist, 120);
@@ -1431,6 +1451,7 @@ export function createApp() {
       ref.id, ref.type, info.cover ?? null, productIds[0] ?? null, productIds.length ? JSON.stringify(productIds) : null,
       engineerIds[0] ?? null, engineerIds.length ? JSON.stringify(engineerIds) : null, str(req.body.usedOn, 60), now());
     if (appleMusic) run('UPDATE credits SET apple_music = ? WHERE id = ?', appleMusic, lastInsertRowid);
+    run('UPDATE credits SET genre = ?, service = ? WHERE id = ?', str(req.body.genre, 40), creditServiceOf(req.body.service), lastInsertRowid);
     await refreshPopularity(get('SELECT * FROM credits WHERE id = ?', lastInsertRowid));
     res.status(201).json(creditRows().find((c) => c.id === Number(lastInsertRowid)));
   }));
@@ -1458,6 +1479,8 @@ export function createApp() {
     if (!next.title) throw new HttpError(400, 'Indiquez le titre du morceau.');
     if (!next.artist) throw new HttpError(400, "Indiquez l'artiste.");
     if (b.appleMusic !== undefined) run('UPDATE credits SET apple_music = ? WHERE id = ?', appleMusicOf(b.appleMusic), credit.id);
+    if (b.genre !== undefined) run('UPDATE credits SET genre = ? WHERE id = ?', str(b.genre, 40), credit.id);
+    if (b.service !== undefined) run('UPDATE credits SET service = ? WHERE id = ?', creditServiceOf(b.service), credit.id);
     // Épingler : trois crédits au plus, ceux de la page d'accueil.
     if (b.pinned !== undefined) {
       if (b.pinned && !credit.pinned && get('SELECT COUNT(*) AS n FROM credits WHERE pinned = 1').n >= 3) {
@@ -1556,8 +1579,14 @@ export function createApp() {
     res.json({ ok: true });
   });
 
-  admin.get('/devis', (_req, res) => res.json(all(`SELECT id, user_id AS userId, email, name, service, tracks, budget, deadline, link, message,
+  admin.get('/devis', (_req, res) => res.json(all(`SELECT id, user_id AS userId, email, name, service, tracks, genre, budget, deadline, link, message,
     status, created_at AS createdAt FROM devis_requests ORDER BY status = 'nouveau' DESC, created_at DESC LIMIT 300`)));
+  // Le parcours de la page mix et master : les compteurs des 7, 30 et 90 derniers jours, étape par étape.
+  admin.get('/devis/funnel', (_req, res) => {
+    const since = (days) => new Date(Date.now() - (days - 1) * 86400_000).toISOString().slice(0, 10);
+    const sums = (days) => Object.fromEntries(all('SELECT event, SUM(n) AS n FROM devis_funnel WHERE day >= ? GROUP BY event', since(days)).map((r) => [r.event, r.n]));
+    res.json({ d7: sums(7), d30: sums(30), d90: sums(90) });
+  });
   admin.patch('/devis/:id', (req, res) => {
     const status = ['nouveau', 'devis envoyé', 'accepté', 'refusé'].includes(req.body.status) ? req.body.status : null;
     if (!status) throw new HttpError(400, 'Statut inconnu.');

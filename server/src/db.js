@@ -532,6 +532,19 @@ if (!hasColumn('credits', 'popularity_at')) db.exec('ALTER TABLE credits ADD COL
 if (!hasColumn('credits', 'pinned')) db.exec('ALTER TABLE credits ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0');
 // Le lien Apple Music du titre ou de l'album, en plus de Spotify (facultatif).
 if (!hasColumn('credits', 'apple_music')) db.exec(`ALTER TABLE credits ADD COLUMN apple_music TEXT NOT NULL DEFAULT ''`);
+// Page mix et master : le genre du titre (filtre des réalisations) et la prestation que l'équipe y a faite (Mix, Master,
+// Mix + master), vides tant qu'un admin ne les a pas renseignés.
+if (!hasColumn('credits', 'genre')) db.exec(`ALTER TABLE credits ADD COLUMN genre TEXT NOT NULL DEFAULT ''`);
+if (!hasColumn('credits', 'service')) db.exec(`ALTER TABLE credits ADD COLUMN service TEXT NOT NULL DEFAULT ''`);
+if (!hasColumn('devis_requests', 'genre')) db.exec(`ALTER TABLE devis_requests ADD COLUMN genre TEXT NOT NULL DEFAULT ''`);
+// Mesure du parcours de la page mix et master : un compteur par jour et par étape, rien d'autre (ni adresse IP, ni
+// identifiant, ni traceur dans le navigateur).
+db.exec(`CREATE TABLE IF NOT EXISTS devis_funnel (
+  day   TEXT NOT NULL,
+  event TEXT NOT NULL,
+  n     INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (day, event)
+)`);
 
 // Réponses automatiques aux commentaires Instagram (social.js) : le compte relié et son accès chiffré, les automations
 // (une publication, des mots, la réponse publique, le message privé), et chaque commentaire traité (une fois par

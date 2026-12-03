@@ -46,9 +46,32 @@ try {
     await call('POST', '/api/devis', { body: { website: 'x', email: 'a@b.fr', service: 'Mix', message: 'Un projet de dix titres' } });
     assert.equal(get('SELECT COUNT(*) AS n FROM devis_requests').n, 1);
   });
+  await step('le genre est gardé, les messages tutoient', async () => {
+    const r = await call('POST', '/api/devis', { body: { email: 'x@y.fr', service: 'Mix', message: 'court' }, expect: 400 });
+    assert.match(r.error, /^Décris ton projet/);
+    await call('POST', '/api/devis', { body: { email: 'trap@b.fr', service: 'Master', genre: 'Trap', message: 'Un single déjà mixé' } });
+    assert.equal(get("SELECT genre FROM devis_requests WHERE email = 'trap@b.fr'").genre, 'Trap');
+    await new Promise((r) => setTimeout(r, 50));
+    assert.ok(outbox.some((m) => m.subject.startsWith('[Devis] Master') && m.text.includes('(Trap)')));
+  });
+  await step('parcours : un compteur par jour et par étape, sans rien garder de la personne', async () => {
+    for (const event of ['visite', 'visite', 'etape_2', 'inconnu', 'envoi']) {
+      const r = await fetch(base + '/api/devis/event', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event }) });
+      assert.equal(r.status, 204);
+    }
+    const rows = Object.fromEntries(db.prepare('SELECT event, n FROM devis_funnel').all().map((r) => [r.event, r.n]));
+    // « envoi » ne vient que du serveur : les deux demandes enregistrées plus haut, pas l'appel du navigateur
+    assert.deepEqual(rows, { visite: 2, etape_2: 1, envoi: 2 });
+    assert.deepEqual(Object.keys(db.prepare('SELECT * FROM devis_funnel LIMIT 1').get()).sort(), ['day', 'event', 'n']);
+  });
   await step('réservé aux admins', async () => {
     const u = await account('client', 'user');
     await call('GET', '/api/admin/devis', { token: u.token, expect: 403 });
+    await call('GET', '/api/admin/devis/funnel', { token: u.token, expect: 403 });
+    const boss = await account('boss', 'admin');
+    const f = await call('GET', '/api/admin/devis/funnel', { token: boss.token });
+    assert.deepEqual([f.d7.visite, f.d30.envoi, f.d90.etape_2], [2, 2, 1]);
+    assert.equal((await call('GET', '/api/admin/devis', { token: boss.token })).find((d) => d.email === 'trap@b.fr').genre, 'Trap');
   });
   console.log(`devis : ${passed} essais réussis`);
 } finally { server.close(); db.close(); fs.rmSync(dataDir, { recursive: true, force: true }); }
