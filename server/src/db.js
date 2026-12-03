@@ -502,6 +502,13 @@ if (!hasColumn('users', 'rocky')) db.exec('ALTER TABLE users ADD COLUMN rocky IN
 // Chiffres Spotify ouverts par un fondateur à un compte qui n'est pas fondateur (chaque lecture CaptAPI est facturée).
 if (!hasColumn('users', 'spotify')) db.exec('ALTER TABLE users ADD COLUMN spotify INTEGER NOT NULL DEFAULT 0');
 if (!hasColumn('users', 'accent')) db.exec("ALTER TABLE users ADD COLUMN accent TEXT NOT NULL DEFAULT ''");
+// La boîte mail qu'un membre relie à son compte (page boite-mail) : son adresse et son mot de passe, chiffré (payments.js, seal).
+db.exec(`CREATE TABLE IF NOT EXISTS user_mailboxes (
+  user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  address    TEXT NOT NULL,
+  password   TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+)`);
 for (const column of ['totp_secret TEXT', 'totp_pending TEXT', 'totp_step INTEGER', 'totp_recovery TEXT']) {
   if (!hasColumn('users', column.split(' ')[0])) db.exec(`ALTER TABLE users ADD COLUMN ${column}`);
 }

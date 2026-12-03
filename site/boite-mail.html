@@ -76,9 +76,16 @@ label { display: grid; gap: 4px; font-size: 13px; color: var(--haze); }
     <span class="sub" id="mail-page"></span>
     <button class="act" id="mail-prev" type="button">← Plus récents</button>
     <button class="act" id="mail-next" type="button">Plus anciens →</button>
+    <button class="act" id="mail-unlink" type="button">Déconnecter ma boîte</button>
   </div>
+  <form id="link" hidden style="max-width:420px;display:grid;gap:12px;margin-top:8px">
+    <p class="sub" style="margin:0">Reliez votre boîte mail ONIRIQUE (IONOS) : vous seul la verrez ici. Le mot de passe est celui de la boîte, vérifié auprès d'IONOS puis gardé chiffré ; il ne s'affiche plus ensuite.</p>
+    <label>Adresse<input type="email" name="address" autocomplete="username" required placeholder="prenom@onirique.online"></label>
+    <label>Mot de passe de la boîte<input type="password" name="password" autocomplete="current-password" required></label>
+    <div class="mail-tools"><button class="act" type="submit">Relier ma boîte</button></div>
+  </form>
   <p class="error" id="mailbox-error" role="alert"></p>
-  <div class="mail"><div class="mail-list" id="mail-list"></div><div class="mail-read" id="mail-read"><p class="sub">Choisissez un message.</p></div></div>
+  <div class="mail" id="mail" hidden><div class="mail-list" id="mail-list"></div><div class="mail-read" id="mail-read"><p class="sub">Choisissez un message.</p></div></div>
 </main>
 
 <script>
@@ -94,8 +101,8 @@ async function api(method, path, body) {
   return data;
 }
 
-// La boîte de l'adresse d'ONIRIQUE, lue par le serveur (IMAP IONOS). Les messages en HTML s'affichent dans un cadre
-// isolé, sans script ni requête vers l'extérieur sauf les images ; les réponses partent de l'adresse d'ONIRIQUE.
+// La boîte que le membre a reliée à son compte, lue par le serveur (IMAP IONOS) : chacun ne voit que la sienne. Les messages en HTML s'affichent dans un cadre
+// isolé, sans script ni requête vers l'extérieur sauf les images ; les réponses partent de son adresse.
 const box = { folder: "INBOX", page: 1, pages: 1, open: null };
 const when = (ms) => new Date(ms).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const who = (list) => list.map((a) => (a.name ? `${a.name} <${a.address}>` : a.address)).join(", ");
@@ -104,8 +111,8 @@ async function loadMailbox() {
   try {
     const info = await api("GET", "/mailbox");
     $("mail-address").textContent = info.address ? "Adresse : " + info.address : "";
-    if (!info.enabled) { $("mail-read").replaceChildren(el("p", { className: "sub", textContent: "Aucune boîte mail n'est reliée au serveur." })); return; }
-    $("tools").hidden = false;
+    $("link").hidden = info.connected; $("tools").hidden = $("mail").hidden = !info.connected;
+    if (!info.connected) return;
     $("mail-folder").replaceChildren(...info.folders.map((f) => el("option", { value: f.path, textContent: f.name + (f.unseen ? ` (${f.unseen})` : "") })));
     $("mail-folder").value = box.folder;
     await mailList();
@@ -180,7 +187,7 @@ function compose({ to = "", subject = "", inReplyTo = null, references = [], quo
     subject: el("input", { type: "text", value: subject, maxLength: 200 }), text: el("textarea", { value: quote, style: "min-height:260px" }) };
   const send = el("button", { className: "act", type: "submit", textContent: "Envoyer" });
   const cancel = el("button", { className: "act", type: "button", textContent: "Annuler" });
-  const note = el("p", { className: "sub", textContent: "Envoyé depuis l'adresse d'ONIRIQUE, mis en page aux couleurs de la marque ; une copie va dans « Envoyés »." });
+  const note = el("p", { className: "sub", textContent: "Envoyé depuis votre adresse, mis en page aux couleurs d'ONIRIQUE ; une copie va dans « Envoyés »." });
   const form = el("form", { style: "margin:0;display:grid;gap:10px" }, el("label", {}, "À", f.to), el("label", {}, "Cc", f.cc), el("label", {}, "Objet", f.subject), el("label", {}, "Message", f.text), note,
     el("div", { className: "mail-tools" }, send, cancel));
   cancel.onclick = () => $("mail-read").replaceChildren(el("p", { className: "sub", textContent: "Choisissez un message." }));
@@ -202,6 +209,17 @@ $("mail-refresh").onclick = () => loadMailbox();
 $("mail-new").onclick = () => compose({});
 $("mail-prev").onclick = () => { if (box.page > 1) { box.page--; mailList().catch(fail); } };
 $("mail-next").onclick = () => { if (box.page < box.pages) { box.page++; mailList().catch(fail); } };
+$("link").onsubmit = async (event) => {
+  event.preventDefault();
+  const f = event.target, go = f.querySelector("button");
+  go.disabled = true; $("mailbox-error").textContent = "";
+  try { await api("PUT", "/mailbox/account", { address: f.address.value, password: f.password.value }); f.reset(); await loadMailbox(); }
+  catch (error) { fail(error); } finally { go.disabled = false; }
+};
+$("mail-unlink").onclick = async () => {
+  if (!window.confirm("Déconnecter cette boîte de votre compte ? Les messages restent chez IONOS.")) return;
+  try { await api("DELETE", "/mailbox/account"); box.open = null; $("mail-read").replaceChildren(el("p", { className: "sub", textContent: "Choisissez un message." })); await loadMailbox(); } catch (error) { fail(error); }
+};
 if (!token) $("mailbox-error").innerHTML = 'Connectez-vous d\'abord : <a href="compte">Mon compte</a>.';
 else loadMailbox();
 </script>

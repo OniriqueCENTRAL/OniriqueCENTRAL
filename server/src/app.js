@@ -24,6 +24,7 @@ import {
 import {
   cancelSubscription, cancelToolsSubscription, addCockpit, cancelMonthly, resumeSubscription, changeSubscription, billingPortal, TOOLS, toolsSubscription, setToolsSubscription, checkout, connectStripe, disconnectStripe, handleLemonEvent, handleStripeEvent, paymentsMode, sellers,
   stripeAccount, stripeAccountView, verifyLemonSignature, verifyStripeSignature, GIFTS, giftOf, LEASE, leaseMonthlyCents,
+  seal, unseal,
 } from './payments.js';
 import {
   attachReferrer, normalizeCode, referralSettings, promoFields, promoView, quote, referralStats, referralView, saveReferralSettings,
@@ -2040,38 +2041,62 @@ export function createApp() {
     res.json({ ok: true });
   });
 
-  // La boîte mail d'ONIRIQUE (IONOS), pour les membres ONIRIQUE, les admins et les fondateurs : dossiers, messages,
-  // pièces jointes, réponses. Servie sur /api/mailbox (page boite-mail) et /api/admin/mailbox (onglet Mail du panel).
-  const mail = express.Router();
-  mail.use((req, _res, next) => next(['vip', 'admin', 'founder'].includes(req.user.role) ? undefined : new HttpError(403, "Réservé à l'équipe ONIRIQUE.")));
-  app.use('/api/mailbox', requireUser, mail);
-  admin.use('/mailbox', mail);
+  // La boîte mail d'ONIRIQUE (IONOS), pour les fondateurs : dossiers, messages, pièces jointes, réponses.
   const uidOf = (value) => { const uid = int(value, 0); if (uid < 1) throw new HttpError(400, 'Message invalide.'); return uid; };
-  mail.get('/', wrap(async (req, res) => {
-    if (!mailbox.mailboxEnabled) return res.json({ enabled: false, address: config.imapUser || config.mailFrom });
-    res.json({ enabled: true, address: config.imapUser, folders: await mailbox.folders() });
+  // Les mêmes demandes, sur la boîte d'ONIRIQUE (onglet Mail des fondateurs) ou sur celle qu'un membre a reliée à son
+  // compte (page boite-mail) : chacun ne voit que la sienne.
+  function mailRoutes(router, boxOf, info) {
+    router.get('/', wrap(async (req, res) => res.json(await info(req))));
+    router.get('/messages', wrap(async (req, res) => res.json(await boxOf(req).messages(str(req.query.folder, 200) || 'INBOX', Math.max(1, int(req.query.page, 1))))));
+    router.get('/message', wrap(async (req, res) => res.json(await boxOf(req).message(str(req.query.folder, 200) || 'INBOX', uidOf(req.query.uid)))));
+    router.get('/attachment', wrap(async (req, res) => {
+      const file = await boxOf(req).attachment(str(req.query.folder, 200) || 'INBOX', uidOf(req.query.uid), int(req.query.index, 0));
+      res.set('X-Content-Type-Options', 'nosniff');
+      res.attachment(file.filename).type('application/octet-stream').send(file.content);
+    }));
+    router.post('/seen', wrap(async (req, res) => res.json(await boxOf(req).setSeen(str(req.body.folder, 200) || 'INBOX', uidOf(req.body.uid), req.body.seen !== false))));
+    router.post('/trash', wrap(async (req, res) => res.json(await boxOf(req).trash(str(req.body.folder, 200) || 'INBOX', uidOf(req.body.uid)))));
+    router.post('/send', wrap(async (req, res) => res.json(await boxOf(req).send(req.user, req.body))));
+  }
+  const shared = express.Router();
+  shared.use((req, _res, next) => next(req.user.role === 'founder' ? undefined : new HttpError(403, 'Réservé aux fondateurs.')));
+  shared.post('/send', (_req, _res, next) => next(mailEnabled ? undefined : new HttpError(503, "Aucun serveur de messagerie n'est relié au serveur.")));
+  mailRoutes(shared, () => mailbox, async () => (mailbox.mailboxEnabled
+    ? { enabled: true, address: config.imapUser, folders: await mailbox.folders() }
+    : { enabled: false, address: config.imapUser || config.mailFrom }));
+  admin.use('/mailbox', shared);
+
+  // Sa boîte à soi : membres ONIRIQUE, admins et fondateurs. Le mot de passe est tapé par le membre, vérifié auprès
+  // d'IONOS, gardé chiffré, et ne ressort jamais.
+  const own = express.Router();
+  own.use((req, _res, next) => next(['vip', 'admin', 'founder'].includes(req.user.role) ? undefined : new HttpError(403, "Réservé à l'équipe ONIRIQUE.")));
+  const ownRow = (req) => get('SELECT * FROM user_mailboxes WHERE user_id = ?', req.user.id);
+  own.put('/account', wrap(async (req, res) => {
+    rateLimit(`mailbox-login:${req.user.id}`, 10, 15 * 60_000);
+    const address = str(req.body.address, 200).toLowerCase(), password = String(req.body.password || '');
+    if (!validEmail(address) || !password || password.length > 200) throw new HttpError(400, 'Indiquez l\'adresse de la boîte et son mot de passe.');
+    await mailbox.checkLogin(address, password);
+    mailbox.forgetPersonal(req.user.id);
+    run(`INSERT INTO user_mailboxes (user_id, address, password, created_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(user_id) DO UPDATE SET address = excluded.address, password = excluded.password, created_at = excluded.created_at`,
+      req.user.id, address, seal(password), now());
+    res.json({ ok: true, address });
   }));
-  mail.get('/messages', wrap(async (req, res) => {
-    res.json(await mailbox.messages(str(req.query.folder, 200) || 'INBOX', Math.max(1, int(req.query.page, 1))));
-  }));
-  mail.get('/message', wrap(async (req, res) => {
-    res.json(await mailbox.message(str(req.query.folder, 200) || 'INBOX', uidOf(req.query.uid)));
-  }));
-  mail.get('/attachment', wrap(async (req, res) => {
-    const file = await mailbox.attachment(str(req.query.folder, 200) || 'INBOX', uidOf(req.query.uid), int(req.query.index, 0));
-    res.set('X-Content-Type-Options', 'nosniff');
-    res.attachment(file.filename).type('application/octet-stream').send(file.content);
-  }));
-  mail.post('/seen', wrap(async (req, res) => {
-    res.json(await mailbox.setSeen(str(req.body.folder, 200) || 'INBOX', uidOf(req.body.uid), req.body.seen !== false));
-  }));
-  mail.post('/trash', wrap(async (req, res) => {
-    res.json(await mailbox.trash(str(req.body.folder, 200) || 'INBOX', uidOf(req.body.uid)));
-  }));
-  mail.post('/send', wrap(async (req, res) => {
-    if (!mailEnabled) throw new HttpError(503, "Aucun serveur de messagerie n'est relié au serveur.");
-    res.json(await mailbox.send(req.user, req.body));
-  }));
+  own.delete('/account', (req, res) => {
+    mailbox.forgetPersonal(req.user.id);
+    run('DELETE FROM user_mailboxes WHERE user_id = ?', req.user.id);
+    res.json({ ok: true });
+  });
+  mailRoutes(own, (req) => {
+    const row = ownRow(req);
+    if (!row) throw new HttpError(409, 'Reliez d\'abord votre boîte mail.');
+    return mailbox.personal(req.user.id, row.address, unseal(row.password));
+  }, async (req) => {
+    const row = ownRow(req);
+    if (!row) return { enabled: false, connected: false };
+    return { enabled: true, connected: true, address: row.address, folders: await mailbox.personal(req.user.id, row.address, unseal(row.password)).folders() };
+  });
+  app.use('/api/mailbox', requireUser, own);
 
   // Nos réseaux : une adresse https par réseau, vide pour ne pas l'afficher (l'équipe seulement).
   admin.get('/site', (_req, res) => res.json({ socials: SOCIALS.map(([id, label]) => ({ id, label, url: setting('socials', {})[id] || '' })) }));
