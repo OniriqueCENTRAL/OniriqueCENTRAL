@@ -507,7 +507,8 @@ api = async (method, path, body) => {
   return network(method, path, body);
 };
 const parts = [];
-document.addEventListener("input", (event) => { const tab = event.target.closest?.("section.tab"); if (tab) tab.dataset.typed = "1"; });
+// Une liste déroulante dans une ligne de tableau (statut d'un devis, rôle d'un compte) s'enregistre tout de suite : rien à protéger.
+document.addEventListener("input", (event) => { const tab = event.target.closest?.("section.tab"); if (tab && !(event.target.tagName === "SELECT" && event.target.closest("tr"))) tab.dataset.typed = "1"; });
 const busy = (id) => { const tab = $(id); return tab.dataset.typed || tab.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) || document.querySelector("dialog[open]"); };
 /** Affiche une partie depuis la réserve ; vrai si c'était possible. Une à la fois : on sait ainsi qui lit quoi. */
 async function showKept(part, only = false) {
@@ -527,7 +528,11 @@ async function refresh(part, force = false) {
     else {
       const before = [...part.paths].map((p) => [p, held.get(p)]);
       await Promise.all(before.map(([p]) => network("GET", p)));
-      if (before.some(([p, text]) => held.get(p) !== text) && !busy(part.tab)) { // quelque chose a bougé : redessinée depuis ce qui vient d'être lu
+      // Quelque chose a bougé : redessinée depuis ce qui vient d'être lu. Si l'on y écrit, elle reste « à redessiner » (stale) pour la relecture
+      // suivante : la nouveauté est déjà dans la réserve et ne se verrait plus comme un changement.
+      const changed = part.stale || before.some(([p, text]) => held.get(p) !== text);
+      if (changed) part.stale = !!busy(part.tab);
+      if (changed && !part.stale) {
         while (reading) await new Promise((ok) => setTimeout(ok, 20));
         if (!await showKept(part)) { await traced(part); part.drawn = true; }
       }
