@@ -25,7 +25,7 @@ getent group invites-git > /dev/null || groupadd invites-git
 id "git-$nom" > /dev/null 2>&1 || useradd --system --user-group --groups invites-git --home-dir "/srv/invites/git/$nom" --shell /bin/sh "git-$nom"
 passwd -l "git-$nom" > /dev/null
 install -d -o "$compte" -g "git-$nom" -m 2775 "$racine/page"
-chmod -R g+w "$racine/page"
+chown -R ":git-$nom" "$racine/page"; chmod -R g+w "$racine/page"
 [ -e "$racine/page/index.html" ] || { printf '<!doctype html>\n<meta charset="utf-8">\n<title>Page de %s</title>\n<link rel="stylesheet" href="/invite-contenu/%s/charte/fonts.css">\n<body style="background:#0D0809;color:#F6EEEE;font-family:Hanken Grotesk,sans-serif">\n<h1>Page de %s</h1>\n<p>Remplace ce fichier par le tien.</p>\n' "$nom" "$nom" "$nom" > "$racine/page/index.html"; chown "$compte:git-$nom" "$racine/page/index.html"; chmod 664 "$racine/page/index.html"; }
 
 # Son dépôt Git : un push sur main remplace le contenu de page/ (les fichiers envoyés par SFTP hors du dépôt restent).
@@ -77,7 +77,7 @@ systemctl reload ssh 2> /dev/null || systemctl reload sshd
 
 # nginx : la page de garde vient du dépôt (site/invite/<nom>.html) ; le contenu, seulement avec le cookie.
 site=/etc/nginx/sites-enabled/onirique
-if ! grep -q 'location /invite-contenu/' "$site"; then
+if ! grep -q 'invites-verifier' "$site"; then
   copie=/root/nginx-onirique.$(date +%F-%H%M%S).site
   cp -a "$site" "$copie"
   bloc='    # Pages des invités (onirique-invite) : contenu servi seulement avec le cookie de l API, toujours en cadre isolé.\n    location = /invites-verifier { internal; proxy_pass http://127.0.0.1:4850/api/invites/verifier; proxy_pass_request_body off; proxy_set_header Content-Length ""; proxy_set_header Cookie $http_cookie; }\n    location ~ ^/invite-contenu/([a-z][a-z0-9]*)/charte/(.*)$ { auth_request /invites-verifier; alias /var/www/site/assets/$2; add_header Access-Control-Allow-Origin "*"; add_header Cache-Control "no-cache"; }\n    location ~ ^/invite-contenu/([a-z][a-z0-9]*)/(.*)$ { auth_request /invites-verifier; alias /srv/invites/invite-$1/page/$2; index index.html; add_header Content-Security-Policy "sandbox allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads" always; add_header X-Content-Type-Options nosniff always; add_header Access-Control-Allow-Origin "*"; add_header Cache-Control "no-cache"; }'
