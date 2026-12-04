@@ -291,8 +291,8 @@ export function planWeek({ today, perDay, postedToday = 0, phrases, formats, rel
 }
 
 /** Les vidéos du cloud CUT pas encore postées sur TikTok : le stock d'avance. */
-export const stockOf = (userId) => get(`SELECT COUNT(*) AS n FROM cut_videos v WHERE v.user_id = ? AND v.account = ''
-  AND NOT EXISTS (SELECT 1 FROM cockpit_posts p WHERE p.user_id = v.user_id AND p.cut_video_id = v.id AND p.network = 'tiktok')`, userId).n;
+export const stockOf = (userId, manual = false) => get(`SELECT COUNT(*) AS n FROM cut_videos v WHERE v.user_id = ? AND v.account = ''
+  ${manual ? "AND v.made = 0 AND v.origin != 'cockpit'" : ''} AND NOT EXISTS (SELECT 1 FROM cockpit_posts p WHERE p.user_id = v.user_id AND p.cut_video_id = v.id AND p.network = 'tiktok')`, userId).n;
 
 const postView = (p) => ({ id: p.id, network: p.network, cutVideoId: p.cut_video_id, phraseId: p.phrase_id, format: p.format, hook: p.hook, url: p.url, account: p.account || '',
   postedAt: p.posted_at, views: p.views, saves: p.saves, rate: rate(p), likes: p.likes ?? null, shares: p.shares ?? null, comments: p.comments ?? null,
@@ -319,8 +319,9 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
   const releases = all('SELECT * FROM cockpit_releases WHERE user_id = ? ORDER BY day', userId);
   const releaseOf = (week) => releases.find((r) => { const s = weeksBetween(r.day, week); return s >= -3 && s <= 0; }) || null;
   const modeOf = (week) => weekRows.get(week)?.mode || (releaseOf(week) ? 'sortie' : 'normal');
-  const videos = all('SELECT created_at FROM cut_videos WHERE user_id = ? AND made = 0 AND created_at >= ?', userId, at - 70 * DAY).map((v) => local(v.created_at).day); // les vidéos de l'atelier ne sont pas un travail de l'artiste
-  const stock = stockOf(userId);
+  // Les points ne comptent que le travail de l'artiste : ni l'atelier (made), ni « Monter ma semaine » (origin cockpit) ne remplissent « produites » ou le stock.
+  const videos = all("SELECT created_at FROM cut_videos WHERE user_id = ? AND made = 0 AND origin != 'cockpit' AND created_at >= ?", userId, at - 70 * DAY).map((v) => local(v.created_at).day);
+  const stock = stockOf(userId), stockManual = stockOf(userId, true);
   // Le premier jour où chaque accroche a servi (pour compter les accroches nouvelles de la semaine).
   const firstHook = new Map();
   for (const p of [...posts].reverse()) if (p.hook && !firstHook.has(norm(p.hook))) firstHook.set(norm(p.hook), p.day);
@@ -337,7 +338,7 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
     const daysOk = past.filter((e) => ['ok', 'joker', 'pause'].includes(e.status)).length;
     const newHooks = [...firstHook.values()].filter(inWeek).length;
     const spoke = posts.some((p) => inWeek(p.day) && SPEAK.includes(norm(p.format)));
-    const stockEnd = week === thisWeek ? stock : row.stock_end;
+    const stockEnd = week === thisWeek ? stockManual : row.stock_end;
     const produced = videos.filter(inWeek).length;
     const points = weekPoints({ daysOk, produced, newHooks, spoke, reviewed: !!row.reviewed, stockOk: stockEnd != null && stockEnd >= TARGETS.stockMin });
     return { week, mode, label: MODES[mode].label, perDay, perWeek: MODES[mode].perWeek, days, tiktoks: past.reduce((s, e) => s + e.tiktoks, 0),
@@ -434,7 +435,7 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
   if (overdue) alerts.push({ level: 'low', text: `${overdue} contact${overdue > 1 ? 's' : ''} à relancer (Croissance, Réseau).` });
 
   return {
-    tz, today: { ...todayEntry, others: tiktoksOn(today, true) }, mode: { key: mode, ...MODES[mode], auto: autoReduced }, modes: MODES, targets: TARGETS, stock, alerts,
+    tz, today: { ...todayEntry, others: tiktoksOn(today, true) }, mode: { key: mode, ...MODES[mode], auto: autoReduced }, modes: MODES, targets: TARGETS, stock, stockManual, alerts,
     week: current, weeks: weeks.map(({ days, ...w }) => w), calendar: allDays,
     level: { count: tiktokTotal, levels: LEVELS, next: LEVELS.find((l) => l > tiktokTotal) || null },
     campaigns: { active: [...active], count: active.size }, plan, toMount, release: release ? { title: release.title, day: release.day, s: weeksBetween(release.day, thisWeek) } : null,
@@ -535,8 +536,8 @@ export function mountCockpit(app, { requireUser }) {
   app.get('/api/cockpit', requireUser, member, (req, res) => {
     const c = cockpitOf(req.user.id, req.query.tz);
     // Le stock vu en dernier pendant la semaine compte pour ses points, une fois la semaine passée.
-    run('INSERT INTO cockpit_weeks (user_id, week, stock_end) VALUES (?, ?, ?) ON CONFLICT (user_id, week) DO UPDATE SET stock_end = excluded.stock_end', req.user.id, c.week.week, c.stock);
-    res.json({ ...c, canMount: req.user.role === 'founder' }); // AUTOMATIQUE de CUT est aux fondateurs
+    run('INSERT INTO cockpit_weeks (user_id, week, stock_end) VALUES (?, ?, ?) ON CONFLICT (user_id, week) DO UPDATE SET stock_end = excluded.stock_end', req.user.id, c.week.week, c.stockManual);
+    res.json({ ...c, canMount: req.user.role === 'founder' }); // AUTOMATIQUE de CUT (outil de montage dans le navigateur) est aux fondateurs ; « Monter ma semaine » est à tous
   });
   // Le journal en CSV (pour un tableur) : séparateur « ; », comme Excel en français.
   app.get('/api/cockpit/export.csv', requireUser, member, (req, res) => {

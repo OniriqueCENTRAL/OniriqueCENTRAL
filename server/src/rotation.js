@@ -1,7 +1,8 @@
 // MES SONS EN ROTATION : de 1 à 3 morceaux choisis par l'artiste sur l'accueil. Quand la rotation est allumée, ce sont les SEULS morceaux que le plan,
 // la journée et l'atelier utilisent (selection.js, activeSongs) ; éteinte, les morceaux en campagne reprennent la main, rien n'est effacé.
-// Seuls les morceaux réellement prêts dans ONIRIQUE CLOUD sont sélectionnables : son dans le CLOUD avec ses paroles, fichier audio présent sur le
-// serveur, paroles calées, phrases dans la banque. Un morceau de la rotation qui perd l'un de ces points est signalé et mis de côté jusqu'à réparation.
+// Tout morceau de la discographie peut entrer dans la rotation ; être dans la rotation et pouvoir être monté sont deux états séparés. Seul un morceau
+// synchronisé avec ONIRIQUE CLOUD est monté (son dans le CLOUD avec ses paroles, fichier audio présent sur le serveur, paroles calées, phrases dans la
+// banque) ; les autres restent affichés « en attente » et entrent seuls dans les générations le jour où leur synchronisation est vérifiée.
 // Répartition : équilibrée (autant pour chacun) ou par priorité (haute 3, moyenne 2, basse 1), avec ce qui a déjà été publié ou monté (pilotregles.js).
 
 import fs from 'node:fs';
@@ -10,10 +11,11 @@ import { db, get, all, run, now } from './db.js';
 import { HttpError, can, rateLimit } from './auth.js';
 import { config } from './config.js';
 import { songsOf, songKey } from './cockpitsongs.js';
-import { promotable } from './accroches.js';
+import { promotable, syncPhrases } from './accroches.js';
 
 export const MAX = 3;
 export const PRIORITIES = { haute: 3, moyenne: 2, basse: 1 };
+export const SYNC = { synchronise: 'Synchronisé', 'non-synchronise': 'Non synchronisé', erreur: 'Erreur de synchronisation' };
 export const MODES = { equilibree: 'Équilibrée : autant de vidéos pour chaque son', priorite: 'Par priorité : plus de vidéos pour les sons prioritaires' };
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_rotation (
   user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -43,13 +45,15 @@ export function syncOf(userId, at = now()) {
   return new Map([...songsOf(userId).values()].map((s) => {
     const t = tracks.get(s.key), problems = [];
     const v = t?.versionId ? get('SELECT stored_as FROM sound_versions WHERE id = ?', t.versionId) : null;
+    let broken = false; // une ressource déclarée mais inaccessible : erreur, pas une simple attente
     if (!t) problems.push(inCloud.has(s.key) || [...inCloud].some((k) => k.startsWith(s.key + ' ')) ? 'paroles absentes ou date de sortie à venir dans ONIRIQUE CLOUD' : 'pas de son à ce titre dans ONIRIQUE CLOUD');
     else {
-      if (!v || !fs.existsSync(path.join(soundsDir, v.stored_as))) problems.push('fichier audio introuvable sur le serveur');
+      if (!v || !fs.existsSync(path.join(soundsDir, v.stored_as))) { broken = true; problems.push('fichier audio introuvable sur le serveur : renvoie le son dans ONIRIQUE CLOUD'); }
       if (!timed(t.lyrics)) problems.push('paroles pas calées sur le son (bouton « Caler » dans ONIRIQUE CLOUD)');
-      if (!phrases.get(s.key)) problems.push('aucune phrase dans la banque (elle se remplit dans l’heure après la synchronisation)');
+      if (!phrases.get(s.key)) problems.push('aucune phrase dans la banque (« Synchroniser le morceau » la remplit)');
     }
-    return [s.key, { key: s.key, title: s.title, cover: s.cover, released: s.released, ok: !problems.length, problems, trackId: t?.id || null }];
+    const status = !problems.length ? 'synchronise' : broken ? 'erreur' : 'non-synchronise';
+    return [s.key, { key: s.key, title: s.title, cover: s.cover, released: s.released, ok: !problems.length, status, statusText: SYNC[status], problems, trackId: t?.id || null }];
   }));
 }
 
@@ -60,17 +64,21 @@ export function rotationOf(userId) {
   const on = !!s?.rotation_on && songs.length > 0, mode = MODES[s?.rotation_mode] ? s.rotation_mode : 'equilibree';
   return { on, mode, songs, placeOf: (key) => { const r = on && songs.find((x) => x.song === key); return r ? { position: r.position, priority: r.priority, mode } : null; } };
 }
-/** Les morceaux de la rotation qui peuvent être montés, ou null si la rotation est éteinte (les campagnes s'appliquent). */
+/** Les morceaux de la rotation qui peuvent être montés (synchronisation vérifiée), ou null si la rotation est éteinte (les campagnes s'appliquent).
+ *  C'est la seule règle d'éligibilité : le plan, la journée, l'atelier et le laboratoire passent tous par activeSongs (selection.js). */
 export function rotationSongs(userId, at = now()) {
   const r = rotationOf(userId);
   if (!r.on) return null;
-  const tracks = promotable(userId, at);
-  return new Set(r.songs.map((x) => x.song).filter((k) => tracks.has(k) && fs.existsSync(path.join(soundsDir, get('SELECT stored_as FROM sound_versions WHERE id = ?', tracks.get(k).versionId)?.stored_as || '-'))));
+  const sync = syncOf(userId, at);
+  return new Set(r.songs.map((x) => x.song).filter((k) => sync.get(k)?.ok));
 }
-/** Le poids de chaque morceau pour l'ordre des phrases (pilotregles.js) ; null hors rotation. */
-export function rotationWeights(userId) {
+/** Le poids de chaque morceau montable pour l'ordre des phrases (pilotregles.js) ; null hors rotation. Un morceau en attente n'a pas de poids :
+ *  ses places vont aux autres morceaux de la rotation, jamais à un morceau hors rotation. */
+export function rotationWeights(userId, at = now()) {
   const r = rotationOf(userId);
-  return r.on ? new Map(r.songs.map((x) => [x.song, r.mode === 'priorite' ? PRIORITIES[x.priority] || 2 : 1])) : null;
+  if (!r.on) return null;
+  const ok = rotationSongs(userId, at);
+  return new Map(r.songs.filter((x) => ok.has(x.song)).map((x) => [x.song, r.mode === 'priorite' ? PRIORITIES[x.priority] || 2 : 1]));
 }
 
 function save(userId, { on, mode, songs }, at = now()) {
@@ -97,11 +105,11 @@ export function rotationView(userId, at = now()) {
     return { ...s, generated: stats.get(key)?.n || 0, lastGeneration: stats.get(key)?.last || null, published: posted.get(key) || 0, ...extra }; };
   return { on: r.on, saved: rotationOf(userId).songs.length > 0, enabled: !!(ensure() && get('SELECT rotation_on FROM cockpit_settings WHERE user_id = ?', userId)?.rotation_on), mode: r.mode, modes: MODES, priorities: Object.keys(PRIORITIES), max: MAX,
     songs: r.songs.map((x) => card(x.song, { position: x.position, priority: x.priority })),
-    eligible: [...sync.values()].filter((s) => s.ok).map((s) => card(s.key)),
-    blocked: [...sync.values()].filter((s) => !s.ok).map((s) => ({ key: s.key, title: s.title, problems: s.problems })) };
+    choices: [...sync.values()].map((s) => ({ key: s.key, title: s.title, status: s.status, statusText: s.statusText })),
+    waiting: r.songs.filter((x) => !sync.get(x.song)?.ok).length, sync: SYNC };
 }
 
-export function mountRotation(app, { requireUser, wake = () => {}, nextOf = () => [] }) {
+export function mountRotation(app, { requireUser, wake = () => {}, nextOf = () => [], onChange = () => {} }) {
   const member = (req, _res, next) => (can(req.user, 'cockpit') ? next() : next(new HttpError(403, 'Le Cockpit est réservé aux membres ONIRIQUE et aux abonnés CLOUD qui ont pris l’option Cockpit.')));
   app.get('/api/cockpit/rotation', requireUser, member, (req, res) => {
     const v = rotationView(req.user.id);
@@ -114,15 +122,13 @@ export function mountRotation(app, { requireUser, wake = () => {}, nextOf = () =
     if (Object.hasOwn(b, 'songs')) {
       const list = Array.isArray(b.songs) ? b.songs : [];
       if (list.length > MAX) throw new HttpError(400, `${MAX} sons au plus en rotation.`);
-      const sync = syncOf(req.user.id), current = new Set(rotationOf(req.user.id).songs.map((x) => x.song)), seen = new Set();
+      const sync = syncOf(req.user.id), seen = new Set();
       out.songs = list.map((x) => {
         const song = String(x?.song || ''), priority = PRIORITIES[x?.priority] ? x.priority : 'moyenne', s = sync.get(song);
         if (seen.has(song)) throw new HttpError(400, 'Un son ne peut être qu’une fois dans la rotation.');
         seen.add(song);
         if (!s) throw new HttpError(400, 'Ce son n’est pas dans ta discographie.');
-        // Un son déjà en rotation peut rester (signalé) même s'il a perdu sa synchronisation ; un nouveau doit être prêt.
-        if (!s.ok && !current.has(song)) throw new HttpError(400, `« ${s.title} » n’est pas prêt dans ONIRIQUE CLOUD : ${s.problems.join(' ; ')}.`);
-        return { song, priority };
+        return { song, priority }; // synchronisé ou non : la synchronisation ne bloque que la génération
       });
     }
     if (Object.hasOwn(b, 'mode')) { if (!MODES[b.mode]) throw new HttpError(400, 'Mode inconnu.'); out.mode = b.mode; }
@@ -131,9 +137,21 @@ export function mountRotation(app, { requireUser, wake = () => {}, nextOf = () =
     if (out.on && !songsAfter.length) throw new HttpError(400, 'Choisis au moins un son pour allumer la rotation.');
     if (out.songs && !out.songs.length) out.on = false; // plus de son : la rotation s'éteint, les campagnes reprennent
     save(req.user.id, out);
+    onChange(req.user.id, 'rotation modifiée');
     wake(req.user.id);
     const v = rotationView(req.user.id);
     res.json({ ...v, next: v.on ? nextOf(req.user.id, req.query.tz) : [] });
   });
   app.post('/api/cockpit/rotation/relancer', requireUser, member, (req, res) => { wake(req.user.id); res.json({ ok: true }); });
+  // « Synchroniser le morceau » : relit ONIRIQUE CLOUD (son, paroles calées) et remplit la banque de phrases ; ce qui manque encore est dit tel quel.
+  app.post('/api/cockpit/rotation/synchroniser', requireUser, member, (req, res) => {
+    rateLimit(`rotation-sync:${req.user.id}`, 60, 3600_000);
+    const song = String(req.body?.song || '');
+    if (!songsOf(req.user.id).has(song)) throw new HttpError(404, 'Ce son n’est pas dans ta discographie.');
+    run('UPDATE cockpit_settings SET lyrics_hash = NULL WHERE user_id = ?', req.user.id);
+    syncPhrases(req.user.id);
+    const s = syncOf(req.user.id).get(song);
+    if (s.ok) wake(req.user.id);
+    res.json({ ...s, next: s.ok ? 'Synchronisé : il entre dans les prochaines générations.' : 'À faire dans ONIRIQUE CLOUD : ' + s.problems.join(' ; ') + '.' });
+  });
 }

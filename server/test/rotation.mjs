@@ -50,13 +50,17 @@ try {
     for (const [i, t] of [`la ${key} me parle encore ce soir`, `je reviens toujours vers la ${key}`].entries()) run('INSERT INTO cockpit_phrases (user_id, title, text, created_at, at, score) VALUES (?, ?, ?, ?, ?, ?)', nova.id, title, t, at, 1 + i * 5, 60);
   }
 
-  await step('rotation : seuls les sons synchronisés sont sélectionnables, un non synchronisé est refusé', async () => {
+  await step('rotation : toute la discographie est sélectionnable ; un son non synchronisé entre mais n’est jamais monté', async () => {
     assert.equal((await call(simple.token, 'GET', '/cockpit/rotation')).status, 403);
     const v = (await call(nova.token, 'GET', '/cockpit/rotation')).data;
     assert.equal(v.on, false);
-    assert.deepEqual(v.eligible.map((s) => s.key).sort(), ['lune', 'nuit', 'pluie', 'soleil']);
-    assert.ok(v.blocked.find((s) => s.key === 'brume').problems.some((p) => /calées/.test(p)), 'la raison est dite');
-    assert.equal((await call(nova.token, 'PUT', '/cockpit/rotation', { songs: [{ song: 'brume' }], on: true })).status, 400, 'non synchronisé : refusé');
+    assert.deepEqual(v.choices.map((s) => s.key).sort(), ['brume', 'lune', 'nuit', 'pluie', 'soleil']);
+    assert.equal(v.choices.find((s) => s.key === 'brume').status, 'non-synchronise');
+    const r = await call(nova.token, 'PUT', '/cockpit/rotation', { songs: [{ song: 'brume' }], on: true });
+    assert.equal(r.status, 200, 'non synchronisé : accepté');
+    assert.ok(r.data.songs[0].problems.some((p) => /calées/.test(p)), 'la raison est dite');
+    assert.equal(activeSongs(nova.id).size, 0, 'mais rien n’est monté');
+    assert.equal((await call(nova.token, 'PUT', '/cockpit/rotation', { songs: [] })).data.on, false);
     assert.equal((await call(nova.token, 'PUT', '/cockpit/rotation', { on: true })).status, 400, 'pas de rotation vide');
   });
   await step('rotation : 1, 2 puis 3 sons ; un 4e est refusé ; seuls ces sons sont utilisés', async () => {
@@ -85,6 +89,8 @@ try {
     fs.renameSync(path.join(dataDir, 'sounds', 'son-soleil.mp3'), path.join(dataDir, 'sounds', 'parti.mp3'));
     const v = (await call(nova.token, 'GET', '/cockpit/rotation')).data;
     assert.ok(v.songs.find((s) => s.key === 'soleil').problems.some((p) => /audio/.test(p)));
+    assert.equal(v.songs.find((s) => s.key === 'soleil').status, 'erreur', 'fichier perdu : erreur de synchronisation');
+    assert.ok(!R.rotationWeights(nova.id).has('soleil'), 'ses créneaux vont aux autres sons de la rotation');
     assert.deepEqual([...activeSongs(nova.id)], ['lune'], 'mis de côté');
     assert.equal((await call(nova.token, 'PUT', '/cockpit/rotation', { songs: [{ song: 'soleil' }, { song: 'lune' }] })).status, 200, 'un son déjà en rotation peut rester signalé');
     fs.renameSync(path.join(dataDir, 'sounds', 'parti.mp3'), path.join(dataDir, 'sounds', 'son-soleil.mp3'));

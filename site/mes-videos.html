@@ -149,7 +149,7 @@ dialog { padding: 0; border: 1px solid var(--line); color: var(--mist); max-widt
   </div>
   <div class="panel" id="gate" hidden></div>
   <p class="muted" id="status" aria-live="polite"></p>
-  <div class="row bulk" id="bulk" hidden><button class="btn btn-ghost" type="button" id="plan">Planifier : une par jour</button><button class="btn btn-ghost" type="button" id="all">Tout télécharger</button><button class="btn btn-ghost danger" type="button" id="clean" hidden></button><span data-aide="lot"></span><span class="muted" id="all-note" aria-live="polite"></span></div>
+  <div class="row bulk" id="bulk" hidden><button class="btn btn-ghost" type="button" id="plan">Planifier : une par jour</button><button class="btn btn-ghost" type="button" id="all">Tout télécharger</button><button class="btn btn-ghost danger" type="button" id="clean" hidden></button><button class="btn btn-ghost" type="button" id="tri" hidden>Trier mes vidéos</button><span data-aide="lot"></span><span class="muted" id="all-note" aria-live="polite"></span></div>
   <div class="filters" id="cats" role="group" aria-label="Catégorie" hidden></div>
   <div class="filters" id="songs" role="group" aria-label="Morceau" hidden></div>
   <div class="filters" id="filters" role="group" aria-label="Trier les vidéos" hidden></div>
@@ -187,6 +187,10 @@ dialog { padding: 0; border: 1px solid var(--line); color: var(--mist); max-widt
     <div class="row"><button class="btn btn-ghost" type="button" id="v-copy">Copier la description</button><span class="muted" id="v-copied" aria-live="polite"></span></div>
   </div>
   <p class="muted hint" id="v-hint"></p>
+</dialog>
+<dialog id="tri-dlg" aria-labelledby="tri-title" style="width:440px">
+  <div class="dlg-head"><b id="tri-title">Trier mes vidéos</b><button class="x" type="button" aria-label="Fermer" onclick="this.closest('dialog').close()"><svg class="ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
+  <div id="tri-body" style="padding:0 20px 20px;display:grid;gap:12px"></div>
 </dialog>
 <dialog id="install-help">
   <div class="dlg-head"><b>Sur l’écran d’accueil</b><button class="x" type="button" aria-label="Fermer" onclick="this.closest('dialog').close()"><svg class="ic" viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
@@ -353,7 +357,38 @@ function draw() {
     if (failed) alert("Certaines vidéos n’ont pas été supprimées : " + failed);
     load();
   };
+  $("tri").hidden = category !== "cockpit";
+  allButton();
 }
+
+// ——— « Trier mes vidéos » : toutes les vidéos générées par le Cockpit jusqu'à maintenant partent à la corbeille (7 jours pour revenir).
+// Jamais les vidéos importées ni les montages faits à la main, ni les retouches faites dans CUT, ni les sons, paroles et statistiques.
+$("tri").onclick = async () => {
+  const body = $("tri-body"), say = (...nodes) => body.replaceChildren(...nodes.filter(Boolean));
+  const line = (text, cls = "muted") => el("p", { className: cls, textContent: text });
+  let t;
+  try { t = await api("GET", "/cut/library/cockpit/tri"); } catch (error) { return alert(error.message); }
+  const restore = t.trash ? el("button", { className: "btn btn-ghost", type: "button", textContent: "Restaurer les " + t.trash.count + " dernières supprimées", onclick: async () => {
+    try { const r = await api("POST", "/cut/library/corbeille/restaurer"); $("tri-dlg").close(); alert(r.restored + " vidéo" + (r.restored > 1 ? "s" : "") + " de retour dans ton cloud."); load(); } catch (error) { alert(error.message); } } }) : null;
+  const summary = () => say(
+    el("b", { textContent: "Supprimer toutes les vidéos générées par Cockpit ?" }),
+    el("ul", { style: "margin:0;padding-left:18px;display:grid;gap:4px" }, ...[t.count + " vidéo" + (t.count > 1 ? "s" : "") + " au total", t.songs + " morceau" + (t.songs > 1 ? "x" : "") + " concerné" + (t.songs > 1 ? "s" : ""), size(t.bytes) + " libérés",
+      t.published + " déjà publiée" + (t.published > 1 ? "s" : "") + " (elles restent en ligne)", t.unpublished + " jamais publiée" + (t.unpublished > 1 ? "s" : "")].map((x) => el("li", { textContent: x }))),
+    line("Restent en place : tes vidéos importées ou montées à la main" + (t.kept ? (t.kept > 1 ? ", les " + t.kept + " générations retouchées" : ", la génération retouchée") + " dans CUT" : "") + ", tes sons et projets ONIRIQUE CLOUD, tes paroles, tes fichiers sources, tes publications TikTok, tes statistiques et l’historique des générations."),
+    line("Elles vont à la corbeille : 7 jours pour les restaurer, puis effacées pour de bon. Les vidéos générées après ce moment ne sont pas touchées."),
+    el("div", { className: "row", style: "justify-content:flex-end" }, el("button", { className: "btn btn-ghost", type: "button", textContent: "Annuler", onclick: () => $("tri-dlg").close() }),
+      el("button", { className: "btn btn-primary danger", type: "button", textContent: "Supprimer toutes les générations", onclick: async (e) => {
+        if (!confirm("Dernière confirmation : " + t.count + " vidéo" + (t.count > 1 ? "s" : "") + " générée" + (t.count > 1 ? "s" : "") + " par Cockpit vont à la corbeille (restaurables 7 jours). Continuer ?")) return;
+        e.target.disabled = true;
+        try { const r = await api("POST", "/cut/library/cockpit/supprimer", { before: t.at }); for (const v of videosNow.filter((x) => x.origin === "cockpit" && !x.editedFrom)) await forget(v.id).catch(() => {});
+          say(el("b", { textContent: r.count + " vidéo" + (r.count > 1 ? "s" : "") + " à la corbeille · " + size(r.bytes) + " libérés" }), line("Tu peux les restaurer jusqu’au " + new Date(r.until).toLocaleDateString("fr-FR") + "."),
+            el("div", { className: "row", style: "justify-content:flex-end" }, el("button", { className: "btn btn-primary", type: "button", textContent: "Fermer", onclick: () => $("tri-dlg").close() })));
+          load();
+        } catch (error) { e.target.disabled = false; alert(error.message); } } })));
+  say(el("button", { className: "btn btn-ghost danger", type: "button", disabled: !t.count, style: "white-space:normal;height:auto;min-height:44px;padding-block:10px;text-align:left", textContent: "Supprimer toutes les vidéos générées par Cockpit jusqu’à maintenant", onclick: summary }),
+    t.count ? null : line("Aucune vidéo générée à supprimer."), restore);
+  $("tri-dlg").showModal();
+};
 
 // ——— YouTube et Instagram : le Short et le Reel de chaque vidéo, programmés depuis le téléphone ———
 const nets = { yt: null, ig: null }, NET = { yt: ["Short YouTube", "/youtube", "18:00"], ig: ["Reel Instagram", "/reel", "18:30"] };
@@ -508,7 +543,8 @@ let bulkRunning = false;
 function allButton() {
   if (bulkRunning) return;
   const missing = videosNow.filter((v) => !stored.has(v.id)).length;
-  $("bulk").hidden = !videosNow.length;
+  $("bulk").hidden = !videosNow.length && category !== "cockpit"; // « Trier mes vidéos » garde la corbeille à portée, même cloud vide
+  $("all").hidden = $("plan").hidden = !videosNow.length;
   $("all").disabled = canShareFiles && !missing;
   $("all").textContent = !canShareFiles ? "Tout télécharger (" + videosNow.length + ")" : missing ? "Tout télécharger (" + missing + ")" : "Toutes sur le téléphone";
 }
@@ -625,7 +661,7 @@ $("viewer").addEventListener("close", () => {
   job = null; // le fichier en mémoire est libéré (il reste gardé dans l’appli)
 });
 // Toucher à côté de la fenêtre la ferme.
-for (const dialog of [$("viewer"), $("install-help")]) {
+for (const dialog of [$("viewer"), $("install-help"), $("tri-dlg")]) {
   let fromBackdrop = false;
   dialog.addEventListener("pointerdown", (event) => { fromBackdrop = event.target === dialog; });
   dialog.addEventListener("click", (event) => { if (event.target === dialog && fromBackdrop) dialog.close(); fromBackdrop = false; });

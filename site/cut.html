@@ -1244,6 +1244,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--line); border-radius: 5px; font:
       </div>
       <div class="lib-cats" id="lib-cats" role="group" aria-label="Catégorie" hidden></div>
       <div class="lib-cats" id="lib-songs" role="group" aria-label="Morceau" hidden></div>
+      <p class="lib-cats" id="lib-tri" hidden><a class="mini" href="mes-videos?cockpit=1">Trier mes vidéos</a></p>
       <div class="cloud-grid" id="lib-list"></div>
       <p class="muted cloud-foot">Sur ton téléphone : <a href="mes-videos" target="_blank" rel="noopener">onirique.store/mes-videos</a> (appweb ONIRIQUE CUT) pour envoyer tes vidéos vers TikTok et les programmer.</p>
     </section>
@@ -4716,6 +4717,7 @@ async function renderLibrary() {
     const pills = (box, list, current, pick) => { box.hidden = list.length < 2; box.replaceChildren(...list.map(([key, label]) => el("button", { className: "mini", type: "button", textContent: label, ariaPressed: String(key === current), onclick: () => { pick(key); renderLibrary(); } }))); };
     pills($("lib-cats"), generated.length || cockpit.length ? [["mine", "Mes vidéos · " + handmade.length], ["cockpit", "Générées par Cockpit · " + generated.length]] : [], libCat, (k) => { libCat = k; });
     pills($("lib-songs"), libCat === "cockpit" && cockpit.length ? [["all", "Tous les morceaux"], ...cockpit.map((x) => [x.key, x.title + " · " + x.count])] : [], libSong, (k) => { libSong = k; });
+    $("lib-tri").hidden = libCat !== "cockpit" || !generated.length; // le tri et la corbeille vivent dans Mes vidéos CUT
     const videos = libCat === "cockpit" ? generated.filter((v) => libSong === "all" || v.song === libSong) : handmade;
     $("lib-info").textContent = videos.length ? videos.length + " vidéo" + (videos.length > 1 ? "s" : "") + " · touche une vidéo pour la lire, « ⋮ » pour tout le reste." : "Aucune vidéo pour l’instant : coche « Garder aussi dans mon cloud CUT » avant d’exporter.";
     // Déjà publiées partout où elles étaient prévues : on peut les retirer du cloud pour faire de la place

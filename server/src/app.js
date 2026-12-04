@@ -54,6 +54,7 @@ import { mountConseilsMorceau } from './conseilsmorceau.js';
 import { mountRotation } from './rotation.js';
 import { mountVisuels } from './visuels.js';
 import { mountUgcGuide } from './ugcguide.js';
+import { mountMaSemaine, noteChange } from './masemaine.js';
 import { cockpitOf as planOf } from './cockpit.js';
 import { mountTiktok } from './tiktok.js';
 import { mountConseils } from './conseils.js';
@@ -674,7 +675,8 @@ export function createApp() {
   mountVariantes(app, { requireUser, wake });       // le recyclage : variantes d'une vidéo du cloud CUT, montées par l'atelier, avec leur filiation
   mountReseau(app, { requireUser });                // le réseau professionnel (contacts étendus) et les créateurs & UGC
   mountConseilsMorceau(app, { requireUser, wake });  // les conseils d'un morceau, appliqués aux prochaines générations de l'atelier
-  mountRotation(app, { requireUser, wake, nextOf: (userId, tz) => planOf(userId, tz).toMount.slice(0, 6).map((i) => ({ day: i.day, format: i.format, title: i.title, text: i.text })) }); // 1 à 3 sons en rotation
+  mountRotation(app, { requireUser, wake, onChange: noteChange, nextOf: (userId, tz) => planOf(userId, tz).toMount.slice(0, 6).map((i) => ({ day: i.day, format: i.format, title: i.title, text: i.text })) }); // 1 à 3 sons en rotation
+  mountMaSemaine(app, { requireUser, wake });         // « Monter ma semaine » et la page « Ma semaine » : tout le programme des 7 prochains jours
   mountUgcGuide(app, { requireUser });             // la recherche UGC guidée : requêtes prêtes, liens collés, aperçus officiels, classements
   mountVisuels(app, { requireUser });               // Visual Finder : recherches guidées de visuels, références et droits
   mountTiktok(app, { requireUser, wrap });          // la publication officielle sur TikTok (Content Posting API, Direct Post)

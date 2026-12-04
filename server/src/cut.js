@@ -31,6 +31,14 @@ db.exec(`CREATE TABLE IF NOT EXISTS cut_videos (
   duration   REAL NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL
 )`);
+// La corbeille de « Trier mes vidéos » : la ligne de la vidéo telle quelle, son fichier dans cut-library/corbeille, 7 jours.
+db.exec(`CREATE TABLE IF NOT EXISTS cut_video_trash (
+  id         INTEGER PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  row        TEXT NOT NULL,
+  trashed_at INTEGER NOT NULL
+)`);
+export const TRASH_DAYS = 7;
 // Le rappel quotidien des fondateurs (« poste ton TikTok ») : leur heure, leur fuseau, et le dernier jour où il est parti.
 db.exec(`CREATE TABLE IF NOT EXISTS cut_reminders (
   user_id  INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -280,6 +288,15 @@ export function nextVideoId() {
   return id;
 }
 export const libDir = path.join(config.dataDir, 'cut-library');
+const trashDir = path.join(libDir, 'corbeille');
+/** La corbeille de plus de 7 jours part pour de bon (fichiers compris). */
+export function purgeTrash(userId, at = now()) {
+  for (const t of all('SELECT id, row FROM cut_video_trash WHERE user_id = ? AND trashed_at < ?', userId, at - TRASH_DAYS * 86_400_000)) {
+    const row = JSON.parse(t.row);
+    for (const f of [row.stored_as, row.stored_as + '.jpg']) fs.rmSync(path.join(trashDir, f), { force: true });
+    run('DELETE FROM cut_video_trash WHERE id = ?', t.id);
+  }
+}
 const channelOf = (userId) => get('SELECT channel_title FROM youtube_accounts WHERE user_id = ?', userId)?.channel_title || null;
 /** Programme une vidéo du cloud CUT en Short : elle est copiée vers les Shorts (youtube.js), qui la publie à l'heure dite. */
 export function scheduleShort(v, { title, description, publishAt, tags = '' }) {
@@ -364,6 +381,7 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
     res.status(201).json(videoView(get('SELECT * FROM cut_videos WHERE id = ?', id)));
   }));
   app.get('/api/cut/library', requireUser, member, onirique, (req, res) => {
+    purgeTrash(req.user.id);
     // tiktokAt : le jour où la vidéo est partie sur TikTok, d'après le Cockpit (« J'ai posté sur TikTok ») ; tiktokSlot : l'heure
     // prévue, tiktokChoice : le réglage (null : comme YouTube, 0 : pas de rappel, sinon l'heure choisie).
     // cockpit : les morceaux de la catégorie « Générées par Cockpit » (ceux de la discographie qui ont des vidéos générées, et ceux en campagne).
@@ -382,6 +400,49 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
     fs.rmSync(path.join(libDir, v.stored_as), { force: true });
     fs.rmSync(path.join(libDir, v.stored_as + '.jpg'), { force: true });
     res.json({ ok: true });
+  });
+  // « Trier mes vidéos » : toutes les vidéos générées par le Cockpit jusqu'à maintenant, d'un coup. Jamais une vidéo importée ou montée à la main,
+  // ni la retouche d'une vidéo du Cockpit faite dans CUT ; jamais un son, des paroles, un fond ou une publication. Elles vont 7 jours dans une
+  // corbeille (fichier gardé à part, ligne gardée telle quelle) d'où « Restaurer » les remet ; leurs publications et générations restent au journal.
+  const generatedBefore = (userId, before) => all(`SELECT v.*, EXISTS (SELECT 1 FROM cockpit_posts p WHERE p.user_id = v.user_id AND p.cut_video_id = v.id) AS posted
+    FROM cut_videos v WHERE v.user_id = ? AND v.origin = 'cockpit' AND v.edited_from IS NULL AND v.created_at <= ?`, userId, before);
+  app.get('/api/cut/library/cockpit/tri', requireUser, member, onirique, (req, res) => {
+    purgeTrash(req.user.id);
+    const at = now(), list = generatedBefore(req.user.id, at);
+    const trash = get('SELECT COUNT(*) AS n, MAX(trashed_at) AS at FROM cut_video_trash WHERE user_id = ?', req.user.id);
+    res.json({ at, count: list.length, songs: new Set(list.map((v) => v.song).filter(Boolean)).size, bytes: list.reduce((n, v) => n + (v.size || 0), 0),
+      published: list.filter((v) => v.posted).length, unpublished: list.filter((v) => !v.posted).length,
+      kept: get("SELECT COUNT(*) AS n FROM cut_videos WHERE user_id = ? AND origin = 'cockpit' AND edited_from IS NOT NULL", req.user.id).n,
+      trash: trash.n ? { count: trash.n, until: trash.at + TRASH_DAYS * 86_400_000 } : null });
+  });
+  app.post('/api/cut/library/cockpit/supprimer', requireUser, member, onirique, (req, res) => {
+    rateLimit(`cut-tri:${req.user.id}`, 20, 3600_000);
+    const before = Number(req.body?.before);
+    if (!Number.isFinite(before) || before > now()) throw new HttpError(400, 'Relance « Trier mes vidéos » : le décompte a changé.');
+    const list = generatedBefore(req.user.id, before), at = now();
+    fs.mkdirSync(trashDir, { recursive: true });
+    for (const v of list) {
+      const { posted: _, ...row } = v;
+      for (const f of [v.stored_as, v.stored_as + '.jpg']) { try { fs.renameSync(path.join(libDir, f), path.join(trashDir, f)); } catch { /* vignette absente */ } }
+      run('INSERT INTO cut_video_trash (id, user_id, row, trashed_at) VALUES (?, ?, ?, ?) ON CONFLICT (id) DO UPDATE SET row = excluded.row, trashed_at = excluded.trashed_at', v.id, req.user.id, JSON.stringify(row), at);
+      endVideo(v, 'supprimee');
+      run('DELETE FROM cut_videos WHERE id = ?', v.id);
+    }
+    res.json({ count: list.length, bytes: list.reduce((n, v) => n + (v.size || 0), 0), until: at + TRASH_DAYS * 86_400_000 });
+  });
+  app.post('/api/cut/library/corbeille/restaurer', requireUser, member, onirique, (req, res) => {
+    purgeTrash(req.user.id);
+    let n = 0;
+    for (const t of all('SELECT * FROM cut_video_trash WHERE user_id = ?', req.user.id)) {
+      const row = JSON.parse(t.row);
+      if (get('SELECT 1 FROM cut_videos WHERE id = ?', row.id)) { run('DELETE FROM cut_video_trash WHERE id = ?', t.id); continue; }
+      for (const f of [row.stored_as, row.stored_as + '.jpg']) { try { fs.renameSync(path.join(trashDir, f), path.join(libDir, f)); } catch { /* vignette absente */ } }
+      run(`INSERT INTO cut_videos (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`, ...Object.values(row));
+      if (row.generation_id) run("UPDATE cockpit_generations SET status = 'prete', updated_at = ? WHERE id = ? AND user_id = ? AND video_id = ? AND status = 'supprimee'", now(), row.generation_id, req.user.id, row.id);
+      run('DELETE FROM cut_video_trash WHERE id = ?', t.id);
+      n++;
+    }
+    res.json({ restored: n });
   });
   // La recette du montage : gardée juste après l'export, relue par « Rééditer ce montage ».
   app.put('/api/cut/library/:id/edit', requireUser, member, onirique, (req, res) => {

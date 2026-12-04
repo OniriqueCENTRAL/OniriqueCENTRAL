@@ -1,5 +1,5 @@
 // ONIRIQUE COCKPIT — le directeur de sortie, le laboratoire IA, les variantes, « Mon audience », Créateurs & UGC, le réseau professionnel,
-// les sons en rotation, les conseils de chaque morceau, la recherche UGC guidée et le Visual Finder.
+// « Monter ma semaine » et sa page, les sons en rotation, les conseils de chaque morceau, la recherche UGC guidée et le Visual Finder.
 // Script classique chargé après celui de cockpit.html : il en reprend les outils ($, el, api, ask, toast, seg, sparkline, ring, headOf, plural, n,
 // short, dayText, inTz, go, show, state, camp, videos, expAll, expRow…). Chaque écran lit sa propre adresse de l'API et ne se redessine pas pendant
 // qu'on écrit dedans.
@@ -58,6 +58,7 @@ function career(v, s, force) {
   if (!state) return;
   if (v === "resultats" && s === "ugc") renderUgcGuide(force);
   const job = v === "aujourdhui" ? renderRotation
+    : v === "masemaine" ? renderWeek
     : v === "contenus" && s === "visuels" ? renderVisual
     : v === "musique" && s === "sorties" ? renderDirector
     : v === "contenus" && s === "variantes" ? renderVariants
@@ -467,14 +468,16 @@ if (state) show();
 
 // ——— Mes sons en rotation (Aujourd'hui) ———
 const PRIO_NAMES = { haute: "Priorité haute", moyenne: "Priorité moyenne", basse: "Priorité basse" };
+const SYNC_TONE = { synchronise: "ok", "non-synchronise": "warn", erreur: "bad" };
 async function renderRotation(force) {
   if (view !== "aujourdhui") return;
   let d; try { d = await crGet("rotation", force); } catch (error) { return fail("ro-root", error); }
   const songs = d.songs.map((s) => ({ song: s.key, priority: s.priority }));
-  const save = (body, done) => crDo(() => api("PUT", "/cockpit/rotation" + inTz, body), done, "rotation")();
+  const save = (body, done) => crDo(() => api("PUT", "/cockpit/rotation" + inTz, body), done, "rotation", "semaine")();
   const move = (i, by) => { const l = [...songs]; [l[i], l[i + by]] = [l[i + by], l[i]]; save({ songs: l }, "Ordre enregistré"); };
-  const free = d.eligible.filter((s) => !songs.some((x) => x.song === s.key));
-  const pick = sel(songOptions(free.map((s) => ({ key: s.key, title: s.title })), free.length ? "Choisir un son synchronisé" : "Aucun autre son prêt"), "");
+  const syncSong = (key) => crDo(async () => { const r = await api("POST", "/cockpit/rotation/synchroniser" + inTz, { song: key }); toast(r.next, !r.ok); }, null, "rotation", "semaine");
+  const free = d.choices.filter((s) => !songs.some((x) => x.song === s.key));
+  const pick = sel(songOptions(free.map((s) => ({ key: s.key, title: s.title + " · " + s.statusText })), free.length ? "Choisir un son de ta discographie" : "Aucun autre son"), "");
   const add = () => { if (!pick.value) return toast("Choisis un son.", true); save({ songs: [...songs, { song: pick.value, priority: "moyenne" }], ...(d.saved ? {} : { on: true }) }, "Son ajouté à la rotation"); };
   const when = (t) => (t ? new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "jamais");
   const songCard = (s, i) => {
@@ -482,24 +485,24 @@ async function renderRotation(force) {
     prio.onchange = () => save({ songs: songs.map((x, k) => (k === i ? { ...x, priority: prio.value } : x)) }, "Priorité enregistrée");
     return el("div", { className: "item" + (s.ok ? " now" : "") },
       el("div", { style: "display:flex;gap:12px;align-items:center" }, s.cover ? el("img", { src: s.cover, alt: "", loading: "lazy", style: "width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none" }) : el("span", { className: "chip", textContent: "n° " + s.position }),
-        el("div", { style: "min-width:0;flex:1" }, el("div", { className: "item-top" }, el("b", { textContent: s.position + ". " + s.title }), crChip(s.ok ? "Synchronisé" : "À réparer", s.ok ? "ok" : "bad")),
+        el("div", { style: "min-width:0;flex:1" }, el("div", { className: "item-top" }, el("b", { textContent: s.position + ". " + s.title }), crChip(s.statusText || (s.ok ? "Synchronisé" : "Non synchronisé"), SYNC_TONE[s.status] || (s.ok ? "ok" : "warn"))),
           el("span", { className: "meta", textContent: (s.released ? "Sorti le " + new Date(s.released + "T12:00").toLocaleDateString("fr-FR") + " · " : "") + `${plural(s.generated, "vidéo générée", "vidéos générées")} · ${plural(s.published, "publiée", "publiées")} · dernière génération : ${when(s.lastGeneration)}` }))),
-      s.ok ? null : el("p", { className: "small", style: "color:var(--bad)", textContent: "Mis de côté, plus rien n’est monté : " + s.problems.join(" ; ") + "." }),
+      s.ok ? null : el("p", { className: "small", style: "color:var(" + (s.status === "erreur" ? "--bad" : "--warn,#e8b04a") + ")", textContent: "En attente : aucune vidéo n’est générée pour ce son tant qu’il n’est pas synchronisé (" + s.problems.join(" ; ") + "). Sa place n’est pas donnée à un autre son." }),
       el("div", { className: "tools" }, d.mode === "priorite" ? prio : null, i > 0 ? btn("Monter", () => move(i, -1)) : null, i < songs.length - 1 ? btn("Descendre", () => move(i, 1)) : null,
+        s.ok ? null : btn(s.status === "erreur" ? "Relancer la synchronisation" : "Synchroniser le morceau", syncSong(s.key), "main"),
+        s.ok ? null : el("a", { className: "b small", href: "/cloud", textContent: "Ouvrir ONIRIQUE CLOUD" }),
         goLink("musique/" + s.key, "Fiche du morceau"), btn("Retirer", () => save({ songs: songs.filter((_, k) => k !== i) }, "Son retiré"), "danger")));
   };
   const mode = sel(Object.entries(d.modes), d.mode, { ariaLabel: "Répartition" });
   mode.onchange = () => save({ mode: mode.value }, "Répartition enregistrée");
-  crDraw("ro-root", [el("div", { className: "card" }, ...head("Mes sons en rotation", d.on ? plural(d.songs.length, "son") + " sur " + d.max + " · en marche" : d.saved ? "en pause" : "aucun"),
-    note(d.on ? "Les vidéos du jour et de la semaine ne prennent que ces sons. Rien d’autre n’est monté." : d.saved ? "En pause : les morceaux en campagne reprennent la main. Ta rotation est gardée." : "Choisis de 1 à 3 sons : ce seront les seuls utilisés pour tes vidéos quotidiennes. Seuls les sons synchronisés avec ONIRIQUE CLOUD (son, paroles calées, phrases) peuvent être choisis."),
+  crDraw("ro-root", [el("div", { className: "card" }, ...head("Mes sons en rotation", d.on ? plural(d.songs.length, "son") + " sur " + d.max + " · en marche" + (d.waiting ? " · " + d.waiting + " en attente" : "") : d.saved ? "en pause" : "aucun"),
+    note(d.on ? "Les vidéos du jour et de la semaine ne prennent que les sons synchronisés de cette liste. Un son non synchronisé attend : rien n’est généré pour lui." : d.saved ? "En pause : les morceaux en campagne reprennent la main. Ta rotation est gardée." : "Choisis de 1 à 3 sons dans toute ta discographie. Seuls les sons synchronisés avec ONIRIQUE CLOUD (son, paroles calées, phrases) donnent des vidéos ; les autres attendent leur synchronisation."),
     d.songs.length ? el("div", { className: "rows" }, ...d.songs.map(songCard)) : null,
     songs.length < d.max ? el("div", { className: "tools", style: "align-items:end;margin-top:12px" }, fld("Ajouter un son", pick), btn("Ajouter", add, "main")) : el("p", { className: "meta", style: "margin-top:10px", textContent: "3 sons au plus : retires-en un pour en mettre un autre." }),
     d.songs.length ? el("div", { className: "tools", style: "align-items:end;margin-top:12px" }, fld("Répartition", mode), btn(d.on ? "Mettre en pause" : "Relancer la rotation", () => save({ on: !d.on }, d.on ? "Rotation en pause" : "Rotation relancée"), d.on ? "" : "main"),
       d.on ? btn("Relancer les générations", crDo(() => api("POST", "/cockpit/rotation/relancer"), "L’atelier repasse dans quelques minutes", "rotation")) : null) : null,
     d.next?.length ? el("details", { className: "fold", style: "margin-top:12px" }, el("summary", { textContent: "Les prochaines vidéos" }),
-      el("div", { className: "rows" }, ...d.next.map((x) => el("div", { className: "item small" }, el("b", { textContent: (x.day ? dayText(x.day) + " · " : "") + (x.title || "") }), el("span", { className: "meta", textContent: [x.format, x.text && "« " + x.text + " »"].filter(Boolean).join(" · ") }))))) : null,
-    d.blocked.length ? el("details", { className: "fold", style: "margin-top:12px" }, el("summary", { textContent: plural(d.blocked.length, "son pas encore prêt", "sons pas encore prêts") }),
-      ...d.blocked.map((b) => el("p", { className: "meta", textContent: `${b.title} : ${b.problems.join(" ; ")}` }))) : null)], d, force);
+      el("div", { className: "rows" }, ...d.next.map((x) => el("div", { className: "item small" }, el("b", { textContent: (x.day ? dayText(x.day) + " · " : "") + (x.title || "") }), el("span", { className: "meta", textContent: [x.format, x.text && "« " + x.text + " »"].filter(Boolean).join(" · ") }))))) : null)], d, force);
 }
 
 // ——— Les conseils d'un morceau (fiche du morceau) ———
@@ -704,3 +707,91 @@ async function renderVisual(force) {
         note(`${C.source === "ia" ? "Idées de l’IA du serveur." : "L’IA du serveur n’a pas répondu : idée tirée de tes références par des règles."} ${C.note} Montables : ${C.usable.length} · inspirations seules : ${C.inspiration.length}.`)) : null),
   ], { d, plan: P, f: [...CR.vfFilters, ...CR.vfLangs], col: CR.vfCol, src: CR.vfSource, op: [...CR.vfOpened], c: C, s: songs.length }, force);
 }
+
+// ——— « Monter ma semaine » et la page « Ma semaine » ———
+const STEP_DONE = { "a-faire": ["À faire", ""], fait: ["Terminé", "ok"], ignore: ["Ignoré", "rule"] };
+const PENDING = { "en-cours": ["En cours de montage", "acc"], "en-file": ["Dans la file", ""], "a-lancer": ["À lancer", ""], bloque: ["Impossible pour l’instant", "bad"] };
+const STRAT = { reproduire: "On garde", eviter: "On laisse", tester: "À vérifier", usure: "Usure", formats: "Formats", morceaux: "Morceaux", opportunite: "Opportunité" };
+let weekTimer = 0;
+/** Le gros bouton : le programme est créé ou actualisé, l'atelier prépare jusqu'au 7e jour ; on arrive sur la page qui suit l'avancement réel. */
+async function mountMyWeek() {
+  try { CR.cache.semaine = { at: Date.now(), data: await api("POST", "/cockpit/semaine/monter" + inTz) }; go("masemaine"); }
+  catch (error) { toast(error.message, true); }
+}
+function weekVideo(v, d) {
+  const tool = (label, fn, cls) => btn(label, crDo(fn, null, "semaine"), cls);
+  const posted = !!v.postedAt, validated = !!v.validated;
+  return el("div", { className: "wk-video" + (validated ? " valid" : "") + (posted ? " posted" : "") },
+    el("video", { src: v.url, poster: v.poster, controls: true, preload: "none", playsInline: true }),
+    el("div", { className: "wk-body" },
+      el("div", { className: "item-top" }, el("b", { textContent: v.songTitle || v.campaign?.songTitle || v.name }),
+        crChip(posted ? "Publiée" : validated ? "Validée" : "À valider", posted ? "ok" : validated ? "acc" : "")),
+      el("p", { className: "meta", textContent: [d.weekday, v.at ? hm(v.at) : "", v.format, v.handle && "@" + v.handle.replace(/^@/, ""), v.experiment ? "expérience" : ""].filter(Boolean).join(" · ") }),
+      v.text ? el("p", { className: "small", textContent: "Accroche : « " + v.text + " »" }) : null,
+      v.caption ? el("p", { className: "meta wk-caption", textContent: v.caption }) : null,
+      v.why || v.campaign?.why ? el("p", { className: "meta", textContent: "Pourquoi : " + (v.why || v.campaign.why) }) : null,
+      el("div", { className: "tools" },
+        posted ? null : tool(validated ? "Retirer la validation" : "Valider pour publication", () => api("POST", `/cockpit/semaine/videos/${v.id}/valider${inTz}`, { on: !validated }), validated ? "" : "main"),
+        posted ? null : tool("Marquer comme publiée", async () => { if (!(await ask("Elle est vraiment en ligne sur TikTok ?", { text: "Les points ne comptent qu’une fois la publication confirmée.", ok: "Oui, publiée" }))) return false; await api("POST", `/cockpit/pilot/${v.id}/posted`); }),
+        el("a", { className: "b small", href: "cut#reediter/" + v.id, textContent: "Modifier" }),
+        v.made && !posted && !validated ? tool("Régénérer", async () => { if (!(await ask("Régénérer cette vidéo ?", { text: "Elle part du cloud ; l’atelier en monte une autre pour ce jour, avec une autre phrase.", ok: "Régénérer" }))) return false; await api("POST", `/cockpit/pilot/${v.id}/replace`); }) : null,
+        el("a", { className: "b small", href: "mes-videos", textContent: "Remplacer" }),
+        el("a", { className: "b small", href: "cut#reediter/" + v.id, textContent: "Ouvrir dans CUT" }),
+        el("a", { className: "b small", href: v.downloadUrl, download: nameOfFile(v), textContent: "Télécharger" }))));
+}
+async function renderWeek(force) {
+  if (view !== "masemaine") return;
+  clearTimeout(weekTimer);
+  let d; try { d = await crGet("semaine", force); } catch (error) { return fail("ms-root", error); }
+  const c = d.counts, working = c.preparing > 0 && (d.mounting || d.program);
+  if (working) weekTimer = setTimeout(() => { if (view === "masemaine") { crForget("semaine"); renderWeek(false); } }, 20_000); // l'avancement suit l'atelier, sans rien inventer
+  const relaunch = btn(d.program ? "Générer les vidéos manquantes" : "Monter ma semaine", mountMyWeek, "main");
+  const hero = el("div", { className: "card glow wk-hero" },
+    el("p", { className: "kicker", textContent: `Du ${dayText(d.today)} au ${dayText(d.end)}` + (d.program ? ` · version ${d.program.version}` : "") }),
+    el("h2", { className: "wk-title", textContent: d.program ? "Voici ton programme pour cette semaine" : "Ta semaine n’est pas encore montée" }),
+    el("div", { className: "wk-stats" }, ...[[c.toPublish, "TikTok à publier"], [c.generated, "générées"], [c.preparing, "en préparation"], [c.songs, "morceaux"], [d.actions.filter((a) => a.status === "a-faire").length, "actions"]].map(([n, t]) => el("div", {}, el("b", { textContent: n }), el("span", { textContent: t })))),
+    el("div", { className: "wk-bar", role: "progressbar", ariaValueNow: c.progress, ariaValueMin: 0, ariaValueMax: 100 }, el("i", { style: `width:${c.progress}%` })),
+    el("p", { className: "meta", textContent: `${c.progress} % prêt` + (c.blocked ? ` · ${plural(c.blocked, "vidéo impossible", "vidéos impossibles")} pour l’instant` : "") + (d.queue ? " · " + d.queue : "") }),
+    el("p", { className: "small wk-summary", textContent: d.summary }),
+    d.program?.aiSummary ? el("p", { className: "small wk-ai" }, crChip("IA", "ia"), " " + d.program.aiSummary) : null,
+    d.lastError ? el("p", { className: "small", style: "color:var(--danger)", textContent: "Dernier échec de l’atelier : " + d.lastError + " L’atelier réessaie seul ; « Générer les vidéos manquantes » le relance tout de suite." }) : null,
+    el("div", { className: "tools" }, relaunch, btn("Tout revoir", () => renderWeek(true)), goLink("contenus/calendrier", "Modifier mon planning"),
+      btn("Télécharger les vidéos", downloadWeek(d)), goLink("aujourdhui", "Retour à Cockpit")));
+  const steps = card("Préparation", working ? "en cours" : d.program ? "terminée" : "", el("ol", { className: "wk-steps" }, ...d.steps.map((s) => el("li", { className: s.done ? "done" : working && s.key === "generation" ? "now" : "" }, el("b", { textContent: s.label }), el("span", { className: "meta", textContent: s.detail })))));
+  const songs = card("Les morceaux de la semaine", d.rotation ? "ta rotation" : "tes campagnes",
+    d.songs.length ? el("div", { className: "rows" }, ...d.songs.map((s) => el("div", { className: "item" + (s.eligible ? " now" : "") },
+      el("div", { style: "display:flex;gap:12px;align-items:center" }, s.cover ? el("img", { src: s.cover, alt: "", loading: "lazy", style: "width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none" }) : null,
+        el("div", { style: "min-width:0;flex:1" }, el("div", { className: "item-top" }, el("b", { textContent: s.title }), crChip(s.statusText, SYNC_TONE[s.status] || "")),
+          el("span", { className: "meta", textContent: s.eligible ? `Priorité ${s.priority} · ${plural(s.planned, "vidéo prévue", "vidéos prévues")} · ${s.generated} prête${s.generated > 1 ? "s" : ""}` : "En attente : aucune vidéo tant qu’il n’est pas synchronisé" }))),
+      s.summary ? el("p", { className: "meta", textContent: s.summary }) : null,
+      s.advice?.length ? el("p", { className: "meta", textContent: "Conseils appliqués : " + s.advice.join(" · ") }) : null,
+      s.eligible ? null : el("div", { className: "tools" }, btn("Synchroniser le morceau", crDo(async () => { const r = await api("POST", "/cockpit/rotation/synchroniser" + inTz, { song: s.key }); toast(r.next, !r.ok); }, null, "semaine", "rotation"), "main"), el("a", { className: "b small", href: "/cloud", textContent: "Ouvrir ONIRIQUE CLOUD" }))))) : empty("Aucun morceau : choisis de 1 à 3 sons dans « Mes sons en rotation »."),
+    d.songs.length ? null : goLink("aujourdhui", "Choisir mes sons"));
+  const days = card("Le planning", plural(c.toPublish, "TikTok", "TikTok"), ...d.days.map((x) => el("div", { className: "dayblock" }, el("h3", { textContent: dayText(x.day) }),
+    x.items.length || x.pending.length ? el("div", { className: "wk-grid" }, ...x.items.map((v) => weekVideo(v, x)),
+      ...x.pending.map((p) => el("div", { className: "wk-video wk-pending " + p.state }, el("div", { className: "wk-ph" }, el("span", { className: "wk-spin", ariaHidden: "true" })),
+        el("div", { className: "wk-body" }, el("div", { className: "item-top" }, el("b", { textContent: p.song || p.format }), crChip(...PENDING[p.state])),
+          el("p", { className: "meta", textContent: [p.format, p.text && "« " + p.text + " »"].filter(Boolean).join(" · ") }), p.why ? el("p", { className: "meta", style: "color:var(--danger)", textContent: "Pourquoi : " + p.why }) : null)))) : el("p", { className: "meta", textContent: "Rien de prévu ce jour-là." }))));
+  const setStatus = (a, status) => crDo(() => api("POST", `/cockpit/semaine/actions/${encodeURIComponent(a.key)}${inTz}`, { status }), null, "semaine");
+  const actions = card("Ce que tu dois faire cette semaine", plural(d.actions.filter((a) => a.status === "a-faire").length, "action"),
+    d.actions.length ? el("div", { className: "rows" }, ...d.actions.map((a) => el("div", { className: "item" + (a.status !== "a-faire" ? " faded" : "") },
+      el("div", { className: "item-top" }, el("b", { textContent: a.text }), crChip(...STEP_DONE[a.status])),
+      el("p", { className: "meta", textContent: `${a.weekday} · priorité ${a.priority} · ${a.why}` }),
+      el("div", { className: "tools" }, a.go ? goLink(a.go, "Y aller") : a.url ? (a.url.startsWith("/") ? el("a", { className: "b small", href: a.url, textContent: "Ouvrir" }) : ext(a.url, "Ouvrir")) : null,
+        d.program && a.status !== "fait" ? btn("Terminé", setStatus(a, "fait"), "main") : null, d.program && a.status === "a-faire" ? btn("Ignorer", setStatus(a, "ignore")) : null,
+        d.program && a.status !== "a-faire" ? btn("Remettre à faire", setStatus(a, "a-faire")) : null)))) : empty("Rien d’autre cette semaine : les vidéos suffisent."));
+  const strategy = card("La stratégie de l’IA cette semaine", "tirée de tes chiffres", d.strategy.length ? el("div", { className: "rows" }, ...d.strategy.map((s) => el("div", { className: "item small" },
+    el("div", { className: "item-top" }, el("b", { textContent: s.text }), crChip(STRAT[s.kind] || s.kind, s.kind === "reproduire" ? "ok" : s.kind === "eviter" ? "bad" : "")), el("span", { className: "meta", textContent: s.basis })))) : empty("Pas encore assez de vidéos mesurées pour une stratégie chiffrée : la semaine alterne les formats pour apprendre."));
+  const exps = d.experiments.length ? card("Expériences en cours", plural(d.experiments.length, "expérience"), el("div", { className: "rows" }, ...d.experiments.map((e) => el("div", { className: "item small" },
+    el("b", { textContent: e.song + " · " + e.param }), el("p", { className: "meta", textContent: "Hypothèse : " + e.hypothesis }), el("p", { className: "meta", textContent: `${plural(e.videos.length, "vidéo")} cette semaine · mesuré avec : ${e.indicators}` }))))) : null;
+  const history = d.program?.history?.length ? fold("Historique du programme", el("ul", { className: "rows" }, ...d.program.history.map((h) => el("li", { className: "meta", textContent: `Version ${h.version} · ${new Date(h.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · ${h.reason}` })))) : null;
+  if (!force && [...($("ms-root")?.querySelectorAll("video") || [])].some((v) => !v.paused)) return; // pas de coupure en pleine lecture
+  crDraw("ms-root", [hero, steps, songs, days, actions, strategy, exps, history], d, force);
+}
+/** Une vidéo après l'autre : le navigateur refuse plusieurs téléchargements lancés d'un coup. */
+const downloadWeek = (d) => async () => {
+  const list = d.days.flatMap((x) => x.items);
+  if (!list.length) return toast("Aucune vidéo prête pour l’instant.", true);
+  for (const v of list) { el("a", { href: v.downloadUrl, download: nameOfFile(v) }).click(); await new Promise((r) => setTimeout(r, 900)); }
+  toast(plural(list.length, "vidéo") + " en téléchargement");
+};

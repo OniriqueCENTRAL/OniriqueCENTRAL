@@ -139,9 +139,16 @@
     dans `headOf` ne se coupe pas et élargit la page sur téléphone : `.view, .sub` ont une colonne `minmax(0, 1fr)`.
 - Rotation, conseils par morceau, UGC guidée, Visual Finder (déc. 2026, test `server/test/rotation.mjs`) :
   - Sons en rotation (`rotation.js`, `cockpit_rotation`, `cockpit_settings.rotation_on/rotation_mode`) : 1 à 3 sons sur Aujourd'hui ; allumée,
-    elle remplace les campagnes dans `activeSongs` (plan, journée, atelier, labo) ; seuls les sons synchronisés (son CLOUD, fichier présent,
-    paroles calées, phrases) sont ajoutables ; un son qui perd sa synchronisation est signalé et n'est plus monté. Poids par priorité dans
-    `orderPhrases` (`weights`).
+    elle remplace les campagnes dans `activeSongs` (plan, journée, atelier, labo) ; tout son de la discographie peut être choisi, mais seuls
+    les sons synchronisés (son CLOUD, fichier présent, paroles calées, phrases) sont montés (statuts `SYNC` : Synchronisé, Non synchronisé,
+    Erreur) ; un son en attente ne cède pas sa place à un autre. Poids par priorité dans `orderPhrases` (`weights`).
+- « Monter ma semaine » (déc. 2026, `masemaine.js`, test `server/test/masemaine.mjs`) : ouvert à tous les membres du Cockpit ; pas de
+  second moteur : `cockpit_settings.mount_until` étend l'horizon de l'atelier du serveur à J+6, le plan reste `cockpitOf().toMount`.
+  Programme versionné (`cockpit_programs`, `_program_versions`, `_program_actions`), page `cockpit#masemaine` relue en direct (avancement
+  réel, jamais 100 % tant qu'une vidéo est en préparation). Une vidéo « validée » (`detail.validated`) n'est plus jamais remplacée
+  automatiquement. Les points « vidéos montées » ne comptent pas les vidéos générées (`stockOf(…, true)`).
+- « Trier mes vidéos » (Mes vidéos CUT, catégorie Cockpit) : `cut_video_trash`, 7 jours pour restaurer ; ne touche que `origin = 'cockpit'`
+  sans `edited_from` créées avant le décompte affiché ; les générations passent à « supprimee » (historique gardé).
   - Conseils par morceau (`conseilsmorceau.js`, `cockpit_song_rules`, `cockpit_song_rule_uses`) : tirés des recettes du seul morceau ; une règle
     par réglage, pour 1, 3, 5 générations ou jusqu'à désactivation ; `make()` les applique (gènes, format, phrase) et ne compte une génération
     que si la vidéo finale les respecte ; la recette de la génération les nomme.
@@ -150,6 +157,7 @@
   - Visual Finder (`visuels.js`, `cockpit_visual_refs`, `_collections`, `_searches`) : requêtes FR/EN par règles (et IA locale à la demande),
     liens vers les sources publiques ; une référence n'est utilisable dans CUT qu'avec preuve + usage commercial + modification confirmés, et
     toujours avec le fichier de l'artiste ; un fond relié à une référence sans droits confirmés est écarté par `backgroundsOf`.
+  - Pièges : `get()` de node:sqlite rend `undefined` (pas `null`) quand rien ne correspond : écrire `x ? {…} : null` pour une réponse JSON.
   - Pièges : `crDraw` gardait l'ancien rendu quand le conteneur était recréé vide (fiche du morceau) : il redessine désormais tout conteneur vide.
 - Envoi TikTok officiel (`tiktok.js`) : Login Kit + Content Posting API en mode Upload (brouillon dans la boîte de réception, portée
   `video.upload`), pas de Direct Post (interdit aux comptes publics avant l'audit, et l'artiste ne veut pas de compte privé). Jetons scellés

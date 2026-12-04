@@ -104,6 +104,7 @@ p { margin: 0; }
 .chip.bad { border-color: rgba(255,122,133,.35); background: rgba(255,122,133,.1); color: var(--danger); }
 .chip.acc { border-color: rgba(var(--acc-hi), .4); background: rgba(var(--acc), .16); color: var(--ember-text); }
 .chip.ia { border-color: rgba(170,160,255,.45); background: rgba(150,140,255,.12); color: #cfc9ff; }
+.chip.warn { border-color: rgba(232,176,74,.4); background: rgba(232,176,74,.12); color: #f0c46c; }
 .chip.rule { border-color: rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: var(--label); }
 
 /* Boutons : un seul rouge par carte, le geste principal */
@@ -403,6 +404,38 @@ dialog.sheet[open] { animation: sheet .35s var(--ease); }
   .toasts { bottom: 110px; left: calc(50% + 134px); }
   .subnav { top: 70px; }
 }
+/* Ma semaine */
+.mega { display: grid; gap: 6px; width: 100%; margin: 0 0 18px; padding: 22px 22px; border: 1px solid rgba(var(--acc-hi), .5); border-radius: 22px; text-align: left; cursor: pointer; color: var(--text, #fff);
+  background: linear-gradient(120deg, rgba(var(--acc), .32), rgba(var(--acc), .08) 60%, rgba(255,255,255,.03)); background-size: 200% 100%; animation: megaflow 8s ease-in-out infinite; transition: transform .2s, box-shadow .2s; }
+.mega b { font: 800 clamp(22px, 5vw, 30px)/1.05 var(--f-display); letter-spacing: .04em; }
+.mega span { color: var(--haze); font-size: 14px; }
+.mega:hover, .mega:focus-visible { transform: translateY(-2px); box-shadow: 0 14px 40px rgba(var(--acc), .25); }
+@keyframes megaflow { 50% { background-position: 100% 0; } }
+.wk-title { font-size: clamp(22px, 4vw, 28px); margin: 6px 0 14px; }
+.wk-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.wk-stats div { display: grid; gap: 2px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.03); }
+.wk-stats b { font: 800 26px/1 var(--f-display); } .wk-stats span { color: var(--haze); font-size: 12.5px; }
+.wk-bar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; margin-bottom: 6px; }
+.wk-bar i { display: block; height: 100%; border-radius: inherit; background: rgb(var(--acc-hi)); transition: width .8s ease; }
+.wk-summary { margin: 12px 0 8px; } .wk-ai { margin-bottom: 8px; color: #dcd8ff; }
+.wk-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.wk-steps li { display: grid; gap: 2px; padding: 10px 12px 10px 36px; border-radius: 12px; border: 1px solid var(--line); position: relative; opacity: .6; }
+.wk-steps li::before { content: ""; position: absolute; left: 12px; top: 14px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--haze); }
+.wk-steps li.done { opacity: 1; } .wk-steps li.done::before { background: var(--ok); border-color: var(--ok); }
+.wk-steps li.now { opacity: 1; border-color: rgba(var(--acc-hi), .5); } .wk-steps li.now::before { border-color: rgb(var(--acc-hi)); border-right-color: transparent; animation: spin 1s linear infinite; }
+.wk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.wk-video { display: grid; grid-template-rows: auto 1fr; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: rgba(255,255,255,.03); }
+.wk-video.valid { border-color: rgba(var(--acc-hi), .5); } .wk-video.posted { border-color: rgba(155,227,176,.4); }
+.wk-video video, .wk-ph { width: 100%; aspect-ratio: 9 / 16; max-height: 360px; object-fit: cover; background: #000; display: block; }
+.wk-pending .wk-ph { aspect-ratio: auto; height: 96px; }
+.wk-ph { display: grid; place-items: center; background: linear-gradient(160deg, rgba(var(--acc), .12), rgba(255,255,255,.02)); }
+.wk-pending.bloque .wk-ph { background: rgba(255,122,133,.06); }
+.wk-spin { width: 28px; height: 28px; border-radius: 50%; border: 3px solid rgba(255,255,255,.15); border-top-color: rgb(var(--acc-hi)); animation: spin 1s linear infinite; }
+.wk-pending.bloque .wk-spin, .wk-pending.a-lancer .wk-spin { animation: none; border-top-color: rgba(255,255,255,.15); }
+.wk-body { display: grid; gap: 6px; padding: 12px; align-content: start; }
+.wk-caption { white-space: pre-line; max-height: 5.4em; overflow: hidden; }
+.item.faded { opacity: .55; }
+@media (prefers-reduced-motion: reduce) { .mega, .wk-steps li.now::before, .wk-spin { animation: none; } }
 </style>
 <link rel="stylesheet" href="/assets/da.css?v=9">
 <script src="/assets/accent.js?v=1"></script>
@@ -428,6 +461,7 @@ dialog.sheet[open] { animation: sheet .35s var(--ease); }
   <section class="view enter" id="v-aujourdhui" hidden>
     <header class="screen-head"><p class="kicker" id="g-day"></p><h1>Aujourd’hui</h1><p id="g-lead"></p></header>
     <div class="overview" id="g-overview"></div>
+    <button class="mega" id="g-week" type="button"><b>MONTER MA SEMAINE</b><span>Le Cockpit analyse tes sons et tes chiffres, puis prépare tes TikTok des 7 prochains jours.</span></button>
     <div id="ro-root"></div>
     <div class="card" id="g-start" hidden></div>
     <div class="card" id="g-actions-card" hidden><div class="hd"><h2>Tes actions du jour</h2><span class="kicker" id="g-actions-n"></span></div><div class="acts" id="g-actions"></div></div>
@@ -455,6 +489,12 @@ dialog.sheet[open] { animation: sheet .35s var(--ease); }
     </div></details>
   </section>
 
+  <!-- ——— Ma semaine : le programme monté par « Monter ma semaine » (assets/cockpit-carriere.js) ——— -->
+  <section class="view enter" id="v-masemaine" hidden>
+    <header class="screen-head"><p class="kicker">Ma semaine</p><h1>Ma semaine</h1><p>Tes TikTok des 7 prochains jours, ce que tu as à faire et la stratégie, au même endroit. Rien n’est publié sans toi.</p></header>
+    <div id="ms-root"></div>
+  </section>
+
   <!-- ——— Contenus : le calendrier de la semaine, les phrases, le journal ——— -->
   <section class="view enter" id="v-contenus" hidden>
     <header class="screen-head"><p class="kicker">Contenus</p><h1>Ce que tu publies</h1><p>La semaine, les phrases de tes paroles, tes publications, les variantes de tes vidéos et le laboratoire qui les améliore.</p></header>
@@ -465,7 +505,7 @@ dialog.sheet[open] { animation: sheet .35s var(--ease); }
         <p class="muted small" id="w-mode-note" style="margin-top:10px"></p>
         <div class="actions" style="margin-top:12px"><button class="b" type="button" id="w-joker"></button></div>
         <p class="muted small" style="margin-top:8px">Un joker par semaine : une journée excusée, sans justification.</p></div>
-      <div class="card"><div class="hd"><h2>Le plan</h2><span class="kicker" id="w-plan-count"></span></div><p class="muted small lead" id="w-formats"></p><a class="b main wide" id="w-mount" href="cut#plan" hidden style="margin-bottom:12px"></a><div id="w-plan"></div></div>
+      <div class="card"><div class="hd"><h2>Le plan</h2><span class="kicker" id="w-plan-count"></span></div><p class="muted small lead" id="w-formats"></p><button class="b main wide" id="w-mount" type="button" style="margin-bottom:12px"></button><div id="w-plan"></div></div>
       <div class="card"><div class="hd"><h2>8 semaines</h2><span class="chip" id="w-streak"></span></div><div class="cal" id="cal"></div>
         <div class="legend"><span><i style="background:var(--ok)"></i>minimum fait</span><span><i style="background:rgba(var(--acc),.55)"></i>en partie</span>
           <span><i style="background:repeating-linear-gradient(45deg,rgba(var(--acc),.6) 0 3px,rgba(var(--acc),.2) 3px 6px)"></i>rattrapé</span><span><i style="background:rgba(120,160,255,.55)"></i>joker</span><span><i style="background:rgba(255,255,255,.2)"></i>pause</span><span><i></i>rien</span></div>
@@ -916,7 +956,8 @@ const PREFIX = { contenus: "ct", musique: "mu", resultats: "rs", plus: "pl" };
 const OLD = { jour: ["aujourdhui"], semaine: ["contenus", "calendrier"], stats: ["resultats"], contenu: ["contenus"], campagnes: ["musique"], croissance: ["resultats"] };
 let view = "aujourdhui", sub = {};
 try { sub = JSON.parse(store.get("onirique.cockpit.sub", "{}")) || {}; } catch { sub = {}; }
-const known = (v) => VIEWS.some(([k]) => k === v);
+const PAGES = ["masemaine"]; // des écrans sans onglet, ouverts par un bouton
+const known = (v) => VIEWS.some(([k]) => k === v) || PAGES.includes(v);
 function readHash() {
   let [v, s] = decodeURIComponent(location.hash.slice(1)).split("/");
   if (OLD[v]) { s = s || OLD[v][1]; v = OLD[v][0]; }
@@ -934,7 +975,7 @@ function go(v, s) { const target = "#" + v + (s ? "/" + encodeURIComponent(s) : 
 addEventListener("hashchange", () => { readHash(); show(); scrollTo(0, 0); });
 function show() {
   store.set("onirique.cockpit.view", view); store.set("onirique.cockpit.sub", JSON.stringify(sub));
-  for (const [k] of VIEWS) $("v-" + k).hidden = !state || k !== view;
+  for (const k of [...VIEWS.map(([x]) => x), ...PAGES]) $("v-" + k).hidden = !state || k !== view;
   for (const b of $("tabbar").children) if (b.dataset.key) b.setAttribute("aria-current", b.dataset.key === view ? "page" : "false");
   for (const [v, list] of Object.entries(SUBS)) {
     const current = v === "musique" && campSong ? "" : sub[v] || list[0][0];
@@ -946,7 +987,7 @@ function show() {
   if (state && view === "contenus" && sub.contenus === "labo") loadExperiments();
   if (state && typeof career === "function") career(view, view === "musique" && campSong ? "" : sub[view] || SUBS[view]?.[0][0]); // assets/cockpit-carriere.js
   drawApp();
-  $("fab").hidden = !state || view === "aujourdhui"; // la journée a ses propres boutons
+  $("fab").hidden = !state || view === "aujourdhui" || view === "masemaine"; // la journée a ses propres boutons
   aides();
   reveal();
 }
@@ -1601,8 +1642,8 @@ function renderSemaine(s) {
   for (const i of s.plan.items) { if (!byDay.has(i.day)) byDay.set(i.day, []); byDay.get(i.day).push(i); }
   $("w-plan-count").textContent = s.plan.items.length ? plural(s.plan.items.length, "publication") + " d’ici dimanche" : "";
   $("w-formats").textContent = s.plan.formats.length ? "Répartition : " + s.plan.formats.map((x) => x.format + " × " + x.count).join(" · ") : "";
-  $("w-mount").hidden = !s.canMount || !s.toMount.length;
-  $("w-mount").replaceChildren(icon("video"), "Monter la semaine");
+  $("w-mount").replaceChildren(icon("video"), "Monter ma semaine"); // ouvert à tous les membres : le programme et l’atelier du serveur
+  $("w-mount").onclick = () => mountMyWeek();
   $("w-plan").replaceChildren(...(byDay.size ? [...byDay].map(([d, items]) => el("div", { className: "dayblock" }, el("h3", { textContent: relDay(d) }), el("div", { className: "rows" }, ...items.map((i) => planCard(i, true)))))
     : [el("p", { className: "muted", textContent: "Rien de prévu d’ici dimanche." })]));
 
@@ -2278,5 +2319,6 @@ if (kept && kept.state.today.day === new Date().toLocaleDateString("sv")) { ({ p
 if (!token) gate('<h2>Connecte-toi d’abord</h2><p class="muted" style="margin:8px 0 14px">Le Cockpit suit ta promo : il lui faut ton compte ONIRIQUE.</p><a class="b main big" href="compte?next=cockpit">Se connecter</a>');
 else { load(); loadReminder(); }
 </script>
-<script src="/assets/cockpit-carriere.js?v=2"></script>
+<script src="/assets/cockpit-carriere.js?v=3"></script>
+<script>$("g-week").onclick = () => mountMyWeek();</script>
 </html>

@@ -35,6 +35,7 @@ import { passageOf, cutsOf, shotsOf, scanClip, goodStarts, lightOf, sceneStart, 
 
 const addColumn = (table, column, type) => { if (!all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); };
 addColumn('cockpit_posts', 'format_auto', 'INTEGER NOT NULL DEFAULT 0');
+addColumn('cockpit_settings', 'mount_until', 'TEXT'); // « Monter ma semaine » : l'atelier prépare jusqu'à ce jour au lieu de deux jours d'avance (masemaine.js)
 // pilot : 0 = l'atelier ne monte rien ; pilot_films : 0 = aucun extrait de film, rien que des univers visuels ; youtube : 1 = chaque vidéo publiée part aussi en Short ; seen_at et pilot_tz : la dernière visite.
 for (const [column, type] of [['pilot', 'INTEGER NOT NULL DEFAULT 1'], ['pilot_youtube', 'INTEGER NOT NULL DEFAULT 0'], ['pilot_films', 'INTEGER NOT NULL DEFAULT 1'], ['seen_at', 'INTEGER'], ['pilot_tz', 'TEXT'], ['pilot_note', "TEXT NOT NULL DEFAULT ''"]]) addColumn('cockpit_settings', column, type);
 // Ce que montrent les fonds (luminosité, richesse), relevé une fois par fond.
@@ -138,7 +139,8 @@ export function rewrite(userId) {
 // ——— L'atelier : les besoins, puis un montage à la fois ———
 /** Ce qu'il reste à monter pour aujourd'hui et les deux jours suivants, le plus pressé d'abord. */
 export function needsOf(userId, at = now()) {
-  const x = contextOf(userId, at), c = cockpitOf(userId, x.tz, at), last = shift(x.today, AHEAD), late = localNow(at, x.tz).minutes > 22 * 60 + 30;
+  const x = contextOf(userId, at), c = cockpitOf(userId, x.tz, at), late = localNow(at, x.tz).minutes > 22 * 60 + 30;
+  const last = [shift(x.today, AHEAD), x.s.mount_until && x.s.mount_until <= shift(x.today, 6) ? x.s.mount_until : ''].sort().at(-1);
   const recent = [...all(`SELECT v.format FROM cut_videos v WHERE v.user_id = ? AND v.account = '' AND v.made = 1 AND NOT ${postedOnTiktok} ORDER BY v.id DESC`, userId), ...x.of('')].map((v) => v.format);
   const busy = new Map(); // jour → formats déjà montés ou publiés
   for (const v of [...all(`SELECT v.scheduled_day AS day, v.format FROM cut_videos v WHERE v.user_id = ? AND v.account = '' AND v.scheduled_day >= ? AND NOT ${postedOnTiktok}`, userId, x.today), ...x.of('').filter((p) => p.day === x.today)]) { if (!busy.has(v.day)) busy.set(v.day, []); busy.get(v.day).push(v.format); }
@@ -420,6 +422,7 @@ export async function listenDue(at = now(), listen) {
 }
 /** Retire une vidéo ; jamais publiée (free), ses moments pourront resservir. Sa génération garde la trace (status) ; les fonds ne bougent pas. */
 function dropVideo(v, free = false, status = 'remplacee') {
+  if (json(v.detail, {}).validated) return false; // validée pour publication par l'artiste (Ma semaine) : rien d'automatique n'y touche
   endVideo(v, status);
   run('DELETE FROM cut_videos WHERE id = ?', v.id);
   if (free) freeUses(v.id);
@@ -534,6 +537,23 @@ export async function judgeDue(at = now()) {
   finally { judging = false; }
 }
 
+/** L'atelier en ce moment : le membre et le jour qu'il monte (null s'il ne monte rien). */
+export const atelierNow = () => making && { ...making };
+
+/** Les vidéos des sept prochains jours (compte principal et autres comptes), montées ou publiées, avec la même carte que la journée. */
+export function weekVideosOf(userId, tz, at = now()) {
+  const x = contextOf(userId, at), today = localNow(at, tz || x.tz).day, end = shift(today, 6), s = x.s;
+  const rows = all(`SELECT v.*, (SELECT p.posted_at FROM cockpit_posts p WHERE p.user_id = v.user_id AND p.cut_video_id = v.id AND p.network = 'tiktok' LIMIT 1) AS posted_at
+    FROM cut_videos v WHERE v.user_id = ? AND v.scheduled_day BETWEEN ? AND ? ORDER BY v.scheduled_day, v.account, v.tiktok_at`, userId, today, end);
+  const why = explainVideos(userId, rows, x.tz, at);
+  return rows.map((v) => {
+    const d = json(v.detail, {}), p = v.phrase_id ? get('SELECT * FROM cockpit_phrases WHERE id = ?', v.phrase_id) : null;
+    return { ...videoView(v), handle: v.account || s.tiktok_handle || '', at: v.tiktok_at || null, text: p?.text || '', songTitle: p?.title || '', postedAt: v.posted_at || null,
+      kept: !!d.keep, validated: d.validated || null, experiment: d.experiment || null, campaign: why.get(v.id) || null,
+      why: [p?.why, p?.note != null ? `note du juge ${p.note}/10` : '', d.found ? 'réplique trouvée dans ton film' : d.replica ? 'réplique déjà choisie dans CUT' : ''].filter(Boolean).join(' · ') };
+  });
+}
+
 // ——— La journée : ce que montre le téléphone ———
 export function dayOf(userId, tz, at = now()) {
   const x = contextOf(userId, at), c = cockpitOf(userId, tz || x.tz, at), today = c.today.day, s = x.s, active = new Set(c.campaigns.active);
@@ -635,6 +655,7 @@ export function mountPilote(app, { requireUser }) {
   app.post('/api/cockpit/pilot/:id/replace', requireUser, member, (req, res) => {
     const v = own(req);
     if (!v.made) throw new HttpError(400, 'Cette vidéo vient de CUT : retire-la dans « Mes vidéos CUT ».');
+    if (json(v.detail, {}).validated) throw new HttpError(409, 'Cette vidéo est validée pour publication : retire la validation avant de la remplacer.');
     if (get("SELECT 1 FROM cockpit_posts WHERE user_id = ? AND cut_video_id = ?", req.user.id, v.id)) throw new HttpError(409, 'Cette vidéo est déjà publiée.');
     rateLimit(`pilot-replace:${req.user.id}`, 30, DAY);
     if (v.phrase_id) run('UPDATE cockpit_phrases SET rest = ? WHERE id = ? AND user_id = ?', now() + 21 * DAY, v.phrase_id, req.user.id);
