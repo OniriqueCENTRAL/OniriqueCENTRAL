@@ -46,6 +46,10 @@ import { mountCampaigns } from './campaigns.js';
 import { mountPilote, wake } from './pilote.js';
 import { mountMorceaux } from './morceaux.js';
 import { mountExperiences } from './experiences.js';
+import { mountSorties } from './sorties.js';
+import { mountAudience } from './audience.js';
+import { mountVariantes } from './variantes.js';
+import { mountReseau } from './reseau.js';
 import { mountTiktok } from './tiktok.js';
 import { mountConseils } from './conseils.js';
 import { backfill } from './selection.js';
@@ -660,6 +664,10 @@ export function createApp() {
   backfill();                                       // les vidéos de l'atelier d'avant les campagnes rejoignent « Générées par Cockpit »
   mountMorceaux(app, { requireUser, wake });        // les morceaux en campagne : la sélection de l'artiste, leurs analyses et leurs recettes
   mountExperiences(app, { requireUser, wake });     // les expériences : une idée acceptée par l'artiste, testée sur une vidéo sur trois, mesurée
+  mountSorties(app, { requireUser });               // le directeur de sortie : fiche, chronologie, préparation, Smartlink existant, bilan
+  mountAudience(app, { requireUser });              // mon audience : imports datés, segments Spotify, constats sur le public
+  mountVariantes(app, { requireUser, wake });       // le recyclage : variantes d'une vidéo du cloud CUT, montées par l'atelier, avec leur filiation
+  mountReseau(app, { requireUser });                // le réseau professionnel (contacts étendus) et les créateurs & UGC
   mountTiktok(app, { requireUser, wrap });          // la publication officielle sur TikTok (Content Posting API, Direct Post)
   mountConseils(app, { requireUser });              // l'écran Aujourd'hui : actions du jour, alertes, synchronisations, plan de sortie
   // Envoi de fichiers : des fichiers lourds partagés par un lien qui expire.

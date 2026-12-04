@@ -56,7 +56,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS cockpit_post_snaps (
 
 const DAY = 86_400_000;
 export const STATUSES = { active: 'En campagne', pause: 'En pause', off: 'Hors campagne' };
-export const GEN_STATUS = { 'en cours': 'en cours de montage', prete: 'prête', echec: 'échec du montage', supprimee: 'supprimée du cloud', expiree: 'retirée du cloud (jamais publiée)', remplacee: 'remplacée' };
+export const GEN_STATUS = { demandee: 'variante demandée', annulee: 'variante annulée', 'en cours': 'en cours de montage', prete: 'prête', echec: 'échec du montage', supprimee: 'supprimée du cloud', expiree: 'retirée du cloud (jamais publiée)', remplacee: 'remplacée' };
 export const json = (s, d = null) => { try { return JSON.parse(s) ?? d; } catch { return d; } };
 
 // ——— La sélection : la source de vérité ———
@@ -97,7 +97,7 @@ export function setCampaign(userId, key, status, at = now()) {
 }
 
 // ——— Les générations : ce que le Cockpit demande au moteur de CUT ———
-const newId = () => 'g' + crypto.randomBytes(9).toString('base64url');
+export const newId = () => 'g' + crypto.randomBytes(9).toString('base64url');
 export function startGeneration(userId, { song, phraseId = null, format = '', via = 'atelier', recipe = null }, at = now()) {
   const id = newId();
   run("INSERT INTO cockpit_generations (id, user_id, song, phrase_id, format, via, recipe, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'en cours', ?, ?)",

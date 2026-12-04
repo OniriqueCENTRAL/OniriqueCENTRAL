@@ -120,7 +120,23 @@
   Reels et Shorts n'entrent que dans le tableau par réseau. Les points ne comptent plus les vidéos montées par l'atelier.
 - Expériences (`experiences.js`, `cockpit_experiments`) : proposées depuis les pistes d'un morceau et les idées de l'IA, acceptées ou refusées par
   l'artiste, une seule en cours par morceau ; l'atelier applique le réglage à une génération sur trois (`detail.experiment`), le bilan compare aux
-  autres vidéos du même morceau (« net » : 5 vidéos de chaque côté et 15 %). Montage seulement (gènes), pas encore l'accroche ni le format.
+  autres vidéos du même morceau (« net » : 5 vidéos de chaque côté et 15 %). Réglages possibles : gènes de montage, format, accroche
+  (phrase jamais publiée) et passage du morceau ; `appliedTest` ne marque une vidéo comme essai que si le réglage a vraiment été appliqué.
+- Six systèmes de carrière (déc. 2026, interface `site/assets/cockpit-carriere.js`, test `server/test/carriere.mjs`) ; la destination
+  « Résultats » s'appelle « Croissance » (la clé d'adresse reste `resultats`) :
+  - Laboratoire IA (Contenus → Laboratoire IA) : modes manuel / assisté / automatique et plafond de vidéos d'essai sur 7 jours
+    (`cockpit_settings.lab_mode`, `lab_cap`) ; hypothèses de l'artiste ; historique relu par l'IA (`testedOf`) pour ne pas refaire un essai conclu.
+  - Directeur de sortie (`sorties.js`, même table `cockpit_releases` étendue) : fiche, chronologie calculée (étapes déplaçables, cochables),
+    préparation (ce qui est « déclaré » ne peut pas être vérifié), lien ONIRIQUE existant comme Smartlink (clics ≠ écoutes), bilan, rappels à 11 h.
+  - Mon audience (`audience.js`, `cockpit_audience_metrics`) : exports CSV de Spotify for Artists ou saisie datée, chaque plateforme à part,
+    constats seulement quand les chiffres les justifient. Adresses `/api/cockpit/mon-audience…`.
+  - Variantes (`variantes.js`, `cut_videos.parent_id`) : générations `via = 'variante'` dans la même file que l'atelier ; supprimer une
+    variante ne touche jamais la vidéo d'origine.
+  - Créateurs & UGC et Réseau (`reseau.js`, `cockpit_ugc`, `cockpit_contact_log`, `cockpit_contacts` étendue : une seule liste de contacts) :
+    adresses collées à la main ou recherche YouTube officielle ; « officiel » seulement par l'identifiant du son, sinon confirmé par l'artiste ;
+    jamais de téléchargement ni d'envoi de message par le Cockpit. L'ancienne adresse `#plus/contacts` mène à `#resultats/reseau`.
+  - Pièges : `PUT /api/cockpit/audience/:day` existait déjà et avalait `/audience/metric` : d'où le préfixe `mon-audience`. Un sous-titre long
+    dans `headOf` ne se coupe pas et élargit la page sur téléphone : `.view, .sub` ont une colonne `minmax(0, 1fr)`.
 - Envoi TikTok officiel (`tiktok.js`) : Login Kit + Content Posting API en mode Upload (brouillon dans la boîte de réception, portée
   `video.upload`), pas de Direct Post (interdit aux comptes publics avant l'audit, et l'artiste ne veut pas de compte privé). Jetons scellés
   côté serveur, accord explicite avant l'envoi, un seul envoi par vidéo et par compte ; états envoi → traitement → boite (SEND_TO_USER_INBOX)

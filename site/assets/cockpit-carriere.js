@@ -1,0 +1,462 @@
+// ONIRIQUE COCKPIT — le directeur de sortie, le laboratoire IA, les variantes, « Mon audience », Créateurs & UGC et le réseau professionnel.
+// Script classique chargé après celui de cockpit.html : il en reprend les outils ($, el, api, ask, toast, seg, sparkline, ring, headOf, plural, n,
+// short, dayText, inTz, go, show, state, camp, videos, expAll, expRow…). Chaque écran lit sa propre adresse de l'API et ne se redessine pas pendant
+// qu'on écrit dedans.
+
+const CR = { cache: {}, drawn: {}, period: 28, dirOpen: null, family: null, nwOpen: null, nwStage: "actifs", draft: null, labSong: "", labParam: "" };
+
+async function crGet(path, force) {
+  const c = CR.cache[path];
+  if (!force && c && Date.now() - c.at < 60_000) return c.data;
+  const data = await api("GET", "/cockpit/" + path + (path.includes("?") ? "&" + inTz.slice(1) : inTz));
+  CR.cache[path] = { at: Date.now(), data };
+  return data;
+}
+const crForget = (...paths) => { for (const p of paths.length ? paths : Object.keys(CR.cache)) delete CR.cache[p]; };
+/** Une action : erreur affichée, données relues, écran redessiné (même si on était en train d'y écrire). */
+const crDo = (fn, done, ...forget) => async (...args) => {
+  try { if (await fn(...args) === false) return; crForget(...forget); if (done) toast(done); career(view, sub[view] || SUBS[view]?.[0][0], true); }
+  catch (error) { toast(error.message, true); }
+};
+const crBusy = (root) => root && root.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+function crDraw(id, nodes, data, force) {
+  const root = $(id); if (!root) return;
+  const key = JSON.stringify(data);
+  if (!force && (CR.drawn[id] === key || crBusy(root))) return;
+  CR.drawn[id] = key;
+  root.replaceChildren(...nodes.filter(Boolean));
+  if (typeof aides === "function") aides();
+}
+const fld = (label, input, hint) => el("label", { className: "field" }, label, input, hint ? el("span", { className: "meta", textContent: hint }) : null);
+const inp = (props) => el("input", { type: "text", ...props });
+function sel(options, value, props = {}) {
+  const list = Array.isArray(options) ? options : Object.entries(options);
+  return el("select", props, ...list.map(([k, label]) => el("option", { value: k, textContent: label, selected: String(k) === String(value ?? "") })));
+}
+// Un sous-titre long passe sous le titre : dans l'en-tête il ne se coupe pas et élargirait la page sur téléphone.
+const head = (title, kicker) => (kicker && kicker.length > 22 ? [headOf(title, ""), el("p", { className: "kicker", style: "margin:-8px 0 12px", textContent: kicker })] : [headOf(title, kicker)]);
+const card = (title, kicker, ...children) => el("div", { className: "card" }, ...head(title, kicker), ...children);
+const fold = (title, ...children) => el("details", { className: "card fold" }, el("summary", { textContent: title }), ...children);
+const goLink = (path, label) => el("a", { className: "b small", href: "#" + path, textContent: label });
+const ext = (url, label) => el("a", { className: "b small", href: url, target: "_blank", rel: "noopener", textContent: label });
+const btn = (label, onclick, cls = "") => el("button", { className: "b small " + cls, type: "button", textContent: label, onclick });
+const note = (text) => el("p", { className: "muted small lead", textContent: text });
+const empty = (text) => el("p", { className: "muted", textContent: text });
+const crChip = (text, cls = "") => el("span", { className: "chip " + cls, textContent: text });
+const fail = (id, error) => { const root = $(id); if (root) root.replaceChildren(el("div", { className: "card" }, empty("Indisponible : " + error.message))); };
+async function crCopy(text, what = "Copié") {
+  try { await navigator.clipboard.writeText(text); toast(what); } catch { await ask("Copie ce texte", { fields: [["Texte", text]], ok: "Fermer" }); }
+}
+const songsList = async () => (await crGet("sorties")).songs || [];
+const songOptions = (songs, none) => [...(none ? [["", none]] : []), ...songs.map((s) => [s.key, s.title])];
+const fr = (x) => (x == null ? "—" : Number(x).toLocaleString("fr-FR"));
+const pctText = (p) => (p == null ? "" : (p > 0 ? "+" : "") + String(p).replace(".", ",") + " %");
+
+/** Appelée par show() de cockpit.html à chaque changement d'écran. */
+function career(v, s, force) {
+  if (!state) return;
+  const job = v === "musique" && s === "sorties" ? renderDirector
+    : v === "contenus" && s === "variantes" ? renderVariants
+    : v === "contenus" && s === "labo" ? renderLab
+    : v === "resultats" && s === "audience" ? renderMyAudience
+    : v === "resultats" && s === "ugc" ? renderUgc
+    : v === "resultats" && s === "reseau" ? renderNetwork : null;
+  if (job) job(force);
+}
+
+// ——— Le directeur de sortie (Musique → Sorties) ———
+async function renderDirector(force) {
+  if (!(view === "musique" && (sub.musique || "morceaux") === "sorties")) return;
+  if ($("r-plan")) $("r-plan").hidden = true; // l'ancien plan est remplacé par la chronologie de la fiche
+  let data, open = null;
+  try {
+    data = await crGet("sorties", force);
+    if (CR.dirOpen && !data.releases.some((r) => r.id === CR.dirOpen)) CR.dirOpen = null;
+    if (!CR.dirOpen) CR.dirOpen = (data.releases.filter((r) => r.inDays >= -28).sort((a, b) => Math.abs(a.inDays) - Math.abs(b.inDays))[0] || data.releases[0])?.id || null;
+    if (CR.dirOpen) open = await crGet("sorties/" + CR.dirOpen, force);
+  } catch (error) { return fail("r-list", error); }
+  const list = data.releases.length > 1 ? card("Tes sorties", plural(data.releases.length, "sortie"), el("div", { className: "rows" }, ...data.releases.map((r) => el("div", { className: "item" + (r.id === CR.dirOpen ? " now" : "") },
+    el("div", { className: "item-top" }, el("b", { textContent: r.title }), crChip(r.inDays > 0 ? "J-" + r.inDays : r.inDays === 0 ? "Aujourd’hui" : "Sortie il y a " + -r.inDays + " j", r.inDays >= 0 && r.inDays <= 14 ? "acc" : "")),
+    el("p", { className: "meta", textContent: `${data.kinds[r.kind] || r.kind} · ${dayText(r.day)} · prête à ${r.readiness.score} %` }),
+    r.id === CR.dirOpen ? null : el("div", { className: "tools" }, btn("Ouvrir", () => { CR.dirOpen = r.id; renderDirector(true); })))))) : null;
+  crDraw("r-list", [open ? directorCard(open, data) : null, list], { data, open }, force);
+}
+function directorCard(r, data) {
+  const ready = r.readiness, phases = [...new Set(r.timeline.map((s) => s.phase))];
+  const tick = (s) => crDo(() => api("POST", `/cockpit/sorties/${r.id}/etapes/${encodeURIComponent(s.key)}${inTz}`, { done: !s.done }), s.done ? "Étape décochée" : "Étape faite", "sorties", "sorties/" + r.id);
+  const move = (s) => crDo(async () => { const a = await ask("Déplacer l’étape", { text: s.title, fields: [["Nouvelle date", s.when, "date"]], ok: "Déplacer" }); if (!a) return false;
+    await api("POST", `/cockpit/sorties/${r.id}/etapes/${encodeURIComponent(s.key)}${inTz}`, { day: a[0] }); }, "Étape déplacée", "sorties", "sorties/" + r.id);
+  const head = el("div", { className: "card glow" }, ...head(r.title, r.inDays > 0 ? "Sortie dans " + plural(r.inDays, "jour") : r.inDays === 0 ? "Sort aujourd’hui" : "Sortie le " + short(r.day)),
+    el("div", { className: "grid2 stack" }, ring(ready.score / 100, ready.score + " %", "prête", ready.score === 100),
+      el("div", {}, el("p", { className: "small", textContent: ready.next ? `Prochaine action : ${ready.next.title} (${short(ready.next.when)})` : "Rien d’autre de prévu." }),
+        ready.next?.go ? goLink(ready.next.go, "Y aller") : null,
+        el("div", { className: "chips", style: "margin-top:10px" }, crChip(data.kinds[r.kind] || r.kind), crChip(data.goals[r.goal] || r.goal), crChip(data.distribution[r.distribution] || r.distribution, r.distribution === "confirmee" ? "ok" : "")))),
+    el("ul", { className: "rows", style: "margin-top:14px" }, ...ready.items.map((i) => el("li", { className: "item small" },
+      el("div", { className: "item-top" }, el("b", { textContent: i.label + (i.detail ? " · " + i.detail : "") }), crChip(i.ok ? (i.declared ? "Déclaré" : "Prêt") : "À faire", i.ok ? "ok" : "")),
+      !i.ok && i.how ? el("span", { className: "meta", textContent: i.how }) : null, i.declared ? el("span", { className: "meta", textContent: "Le Cockpit ne peut pas le vérifier : c’est toi qui le dis." }) : null))));
+  const timeline = card("Chronologie de lancement", "s’adapte au type, aux morceaux, à l’objectif et au budget",
+    note("Des rappels, pas des cases cochées à ta place. Déplace une étape si ton planning change : elle garde son écart si la date de sortie bouge."),
+    ...phases.map((p) => el("div", {}, el("p", { className: "kicker", textContent: data.phases[p] || p }),
+      el("ol", { className: "timeline" }, ...r.timeline.filter((s) => s.phase === p).map((s) => el("li", { className: s.done ? "passee" : s.state },
+        el("span", { className: "when", textContent: dayText(s.when) + (s.moved ? " · déplacée" : "") + (s.done ? " · faite" : "") }), el("b", { textContent: s.title }),
+        el("p", { className: "meta", textContent: s.how }),
+        el("div", { className: "tools" }, btn(s.done ? "Pas faite" : "Faite", tick(s), s.done ? "" : "main"), btn("Déplacer", move(s)),
+          s.go ? goLink(s.go, "Y aller") : null, s.link ? (s.link.startsWith("/") ? el("a", { className: "b small", href: s.link, textContent: "Ouvrir" }) : ext(s.link, "Aide officielle")) : null)))))));
+  return el("div", { className: "view" }, head, timeline, ficheForm(r, data), smartCard(r, data), r.review ? reviewCard(r) : null,
+    r.contacts.length ? card("Contacts liés à la sortie", plural(r.contacts.length, "contact"), el("div", { className: "chips" }, ...r.contacts.map((c) => el("a", { className: "chip", href: "#resultats/reseau", textContent: c.name, onclick: () => { CR.nwOpen = c.id; } })))) : null);
+}
+function ficheForm(r, data) {
+  const f = {
+    title: inp({ value: r.title, maxLength: 100, required: true }), day: inp({ type: "date", value: r.day, required: true }), kind: sel(data.kinds, r.kind), artist: inp({ value: r.artist, maxLength: 100 }),
+    cover: inp({ type: "url", value: r.cover, placeholder: "https://…" }), distribution: sel(data.distribution, r.distribution), distributor: inp({ value: r.distributor, maxLength: 100 }),
+    goal: sel(data.goals, r.goal), universe: inp({ value: r.universe, maxLength: 300 }), promo: inp({ value: r.promo, maxLength: 300 }), budget: inp({ type: "number", min: 0, value: r.budget ?? "", placeholder: "0" }),
+    presave: inp({ type: "url", value: r.presave, placeholder: "https://…" }), focus: sel(songOptions(data.songs), r.focus),
+    linkId: sel([["", data.smartlink.page ? "Aucun" : "Pas encore de page de liens"], ...data.smartlink.links.map((l) => [l.id, l.label + (l.on ? "" : " (masqué)")])], r.linkId),
+    metadata: el("input", { type: "checkbox", checked: !!r.checks.metadata }), pitch: el("input", { type: "checkbox", checked: !!r.checks.pitch }),
+  };
+  const tracks = data.songs.map((s) => el("label", { className: "chip" }, el("input", { type: "checkbox", value: s.key, checked: r.tracks.includes(s.key) }), s.title));
+  const stores = data.stores.map((s) => [s, inp({ type: "url", value: r.links[s] || "", placeholder: "https://…" })]);
+  const form = el("form", { className: "form" },
+    el("div", { className: "grid2 stack" }, fld("Titre", f.title), fld("Date de sortie", f.day), fld("Type", f.kind), fld("Artiste", f.artist)),
+    fld("Morceaux de la sortie", el("div", { className: "chips" }, ...(tracks.length ? tracks : [el("span", { className: "meta", textContent: "Ta discographie est vide : ajoute tes morceaux dans Musique." })])), "Choisis-les dans ta discographie : jamais un nom libre."),
+    el("div", { className: "grid2 stack" }, fld("Extrait prioritaire", f.focus), fld("Objectif principal", f.goal), fld("Statut de distribution", f.distribution, "Déclaré par toi : le Cockpit ne voit pas ton distributeur."), fld("Distributeur", f.distributor),
+      fld("Pochette (lien)", f.cover), fld("Pré-sauvegarde (lien)", f.presave), fld("Budget promo (€)", f.budget), fld("Lien ONIRIQUE de la sortie", f.linkId, "Un lien de ta page « Mes liens » : ses clics s’affichent dans la fiche.")),
+    fld("Univers visuel", f.universe), fld("Notes promo", f.promo),
+    el("p", { className: "kicker", textContent: "Liens des plateformes" }), el("div", { className: "grid2 stack" }, ...stores.map(([s, i]) => fld(s === "autre" ? "Autre" : s[0].toUpperCase() + s.slice(1), i))),
+    el("label", { className: "chip" }, f.metadata, "Métadonnées vérifiées chez le distributeur"), el("label", { className: "chip" }, f.pitch, "Pitch Spotify fait (déclaré)"),
+    el("button", { className: "b main", type: "submit", textContent: "Enregistrer la fiche" }));
+  form.onsubmit = (e) => { e.preventDefault(); crDo(() => api("PATCH", `/cockpit/sorties/${r.id}${inTz}`, {
+    title: f.title.value, day: f.day.value, kind: f.kind.value, artist: f.artist.value, cover: f.cover.value, distribution: f.distribution.value, distributor: f.distributor.value, goal: f.goal.value,
+    universe: f.universe.value, promo: f.promo.value, budget: f.budget.value === "" ? null : Number(f.budget.value), presave: f.presave.value, focus: f.focus.value || null, linkId: f.linkId.value || null,
+    tracks: tracks.map((t) => t.firstChild).filter((c) => c.checked).map((c) => c.value), links: Object.fromEntries(stores.map(([s, i]) => [s, i.value])),
+    checks: { metadata: f.metadata.checked, pitch: f.pitch.checked } }), "Fiche enregistrée", "sorties", "sorties/" + r.id)(); };
+  return fold("Fiche de la sortie", form);
+}
+function smartCard(r, data) {
+  const s = r.smartlinkStats, link = data.smartlink.links.find((l) => l.id === r.linkId);
+  return card("Lien ONIRIQUE", data.smartlink.page ? data.smartlink.page.replace(/^https?:\/\//, "") : "pas encore créé",
+    note("Ta page de liens existante sert de Smartlink : rien n’est recréé. Des clics ne sont pas des écoutes."),
+    link ? el("p", { className: "small", textContent: `Lien suivi : ${link.label}${link.on ? "" : " (masqué sur ta page)"}` }) : empty("Aucun lien choisi : choisis-le dans la fiche."),
+    s ? el("div", { className: "kpis" }, el("div", { className: "kpi" }, el("span", { textContent: "Clics sur le lien (28 j)" }), el("strong", { textContent: fr(s.clicks) })),
+      el("div", { className: "kpi" }, el("span", { textContent: "Visites de la page (28 j)" }), el("strong", { textContent: fr(s.pageViews) }))) : null,
+    s ? sparkline(s.daily.map((d) => d.clicks)) : null,
+    el("div", { className: "tools" }, el("a", { className: "b small", href: "/mes-liens", textContent: "Gérer mes liens" }), data.smartlink.page ? ext(data.smartlink.page, "Voir ma page") : null));
+}
+function reviewCard(r) {
+  const b = r.review, side = (t, x) => el("div", { className: "kpi" }, el("span", { textContent: t }), el("strong", { textContent: x.medianViews == null ? "—" : fr(Math.round(x.medianViews)) }),
+    el("em", { className: "muted", textContent: `médiane des vues · ${plural(x.posts, "vidéo")}, ${x.measured} mesurées` }));
+  const val = (x) => (x ? `${fr(x.value)} (${short(x.day)})` : "pas noté");
+  const iaGo = crDo(() => api("POST", `/cockpit/sorties/${r.id}/bilan/ia${inTz}`), "Bilan relu par l’IA", "sorties/" + r.id);
+  return card(b.complete ? "Bilan de la sortie" : "Bilan en cours", `du ${short(b.from)} au ${short(b.to)}`,
+    el("div", { className: "kpis" }, side("Avant la sortie", b.before), side("Après la sortie", b.after)),
+    el("ul", { className: "rows", style: "margin-top:12px" },
+      el("li", { className: "item small" }, el("b", { textContent: "Auditeurs mensuels : " + val(b.listeners.before) + " → " + val(b.listeners.after) }), el("span", { className: "meta", textContent: b.listeners.source })),
+      el("li", { className: "item small" }, el("b", { textContent: "Abonnés TikTok : " + val(b.followers.before) + " → " + val(b.followers.after) }), el("span", { className: "meta", textContent: b.followers.source })),
+      b.popularity ? el("li", { className: "item small" }, el("b", { textContent: `Popularité Spotify : ${b.popularity.first.popularity} → ${b.popularity.last.popularity}` }), el("span", { className: "meta", textContent: b.popularity.source })) : null,
+      el("li", { className: "item small" }, el("b", { textContent: b.smartlink.linked ? `Lien ONIRIQUE : ${fr(b.smartlink.clicks)} clics, ${fr(b.smartlink.pageViews)} visites` : "Lien ONIRIQUE : aucun associé" }), el("span", { className: "meta", textContent: b.smartlink.note }))),
+    b.top.length ? el("div", {}, el("p", { className: "kicker", textContent: "Les vidéos qui ont le mieux marché" }), el("div", { className: "rows" }, ...b.top.map((t) => el("div", { className: "item small" },
+      el("div", { className: "item-top" }, el("b", { textContent: fr(t.views) + " vues" }), t.url ? el("a", { href: t.url, target: "_blank", rel: "noopener", textContent: "Voir" }) : null),
+      el("span", { className: "meta", textContent: [short(t.day), t.format, t.hook].filter(Boolean).join(" · ") }))))) : null,
+    b.formats.length ? el("p", { className: "small", textContent: "Formats : " + b.formats.map((f) => `${f.format} (médiane ${fr(Math.round(f.medianViews))}, ${f.n} vidéos)`).join(" · ") }) : null,
+    b.advice.length ? el("div", { className: "advice rule" }, el("b", { textContent: "Pour la prochaine sortie" }), ...b.advice.map((a) => el("p", { textContent: a }))) : null,
+    b.ia ? el("div", { className: "advice" }, el("b", { textContent: "Lecture de l’IA · à vérifier" }), ...b.ia.worked.map((a) => el("p", { textContent: a })), ...b.ia.change.map((a) => el("p", { textContent: "À changer : " + a })),
+      el("p", { className: "meta", textContent: b.ia.note })) : null,
+    el("p", { className: "meta", textContent: b.paid.note + " " + b.discovery.note }),
+    el("div", { className: "tools" }, btn(b.ia ? "Relire avec l’IA" : "Demander une lecture à l’IA", iaGo)));
+}
+
+// ——— Le laboratoire IA (Contenus → Laboratoire IA) ———
+let labData = null;
+async function renderLab(force) {
+  try { labData = await crGet("experiences", force); } catch (error) { return fail("lb-mode", error); }
+  expAll = labData.experiments;
+  renderExperimentsAll();
+  const lab = labData.lab, MODE_SHORT = { manuel: "Manuel", assiste: "Assisté", auto: "Automatique" };
+  const setMode = (mode, cap = lab.cap) => crDo(() => api("PUT", "/cockpit/labo", { mode, cap }), "Laboratoire réglé", "experiences")();
+  const cap = inp({ type: "number", min: 0, max: 30, value: lab.cap, inputMode: "numeric" });
+  const songs = (morceaux?.songs || []).filter((s) => !camp?.songs?.length || camp.songs.some((c) => (c.key || c.song) === s.key));
+  if (!CR.labSong || !songs.some((s) => s.key === CR.labSong)) CR.labSong = songs[0]?.key || "";
+  if (!labData.params[CR.labParam]) CR.labParam = Object.keys(labData.params)[0];
+  const song = sel(songs.map((s) => [s.key, s.title]), CR.labSong), param = sel(Object.entries(labData.params).map(([k, p]) => [k, p.label]), CR.labParam);
+  const value = sel(labData.params[CR.labParam].options.map((o) => [o.value, o.text]));
+  param.onchange = () => { CR.labParam = param.value; value.replaceChildren(...labData.params[param.value].options.map((o) => el("option", { value: o.value, textContent: o.text }))); };
+  song.onchange = () => { CR.labSong = song.value; };
+  const why = inp({ maxLength: 400, placeholder: "Ce que tu penses que ça va changer" }), planned = inp({ type: "number", min: 3, max: 20, value: labData.rules.enough, inputMode: "numeric" });
+  const form = el("form", { className: "form" }, el("div", { className: "grid2 stack" }, fld("Morceau en campagne", song), fld("Réglage", param), fld("Valeur à essayer", value), fld("Vidéos d’essai prévues", planned)),
+    fld("Ton hypothèse", why), el("button", { className: "b main", type: "submit", textContent: lab.mode === "manuel" ? "Noter l’essai (à tester)" : "Lancer l’essai", disabled: !songs.length }));
+  form.onsubmit = (e) => { e.preventDefault(); crDo(() => api("POST", "/cockpit/experiences" + inTz, { song: song.value, gene: param.value, value: value.value, why: why.value, planned: Number(planned.value) }),
+    lab.mode === "manuel" ? "Essai noté : à toi de le monter" : "Essai lancé : les prochaines vidéos le portent", "experiences")(); };
+  const counts = Object.fromEntries(Object.keys(labData.categories).map((k) => [k, labData.experiments.filter((e) => e.category === k).length]));
+  crDraw("lb-mode", [...head("Laboratoire IA", lab.used + " / " + lab.cap + " vidéos d’essai cette semaine"),
+    note("Chaque essai change vraiment un réglage de la génération (montage, format, accroche ou passage du morceau), un seul à la fois par morceau. Un résultat dit ce qui va avec les vues, pas ce qui les cause."),
+    seg(Object.keys(labData.modes).map((k) => [k, MODE_SHORT[k] || k]), lab.mode, (k) => setMode(k)),
+    el("p", { className: "meta", style: "margin-top:8px", textContent: labData.modes[lab.mode] }),
+    el("form", { className: "tools", style: "margin-top:12px;align-items:end", onsubmit: (e) => { e.preventDefault(); setMode(lab.mode, Number(cap.value)); } },
+      fld("Plafond : vidéos d’essai par 7 jours", cap), el("button", { className: "b small", type: "submit", textContent: "Enregistrer" })),
+    el("div", { className: "chips", style: "margin-top:12px" }, ...Object.entries(labData.categories).map(([k, label]) => crChip(label + " · " + counts[k], k === "en-cours" && counts[k] ? "acc" : ""))),
+    el("details", { className: "fold", style: "margin-top:14px" }, el("summary", { textContent: "Proposer mon propre essai" }), form,
+      songs.length ? null : el("p", { className: "meta", textContent: "Mets un morceau en campagne pour pouvoir l’essayer." }))], { labData, songs: songs.length }, force);
+}
+// Les expériences rangées par catégorie (remplace la liste à plat de cockpit.html).
+renderExperimentsAll = function () {
+  const list = expAll || [], cats = labData?.categories || {};
+  $("rs-exp-n").textContent = list.length ? plural(list.length, "expérience") : "";
+  if (!list.length) return $("rs-exp-list").replaceChildren(el("p", { className: "muted small", textContent: EXP_RULES }), empty(expAll ? "Aucune encore : elles viennent des pistes de chaque morceau en campagne, des idées de l’IA et des tiennes." : "Chargement…"));
+  const groups = Object.keys(cats).length ? Object.entries(cats) : [["", ""]];
+  $("rs-exp-list").replaceChildren(el("p", { className: "muted small", textContent: EXP_RULES }), ...groups.flatMap(([k, label]) => {
+    const l = k ? list.filter((e) => e.category === k) : list;
+    return l.length ? [el("p", { className: "kicker", style: "margin-top:8px", textContent: label + " · " + l.length }), ...l.map((e) => expRow(e, true))] : [];
+  }));
+};
+
+// ——— Variantes (Contenus → Variantes) ———
+async function renderVariants(force) {
+  let data, fam = null;
+  try { data = await crGet("variantes", force); if (CR.family) fam = await crGet("variantes/" + CR.family, force); }
+  catch (error) { if (error.status === 404) { CR.family = null; return renderVariants(true); } return fail("va-root", error); }
+  const open = (id) => () => { CR.family = id; renderVariants(true); };
+  const byId = new Map((videos || []).map((v) => [v.id, v]));
+  const pick = sel([["", "Choisir une vidéo de ton cloud…"], ...(videos || []).slice(0, 200).map((v) => [v.id, (v.name || "Vidéo") + (v.parentId ? " (variante)" : "")])], CR.family || "");
+  pick.onchange = () => { if (pick.value) open(Number(pick.value))(); };
+  const cancel = (g) => crDo(() => api("DELETE", "/cockpit/variantes/demande/" + encodeURIComponent(g)), "Variante annulée", "variantes");
+  crDraw("va-root", [
+    card("Créer des variantes", `${data.limits.perRequest} par demande · ${data.limits.pending} en attente au plus`,
+      note("Une variante repart d’une vidéo qui a marché et change vraiment quelque chose (accroche, passage, rythme, texte…). La vidéo d’origine n’est jamais modifiée ni supprimée, et les variantes passent dans la même file que l’atelier."),
+      fld("Vidéo de départ", pick),
+      data.winners.length ? el("div", {}, el("p", { className: "kicker", textContent: "Tes vidéos gagnantes" }), el("div", { className: "rows" }, ...data.winners.map((w) => el("div", { className: "item" + (w.videoId === CR.family ? " now" : "") },
+        el("div", { className: "item-top" }, el("b", { textContent: w.name || "Vidéo" }), crChip("× " + String(w.lift).replace(".", ","), "ok")),
+        el("span", { className: "meta", textContent: `${fr(w.views)} vues contre une médiane de ${fr(Math.round(w.median))} sur ${w.measured} vidéos TikTok du morceau` }),
+        el("div", { className: "tools" }, btn("Créer des variantes", open(w.videoId), "main")))))) : empty("Pas encore de gagnante repérée : il faut au moins 5 vidéos TikTok mesurées d’un morceau en campagne. Tu peux partir de n’importe quelle vidéo ci-dessus.")),
+    fam ? familyCard(fam, byId) : null,
+    data.pending.length ? card("En attente de montage", plural(data.pending.length, "variante"), el("div", { className: "rows" }, ...data.pending.map((p) => el("div", { className: "item small" },
+      el("div", { className: "item-top" }, el("b", { textContent: p.label + (p.platform ? " · " + p.platform : "") }), crChip(p.status === "en cours" ? "Au montage" : "Demandée", p.status === "en cours" ? "acc" : "")),
+      el("span", { className: "meta", textContent: "D’après : " + (byId.get(p.parent)?.name || "vidéo " + p.parent) }),
+      p.status === "demandee" ? el("div", { className: "tools" }, btn("Annuler", cancel(p.generation))) : null)))) : null,
+    card("Formats des plateformes", "à revérifier sur leurs pages d’aide", el("div", { className: "rows" }, ...Object.values(data.platforms).map((p) => el("div", { className: "item small" },
+      el("b", { textContent: p.label + " · " + p.size + " · " + p.maxSeconds + " s au plus" }), el("span", { className: "meta", textContent: "Zone sûre : " + p.safe + ". Légende : " + p.caption + " caractères, " + p.hashtags + " hashtags conseillés." }),
+      el("div", { className: "tools" }, ext(p.source, "Aide officielle")))))),
+  ], { data, fam, n: (videos || []).length }, force);
+}
+function familyCard(f, byId) {
+  const kinds = Object.entries(f.kinds).map(([k, label]) => el("label", { className: "chip" }, el("input", { type: "checkbox", value: k }), label));
+  let platform = "tiktok";
+  const plat = seg(Object.entries(f.platforms).map(([k, p]) => [k, p.label]), platform, (k) => { platform = k; for (const b of plat.children) b.ariaPressed = String(b.textContent === f.platforms[k].label); });
+  const ask_ = crDo(async () => {
+    const chosen = kinds.map((k) => k.firstChild).filter((c) => c.checked).map((c) => c.value);
+    if (!chosen.length) { toast("Choisis au moins un type de variante.", true); return false; }
+    const r = await api("POST", "/cockpit/variantes/" + f.video.id, { kinds: chosen, platform });
+    for (const s of r.skipped) toast((f.kinds[s.kind] || s.kind) + " : " + s.why, true);
+    if (!r.queued.length) return false;
+  }, "Variantes demandées : l’atelier les monte une par une", "variantes", "variantes/" + f.video.id);
+  const st = (s) => (s ? `${fr(s.views)} vues` : "pas encore publiée");
+  return el("div", { className: "card glow" }, ...head(f.video.name || "Vidéo", f.video.stats ? st(f.video.stats) : ""),
+    f.ancestors.length ? el("p", { className: "meta", textContent: "Filiation : " + f.ancestors.map((a) => a.name || "vidéo " + a.id).join(" → ") + " → cette vidéo" }) : null,
+    f.video.phrase ? el("p", { className: "small", textContent: "« " + f.video.phrase + " »" }) : null,
+    el("p", { className: "kicker", style: "margin-top:12px", textContent: "Que changer ? (3 au plus)" }), el("div", { className: "chips" }, ...kinds),
+    el("p", { className: "kicker", style: "margin-top:12px", textContent: "Pour quelle plateforme ?" }), plat,
+    el("div", { className: "tools", style: "margin-top:12px" }, btn("Créer ces variantes", ask_, "main"), el("a", { className: "b small", href: "/cut", textContent: "Ouvrir CUT" }), btn("Fermer", () => { CR.family = null; renderVariants(true); })),
+    f.variants.length ? el("div", {}, el("p", { className: "kicker", style: "margin-top:14px", textContent: "Ses variantes" }), el("div", { className: "rows" }, ...f.variants.map((v) => el("div", { className: "item small" },
+      el("div", { className: "item-top" }, el("b", { textContent: v.label + (v.platformLabel ? " · " + v.platformLabel : "") }), crChip(v.videoId ? st(v.stats) : v.status === "demandee" ? "Demandée" : "Au montage")),
+      v.phrase ? el("span", { className: "meta", textContent: "« " + v.phrase + " »" }) : null,
+      v.videoId && byId.has(v.videoId) ? el("div", { className: "tools" }, btn("Voir ses variantes", () => { CR.family = v.videoId; renderVariants(true); })) : null)))) : null,
+    f.captions ? el("details", { className: "fold", style: "margin-top:14px" }, el("summary", { textContent: "Légende adaptée à chaque plateforme" }),
+      ...Object.entries(f.captions).map(([k, c]) => el("div", { className: "item small" }, el("b", { textContent: f.platforms[k].label }), el("p", { className: "meta", textContent: c || "(pas de légende)" }),
+        c ? el("div", { className: "tools" }, btn("Copier", () => crCopy(c, "Légende copiée"))) : null))) : null);
+}
+
+// ——— Mon audience (Croissance → Mon audience) ———
+const PLATFORM_NAMES = { spotify: "Spotify", tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
+async function renderMyAudience(force) {
+  let d; try { d = await crGet("mon-audience", force); } catch (error) { return fail("ma-root", error); }
+  const insights = card("Ce qui se passe avec ton public", d.insights.length ? plural(d.insights.length, "constat") : "",
+    ...(d.insights.length ? d.insights.map((i) => el("div", { className: "item", style: "margin-bottom:8px" }, el("b", { textContent: i.text }), el("span", { className: "meta", textContent: "Source : " + i.basis }),
+      el("div", { className: "tools" }, ...i.actions.map((a) => goLink(a.go, a.label))))) : [empty("Pas encore assez de chiffres pour un constat sûr. Importe un export de Spotify for Artists ou note tes chiffres : les constats n’apparaissent que quand les données le justifient.")]));
+  const periods = d.periods.filter((p) => d.series.some((s) => s.periods[p]));
+  if (!periods.includes(CR.period)) CR.period = periods.includes(28) ? 28 : periods[0] || 28;
+  const platforms = Object.keys(d.metrics).filter((p) => d.series.some((s) => s.platform === p));
+  const series = platforms.map((p) => card(PLATFORM_NAMES[p] || p, "à part : les plateformes ne s’additionnent pas", el("div", { className: "rows" }, ...d.series.filter((s) => s.platform === p).sort((a, b) => a.scope.localeCompare(b.scope)).map((s) => {
+    const c = s.periods[CR.period];
+    return el("div", { className: "item" }, el("div", { className: "item-top" }, el("b", { textContent: s.label + (s.scope ? " · " + s.scope.replace(/^(pays|ville):/, "") : "") }), el("strong", { textContent: fr(s.last.value) })),
+      sparkline(s.points.slice(-60).map((x) => x.value)),
+      el("span", { className: c ? (c.change > 0 ? "small ok" : c.change < 0 ? "small bad" : "small") : "meta", textContent: c ? `${c.change > 0 ? "+" : ""}${fr(c.change)} ${pctText(c.pct) ? "(" + pctText(c.pct) + ") " : ""}du ${short(c.from)} au ${short(c.to)}` : `Pas assez de chiffres sur ${CR.period} jours.` }),
+      el("span", { className: "meta", textContent: `Dernier relevé : ${short(s.last.day)} · source : ${s.sources.join(", ")}` }), s.def ? el("span", { className: "meta", textContent: s.def }) : null);
+  }))));
+  // L'import d'un export officiel, et la saisie d'un chiffre daté.
+  const ip = sel(Object.keys(d.metrics).map((p) => [p, PLATFORM_NAMES[p] || p]), "spotify"), file = el("input", { type: "file", accept: ".csv,text/csv" }), iday = inp({ type: "date" });
+  const imp = el("form", { className: "form" }, note("Spotify for Artists → Audience → exporter en CSV. Les colonnes reconnues (auditeurs, écoutes, abonnés, segments…) sont gardées avec la date et le nom du fichier."),
+    el("div", { className: "grid2 stack" }, fld("Plateforme", ip), fld("Date (si le fichier n’a pas de colonne date)", iday)), fld("Fichier CSV", file),
+    el("button", { className: "b main", type: "submit", textContent: "Importer" }));
+  imp.onsubmit = (e) => { e.preventDefault(); crDo(async () => {
+    const f = file.files[0]; if (!f) { toast("Choisis un fichier CSV.", true); return false; }
+    if (f.size > 600_000) { toast("Fichier trop lourd (600 Ko au plus).", true); return false; }
+    const r = await api("POST", "/cockpit/mon-audience/import", { platform: ip.value, csv: await f.text(), day: iday.value || null, file: f.name });
+    toast(r.saved ? `${plural(r.saved, "chiffre importé", "chiffres importés")} : ${r.metrics.join(", ")}` : "Aucune colonne reconnue dans ce fichier.", !r.saved);
+    if (r.ignored.length) toast("Colonnes ignorées : " + r.ignored.slice(0, 6).join(", "));
+  }, "", "mon-audience")(); };
+  const mp = sel(Object.keys(d.metrics).map((p) => [p, PLATFORM_NAMES[p] || p]), "spotify"), mm = sel(Object.entries(d.metrics.spotify).map(([k, m]) => [k, m.label]));
+  const mdef = el("span", { className: "meta", textContent: d.metrics.spotify[mm.value]?.def || "" });
+  mp.onchange = () => { mm.replaceChildren(...Object.entries(d.metrics[mp.value]).map(([k, m]) => el("option", { value: k, textContent: m.label }))); mdef.textContent = d.metrics[mp.value][mm.value]?.def || ""; };
+  mm.onchange = () => { mdef.textContent = d.metrics[mp.value][mm.value]?.def || ""; };
+  const mday = inp({ type: "date", value: d.today, max: d.today }), mval = inp({ type: "number", min: 0, inputMode: "numeric", required: true });
+  const man = el("form", { className: "form" }, el("div", { className: "grid2 stack" }, fld("Plateforme", mp), fld("Chiffre", mm), fld("Date du relevé", mday), fld("Valeur", mval)), mdef,
+    el("button", { className: "b", type: "submit", textContent: "Noter ce chiffre" }));
+  man.onsubmit = (e) => { e.preventDefault(); crDo(() => api("PUT", "/cockpit/mon-audience/metric", { platform: mp.value, metric: mm.value, day: mday.value, value: mval.value }), "Chiffre noté", "mon-audience")(); };
+  crDraw("ma-root", [insights,
+    periods.length ? el("div", { className: "card" }, headOf("Période", ""), seg(periods.map((p) => [p, p + " j"]), CR.period, (p) => { CR.period = p; renderMyAudience(true); }), el("p", { className: "meta", style: "margin-top:8px", textContent: d.rules })) : null,
+    ...series,
+    fold("Importer un export officiel", imp), fold("Noter un chiffre à la main", man),
+    card("Fidéliser ton public", "des pistes, pas des promesses", el("div", { className: "rows" }, ...d.loyalty.map((l) => el("div", { className: "item small" }, el("span", { textContent: l.text }), el("div", { className: "tools" }, goLink(l.go, "Y aller"))))),
+      el("div", { className: "tools", style: "margin-top:10px" }, ext(d.reference, "Spotify for Artists"))),
+  ], { d, p: CR.period }, force);
+}
+
+// ——— Créateurs & UGC (Croissance → Créateurs & UGC) ———
+const CONF_CLS = { officiel: "ok", verifie: "ok", probable: "acc", inconnu: "bad" };
+async function renderUgc(force) {
+  let d, songs; try { [d, songs] = await Promise.all([crGet("ugc", force), songsList()]); } catch (error) { return fail("ug-root", error); }
+  const urls = el("textarea", { rows: 4, placeholder: "https://www.tiktok.com/@createur/video/…\nune adresse par ligne", style: "width:100%;padding:10px 14px;border-radius:12px;font-size:16px" });
+  const song = sel(songOptions(songs, "Je ne sais pas encore"), "");
+  const add = el("form", { className: "form" }, fld("Adresses des vidéos", urls, "TikTok, Instagram ou YouTube. Rien n’est téléchargé : le Cockpit garde l’adresse et ce que tu en dis."), fld("Le morceau utilisé", song),
+    el("button", { className: "b main", type: "submit", textContent: "Ajouter" }));
+  add.onsubmit = (e) => { e.preventDefault(); crDo(async () => {
+    const r = await api("POST", "/cockpit/ugc", { urls: urls.value.split(/\s+/).filter(Boolean), song: song.value || null });
+    const bad = r.results.filter((x) => x.error), had = r.results.filter((x) => x.existed).length;
+    toast(`${plural(r.results.length - bad.length - had, "vidéo ajoutée", "vidéos ajoutées")}${had ? `, ${had} déjà là` : ""}`);
+    for (const b of bad.slice(0, 3)) toast(b.url + " : " + b.error, true);
+  }, "", "ugc")(); };
+  const patch = (u, body, done) => crDo(() => api("PATCH", "/cockpit/ugc/" + u.id, body), done, "ugc");
+  const row = (u) => {
+    const pickSong = sel(songOptions(songs, "Pas mon morceau / inconnu"), u.song || ""), rights = sel(d.rights, u.rights);
+    pickSong.onchange = () => patch(u, { song: pickSong.value || null }, "Morceau corrigé")();
+    rights.onchange = () => patch(u, { rights: rights.value }, "Droits mis à jour")();
+    const stats = crDo(async () => { const a = await ask("Chiffres de la vidéo", { text: "Relevés sur la page publique de la vidéo.", fields: [["Vues", u.views ?? "", "number"], ["J’aime", u.likes ?? "", "number"], ["Commentaires", u.comments ?? "", "number"], ["Partages", u.shares ?? "", "number"]], ok: "Enregistrer" });
+      if (!a) return false; await api("PATCH", "/cockpit/ugc/" + u.id, { views: a[0], likes: a[1], comments: a[2], shares: a[3] }); }, "Chiffres notés", "ugc");
+    const toContact = crDo(async () => { let name; if (!u.handle) { const a = await ask("Le créateur", { fields: [["Nom ou pseudo", ""]], ok: "Ajouter" }); if (!a?.[0]) return false; name = a[0]; }
+      const r = await api("POST", `/cockpit/ugc/${u.id}/contact`, { name }); toast(r.existed ? "Déjà dans tes contacts : vidéo rattachée" : "Ajouté à ton réseau"); crForget("reseau"); }, "", "ugc");
+    const del = crDo(async () => { if (!await ask("Retirer cette vidéo ?", { text: "Elle disparaît de ta liste (la vidéo elle-même n’est pas touchée).", ok: "Retirer" })) return false; await api("DELETE", "/cockpit/ugc/" + u.id); }, "Vidéo retirée", "ugc");
+    return el("div", { className: "item" + (u.confidence === "inconnu" ? "" : " now") },
+      el("div", { className: "item-top" }, el("a", { href: u.url, target: "_blank", rel: "noopener", textContent: (d.platforms[u.platform] || u.platform) + (u.handle ? " · @" + u.handle : "") }), crChip(u.confidenceText, CONF_CLS[u.confidence])),
+      u.title ? el("span", { className: "meta", textContent: u.title }) : null,
+      el("span", { className: "small", textContent: u.songTitle ? "Morceau : " + u.songTitle : u.suggestedTitle ? "Peut-être « " + u.suggestedTitle + " » : à confirmer (un nom ou un hashtag ne suffit pas)" : "Morceau inconnu : ne compte pas" }),
+      el("span", { className: "meta", textContent: u.views != null ? `${fr(u.views)} vues${u.likes != null ? " · " + fr(u.likes) + " j’aime" : ""} · ${u.statsSource || "saisie"}${u.statsAt ? " le " + new Date(u.statsAt).toLocaleDateString("fr-FR") : ""}` : "Pas de chiffres notés" }),
+      el("div", { className: "grid2 stack" }, fld("Morceau", pickSong), fld("Droits", rights)),
+      el("div", { className: "tools" }, u.suggested && !u.song ? btn("Confirmer « " + u.suggestedTitle + " »", patch(u, { song: u.suggested }, "Morceau confirmé"), "main") : null,
+        btn("Noter les chiffres", stats), u.contactId ? goLink("resultats/reseau", "Voir le créateur") : btn("Ajouter aux contacts", toContact), btn("Retirer", del, "danger")));
+  };
+  const ytSong = sel(songOptions(songs), songs[0]?.key);
+  const yt = crDo(async () => { const r = await api("POST", "/cockpit/ugc/recherche-youtube", { song: ytSong.value }); toast(`${r.found} trouvées, ${r.added} nouvelles. ${r.note}`); }, "", "ugc");
+  const refresh = crDo(async () => { const r = await api("POST", "/cockpit/ugc/actualiser"); toast(`${plural(r.updated, "vidéo YouTube actualisée", "vidéos YouTube actualisées")}. ${r.others}`); }, "", "ugc");
+  const unknown = d.ugc.filter((u) => u.confidence === "inconnu"), counted = d.ugc.filter((u) => u.confidence !== "inconnu");
+  crDraw("ug-root", [
+    el("div", { className: "card" }, ...head("Créateurs & UGC", "les vidéos des autres avec ta musique"),
+      el("div", { className: "kpis" }, el("div", { className: "kpi" }, el("span", { textContent: "Vidéos avec ton son" }), el("strong", { textContent: fr(d.totals.videos) }), el("em", { className: "muted", textContent: "confirmées ou son officiel" })),
+        el("div", { className: "kpi" }, el("span", { textContent: "Créateurs" }), el("strong", { textContent: fr(d.totals.creators) }), el("em", { className: "muted", textContent: fr(d.totals.unverified) + " vidéos à vérifier" }))),
+      d.bySong.length ? el("p", { className: "small", style: "margin-top:12px", textContent: d.bySong.map((s) => `${s.title} : ${plural(s.videos, "vidéo")}, ${plural(s.creators, "créateur")}`).join(" · ") }) : null,
+      el("p", { className: "meta", style: "margin-top:10px", textContent: "Une vidéo ne compte que si le son officiel est reconnu ou si tu l’as confirmée. Jamais d’association sur un nom ou un hashtag seul, jamais de contact automatique." })),
+    d.opportunities.length ? card("Opportunités", plural(d.opportunities.length, "piste"), el("div", { className: "rows" }, ...d.opportunities.map((o) => el("div", { className: "item small" }, el("span", { textContent: o.text }),
+      o.contactId ? el("div", { className: "tools" }, el("a", { className: "b small", href: "#resultats/reseau", textContent: "Ouvrir la fiche", onclick: () => { CR.nwOpen = o.contactId; } })) : null)))) : null,
+    fold("Ajouter des vidéos", add),
+    unknown.length ? card("À vérifier", plural(unknown.length, "vidéo"), el("div", { className: "rows" }, ...unknown.slice(0, 40).map(row))) : null,
+    counted.length ? card("Vidéos avec ton son", plural(counted.length, "vidéo"), el("div", { className: "rows" }, ...counted.slice(0, 60).map(row))) : null,
+    d.creators.length ? card("Créateurs", "notés sur leur pertinence, pas sur leurs abonnés", note("Note sur 100 : usage de tes sons (50), interactions observées (20), régularité (10), relation (10), univers (10). La confiance dépend du nombre de vidéos analysées."),
+      el("div", { className: "rows" }, ...d.creators.slice(0, 30).map((c) => el("div", { className: "item small" },
+        el("div", { className: "item-top" }, el("b", { textContent: c.name + (c.platform ? " · " + (d.platforms[c.platform] || c.platform) : "") }), crChip(c.score + " / 100", c.score >= 50 ? "ok" : "")),
+        el("span", { className: "meta", textContent: `${c.basis} · confiance ${c.confidence} · ${c.stageText}` }),
+        el("span", { className: "meta", textContent: Object.entries(c.parts).map(([k, v]) => `${{ usage: "usage", engagement: "interactions", regularite: "régularité", relation: "relation", univers: "univers" }[k] || k} ${v}`).join(" · ") }))))) : null,
+    card("Chercher qui utilise tes sons", "", note("Les recherches s’ouvrent sur les plateformes, avec ton compte : rien n’est aspiré. Colle ensuite les adresses trouvées ci-dessus."),
+      el("div", { className: "tools" }, ...d.searches.map((s) => ext(s.url, s.label))),
+      el("p", { className: "kicker", style: "margin-top:14px", textContent: "YouTube (recherche officielle)" }),
+      d.youtubeLinked ? el("div", { className: "tools", style: "align-items:end" }, fld("Morceau", ytSong), btn("Chercher sur YouTube", yt, "main"), btn("Actualiser les chiffres YouTube", refresh))
+        : el("p", { className: "meta", textContent: "Relie ta chaîne YouTube dans ton compte ONIRIQUE (Compte → YouTube) pour utiliser la recherche officielle." }),
+      el("details", { className: "fold", style: "margin-top:12px" }, el("summary", { textContent: "Ce que les plateformes permettent vraiment" }),
+        ...Object.entries(d.sources).map(([k, t]) => el("p", { className: "meta", textContent: (d.platforms[k] || k) + " : " + t })))),
+  ], { d, s: songs.length }, force);
+}
+
+// ——— Réseau professionnel (Croissance → Réseau) ———
+async function renderNetwork(force) {
+  let d, songs, rels, c = null;
+  try {
+    const so = await crGet("sorties", force); songs = so.songs; rels = so.releases;
+    d = await crGet("reseau", force);
+    if (CR.nwOpen) c = await crGet("contacts/" + CR.nwOpen, force);
+  } catch (error) { if (error.status === 404) { CR.nwOpen = null; return renderNetwork(true); } return fail("nw-root", error); }
+  const active = d.contacts.filter((x) => !["refuse", "archive", "realisee"].includes(x.stage));
+  const tabs = [["actifs", "En cours · " + active.length], ...Object.entries(d.stages).map(([k, label]) => [k, label.split(" · ")[0] + " · " + d.contacts.filter((x) => x.stage === k).length])].filter(([k, l]) => k === "actifs" || !l.endsWith(" · 0"));
+  if (!tabs.some(([k]) => k === CR.nwStage)) CR.nwStage = "actifs";
+  const shown = CR.nwStage === "actifs" ? active : d.contacts.filter((x) => x.stage === CR.nwStage);
+  crDraw("nw-root", [
+    d.followups.length ? el("div", { className: "card glow" }, headOf("À relancer", plural(d.followups.length, "contact")), note("Le Cockpit te le rappelle ; il n’envoie jamais de relance à ta place."),
+      el("div", { className: "rows" }, ...d.followups.map((f) => el("div", { className: "item small" }, el("span", { textContent: f.text }), el("div", { className: "tools" }, btn("Ouvrir", () => { CR.nwOpen = f.id; renderNetwork(true); })))))) : null,
+    c ? contactCard(c, d, songs, rels) : null,
+    el("div", { className: "card" }, headOf("Ton réseau", plural(d.contacts.length, "contact")), seg(tabs, CR.nwStage, (k) => { CR.nwStage = k; renderNetwork(true); }, "wrapy"),
+      el("div", { className: "rows", style: "margin-top:12px" }, ...(shown.length ? shown.map((x) => el("div", { className: "item" + (x.overdue ? " now" : "") },
+        el("div", { className: "item-top" }, el("b", { textContent: x.name + (x.company ? " · " + x.company : "") }), crChip(x.stageText, x.overdue ? "acc" : ["confirmee", "realisee"].includes(x.stage) ? "ok" : "")),
+        el("span", { className: "meta", textContent: [x.kindLabel, x.platform && (d.platforms[x.platform] || x.platform) + (x.handle ? " @" + x.handle : ""), x.city, x.nextDay && "prochaine action le " + short(x.nextDay)].filter(Boolean).join(" · ") }),
+        el("div", { className: "tools" }, btn("Ouvrir", () => { CR.nwOpen = x.id; renderNetwork(true); })))) : [empty("Personne à cette étape.")]))),
+    fold("Ajouter un contact", contactForm({}, d, songs, rels, true)),
+    card("Ton univers", "pour noter les créateurs", (() => { const g = inp({ value: d.genres, maxLength: 200, placeholder: "rap, drill, cloud…" });
+      return el("form", { className: "tools", style: "align-items:end", onsubmit: (e) => { e.preventDefault(); crDo(() => api("PUT", "/cockpit/reseau/genres", { genres: g.value }), "Univers enregistré", "reseau", "ugc")(); } },
+        fld("Tes genres (séparés par des virgules)", g), el("button", { className: "b small", type: "submit", textContent: "Enregistrer" })); })()),
+    el("p", { className: "meta", textContent: `Données personnelles : seulement ce que tu notes toi-même, visibles par toi seul. Supprimer une fiche efface aussi son historique. Une fiche refusée ou archivée sans nouvelle depuis ${d.retentionMonths} mois t’est proposée à la suppression${d.stale ? ` (${d.stale} en ce moment)` : ""}.` }),
+  ], { d, c, s: songs.length, r: rels.length, st: CR.nwStage }, force);
+}
+function contactForm(c, d, songs, rels, isNew) {
+  const f = { name: inp({ value: c.name || "", maxLength: 100, required: true }), nickname: inp({ value: c.nickname || "", maxLength: 80 }), kind: sel(d.kinds, c.kind || "createur"),
+    kindLabel: inp({ value: c.kind === "autre" ? c.kindLabel || "" : "", maxLength: 60, placeholder: "Ton propre type" }), company: inp({ value: c.company || "", maxLength: 100 }),
+    platform: sel([["", "—"], ...Object.entries(d.platforms)], c.platform || ""), handle: inp({ value: c.handle || "", maxLength: 80, placeholder: "@pseudo" }), profileUrl: inp({ type: "url", value: c.profileUrl || "" }),
+    email: inp({ type: "email", value: c.email || "" }), city: inp({ value: c.city || "", maxLength: 80 }), country: inp({ value: c.country || "", maxLength: 60 }), genres: inp({ value: c.genres || "", maxLength: 200 }),
+    audience: inp({ type: "number", min: 0, value: c.audience ?? "" }), source: inp({ value: c.source || "", maxLength: 200, placeholder: "Où tu l’as trouvé" }), stage: sel(d.stages, c.stage || "a-contacter"),
+    lastContact: inp({ type: "date", value: c.lastContact || "" }), nextAction: inp({ value: c.nextAction || "", maxLength: 300 }), nextDay: inp({ type: "date", value: c.nextDay || "" }),
+    releaseId: sel([["", "Aucune"], ...rels.map((r) => [r.id, r.title])], c.releaseId || ""),
+    notes: el("textarea", { rows: 3, maxLength: 2000, value: c.notes || "", style: "width:100%;padding:10px 14px;border-radius:12px;font-size:16px" }) };
+  const tracks = songs.map((s) => el("label", { className: "chip" }, el("input", { type: "checkbox", value: s.key, checked: (c.songs || []).includes(s.key) }), s.title));
+  const form = el("form", { className: "form" },
+    el("div", { className: "grid2 stack" }, fld("Nom", f.name), fld("Pseudo", f.nickname), fld("Type", f.kind), fld("Type personnalisé (si « Autre »)", f.kindLabel), fld("Média ou entreprise", f.company), fld("Étape", f.stage),
+      fld("Plateforme", f.platform), fld("Pseudo sur la plateforme", f.handle), fld("Lien du profil", f.profileUrl), fld("E-mail professionnel", f.email), fld("Ville", f.city), fld("Pays", f.country),
+      fld("Genres", f.genres), fld("Audience (déclarée)", f.audience), fld("Dernier contact", f.lastContact), fld("Prochaine action le", f.nextDay)),
+    fld("Prochaine action", f.nextAction), fld("Source", f.source), fld("Sortie liée", f.releaseId),
+    songs.length ? fld("Morceaux concernés", el("div", { className: "chips" }, ...tracks)) : null, fld("Notes", f.notes),
+    el("button", { className: "b main", type: "submit", textContent: isNew ? "Ajouter le contact" : "Enregistrer" }));
+  form.onsubmit = (e) => { e.preventDefault(); crDo(async () => {
+    const body = { name: f.name.value, nickname: f.nickname.value, kind: f.kind.value, kindLabel: f.kind.value === "autre" ? f.kindLabel.value : "", company: f.company.value, platform: f.platform.value, handle: f.handle.value,
+      profileUrl: f.profileUrl.value, email: f.email.value, city: f.city.value, country: f.country.value, genres: f.genres.value, audience: f.audience.value === "" ? null : Number(f.audience.value), source: f.source.value,
+      stage: f.stage.value, lastContact: f.lastContact.value || null, nextAction: f.nextAction.value, nextDay: f.nextDay.value || null, releaseId: f.releaseId.value ? Number(f.releaseId.value) : null,
+      songs: tracks.map((t) => t.firstChild).filter((x) => x.checked).map((x) => x.value), notes: f.notes.value };
+    try { const r = await api(isNew ? "POST" : "PATCH", isNew ? "/cockpit/contacts" + inTz : `/cockpit/contacts/${c.id}${inTz}`, body); if (isNew) CR.nwOpen = r.id; }
+    catch (error) { if (error.status === 409) { toast(error.message, true); return false; } throw error; }
+  }, isNew ? "Contact ajouté" : "Fiche enregistrée", "reseau", "contacts/" + (c.id || ""), "ugc")(); };
+  return form;
+}
+function contactCard(c, d, songs, rels) {
+  const goal = sel(d.messages, c.kind === "createur" ? "collab" : c.kind === "media" || c.kind === "journaliste" ? "media" : c.kind === "producteur" ? "projet" : "soutien");
+  const song = sel(songOptions(songs, "Aucun en particulier"), c.songs[0] || ""), ugc = sel([["", "Aucune"], ...c.ugc.map((u) => [u.id, u.url])], c.ugc[0]?.id || "");
+  const out = el("div", {});
+  const draw = (r) => { CR.draft = { id: c.id, r }; const t = el("textarea", { rows: 8, value: r.ia || r.draft, style: "width:100%;padding:10px 14px;border-radius:12px;font-size:16px" });
+    out.replaceChildren(t, el("p", { className: "meta", textContent: (r.ia ? "Relu par l’IA, à vérifier. " : "") + r.note }), el("div", { className: "tools" }, btn("Copier", () => crCopy(t.value, "Message copié : envoie-le toi-même")),
+      btn("Noter comme contacté", crDo(() => api("PATCH", `/cockpit/contacts/${c.id}${inTz}`, { stage: "contacte" }), "Étape : contacté", "reseau", "contacts/" + c.id)))); };
+  if (CR.draft?.id === c.id) draw(CR.draft.r);
+  const message = (ia) => async () => { try { toast(ia ? "L’IA relit le message (peut prendre une minute)…" : "Brouillon prêt"); draw(await api("POST", `/cockpit/contacts/${c.id}/message${inTz}`, { goal: goal.value, song: song.value || null, ugc: ugc.value ? Number(ugc.value) : null, ia })); } catch (error) { toast(error.message, true); } };
+  const quick = sel(d.stages, c.stage); quick.onchange = crDo(() => api("PATCH", `/cockpit/contacts/${c.id}${inTz}`, { stage: quick.value }), "Étape changée", "reseau", "contacts/" + c.id);
+  const del = crDo(async () => { if (!await ask("Supprimer " + c.name + " ?", { text: "La fiche et son historique sont effacés définitivement. Ses vidéos UGC restent, sans créateur.", ok: "Supprimer" })) return false;
+    await api("DELETE", "/cockpit/contacts/" + c.id); CR.nwOpen = null; }, "Contact supprimé", "reseau", "ugc");
+  const merge = (other) => crDo(async () => { if (!await ask("Fusionner les fiches ?", { text: `« ${other.name} » est fondue dans « ${c.name} » : notes, vidéos et historique sont gardés.`, ok: "Fusionner" })) return false;
+    await api("POST", `/cockpit/contacts/${c.id}/fusion`, { with: other.id }); }, "Fiches fusionnées", "reseau", "contacts/" + c.id, "ugc");
+  return el("div", { className: "card glow" }, ...head(c.name, c.kindLabel),
+    el("div", { className: "tools", style: "align-items:end" }, fld("Étape", quick), c.profileUrl ? ext(c.profileUrl, "Profil") : null, c.email ? el("a", { className: "b small", href: "mailto:" + c.email, textContent: "E-mail" }) : null,
+      btn("Fermer", () => { CR.nwOpen = null; renderNetwork(true); })),
+    c.overdue ? el("p", { className: "small accent", textContent: (d.followups.find((f) => f.id === c.id) || {}).text || "À relancer." }) : null,
+    c.duplicates.length ? el("div", { className: "advice rule" }, el("b", { textContent: "Doublon possible" }), ...c.duplicates.map((x) => el("div", { className: "tools" }, el("span", { textContent: x.name }), btn("Fusionner", merge(x))))) : null,
+    c.release ? el("p", { className: "meta", textContent: `Sortie liée : ${c.release.title} (${short(c.release.day)})` }) : null,
+    c.ugc.length ? el("p", { className: "meta", textContent: plural(c.ugc.length, "vidéo") + " avec ton son : " + c.ugc.filter((u) => u.songTitle).map((u) => u.songTitle).join(", ") }) : null,
+    el("details", { className: "fold", style: "margin-top:12px", open: true }, el("summary", { textContent: "Préparer un message" }),
+      note("Un brouillon personnalisé avec ce que dit la fiche, sans relation inventée. Le Cockpit n’envoie rien : tu relis et tu envoies toi-même."),
+      el("div", { className: "grid2 stack" }, fld("But", goal), fld("Morceau", song), c.ugc.length ? fld("Vidéo concernée", ugc) : null),
+      el("div", { className: "tools", style: "margin-top:10px" }, btn("Préparer le brouillon", message(false), "main"), btn("Faire relire par l’IA", message(true))), out),
+    el("details", { className: "fold", style: "margin-top:12px" }, el("summary", { textContent: "Modifier la fiche" }), contactForm(c, d, songs, rels, false)),
+    c.log.length ? el("details", { className: "fold", style: "margin-top:12px" }, el("summary", { textContent: "Historique" }), el("div", { className: "rows" }, ...c.log.map((l) => el("div", { className: "item small" },
+      el("span", { className: "meta", textContent: new Date(l.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) }), el("span", { textContent: l.text }))))) : null,
+    el("div", { className: "tools", style: "margin-top:12px" }, btn("Supprimer la fiche", del, "danger")));
+}
+
+if (state) show();

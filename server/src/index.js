@@ -6,6 +6,8 @@ import { remindReleases, purgeTrash } from './sounds.js';
 import { sweepMedia } from './sweep.js';
 import { remindCut, remindTiktok, publishDueReels } from './cut.js';
 import { remindCockpit } from './cockpit.js';
+import { remindReleases as remindCockpitReleases } from './sorties.js';
+import { remindContacts } from './reseau.js';
 import { collectDue } from './cockpitauto.js';
 import { workshop, listenDue, judgeDue, sortDue, remindDay } from './pilote.js';
 import { followDue as tiktokFollowDue } from './tiktok.js';
@@ -44,6 +46,7 @@ setInterval(() => { try { remindCut(); } catch (error) { console.error('Rappel C
 setInterval(() => { try { remindTiktok(); } catch (error) { console.error('Rappel TikTok :', error.message); } }, 60_000);
 // Les rappels du Cockpit : à 13 h si rien n'est publié, à 21 h si le minimum n'est pas fait, le lundi à 10 h pour le bilan.
 setInterval(() => { try { remindCockpit(); } catch (error) { console.error('Rappel Cockpit :', error.message); } }, 60_000);
+setInterval(() => { try { remindCockpitReleases(); remindContacts(); } catch (error) { console.error('Rappels de sortie et du réseau :', error.message); } }, 60_000);
 // Le relevé du Cockpit (abonnés, vidéos, chiffres, radar des films) à 5 h et 17 h, heure de Paris.
 setInterval(() => collectDue().catch((error) => console.error('Relevé du Cockpit :', error.message)), 60_000);
 // Le pilote du Cockpit : un montage à la fois pour les jours qui viennent, les accroches notées la nuit, la journée annoncée à 9 h.

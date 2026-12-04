@@ -189,3 +189,25 @@ export async function youtubeStats(userId, ids = []) {
   }
   return { subscribers: channel.hiddenSubscriberCount ? null : Number(channel.subscriberCount) || 0, videos };
 }
+
+/** Créateurs & UGC : une recherche publique de Shorts récents (search.list : 100 unités du quota du projet, sur 10 000 par jour), faite avec la
+ *  connexion YouTube de l'artiste, puis leurs chiffres publics. null sans chaîne reliée. Le titre d'une vidéo ne prouve pas qu'elle utilise le
+ *  morceau : l'appelant la marque « à vérifier ». */
+export async function youtubeSearch(userId, q, after = null) {
+  const account = accountOf(userId);
+  if (!account) return null;
+  const headers = { Authorization: `Bearer ${await accessToken(account)}` };
+  const found = await google(`${API}/search?${new URLSearchParams({ part: 'snippet', type: 'video', videoDuration: 'short', maxResults: '15', order: 'date', q, ...(after ? { publishedAfter: after } : {}) })}`, { headers });
+  const ids = (found.items || []).map((i) => i.id?.videoId).filter(Boolean);
+  return ids.length ? youtubePublic(userId, ids) : [];
+}
+/** Les chiffres publics de vidéos YouTube (videos.list : 1 unité par appel de 50). */
+export async function youtubePublic(userId, ids) {
+  const account = accountOf(userId);
+  if (!account || !ids.length) return account ? [] : null;
+  const headers = { Authorization: `Bearer ${await accessToken(account)}` }, out = [];
+  for (let i = 0; i < ids.length; i += 50) for (const v of (await google(`${API}/videos?part=snippet,statistics&id=${ids.slice(i, i + 50).join(',')}`, { headers })).items || [])
+    out.push({ id: v.id, title: String(v.snippet?.title || ''), channelId: v.snippet?.channelId || '', channel: String(v.snippet?.channelTitle || ''), at: Date.parse(v.snippet?.publishedAt),
+      views: Number(v.statistics?.viewCount) || 0, likes: v.statistics?.likeCount != null ? Number(v.statistics.likeCount) : null, comments: v.statistics?.commentCount != null ? Number(v.statistics.commentCount) : null });
+  return out;
+}

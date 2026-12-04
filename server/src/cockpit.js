@@ -12,6 +12,7 @@ import { songsOf, postSongs, songKey } from './cockpitsongs.js';
 import { MOUNTED, lifts, rankFormats, orderPhrases } from './pilotregles.js';
 import { activeSongs } from './selection.js';
 import { momentLabel } from './periodes.js';
+import { contactsOf } from './reseau.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_posts (
   id           INTEGER PRIMARY KEY,
@@ -409,9 +410,7 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
     return { ...step, week, done, current: week === thisWeek, past: end < today };
   }) }));
   const audience = all('SELECT * FROM cockpit_audience WHERE user_id = ? ORDER BY day', userId).map(({ user_id: _, ...a }) => a);
-  const contacts = all("SELECT * FROM cockpit_contacts WHERE user_id = ? ORDER BY (status = 'fait'), COALESCE(last_contact, ''), name COLLATE NOCASE", userId).map((c) => ({
-    id: c.id, name: c.name, role: c.role, status: c.status, lastContact: c.last_contact, nextAction: c.next_action,
-    overdue: c.status !== 'fait' && (!c.last_contact || c.last_contact < shift(today, -30)) }));
+  const contacts = contactsOf(userId, today); // le réseau professionnel (reseau.js)
   const events = all('SELECT * FROM cockpit_events WHERE user_id = ? AND day >= ? ORDER BY day', userId, shift(today, -7)).map((e) => ({ id: e.id, title: e.title, day: e.day, note: e.note,
     inDays: Math.round((Date.parse(e.day) - Date.parse(today)) / DAY) }));
   const evenings = all('SELECT * FROM cockpit_evenings WHERE user_id = ? ORDER BY day DESC LIMIT 14', userId);
@@ -431,7 +430,7 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
   if (!audience.some((a) => a.day >= thisWeek)) alerts.push({ level: 'low', text: 'Note tes chiffres d’audience de la semaine (onglet Audience).' });
   for (const e of events) if (e.inDays >= 0 && e.inDays <= 7) alerts.push({ level: 'low', text: `Radar : « ${e.title} » ${e.inDays === 0 ? 'sort aujourd’hui' : `sort dans ${e.inDays} jour${e.inDays > 1 ? 's' : ''}`}, prépare tes répliques.` });
   const overdue = contacts.filter((c) => c.overdue).length;
-  if (overdue) alerts.push({ level: 'low', text: `${overdue} contact${overdue > 1 ? 's' : ''} à relancer (plus de 30 jours).` });
+  if (overdue) alerts.push({ level: 'low', text: `${overdue} contact${overdue > 1 ? 's' : ''} à relancer (Croissance, Réseau).` });
 
   return {
     tz, today: { ...todayEntry, others: tiktoksOn(today, true) }, mode: { key: mode, ...MODES[mode], auto: autoReduced }, modes: MODES, targets: TARGETS, stock, alerts,
@@ -528,7 +527,7 @@ export function mountCockpit(app, { requireUser }) {
     return row;
   };
   const viewOf = (id) => { const p = get('SELECT * FROM cockpit_posts WHERE id = ?', id); return postView({ ...p, account: accountsOf(p.user_id)(p.url) }); };
-  const ownPost = own('cockpit_posts', 'Publication'), ownContact = own('cockpit_contacts', 'Contact');
+  const ownPost = own('cockpit_posts', 'Publication');
   const limit = (table, userId, max, label) => { if (get(`SELECT COUNT(*) AS n FROM ${table} WHERE user_id = ?`, userId).n >= max) throw new HttpError(400, `${label} : ${max} au plus.`); };
   const dayParam = (req) => { const day = dayOrNull(req.params.day, 'Jour'); if (!day) throw new HttpError(400, 'Jour invalide.'); return day; };
 
@@ -649,31 +648,7 @@ export function mountCockpit(app, { requireUser }) {
     res.json({ ok: true });
   });
 
-  const contactFields = (body, c = {}) => {
-    const has = (k) => body && Object.hasOwn(body, k);
-    const name = has('name') ? text(body.name, 100) : c.name;
-    if (!name) throw new HttpError(400, 'Un nom est attendu.');
-    const status = has('status') ? String(body.status) : c.status || 'à contacter';
-    if (!CONTACT_STATUSES.includes(status)) throw new HttpError(400, 'Statut inconnu.');
-    return { name, status, role: has('role') ? text(body.role, 100) : c.role || '', nextAction: has('nextAction') ? text(body.nextAction, 300) : c.next_action || '',
-      lastContact: has('lastContact') ? dayOrNull(body.lastContact, 'Dernier contact') : c.last_contact ?? null };
-  };
-  app.post('/api/cockpit/contacts', requireUser, member, (req, res) => {
-    limit('cockpit_contacts', req.user.id, 1000, 'Contacts');
-    const f = contactFields(req.body);
-    const id = run('INSERT INTO cockpit_contacts (user_id, name, role, status, last_contact, next_action, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      req.user.id, f.name, f.role, f.status, f.lastContact, f.nextAction, now()).lastInsertRowid;
-    res.status(201).json({ id: Number(id), ...f });
-  });
-  app.patch('/api/cockpit/contacts/:id', requireUser, member, (req, res) => {
-    const c = ownContact(req), f = contactFields(req.body, c);
-    run('UPDATE cockpit_contacts SET name = ?, role = ?, status = ?, last_contact = ?, next_action = ? WHERE id = ?', f.name, f.role, f.status, f.lastContact, f.nextAction, c.id);
-    res.json({ id: c.id, ...f });
-  });
-  app.delete('/api/cockpit/contacts/:id', requireUser, member, (req, res) => {
-    run('DELETE FROM cockpit_contacts WHERE id = ?', ownContact(req).id);
-    res.json({ ok: true });
-  });
+  // Les contacts : reseau.js (réseau professionnel, une seule base).
 
   app.post('/api/cockpit/events', requireUser, member, (req, res) => {
     const title = text(req.body?.title, 120), day = dayOrNull(req.body?.day, 'Date'), note = text(req.body?.note, 300);

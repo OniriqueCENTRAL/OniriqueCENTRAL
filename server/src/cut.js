@@ -222,7 +222,7 @@ const DAY = 86_400_000;
 const posterUrl = (id) => { const e = (Math.floor(now() / DAY) + 2) * DAY; return `/api/cut/poster/${id}?e=${e}&s=${sign(`cutposter.${id}.${e}`)}`; };
 export const videoView = (v) => ({ id: v.id, name: v.name, size: v.size, duration: v.duration, createdAt: v.created_at, scheduledDay: v.scheduled_day || null, phraseId: v.phrase_id ?? null, format: v.format || '', caption: v.caption || '', account: v.account || '', made: !!v.made, hasEdit: !!v.edit,
   // La catégorie du cloud CUT : 'cockpit' (générée par le Cockpit, retouchée ou non dans CUT) ou '' (importée, ou montée à la main).
-  origin: v.origin === 'cockpit' ? 'cockpit' : '', song: v.song || null, generationId: v.generation_id || null, editedFrom: v.edited_from || null,
+  origin: v.origin === 'cockpit' ? 'cockpit' : '', song: v.song || null, generationId: v.generation_id || null, editedFrom: v.edited_from || null, parentId: v.parent_id || null,
   url: videoUrl(v.id), downloadUrl: videoUrl(v.id, true), poster: posterUrl(v.id) });
 const shortUrl = (id) => { const e = signedUntil(); return `/api/cut/short/${id}?e=${e}&s=${sign(`cutshort.${id}.${e}`)}`; };
 const reelUrl = (id, hours = 6) => { const e = now() + hours * 3600_000; return `/api/cut/reel/${id}?e=${e}&s=${sign(`cutreel.${id}.${e}`)}`; };

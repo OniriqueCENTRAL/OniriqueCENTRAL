@@ -79,7 +79,7 @@ nav.tabbar .nav-brand { display: none; }
 .fab:active, .tile:active, .b:active, .act:active { transform: scale(.97); }
 
 main { padding-block: 22px calc(190px + env(safe-area-inset-bottom)); }
-.view, .sub { display: grid; gap: 16px; align-content: start; }
+.view, .sub { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; } /* une colonne qui ne s’élargit jamais au-delà de l’écran */
 
 /* Le titre de chaque écran : petit repère, grand titre, une phrase */
 .screen-head { display: grid; gap: 6px; padding: 6px 2px 4px; }
@@ -456,7 +456,7 @@ dialog.sheet[open] { animation: sheet .35s var(--ease); }
 
   <!-- ——— Contenus : le calendrier de la semaine, les phrases, le journal ——— -->
   <section class="view enter" id="v-contenus" hidden>
-    <header class="screen-head"><p class="kicker">Contenus</p><h1>Ce que tu publies</h1><p>La semaine, les phrases de tes paroles et tout ce qui est parti.</p></header>
+    <header class="screen-head"><p class="kicker">Contenus</p><h1>Ce que tu publies</h1><p>La semaine, les phrases de tes paroles, tes publications, les variantes de tes vidéos et le laboratoire qui les améliore.</p></header>
     <div class="subnav"><div id="ct-seg" class="with-aide" data-aide="seg:contenus"></div></div>
     <div class="sub" id="ct-calendrier">
       <div class="card" id="w-hero"></div>
@@ -487,6 +487,13 @@ dialog.sheet[open] { animation: sheet .35s var(--ease); }
       <div class="toolbar"><input class="search" id="jr-search" type="search" placeholder="Chercher (phrase, format, accroche, légende)" aria-label="Chercher une publication"><div id="jr-filter" class="with-aide" data-aide="filtre:journal"></div></div>
       <div class="hd" style="margin:0"><span class="kicker" data-aide="journal"><span id="jr-count"></span></span><button class="b small" type="button" id="jr-csv"></button></div>
       <div class="rows" id="jr-list"></div>
+    </div>
+    <div class="sub" id="ct-variantes"><div id="va-root"></div></div>
+    <div class="sub" id="ct-labo">
+      <div class="card" id="lb-mode"></div>
+      <div class="card" id="p-opinion-card" hidden><div class="hd"><h2>L’avis franc</h2></div><ul class="alerts" id="p-opinion"></ul></div>
+      <div class="card" id="rs-exp"><div class="hd"><h2>Les expériences</h2><span class="kicker" id="rs-exp-n"></span></div><div class="rows" id="rs-exp-list"></div></div>
+      <div class="card" id="p-learn-card" hidden><div class="hd"><h2>Ce que le pilote a appris</h2><span class="kicker" id="p-learn-n"></span></div><div id="p-learn-seg" style="margin-bottom:12px"></div><div class="form" id="p-learn"></div></div>
     </div>
   </section>
 
@@ -543,20 +550,16 @@ dialog.sheet[open] { animation: sheet .35s var(--ease); }
     <div class="sub" id="cp-song" hidden></div>
   </section>
 
-  <!-- ——— Résultats : ce qui marche, ce qui ne marche plus, ce qu'il faut tester ——— -->
+  <!-- ——— Croissance : ce qui marche, mon audience, créateurs & UGC, réseau professionnel ——— -->
   <section class="view enter" id="v-resultats" hidden>
-    <header class="screen-head"><p class="kicker">Résultats</p><h1>Ce que disent tes chiffres</h1><p>Toujours avec le nombre de vidéos, la date et ce qui manque. Un écart dit ce qui va avec les vues, pas ce qui les cause.</p></header>
+    <header class="screen-head"><p class="kicker">Croissance</p><h1>Ton public et ton réseau</h1><p>Ce qui marche, ce que devient ton audience, les créateurs qui utilisent ta musique et les pros avec qui tu avances. Toujours avec la source, la date et ce qui manque.</p></header>
     <div class="subnav"><div id="rs-seg" class="with-aide" data-aide="seg:resultats"></div></div>
     <div class="sub" id="rs-marche">
       <div class="card" id="rs-verdicts"></div>
       <div class="view" id="st-marche"></div>
     </div>
-    <div class="sub" id="rs-apprentissage">
-      <div class="card" id="p-opinion-card" hidden><div class="hd"><h2>L’avis franc</h2></div><ul class="alerts" id="p-opinion"></ul></div>
-      <div class="card" id="rs-exp"><div class="hd"><h2>Les expériences</h2><span class="kicker" id="rs-exp-n"></span></div><div class="rows" id="rs-exp-list"></div></div>
-      <div class="card" id="p-learn-card" hidden><div class="hd"><h2>Ce que le pilote a appris</h2><span class="kicker" id="p-learn-n"></span></div><div id="p-learn-seg" style="margin-bottom:12px"></div><div class="form" id="p-learn"></div></div>
-    </div>
     <div class="sub" id="rs-audience">
+      <div id="ma-root"></div>
       <div class="card" id="au-run"></div>
       <div class="kpis" id="au-kpis"></div>
       <div class="card" id="au-tracks-card" hidden><div class="hd"><h2>Tes titres sur Spotify</h2></div>
@@ -572,9 +575,11 @@ dialog.sheet[open] { animation: sheet .35s var(--ease); }
         </form></details>
       <details class="card fold"><summary>Historique</summary><div class="scroll"><table id="a-table"></table></div></details>
     </div>
+    <div class="sub" id="rs-ugc"><div id="ug-root"></div></div>
+    <div class="sub" id="rs-reseau"><div id="nw-root"></div></div>
   </section>
 
-  <!-- ——— Plus : connexions, réglages, démarrage, contacts, radar ——— -->
+  <!-- ——— Plus : connexions, réglages, démarrage, radar ——— -->
   <section class="view enter" id="v-plus" hidden>
     <header class="screen-head"><p class="kicker">Plus</p><h1>Réglages et outils</h1><p>Tes comptes, l’atelier, les rappels, et ce qui sert moins souvent.</p></header>
     <div class="subnav"><div id="pl-seg" class="with-aide" data-aide="seg:plus"></div></div>
@@ -616,13 +621,6 @@ dialog.sheet[open] { animation: sheet .35s var(--ease); }
     </div>
     <div class="sub" id="pl-demarrage"><div class="card" id="ob-card"><div class="hd"><h2>Démarrage</h2><span class="kicker" id="ob-n"></span></div><ol class="how" id="ob-list"></ol>
       <div class="actions" style="margin-top:16px"><button class="b" type="button" id="ob-skip"></button></div></div></div>
-    <div class="sub" id="pl-contacts">
-      <details class="card fold" id="c-add"><summary>Ajouter un contact</summary>
-        <form class="form" id="c-form"><div class="grid2 stack"><label class="field">Nom<input id="c-name" maxlength="100" required></label><label class="field">Rôle<input id="c-role" maxlength="100" placeholder="feat, graphiste 3D, monteur…"></label></div>
-          <label class="field">Prochaine action<input id="c-next" maxlength="300" placeholder="Lui envoyer la prod de DEAD"></label>
-          <button class="b main big" type="submit">Ajouter le contact</button></form></details>
-      <div class="rows" id="c-list"></div>
-    </div>
     <div class="sub" id="pl-radar">
       <div class="card"><div class="hd"><h2>À venir</h2><span class="kicker" id="f-at"></span></div>
         <p class="muted small lead">Films et séries des 60 prochains jours, notés sur 100 : attente du moment, suite d’une saga, genre qui donne de bonnes répliques, date proche. Une estimation de l’attente, pas une prévision de succès.</p>
@@ -746,13 +744,13 @@ $("jr-csv").append(icon("download"), "CSV"); $("i-csv").append(icon("download"),
 // ——— Les petits « i » : à quoi sert chaque option (clés expliquées dans assets/aide.js) ———
 const AIDE = {
   "nav:aujourdhui": "Le point du jour, tes actions et la prochaine vidéo", "nav:contenus": "La semaine, tes phrases et le journal de tes publications",
-  "nav:musique": "Tes morceaux, leurs campagnes, leurs expériences et tes sorties", "nav:resultats": "Ce qui marche, ce qui ne marche plus, ce qu’il faut tester, ton audience",
-  "nav:plus": "Connexions, réglages, démarrage, contacts et radar",
+  "nav:musique": "Tes morceaux, leurs campagnes, leurs expériences et tes sorties", "nav:resultats": "Ce qui marche, ton audience, les créateurs qui utilisent ta musique et ton réseau professionnel",
+  "nav:plus": "Connexions, réglages, démarrage et radar",
   "Tes actions du jour": "Trois au plus, de la plus utile à la moins utile. Chacune dit pourquoi, sur quoi elle se fonde, pour quel morceau et comment faire. « Calcul sur tes chiffres » : une règle ; « Avis IA » : un texte d’IA, à vérifier.",
   "Important": "Seulement ce qui demande ton attention : une connexion en panne, une publication en cours ou en échec, une sortie proche, un morceau qui décroche ou une vidéo qui part.",
-  "seg:contenus": "Semaine : les points, le mode, le plan et le calendrier.\nPhrases : la réserve de lignes de tes paroles.\nJournal : tout ce que tu as publié.",
-  "seg:musique": "Morceaux : ceux que tu pousses, la comparaison, ta discographie et tes campagnes payantes.\nSorties : le plan de chaque sortie.",
-  "seg:resultats": "Ce qui marche : tes vidéos comparées entre elles.\nExpériences : ce que le Cockpit essaie, et ce qu’il a appris.\nAudience : tes abonnés et auditeurs dans le temps.",
+  "seg:contenus": "Semaine : les points, le mode, le plan et le calendrier.\nPhrases : la réserve de lignes de tes paroles.\nPublications : tout ce que tu as publié.\nVariantes : de nouvelles versions de tes vidéos qui ont marché.\nLaboratoire IA : les essais, ce qu’ils changent vraiment et ce qu’ils ont appris.",
+  "seg:musique": "Morceaux : ceux que tu pousses, la comparaison, ta discographie et tes campagnes payantes.\nSorties : le directeur de chaque sortie (fiche, calendrier, préparation, lien ONIRIQUE, bilan).",
+  "seg:resultats": "Ce qui marche : tes vidéos comparées entre elles.\nMon audience : ce que devient ton public, plateforme par plateforme.\nCréateurs & UGC : les vidéos des autres avec ta musique, et les créateurs à suivre.\nRéseau : tes contacts pros et leur suivi.",
   "Comparer mes morceaux": "Les morceaux en campagne ou en pause, côte à côte, chacun avec ses seules vidéos TikTok vérifiées. « Piste » : moins de 5 vidéos, rien de sûr.",
   "Plan de sortie": "Les étapes de la prochaine sortie, de quatre semaines avant à quatre semaines après. Des rappels : le Cockpit ne voit ni ton pitch Spotify ni tes pré-sauvegardes, il ne les coche jamais à ta place.",
   "Les expériences": "Un réglage essayé sur une vidéo sur trois d’un morceau (longueur, rythme, cadre…), comparé aux autres vidéos du même morceau. Tu acceptes ou refuses ; tu peux arrêter quand tu veux, la recette du morceau reprend.",
@@ -906,14 +904,14 @@ function sparkline(points) {
 }
 
 // ——— Les cinq destinations : l'adresse (#resultats/audience) suit l'écran, le bouton retour du téléphone aussi ———
-const VIEWS = [["aujourdhui", "Aujourd’hui"], ["contenus", "Contenus"], ["musique", "Musique"], ["resultats", "Résultats"], ["plus", "Plus"]];
-const NAV_SMALL = { aujourdhui: "Le point et la vidéo du jour", contenus: "Semaine, phrases, journal", musique: "Morceaux, campagnes, sorties", resultats: "Ce qui marche, ce qu’on teste", plus: "Connexions et réglages" };
-const SUBS = { contenus: [["calendrier", "Semaine"], ["phrases", "Phrases"], ["journal", "Journal"]], musique: [["morceaux", "Morceaux"], ["sorties", "Sorties"]],
-  resultats: [["marche", "Ce qui marche"], ["apprentissage", "Expériences"], ["audience", "Audience"]],
-  plus: [["connexions", "Connexions"], ["reglages", "Réglages"], ["demarrage", "Démarrage"], ["contacts", "Contacts"], ["radar", "Radar"]] };
+const VIEWS = [["aujourdhui", "Aujourd’hui"], ["contenus", "Contenus"], ["musique", "Musique"], ["resultats", "Croissance"], ["plus", "Plus"]];
+const NAV_SMALL = { aujourdhui: "Le point et la vidéo du jour", contenus: "Semaine, variantes, laboratoire", musique: "Morceaux, campagnes, sorties", resultats: "Audience, créateurs, réseau", plus: "Connexions et réglages" };
+const SUBS = { contenus: [["calendrier", "Semaine"], ["phrases", "Phrases"], ["journal", "Publications"], ["variantes", "Variantes"], ["labo", "Laboratoire IA"]], musique: [["morceaux", "Morceaux"], ["sorties", "Sorties"]],
+  resultats: [["marche", "Ce qui marche"], ["audience", "Mon audience"], ["ugc", "Créateurs & UGC"], ["reseau", "Réseau"]],
+  plus: [["connexions", "Connexions"], ["reglages", "Réglages"], ["demarrage", "Démarrage"], ["radar", "Radar"]] };
 const PREFIX = { contenus: "ct", musique: "mu", resultats: "rs", plus: "pl" };
 // Les anciennes adresses (favoris, notifications déjà parties, raccourcis de l'icône) mènent au même endroit.
-const OLD = { jour: ["aujourdhui"], semaine: ["contenus", "calendrier"], stats: ["resultats"], contenu: ["contenus"], campagnes: ["musique"] };
+const OLD = { jour: ["aujourdhui"], semaine: ["contenus", "calendrier"], stats: ["resultats"], contenu: ["contenus"], campagnes: ["musique"], croissance: ["resultats"] };
 let view = "aujourdhui", sub = {};
 try { sub = JSON.parse(store.get("onirique.cockpit.sub", "{}")) || {}; } catch { sub = {}; }
 const known = (v) => VIEWS.some(([k]) => k === v);
@@ -921,6 +919,8 @@ function readHash() {
   let [v, s] = decodeURIComponent(location.hash.slice(1)).split("/");
   if (OLD[v]) { s = s || OLD[v][1]; v = OLD[v][0]; }
   if (v === "plus" && s === "sorties") v = "musique";
+  if (v === "plus" && s === "contacts") { v = "resultats"; s = "reseau"; } // les contacts sont devenus le réseau professionnel
+  if (v === "resultats" && s === "apprentissage") { v = "contenus"; s = "labo"; } // les expériences sont dans le laboratoire
   if (known(v) && decodeURIComponent(location.hash.slice(1)) !== v + (s ? "/" + s : "")) history.replaceState(null, "", location.pathname + location.search + "#" + v + (s ? "/" + encodeURIComponent(s) : ""));
   const saved = store.get("onirique.cockpit.view", "aujourdhui");
   view = known(v) ? v : /[?&]app=1/.test(location.search) && !state ? "aujourdhui" : OLD[saved]?.[0] || saved; // depuis l'icône : la journée
@@ -941,7 +941,8 @@ function show() {
   }
   $("cp-song").hidden = !campSong; $("mu-head").hidden = !!campSong;
   if (state && view === "musique" && campSong && songData?.key !== campSong) loadSong();
-  if (state && view === "resultats" && (sub.resultats || "marche") === "apprentissage") loadExperiments();
+  if (state && view === "contenus" && sub.contenus === "labo") loadExperiments();
+  if (state && typeof career === "function") career(view, view === "musique" && campSong ? "" : sub[view] || SUBS[view]?.[0][0]); // assets/cockpit-carriere.js
   drawApp();
   $("fab").hidden = !state || view === "aujourdhui"; // la journée a ses propres boutons
   aides();
@@ -1013,7 +1014,7 @@ function render() {
   if (pilot) { const left = pilot.items.length + !pilot.replies.done, all = left + pilot.done.length + pilot.replies.done; $("h-progress").className = "pill" + (left ? "" : " ok"); $("h-progress").replaceChildren(el("i"), all - left + " / " + all); $("h-progress").title = "Ta journée"; }
   $("h-progress").onclick = () => go("aujourdhui");
   const untagged = s.posts.filter((p) => p.auto && !p.format && recentPost(p)).length;
-  const badges = { aujourdhui: pilot ? pilot.items.filter((i) => i.state === "ready").length : pause ? 0 : 3 - done, musique: camp ? camp.songs.filter((x) => x.go.length).length : 0, contenus: untagged, plus: s.contacts.filter((c) => c.overdue).length };
+  const badges = { aujourdhui: pilot ? pilot.items.filter((i) => i.state === "ready").length : pause ? 0 : 3 - done, musique: camp ? camp.songs.filter((x) => x.go.length).length : 0, contenus: untagged, resultats: s.contacts.filter((c) => c.overdue).length };
   $("tabbar").replaceChildren(el("a", { className: "nav-brand", href: standalone ? "#aujourdhui" : "/", innerHTML: '<img src="assets/cockpit-logo.svg" alt="" width="420" height="340"><span>ONIRIQUE <b>COCKPIT</b></span>' }), ...VIEWS.map(([key, label]) => {
     const b = el("button", { type: "button", title: AIDE["nav:" + key], onclick: () => go(key) }, icon(key), el("span", { textContent: label }), el("small", { textContent: NAV_SMALL[key] }), badges[key] ? el("span", { className: "badge", textContent: badges[key] }) : null);
     b.dataset.key = key;
@@ -1021,7 +1022,7 @@ function render() {
   }));
   $("titles").replaceChildren(...[...new Set(s.phrases.map((p) => p.title))].map((t) => el("option", { value: t })));
   $("hooks").replaceChildren(...[...new Set(s.posts.map((p) => p.hook).filter(Boolean))].slice(0, 60).map((h) => el("option", { value: h })));
-  renderPilot(); renderJour(s, tasks, done, pause); renderSemaine(s); renderStats(s); renderAudience(s); renderCampagnes(); renderPhrases(s); renderJournal(s); renderSorties(s); renderRadar(s); renderContacts(s); renderReglages(); renderGuide();
+  renderPilot(); renderJour(s, tasks, done, pause); renderSemaine(s); renderStats(s); renderAudience(s); renderCampagnes(); renderPhrases(s); renderJournal(s); renderSorties(s); renderRadar(s); renderReglages(); renderGuide();
   show();
 }
 
@@ -1179,7 +1180,7 @@ function expRow(e, withSong) {
   const song = withSong && (morceaux?.songs || []).find((x) => x.key === e.song);
   const decide = (what, done) => act(async () => { await api("POST", "/cockpit/experiences/" + e.id + "/" + what); expAll = null; if (songData?.key === e.song) songData = null; }, done);
   return el("div", { className: "item" + (e.status === "acceptee" ? " now" : "") },
-    el("div", { className: "item-top" }, el("b", { textContent: e.what + " : " + e.text }), el("span", { className: "chip " + ({ proposee: "acc", acceptee: "ok" }[e.status] || ""), textContent: e.statusText })),
+    el("div", { className: "item-top" }, el("b", { textContent: e.text }), el("span", { className: "chip " + ({ proposee: "acc", acceptee: "ok" }[e.status] || ""), textContent: e.statusText })),
     el("div", { className: "chips" }, el("span", { className: "chip " + (e.source === "ia" ? "ia" : "rule"), textContent: e.sourceText + (e.source === "ia" ? " · à vérifier" : "") }), song ? el("a", { className: "chip", href: "#musique/" + encodeURIComponent(e.song), textContent: song.title }) : null),
     e.why ? el("p", { className: "meta", textContent: e.why }) : null,
     e.result ? el("p", { className: "small " + (e.result.sure ? (e.result.verdict === "mieux" ? "ok" : e.result.verdict === "moins" ? "bad" : "") : ""), textContent: e.result.text }) : null,
@@ -2096,15 +2097,7 @@ $("jr-csv").onclick = downloadCsv; $("i-csv").onclick = downloadCsv;
 // ——— Plus : sorties, radar, contacts ———
 function renderSorties(s) {
   if (!s.releases.length) $("r-add").open = true;
-  $("r-list").replaceChildren(...(s.releases.length ? [...s.releases].reverse().map((r) => el("div", { className: "card" },
-    el("div", { className: "hd" }, el("div", {}, el("p", { className: "kicker", textContent: "Sortie · " + dayText(r.day) }), el("h2", { textContent: r.title })),
-      el("button", { className: "b small danger", type: "button", ariaLabel: "Retirer la sortie", innerHTML: svg("trash"), onclick: act(async () => { if (!await ask("Retirer la sortie de « " + r.title + " » ?", { ok: "Retirer" })) return false; await api("DELETE", "/cockpit/releases/" + r.id); }, "Sortie retirée") })),
-    el("div", { className: "rows" }, ...r.weeks.map((w) => el("div", { className: "item" + (w.current ? " now" : "") },
-      el("div", { className: "item-top" }, el("b", { textContent: "S" + (w.s > 0 ? "+" : "") + w.s + " · " + (w.current ? "cette semaine" : "semaine du " + short(w.week)) }),
-        el("span", { className: "chip " + (w.done >= w.target ? "ok" : w.past ? "bad" : "acc"), textContent: w.done + " / " + w.target })),
-      el("p", { className: "meta", textContent: w.todo }),
-      el("div", { className: "bar thin" + (w.done >= w.target ? " ok" : "") }, el("i", { style: "width:" + Math.min(100, Math.round((w.done / w.target) * 100)) + "%" })))))))
-    : [el("p", { className: "muted card", textContent: "Aucune sortie prévue. Ajoute la prochaine : le plan s’organise trois semaines avant." })]));
+  if (typeof renderDirector === "function") renderDirector(); // le directeur de sortie : assets/cockpit-carriere.js
 }
 $("r-form").onsubmit = act(async (event) => { event.preventDefault(); await api("POST", "/cockpit/releases", { title: $("r-title").value, day: $("r-day").value }); $("r-form").reset(); }, "Sortie ajoutée");
 function renderRadar(s) {
@@ -2123,23 +2116,6 @@ function renderRadar(s) {
     : [el("p", { className: "muted", textContent: "Rien dans ton radar : « Suivre » un film ou une série au-dessus." })]));
 }
 $("ev-form").onsubmit = act(async (event) => { event.preventDefault(); await api("POST", "/cockpit/events", { title: $("ev-title").value, day: $("ev-day").value, note: $("ev-note").value }); $("ev-form").reset(); }, "Ajouté au radar");
-function renderContacts(s) {
-  if (!s.contacts.length) $("c-add").open = true;
-  $("c-list").replaceChildren(...(s.contacts.length ? s.contacts.map((c) => {
-    const status = el("select", { ariaLabel: "Statut de " + c.name, style: "min-height:40px" }, ...s.contactStatuses.map((x) => el("option", { value: x, textContent: x, selected: x === c.status })));
-    status.onchange = act(() => api("PATCH", "/cockpit/contacts/" + c.id, { status: status.value }), "Statut changé");
-    return el("div", { className: "item" + (c.overdue ? " now" : "") },
-      el("div", { className: "item-top" }, el("b", { textContent: c.name + (c.role ? " · " + c.role : "") }), c.overdue ? el("span", { className: "chip acc", textContent: "À relancer" }) : null),
-      el("p", { className: "meta", textContent: (c.nextAction ? "Prochaine action : " + c.nextAction + " · " : "") + (c.lastContact ? "dernier contact le " + short(c.lastContact) : "jamais contacté") }),
-      el("div", { className: "tools" }, status,
-        el("button", { className: "b main", type: "button", onclick: act(() => api("PATCH", "/cockpit/contacts/" + c.id, { lastContact: s.today.day, status: c.status === "à contacter" ? "en discussion" : c.status }), "Contact noté") }, icon("check"), "Contacté aujourd’hui"),
-        el("button", { className: "b", type: "button", onclick: act(async () => { const [x] = await ask("Prochaine action", { fields: [["Avec " + c.name, c.nextAction]], ok: "Enregistrer" }) || []; if (x == null) return false; await api("PATCH", "/cockpit/contacts/" + c.id, { nextAction: x }); }, "Action notée") }, icon("edit"), "Action"),
-        el("button", { className: "b danger", type: "button", ariaLabel: "Retirer " + c.name, onclick: act(async () => { if (!await ask("Retirer " + c.name + " ?", { ok: "Retirer" })) return false; await api("DELETE", "/cockpit/contacts/" + c.id); }, "Contact retiré") }, icon("trash"))));
-  }) : [el("p", { className: "muted card", textContent: "Aucun contact : un feat ou un graphiste par mois change la portée." })]));
-}
-$("c-form").onsubmit = act(async (event) => { event.preventDefault(); await api("POST", "/cockpit/contacts", { name: $("c-name").value, role: $("c-role").value, nextAction: $("c-next").value }); $("c-form").reset(); }, "Contact ajouté");
-
-// ——— Plus : réglages (relevé, rappels, légendes, application) ———
 function renderReglages() {
   if (auto) {
     if (document.activeElement !== $("s-spotify")) $("s-spotify").value = auto.settings.spotifyArtist ? "https://open.spotify.com/artist/" + auto.settings.spotifyArtist : "";
@@ -2299,4 +2275,5 @@ if (kept && kept.state.today.day === new Date().toLocaleDateString("sv")) { ({ p
 if (!token) gate('<h2>Connecte-toi d’abord</h2><p class="muted" style="margin:8px 0 14px">Le Cockpit suit ta promo : il lui faut ton compte ONIRIQUE.</p><a class="b main big" href="compte?next=cockpit">Se connecter</a>');
 else { load(); loadReminder(); }
 </script>
+<script src="/assets/cockpit-carriere.js?v=1"></script>
 </html>

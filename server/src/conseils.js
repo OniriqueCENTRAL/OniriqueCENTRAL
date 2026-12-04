@@ -10,6 +10,7 @@ import { autoOf } from './cockpitauto.js';
 import { experimentsOf, propose, settle } from './experiences.js';
 import { stateOf as tiktokState } from './tiktok.js';
 import { DEFINITIONS } from './periodes.js';
+import { timelineOf } from './sorties.js';
 
 const DAY = 86_400_000;
 const days = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / DAY);
@@ -21,19 +22,8 @@ const fr = (n) => Math.round(n).toLocaleString('fr-FR');
  *  sortie ; c'est aussi ce qui le met dans le Radar des sorties des abonnés. Un pitch ne garantit aucune playlist. Le Cockpit ne sait pas si c'est
  *  fait : il le rappelle, il ne le coche pas. */
 export function releasePlanOf(release, today) {
-  const at = (n) => shiftDay(release.day, n);
-  const steps = [
-    { when: at(-28), phase: 'avant', title: 'Choisir le titre, la cover et la date', how: 'Tout doit être prêt chez ton distributeur avant de pitcher.' },
-    { when: at(-14), phase: 'avant', title: 'Proposer le titre aux éditeurs Spotify', how: 'Dans Spotify for Artists. L’aide de Spotify demande au moins 7 jours avant la sortie : c’est aussi ce qui le met dans le Radar des sorties de tes abonnés. Aucune playlist n’est garantie, et le Cockpit ne voit pas si c’est fait.', link: 'https://support.spotify.com/artists/article/pitching-music-to-playlist-editors/' },
-    { when: at(-21), phase: 'avant', title: 'Premiers extraits « ça sort ou pas ? »', how: 'Trois accroches différentes, pour voir laquelle accroche (S-3 du plan).' },
-    { when: at(-14), phase: 'avant', title: 'Annonce de la date et lien de pré-sauvegarde', how: 'Crée le lien chez ton distributeur ou un service de liens ; le Cockpit ne peut pas savoir combien l’ont utilisé.' },
-    { when: at(-7), phase: 'avant', title: 'Coulisses et prise de parole', how: 'Le studio, l’histoire d’une phrase. Dernier jour pour le pitch Spotify (7 jours avant).' },
-    { when: at(0), phase: 'semaine', title: 'Sortie : « dispo partout »', how: 'Les 3 meilleures vidéos de l’avant-sortie reprises avec la mention, lien en bio.' },
-    { when: at(3), phase: 'semaine', title: 'Relire les premiers chiffres', how: 'Quelles vidéos font écouter : enregistrements et partages, pas seulement les vues.' },
-    { when: at(7), phase: 'apres', title: 'Recycler les gagnantes', how: 'Tant que leur médiane tient ; Reels et Shorts en plus.' },
-    { when: at(28), phase: 'long', title: 'Le titre rejoint le catalogue', how: 'Il reste en campagne s’il progresse encore ; sinon en pause, sans rien effacer.' },
-  ];
-  return steps.map((s) => ({ ...s, state: s.when < today ? 'passee' : days(today, s.when) <= 6 ? 'proche' : 'avenir' }));
+  // Un seul calendrier de sortie : celui du directeur de sortie (sorties.js), avec les étapes cochées ou déplacées par l'artiste.
+  return timelineOf(release.id ? get('SELECT * FROM cockpit_releases WHERE id = ?', release.id) || release : release, today);
 }
 
 /** Les états de synchronisation de chaque source, en mots : connecté, jamais relevé, erreur, autorisation expirée, non branché. */
@@ -135,7 +125,7 @@ export function guideOf(userId, tz, at = now()) {
     actions: actionsOf({ c, overview, experiments, sync, advice }),
     alerts: alertsOf({ c, overview, sync, auto, tiktok, at }),
     sync, experiments, tiktok: { configured: tiktok.configured, audited: tiktok.audited, accounts: tiktok.accounts, publishes: tiktok.publishes.slice(0, 10), rules: tiktok.rules },
-    releasePlan: next ? { title: next.title, day: next.day, steps: releasePlanOf(next, c.today.day) } : null,
+    releasePlan: next ? { id: next.id, title: next.title, day: next.day, steps: releasePlanOf(next, c.today.day) } : null,
     definitions: DEFINITIONS,
   };
 }

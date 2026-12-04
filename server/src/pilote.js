@@ -25,7 +25,8 @@ import { treeOf, lessonTexts } from './cutbrain.js';
 import { drawGenes, learnedOf, keepGenes, findings, study, lessonsFor, saveLessons, testName, GENES } from './apprentissage.js';
 import { activeSongs, startGeneration, finishGeneration, failGeneration, endVideo, linkGenerations } from './selection.js';
 import { songLearned, songFormats, recipeFor, explainVideos } from './morceaux.js';
-import { forGeneration } from './experiences.js';
+import { forGeneration, testedOf } from './experiences.js';
+import { variantNeed } from './variantes.js';
 import { passageOf, cutsOf, shotsOf, scanClip, goodStarts, lightOf, sceneStart, probe, quiet, render } from './atelier.js';
 
 const addColumn = (table, column, type) => { if (!all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); };
@@ -187,11 +188,26 @@ export function replicasOf(edits, films) {
   }
   return [...out.values()];
 }
+/** Pour un essai d'accroche ou de passage : la phrase prévue si elle le respecte déjà, sinon la mieux notée du même morceau qui le respecte, sinon
+ *  null (l'essai attend la vidéo suivante, rien n'est noté). */
+export function phraseFor(userId, phrase, e, spotOf, duration, at = now()) {
+  const third = (ph) => { const s = spotOf(ph); return s == null || !(duration > 0) ? null : s < duration / 3 ? 'debut' : s < 2 * duration / 3 ? 'milieu' : 'fin'; };
+  const used = e.gene === 'accroche' ? new Set(all(`SELECT phrase_id AS id FROM cockpit_posts WHERE user_id = ? AND phrase_id IS NOT NULL UNION SELECT phrase_id FROM cut_videos WHERE user_id = ? AND phrase_id IS NOT NULL
+    UNION SELECT phrase_id FROM cockpit_generations WHERE user_id = ? AND phrase_id IS NOT NULL AND status != 'echec'`, userId, userId, userId).map((r) => r.id)) : null;
+  const fits = (ph) => spotOf(ph) != null && (e.gene === 'accroche' ? !used.has(ph.id) : third(ph) === e.value);
+  if (fits(phrase)) return phrase;
+  const key = songKey(phrase.title);
+  return all('SELECT * FROM cockpit_phrases WHERE user_id = ? AND COALESCE(hidden, 0) = 0 AND (rest IS NULL OR rest < ?)', userId, at)
+    .filter((ph) => songKey(ph.title) === key && fits(ph)).sort((a, b) => (b.note ?? -1) - (a.note ?? -1) || (b.score ?? 0) - (a.score ?? 0))[0] || null;
+}
+/** L'essai que porte la vidéo, seulement s'il a vraiment été appliqué : un réglage de réplique retiré faute de réplique, un format remplacé, une
+ *  accroche ou un passage introuvables ne comptent pas (l'expérience ne s'affiche jamais « en cours » sur une vidéo qui ne la porte pas). */
+export const appliedTest = (e, { genes, format, swapped }) => (!e ? null : (GENES[e.gene] ? genes[e.gene] === e.value : e.gene === 'format' ? format === e.value : !!swapped) ? e : null);
 const nextVideoSeed = () => get('SELECT COALESCE(MAX(id), 0) AS n FROM cut_videos').n;
 const fail = (message) => Object.assign(new Error(message), { plain: true });
 /** Monte une vidéo et la range dans le cloud CUT ; rend son id. */
 export async function make(userId, need, at = now()) {
-  const phrase = get('SELECT * FROM cockpit_phrases WHERE id = ? AND user_id = ?', need.phraseId, userId);
+  let phrase = get('SELECT * FROM cockpit_phrases WHERE id = ? AND user_id = ?', need.phraseId, userId);
   if (!phrase) throw fail('phrase disparue');
   // La règle des campagnes : jamais une vidéo pour un morceau que l'artiste n'a pas mis en campagne (morceaux.js).
   const songOfPhrase = songKey(phrase.title);
@@ -200,21 +216,30 @@ export async function make(userId, need, at = now()) {
   const version = track && get('SELECT * FROM sound_versions WHERE id = ?', track.versionId), audio = version && path.join(soundsDir, version.stored_as);
   if (!track) throw fail(`« ${phrase.title} » : pas de son avec ses paroles dans ONIRIQUE CLOUD`);
   if (!version || !fs.existsSync(audio)) throw fail(`« ${phrase.title} » : le fichier du son manque dans ONIRIQUE CLOUD`);
-  let spot = phrase.at;
-  if (spot == null) { const want = plain(phrase.text); spot = parseLyrics(track.lyrics).find((l) => l.at != null && (plain(l.text).includes(want) || want.includes(plain(l.text))))?.at ?? null; }
+  const spotOf = (ph) => { if (ph.at != null) return ph.at; const want = plain(ph.text); return parseLyrics(track.lyrics).find((l) => l.at != null && (plain(l.text).includes(want) || want.includes(plain(l.text))))?.at ?? null; };
+  // Une expérience acceptée pour ce morceau règle un seul choix, sur une vidéo sur trois (experiences.js) ; le reste suit la recette. Une variante
+  // demandée par l'artiste (variantes.js) n'en porte pas : elle a ses propres réglages.
+  const experiment = need.variant ? null : forGeneration(userId, songOfPhrase, at);
+  let applied = false;
+  const other = need.variant?.phraseId ? get('SELECT * FROM cockpit_phrases WHERE id = ? AND user_id = ?', need.variant.phraseId, userId)
+    : ['accroche', 'passage'].includes(experiment?.gene) ? phraseFor(userId, phrase, experiment, spotOf, version.duration, at) : null;
+  if (other) { phrase = other; if (experiment) applied = true; }
+  if (experiment?.gene === 'format') need = { ...need, format: experiment.value };
+  const spot = spotOf(phrase);
   if (spot == null) throw fail(`« ${phrase.title} » : paroles pas calées sur le son (bouton « Caler » dans ONIRIQUE CLOUD)`);
   const edits = all('SELECT edit FROM cut_videos WHERE user_id = ? AND edit IS NOT NULL ORDER BY created_at DESC LIMIT 30', userId).map((v) => json(v.edit, {}));
   // Les réglages de la vidéo : l'arborescence de CUT au départ, corrigée par les résultats des vidéos publiées de CE morceau seulement (ses
   // recettes) ; les essais d'un autre morceau ou de tout le compte n'y entrent pas.
   const x = contextOf(userId, at), learned = songLearned(userId, songOfPhrase, x.tz, at), seed = userId + '|' + nextVideoSeed() + '|' + need.day + need.account;
-  // Une expérience acceptée par l'artiste pour ce morceau règle un seul choix, sur une vidéo sur trois (experiences.js) ; le reste suit la recette.
-  const experiment = forGeneration(userId, songOfPhrase), genes = drawGenes({ tree: treeOf(), learned, tests: experiment ? [experiment] : [], seed });
-  if (experiment) genes[experiment.gene] = experiment.value;
+  const genes = drawGenes({ tree: treeOf(), learned, tests: experiment && GENES[experiment.gene] ? [experiment] : [], seed });
+  if (experiment && GENES[experiment.gene]) genes[experiment.gene] = experiment.value;
+  if (need.variant?.genes) Object.assign(genes, need.variant.genes);
   const target = Number(genes.length);
   let passage = passageOf(track.lyrics, spot, target, version.duration || Infinity);
   if (!passage) throw fail(`« ${phrase.text} » : pas de passage assez long sans phrase que TikTok bride`);
-  // La génération est notée dès maintenant : un échec reste dans l'historique du morceau.
-  const generation = startGeneration(userId, { song: songOfPhrase, phraseId: phrase.id, format: need.format, via: 'atelier' }, at);
+  // La génération est notée dès maintenant : un échec reste dans l'historique du morceau. Une variante a déjà la sienne (demandée).
+  const generation = need.variant?.generation || startGeneration(userId, { song: songOfPhrase, phraseId: phrase.id, format: need.format, via: 'atelier' }, at);
+  if (need.variant?.generation) run("UPDATE cockpit_generations SET status = 'en cours', phrase_id = ?, updated_at = ? WHERE id = ?", phrase.id, at, generation);
   try {
 
     const bank = await backgroundsOf(userId), turn = get('SELECT COUNT(*) AS n FROM cut_videos WHERE user_id = ? AND made = 1', userId).n;
@@ -281,19 +306,25 @@ export async function make(userId, need, at = now()) {
 
     const mine = x.of(need.account), words = { quote: replica ? replica.quote : '', artist: x.artist, folder: topic, names: [...new Set(clips.map((c) => c.name))].slice(0, 3) };
     const caption = writeCaption({ ...words, text: phrase.text, emoji: phrase.emoji, title: track.title, kind: format === MOUNTED[1] ? 'univers' : 'film', recipes: recipesOf(userId, at) });
-    const perDay = need.account ? 1 : MODES[cockpitOf(userId, x.tz, at).mode.key]?.perDay || 1, times = timesOf(x, need.account, need.day, perDay);
-    const busy = mine.filter((p) => p.day === need.day).length + get(`SELECT COUNT(*) AS n FROM cut_videos v WHERE v.user_id = ? AND v.account = ? AND v.scheduled_day = ? AND NOT ${postedOnTiktok}`, userId, need.account, need.day).n;
-    const slot = localTime(need.day, times[Math.min(busy, times.length - 1)] ?? 18 * 60, x.tz);
+    // Une variante n'entre pas au plan du jour : elle attend dans la bibliothèque que l'artiste la choisisse.
+    let slot = 0;
+    if (need.day) {
+      const perDay = need.account ? 1 : MODES[cockpitOf(userId, x.tz, at).mode.key]?.perDay || 1, times = timesOf(x, need.account, need.day, perDay);
+      const busy = mine.filter((p) => p.day === need.day).length + get(`SELECT COUNT(*) AS n FROM cut_videos v WHERE v.user_id = ? AND v.account = ? AND v.scheduled_day = ? AND NOT ${postedOnTiktok}`, userId, need.account, need.day).n;
+      slot = localTime(need.day, times[Math.min(busy, times.length - 1)] ?? 18 * 60, x.tz);
+    }
+    const tried = appliedTest(experiment, { genes, format, swapped: applied }), variant = need.variant ? { parent: need.variant.parent, kind: need.variant.kind, platform: need.variant.platform } : null;
     const storedAs = crypto.randomBytes(16).toString('hex'), size = fs.statSync(made.file).size;
     fs.renameSync(made.file, path.join(libDir, storedAs));
     const label = `${track.title} - ${phrase.text}`.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').slice(0, 100);
     const edit = cutEditOf({ track, passage, genes, clips, replica, bpm, title: track.title });
     const videoId = Number(run(`INSERT INTO cut_videos (id, user_id, name, stored_as, size, duration, caption, phrase_id, format, scheduled_day, account, made, origin, song, generation_id, edit, detail, tiktok_at, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'cockpit', ?, ?, ?, ?, ?, ?)`,
-      nextVideoId(), userId, label, storedAs, size, made.duration, caption, phrase.id, format, need.day, need.account, songOfPhrase, generation, JSON.stringify(edit), JSON.stringify({ replica: replica?.key, found: replica?.id, folder: topic, mode: style.mode, genes, why: phrase.why, score: phrase.score, note: phrase.note, hq: 1, film: format !== MOUNTED[1] && clips[0].id ? 1 : 0, words, caption, ...(experiment ? { experiment: experiment.id } : {}) }), slot > at + 60_000 ? slot : 0, at).lastInsertRowid);
+      nextVideoId(), userId, label, storedAs, size, made.duration, caption, phrase.id, format, need.day, need.account, songOfPhrase, generation, JSON.stringify(edit), JSON.stringify({ replica: replica?.key, found: replica?.id, folder: topic, mode: style.mode, genes, why: phrase.why, score: phrase.score, note: phrase.note, hq: 1, film: format !== MOUNTED[1] && clips[0].id ? 1 : 0, words, caption, ...(tried ? { experiment: tried.id } : {}), ...(variant ? { variant, keep: 1 } : {}) }), slot > at + 60_000 ? slot : 0, at).lastInsertRowid);
     noteUses(userId, videoId, [...shots.map((s) => ({ id: s.clip.id, from: s.in, to: s.in + s.len })), ...(replica ? [{ id: replica.film.id, from: replica.in, to: replica.in + replica.len }] : [])], at);
     finishGeneration(generation, { videoId, format, sources: [...shots.map((s) => s.clip.id), replica?.film.id],
-      recipe: recipeFor(learned, genes, { format, accroche: phrase.text, extrait: `${Math.round(passage.start)} s à ${Math.round(passage.end)} s du morceau`, compte: need.account ? '@' + need.account : 'compte principal', ...(experiment ? { experiment } : {}) }) }, at);
+      recipe: recipeFor(learned, genes, { format, accroche: phrase.text, extrait: `${Math.round(passage.start)} s à ${Math.round(passage.end)} s du morceau`, compte: need.account ? '@' + need.account : 'compte principal', ...(tried ? { experiment: tried } : {}), ...(variant ? { variant } : {}) }) }, at);
+    if (variant) run('UPDATE cut_videos SET parent_id = ? WHERE id = ?', variant.parent, videoId);
     return videoId;
   } catch (error) { failGeneration(generation, error.message, at); throw error; }
 }
@@ -334,7 +365,7 @@ export async function workshop(at = now(), build = make) {
       rewrite(userId);
       purge(userId, at);
       reject(userId);
-      need = needsOf(userId, at)[0];
+      need = variantNeed(userId) || needsOf(userId, at)[0]; // une variante demandée par l'artiste passe avant l'avance du plan
       if (!need) continue;
       making = { userId, day: need.day, account: need.account };
       const id = await build(userId, need, at);
@@ -449,7 +480,7 @@ export async function reread(userId, at = now(), ask = askLocal) {
   studying = userId;
   try {
     const ranked = x.posts.filter((p) => x.lift.has(p.id) && p.posted_at >= at - 180 * DAY).sort((a, b) => x.lift.get(b.id) - x.lift.get(a.id)), tell = (p) => ({ rendement: Math.round(x.lift.get(p.id) * 10) / 10, vues: p.views, format: p.format || undefined, son: p.title || undefined, description: String(p.caption || '').slice(0, 110) }), r = recipesOf(userId, at);
-    saveLessons(userId, await study({ learned, best: ranked.slice(0, 8).map(tell), worst: ranked.slice(-8).map(tell), captions: { films: r.film.facts, univers: r.univers.facts, toutes: r.tout.facts }, lessons: lessonTexts(), ask }), at);
+    saveLessons(userId, await study({ learned, best: ranked.slice(0, 8).map(tell), worst: ranked.slice(-8).map(tell), captions: { films: r.film.facts, univers: r.univers.facts, toutes: r.tout.facts }, lessons: lessonTexts(), tested: testedOf(userId), ask }), at);
     return true;
   } finally { studying = null; }
 }
