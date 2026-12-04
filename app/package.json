@@ -81,7 +81,8 @@
       "target": "dir",
       "identity": null,
       "extendInfo": {
-        "NSMicrophoneUsageDescription": "ONIRIQUE CENTRAL utilise le micro pour enregistrer les vocaux de la messagerie."
+        "NSMicrophoneUsageDescription": "ONIRIQUE CENTRAL utilise le micro pour enregistrer les vocaux de la messagerie.",
+        "NSAudioCaptureUsageDescription": "ONIRIQUE CENTRAL capte le son de l'ordinateur quand tu partages ton écran dans la WATCHPARTY."
       }
     }
   },

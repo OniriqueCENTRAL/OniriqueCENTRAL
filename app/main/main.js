@@ -117,14 +117,14 @@ function toolView(tool, lang) {
       shareTwitchCookies(ses);
       ses.cookies.on('changed', (_event, cookie, _cause, removed) => { if (!removed && isTwitchCookie(cookie) && cookie.sameSite !== 'no_restriction') shareTwitchCookie(ses, cookie); });
       // Le partage d'écran de la WATCHPARTY : l'écran ou la fenêtre choisis dans la page (tool:screens, tool:screen-pick),
-      // avec le son de l'ordinateur sous Windows. Sans choix fait juste avant, rien n'est partagé.
+      // avec le son de l'ordinateur sous Windows et macOS 14.2 et plus. Sans choix fait juste avant, rien n'est partagé.
       ses.setDisplayMediaRequestHandler(async (request, callback) => {
         const pick = screenPick && Date.now() - screenPick.at < 15_000 ? screenPick : null;
         screenPick = null;
         const fromSite = (() => { try { return new URL(request.securityOrigin || request.frame?.url || '').origin === new URL(SITE).origin; } catch { return false; } })();
         const source = pick && fromSite && (await desktopCapturer.getSources({ types: ['screen', 'window'] }).catch(() => [])).find((s) => s.id === pick.id);
         if (!source) return callback({});
-        callback({ video: source, ...(pick.audio && process.platform === 'win32' ? { audio: 'loopback' } : {}) });
+        callback({ video: source, ...(pick.audio && loopbackSupported() ? { audio: 'loopback' } : {}) });
       });
     }
     // backgroundThrottling : la fenêtre cachée (icône près de l'horloge) ou réduite, la page reste « visible » pour Chromium,
@@ -473,12 +473,20 @@ ipcMain.on('tool:frame-volume', (event, v) => {
     frame.executeJavaScript(`window.__oniriqueVolume = ${volume}; for (const m of window.__oniriqueMedia || []) m.volume = ${volume};`).catch(() => {});
   }
 });
+// Le son de tout l'ordinateur avec le partage d'écran : Windows, et macOS 14.2 et plus (Darwin 23.2), où Chromium passe
+// par l'API CoreAudio Tap ; macOS demande alors l'autorisation « Enregistrement audio du système » (NSAudioCaptureUsageDescription).
+function loopbackSupported() {
+  if (process.platform === 'win32') return true;
+  if (process.platform !== 'darwin') return false;
+  const [major, minor] = os.release().split('.').map(Number);
+  return major > 23 || (major === 23 && minor >= 2);
+}
 // Les écrans et fenêtres de l'ordinateur, avec leur aperçu, pour le choix du partage de la WATCHPARTY ; puis le choix fait.
 let screenPick = null;
 ipcMain.handle('tool:screens', async (event) => {
   if (!toolContents.has(event.sender.id)) return null;
   const sources = await desktopCapturer.getSources({ types: ['screen', 'window'], thumbnailSize: { width: 320, height: 180 } });
-  return { audio: process.platform === 'win32', tap: tapSupported(), sources: sources.filter((s) => !s.thumbnail.isEmpty()).map((s) => ({ id: s.id, name: s.name,
+  return { audio: loopbackSupported(), tap: tapSupported(), sources: sources.filter((s) => !s.thumbnail.isEmpty()).map((s) => ({ id: s.id, name: s.name,
     kind: s.id.startsWith('screen:') ? 'screen' : 'window', thumb: s.thumbnail.toDataURL() })) };
 });
 ipcMain.handle('tool:screen-pick', (event, id, audio) => {
