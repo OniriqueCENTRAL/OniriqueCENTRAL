@@ -14,7 +14,8 @@ case "${1:-}" in
   off) sed -i '/^TIKTOK_CLIENT_KEY=/d; /^TIKTOK_CLIENT_SECRET=/d; /^TIKTOK_AUDITED=/d' "$ENVFILE" ;;
   audite) grep -q '^TIKTOK_CLIENT_KEY=' "$ENVFILE" || stop "Pose d'abord les clés : onirique-tiktok"
     sed -i '/^TIKTOK_AUDITED=/d' "$ENVFILE"; echo "TIKTOK_AUDITED='1'" >> "$ENVFILE" ;;
-  "") read -rsp "Client key TikTok (rien ne s'affiche) : " KEY; echo
+  "") [ -t 0 ] || stop "Il faut un terminal pour saisir les clés sans les afficher : ssh -t root@212.227.165.177 onirique-tiktok"
+    read -rsp "Client key TikTok (rien ne s'affiche) : " KEY; echo
     read -rsp "Client secret TikTok (rien ne s'affiche) : " SECRET; echo
     KEY=$(clean "$KEY"); SECRET=$(clean "$SECRET")
     [ ${#KEY} -ge 10 ] && [ ${#SECRET} -ge 20 ] || stop "Clé ou secret trop courts. Rien n'est changé."
