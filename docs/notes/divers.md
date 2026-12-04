@@ -161,6 +161,9 @@
   - Visual Finder (`visuels.js`, `cockpit_visual_refs`, `_collections`, `_searches`) : requêtes FR/EN par règles (et IA locale à la demande),
     liens vers les sources publiques ; une référence n'est utilisable dans CUT qu'avec preuve + usage commercial + modification confirmés, et
     toujours avec le fichier de l'artiste ; un fond relié à une référence sans droits confirmés est écarté par `backgroundsOf`.
+  - Pièges : `planWeek` retriait les phrases (sortie, gagnantes, jamais testées) et écrasait l'ordre pondéré de la rotation : un seul son prenait
+    toute la semaine. Les créneaux sont maintenant attribués par son (`rotation`), en déduisant les vidéos prêtes, car le plan est refait à chaque montage.
+  - Pièges : un « aujourd'hui » en UTC (`toISOString().slice(0, 10)`) se trompe d'un jour entre minuit et 1-2 h à Paris : prendre le jour à Paris.
   - Pièges : `get()` de node:sqlite rend `undefined` (pas `null`) quand rien ne correspond : écrire `x ? {…} : null` pour une réponse JSON.
   - Pièges : `crDraw` gardait l'ancien rendu quand le conteneur était recréé vide (fiche du morceau) : il redessine désormais tout conteneur vide.
   - Bilan de la semaine (`bilan.js`, `cockpit_week_reviews`, `cockpit_review_recos`, réglage `cockpit_settings.learn_mode`) : calculé à la
