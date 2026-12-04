@@ -175,9 +175,14 @@
     Spotify ne publie pas de limite de caractères : l'artiste la recopie du formulaire. Le guide (aide Spotify relue le 4/12/2026) est
     statique : le serveur ne fait aucune recherche sur Internet. « Copié » n'est jamais « soumis » ; un pitch validé n'est jamais remplacé
     sans confirmation ; « soumis » (déclaré par l'artiste) coche le pitch dans la préparation de la sortie.
-  - Son relié à une sortie (`cockpit_releases.cloud_track`, `linkedTracks` dans `accroches.js`) : le titre du CLOUD choisi dans la fiche de
-    la sortie remplace celui trouvé par le titre et compte tout de suite pour l'atelier (`promotable`), sans attendre la date (sinon :
-    21 jours avant). Relier remplit la banque de phrases ; « Ajouter à la rotation » met le morceau dans « Monter ma semaine ».
+  - Son relié (`cockpit_song_links`, `linkedTracks` et `linkSong` dans `accroches.js`) : un titre du CLOUD par morceau, choisi dans la fiche
+    du morceau ou de sa sortie (même lien) ; il remplace celui trouvé par le titre et compte tout de suite pour l'atelier (`promotable`),
+    sans attendre la date (sinon : 21 jours avant). Relier remplit la banque de phrases. L'ancienne colonne `cockpit_releases.cloud_track`
+    est reprise une fois au démarrage puis vidée.
+  - Retirer un morceau (`DELETE /api/cockpit/morceaux/:key`, `cockpit_hidden_songs`) : masqué dans `songsOf`, hors rotation et campagnes,
+    ses sorties supprimées ; CLOUD, vidéos, phrases et chiffres restent. Une nouvelle sortie au même titre le fait revenir.
+  - Pièges : `crDo` redessine la vue par `career()`, qui ne relance pas la fiche du morceau (`renderSong`) : une carte de cette fiche se
+    redessine elle-même après son action.
   - Pièges : dans `directorCard`, une variable locale `head` masquait l'aide `head()` : la fiche d'une sortie plantait en production dès
     qu'une sortie existait. Ne pas réutiliser le nom d'une aide commune pour une variable.
   - Pièges : un commentaire `//` ajouté au milieu d'une ligne de cockpit.html avale la fin de la ligne (et tout le script) : jamais de

@@ -630,6 +630,7 @@ export function mountCockpit(app, { requireUser }) {
     if (!title || !day) throw new HttpError(400, 'Le titre et la date de sortie sont attendus.');
     limit('cockpit_releases', req.user.id, 200, 'Sorties');
     const id = run('INSERT INTO cockpit_releases (user_id, title, day, created_at) VALUES (?, ?, ?, ?)', req.user.id, title, day, now()).lastInsertRowid;
+    run('DELETE FROM cockpit_hidden_songs WHERE user_id = ? AND key = ?', req.user.id, songKey(title)); // une nouvelle sortie fait revenir un morceau retiré
     res.status(201).json({ id: Number(id), title, day });
   });
   app.delete('/api/cockpit/releases/:id', requireUser, member, (req, res) => {

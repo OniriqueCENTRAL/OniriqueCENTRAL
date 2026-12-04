@@ -109,27 +109,41 @@ function directorCard(r, data) {
         el("p", { className: "meta", textContent: s.how }),
         el("div", { className: "tools" }, btn(s.done ? "Pas faite" : "Faite", tick(s), s.done ? "" : "main"), btn("Déplacer", move(s)),
           s.go ? goLink(s.go, "Y aller") : null, s.link ? (s.link.startsWith("/") ? el("a", { className: "b small", href: s.link, textContent: "Ouvrir" }) : ext(s.link, "Aide officielle")) : null)))))));
-  return el("div", { className: "view" }, top, cloudCard(r), timeline, el("div", { id: "ri-pitch" }), ficheForm(r, data), smartCard(r, data), r.review ? reviewCard(r) : null,
-    r.contacts.length ? card("Contacts liés à la sortie", plural(r.contacts.length, "contact"), el("div", { className: "chips" }, ...r.contacts.map((c) => el("a", { className: "chip", href: "#resultats/reseau", textContent: c.name, onclick: () => { CR.nwOpen = c.id; } })))) : null);
+  return el("div", { className: "view" }, top, soundCard(r.focus, r.sound, r.cloudList, null, "sorties", "sorties/" + r.id), timeline, el("div", { id: "ri-pitch" }), ficheForm(r, data), smartCard(r, data), r.review ? reviewCard(r) : null,
+    r.contacts.length ? card("Contacts liés à la sortie", plural(r.contacts.length, "contact"), el("div", { className: "chips" }, ...r.contacts.map((c) => el("a", { className: "chip", href: "#resultats/reseau", textContent: c.name, onclick: () => { CR.nwOpen = c.id; } })))) : null,
+    el("div", { className: "tools", style: "justify-content:flex-end" }, btn("Supprimer cette sortie", crDo(async () => {
+      if (!(await ask("Supprimer la sortie « " + r.title + " » ?", { text: "Sa chronologie et sa fiche disparaissent. Le morceau, son son du CLOUD, ses vidéos et son pitch restent.", ok: "Supprimer" }))) return false;
+      await api("DELETE", `/cockpit/releases/${r.id}${inTz}`); CR.dirOpen = null;
+    }, "Sortie supprimée", "sorties", "sorties/" + r.id), "danger")));
 }
-/** Le son de la sortie dans ONIRIQUE CLOUD : relié, l'atelier peut monter des TikTok dessus avant même la sortie. */
-function cloudCard(r) {
-  const forget = ["sorties", "sorties/" + r.id, "rotation", "semaine"];
-  const pick = sel([["", "Aucun son relié"], ...r.cloudList.map((t) => [t.id, `${t.title} · ${t.project}${t.lyrics.has ? "" : " · sans paroles"}`])], r.cloudTrack, { ariaLabel: "Son de la sortie dans ONIRIQUE CLOUD" });
-  pick.onchange = crDo(() => api("PATCH", `/cockpit/sorties/${r.id}${inTz}`, { cloudTrack: pick.value ? Number(pick.value) : null }), pick.value ? "Son relié à la sortie" : "Son détaché", ...forget);
-  const c = r.cloud;
-  const toRotation = crDo(async () => {
+/** Le son d'un morceau dans ONIRIQUE CLOUD (fiche du morceau ou de sa sortie) : relié, l'atelier peut monter des TikTok dessus avant même la sortie. */
+function soundCard(key, sound, list, after, ...forget) {
+  forget.push("rotation", "semaine", "morceaux/" + key + "/son");
+  const act = (fn, done) => async () => { await crDo(fn, done, ...forget)(); if (after) after(); }; // la fiche du morceau ne se redessine pas seule
+  const pick = sel([["", "Aucun son relié"], ...list.map((t) => [t.id, `${t.title} · ${t.project}${t.lyrics.has ? "" : " · sans paroles"}`])], sound.trackId, { ariaLabel: "Son du morceau dans ONIRIQUE CLOUD" });
+  pick.onchange = act(() => api("PUT", `/cockpit/morceaux/${encodeURIComponent(key)}/son${inTz}`, { trackId: pick.value ? Number(pick.value) : null }), pick.value ? "Son relié au morceau" : "Son détaché");
+  const toRotation = act(async () => {
     const rot = await api("GET", "/cockpit/rotation" + inTz), songs = rot.songs.map((x) => ({ song: x.key, priority: x.priority }));
-    if (!songs.some((x) => x.song === r.focus)) songs.push({ song: r.focus, priority: "haute" });
+    if (!songs.some((x) => x.song === key)) songs.push({ song: key, priority: "haute" });
     await api("PUT", "/cockpit/rotation" + inTz, { songs, on: true });
-  }, "Ajouté à la rotation : « Monter ma semaine » le prendra", ...forget);
-  return card("Le son de la sortie", "ONIRIQUE CLOUD",
+  }, "Ajouté à la rotation : « Monter ma semaine » le prendra");
+  return card("Le son du morceau", "ONIRIQUE CLOUD",
     note("Relie le son, même s’il n’est pas encore sorti : l’atelier peut monter des TikTok dessus dès maintenant, pour faire monter l’attente avant la sortie."),
-    fld("Son dans ONIRIQUE CLOUD", pick, r.cloudList.length ? "" : "Aucun son dans ton ONIRIQUE CLOUD : envoie-le d’abord."),
-    c ? el("div", { className: "item small", style: "margin-top:10px" }, el("div", { className: "item-top" }, el("b", { textContent: "Pour l’atelier" }), crChip(c.statusText, c.ok ? "ok" : "warn")),
-      ...c.problems.map((t) => el("p", { className: "meta", textContent: "À faire : " + t })),
-      el("div", { className: "tools" }, c.inRotation && c.rotationOn ? crChip("Dans la rotation de Ma semaine", "ok") : btn(c.inRotation ? "Allumer la rotation de Ma semaine" : "Ajouter à la rotation de Ma semaine", toRotation, "main"),
+    fld("Son dans ONIRIQUE CLOUD", pick, list.length ? "Même si le titre porte un autre nom (une maquette, par exemple)." : "Aucun son dans ton ONIRIQUE CLOUD : envoie-le d’abord."),
+    sound.trackId ? el("div", { className: "item small", style: "margin-top:10px" }, el("div", { className: "item-top" }, el("b", { textContent: "Pour l’atelier" }), crChip(sound.statusText, sound.ok ? "ok" : "warn")),
+      ...sound.problems.map((t) => el("p", { className: "meta", textContent: "À faire : " + t })),
+      el("div", { className: "tools" }, sound.inRotation && sound.rotationOn ? crChip("Dans la rotation de Ma semaine", "ok") : btn(sound.inRotation ? "Allumer la rotation de Ma semaine" : "Ajouter à la rotation de Ma semaine", toRotation, "main"),
         goLink("masemaine", "Ouvrir Ma semaine"))) : null);
+}
+/** Dans la fiche du morceau : son du CLOUD, et retirer la fiche du Cockpit. */
+async function soundSlot(rootId, key) {
+  let sound, list;
+  try { [sound, list] = await Promise.all([crGet("morceaux/" + key + "/son"), crGet("pitch/cloud").then((d) => d.tracks)]); } catch (error) { return fail(rootId, error); }
+  const remove = btn("Retirer ce morceau du Cockpit", async () => {
+    if (!(await ask("Retirer « " + sound.title + " » du Cockpit ?", { text: "Il quitte tes morceaux, la rotation et les campagnes ; ses sorties dans le Cockpit sont supprimées. Tes sons du CLOUD, tes vidéos et tes chiffres restent. Une nouvelle sortie à ce titre le fait revenir.", ok: "Retirer" }))) return;
+    try { await api("DELETE", `/cockpit/morceaux/${encodeURIComponent(key)}${inTz}`); crForget(); toast("Morceau retiré du Cockpit"); location.hash = "#musique"; location.reload(); } catch (error) { toast(error.message, true); }
+  }, "danger");
+  crDraw(rootId, [soundCard(key, sound, list, () => soundSlot(rootId, key)), el("div", { className: "tools", style: "justify-content:flex-end" }, remove)], { sound, n: list.length });
 }
 function ficheForm(r, data) {
   const f = {

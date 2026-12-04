@@ -1940,7 +1940,7 @@ function renderSong() {
         d.total ? kpi("Vues au total", n(d.total), plural(d.measured, "vidéo mesurée", "vidéos mesurées")) : null, d.plays != null ? kpi("Écoutes Spotify", n(d.plays), "depuis la sortie") : null),
       !d.measured && camp && d.age > 0 && !d.morceau?.stats.published ? el("div", { style: "margin-top:16px" }, el("p", { className: "muted small lead", textContent: camp.history.at ? "Aucune vidéo rattachée à ce son : regarde « Vidéos sans son » dans Tous mes sons." : "Ce son est sorti avant ton Cockpit : ses vidéos ne sont pas encore là." }),
         el("button", { className: "b main", type: "button", disabled: camp.history.running, textContent: camp.history.running ? "Lecture de tes anciennes vidéos…" : "Récupérer l’historique", onclick: (event) => getPast(event.currentTarget) })) : null),
-    ...morceauCards(d.morceau), el("div", { id: "cs-root" }), el("div", { id: "pi-root" }), expCard(d.experiments || []),
+    ...morceauCards(d.morceau), el("div", { id: "sl-root" }), el("div", { id: "cs-root" }), el("div", { id: "pi-root" }), expCard(d.experiments || []),
     el("div", { className: "card" }, el("div", { className: "hd" }, el("h2", { textContent: "Les feux de ce son" }), el("span", { className: "kicker", textContent: d.signals.filter((x) => x.ok).length + " sur " + d.signals.length })),
       el("ul", { className: "lights" }, ...d.signals.map((x) => el("li", { className: x.ok ? "ok" : "" }, icon(x.ok ? "check" : "info"), el("div", {}, el("b", { textContent: x.label }), el("span", { className: "meta", textContent: x.text }))))),
       el("p", { className: "status-line", style: "margin-top:18px", textContent: d.spend.asked == null ? "Donne ton budget dans « Mon profil de campagne » pour voir les montants." : (d.spend.used ? "Environ " + n(d.spend.used) + " € à mettre sur ce son, sur " + n(d.spend.asked) + " € ce mois-ci." : "Rien à dépenser sur ce son pour l’instant : garde tes " + n(d.spend.asked) + " €.") + (d.spend.cap != null && d.spend.cap < d.spend.asked ? " À ton stade, pas plus de " + n(d.spend.cap) + " €." : "") })),
@@ -1963,6 +1963,7 @@ function renderSong() {
     }))) : null,
   ].filter(Boolean));
   if (typeof renderSongAdvice === "function") renderSongAdvice(d.key); // les conseils de ce morceau : assets/cockpit-carriere.js
+  if (typeof soundSlot === "function") soundSlot("sl-root", d.key); // le son du CLOUD du morceau, et le retirer du Cockpit
   if (typeof pitchSlot === "function") pitchSlot("pi-root", d.key); // le pitch éditorial du morceau
   clearTimeout(campTimer);
   if (a.running) campTimer = setTimeout(() => { if (campSong === d.key) loadSong(); }, 20_000);
@@ -2342,6 +2343,6 @@ if (kept && kept.state.today.day === new Date().toLocaleDateString("sv")) { ({ p
 if (!token) gate('<h2>Connecte-toi d’abord</h2><p class="muted" style="margin:8px 0 14px">Le Cockpit suit ta promo : il lui faut ton compte ONIRIQUE.</p><a class="b main big" href="compte?next=cockpit">Se connecter</a>');
 else { load(); loadReminder(); }
 </script>
-<script src="/assets/cockpit-carriere.js?v=5"></script>
+<script src="/assets/cockpit-carriere.js?v=6"></script>
 <script>$("g-week").onclick = () => mountMyWeek();</script>
 </html>

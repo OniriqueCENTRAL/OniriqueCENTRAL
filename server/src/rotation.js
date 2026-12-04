@@ -46,7 +46,7 @@ export function syncOf(userId, at = now()) {
     const t = tracks.get(s.key), problems = [];
     const v = t?.versionId ? get('SELECT stored_as FROM sound_versions WHERE id = ?', t.versionId) : null;
     let broken = false; // une ressource déclarée mais inaccessible : erreur, pas une simple attente
-    if (!t) problems.push(linked.has(s.key) ? 'le son relié à la sortie n’a pas encore de paroles dans ONIRIQUE CLOUD' : inCloud.has(s.key) || [...inCloud].some((k) => k.startsWith(s.key + ' ')) ? 'paroles absentes ou date de sortie à venir dans ONIRIQUE CLOUD' : 'pas de son à ce titre dans ONIRIQUE CLOUD');
+    if (!t) problems.push(linked.has(s.key) ? 'le son relié n’a pas encore de paroles dans ONIRIQUE CLOUD' : inCloud.has(s.key) || [...inCloud].some((k) => k.startsWith(s.key + ' ')) ? 'paroles absentes ou date de sortie à venir dans ONIRIQUE CLOUD' : 'pas de son à ce titre dans ONIRIQUE CLOUD');
     else {
       if (!v || !fs.existsSync(path.join(soundsDir, v.stored_as))) { broken = true; problems.push('fichier audio introuvable sur le serveur : renvoie le son dans ONIRIQUE CLOUD'); }
       if (!timed(t.lyrics)) problems.push('paroles pas calées sur le son (bouton « Caler » dans ONIRIQUE CLOUD)');

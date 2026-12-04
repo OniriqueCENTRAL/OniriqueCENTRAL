@@ -84,17 +84,26 @@ export function hooksOf(lyrics, max = PER_SONG) {
 
 /** Le titre d'ONIRIQUE CLOUD de chaque son qu'on a le droit de promouvoir (clé du son → titre) : calé mot par mot d'abord, déjà monté dans
  *  CUT ensuite, le plus récent enfin. Un son sorti, ou dont la sortie est notée dans les trois semaines. */
-/** Les sons du CLOUD reliés à une sortie (clé du morceau → titre du CLOUD) : montables tout de suite, même avant la sortie,
- *  pour lancer les TikTok en avance. Une sortie plus proche passe devant. */
+// Le son du CLOUD choisi par l'artiste pour un morceau (fiche du morceau ou de la sortie) : il l'emporte sur celui trouvé par le titre
+// et compte tout de suite pour l'atelier, même avant la sortie, pour lancer les TikTok en avance.
+db.exec(`CREATE TABLE IF NOT EXISTS cockpit_song_links (
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  key      TEXT NOT NULL,
+  track_id INTEGER NOT NULL,
+  at       INTEGER NOT NULL,
+  PRIMARY KEY (user_id, key)
+)`);
+/** clé du morceau → titre du CLOUD relié (encore présent et à l'artiste). */
 export function linkedTracks(userId) {
-  const out = new Map();
-  if (!all('PRAGMA table_info(cockpit_releases)').some((c) => c.name === 'cloud_track')) return out;
-  for (const r of all(`SELECT r.title AS release, r.focus, r.day, t.id, t.title, t.lyrics, t.current_id FROM cockpit_releases r JOIN sound_tracks t ON t.id = r.cloud_track
-    JOIN sound_projects p ON p.id = t.project_id WHERE r.user_id = ? AND p.user_id = r.user_id AND p.trashed_at IS NULL AND t.trashed_at IS NULL ORDER BY r.day`, userId)) {
-    const key = r.focus || songKey(r.release);
-    if (key && !out.has(key)) out.set(key, r);
-  }
-  return out;
+  return new Map(all(`SELECT l.key, t.id, t.title, t.lyrics, t.current_id FROM cockpit_song_links l JOIN sound_tracks t ON t.id = l.track_id JOIN sound_projects p ON p.id = t.project_id
+    WHERE l.user_id = ? AND p.user_id = l.user_id AND p.trashed_at IS NULL AND t.trashed_at IS NULL`, userId).map((r) => [r.key, r]));
+}
+/** Relie (ou détache, trackId null) un son du CLOUD à un morceau ; seulement un titre de l'artiste. Rend false si le titre n'est pas à lui. */
+export function linkSong(userId, key, trackId, at = now()) {
+  if (trackId == null) { run('DELETE FROM cockpit_song_links WHERE user_id = ? AND key = ?', userId, key); return true; }
+  if (!get('SELECT 1 FROM sound_tracks t JOIN sound_projects p ON p.id = t.project_id WHERE t.id = ? AND p.user_id = ? AND t.trashed_at IS NULL AND p.trashed_at IS NULL', Number(trackId) || 0, userId)) return false;
+  run('INSERT OR REPLACE INTO cockpit_song_links (user_id, key, track_id, at) VALUES (?, ?, ?, ?)', userId, key, Number(trackId), at);
+  return true;
 }
 export function promotable(userId, at = now()) {
   const songs = songsOf(userId), today = new Date(at).toISOString().slice(0, 10), soon = new Date(at + 21 * 864e5).toISOString().slice(0, 10);
@@ -113,10 +122,10 @@ export function promotable(userId, at = now()) {
     const known = best.get(key);
     if (!known || rank > known.rank || (rank === known.rank && t.id > known.id)) best.set(key, { id: t.id, key, title: s.title, lyrics: t.lyrics, versionId: t.current_id, lastDay: s.last_day || day, rank });
   }
-  // Un son relié à une sortie par l'artiste l'emporte sur celui trouvé par son titre, et sans attendre la date de sortie.
+  // Un son relié par l'artiste l'emporte sur celui trouvé par son titre, et sans attendre la date de sortie.
   for (const [key, r] of linkedTracks(userId)) {
     const s = songs.get(key);
-    if (s && r.lyrics) best.set(key, { id: r.id, key, title: s.title, lyrics: r.lyrics, versionId: r.current_id, lastDay: r.day, rank: 1000, linked: true });
+    if (s && r.lyrics) best.set(key, { id: r.id, key, title: s.title, lyrics: r.lyrics, versionId: r.current_id, lastDay: s.last_day || today, rank: 1000, linked: true });
   }
   return best;
 }

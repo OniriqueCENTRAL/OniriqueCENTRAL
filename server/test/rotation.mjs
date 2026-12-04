@@ -215,18 +215,32 @@ try {
     const { id } = (await call(kara.token, 'POST', '/cockpit/releases', { title: 'ÉCLIPSE', day })).data;
     assert.ok(!R.syncOf(kara.id).get('eclipse').ok, 'pas encore relié : sortie dans 60 jours, titre différent');
     const other = get('SELECT t.id FROM sound_tracks t JOIN sound_projects p ON p.id = t.project_id WHERE p.user_id = ? LIMIT 1', nova.id).id;
-    assert.equal((await call(kara.token, 'PATCH', `/cockpit/sorties/${id}`, { cloudTrack: other })).status, 400, 'le son d’un autre artiste est refusé');
-    const r = await call(kara.token, 'PATCH', `/cockpit/sorties/${id}`, { cloudTrack: track });
-    assert.equal(r.status, 200); assert.equal(r.data.cloudTrack, track);
+    assert.equal((await call(kara.token, 'PUT', '/cockpit/morceaux/eclipse/son', { trackId: other })).status, 400, 'le son d’un autre artiste est refusé');
+    const r = await call(kara.token, 'PUT', '/cockpit/morceaux/eclipse/son', { trackId: track });
+    assert.equal(r.status, 200); assert.equal(r.data.trackId, track);
+    assert.equal((await call(kara.token, 'GET', `/cockpit/sorties/${id}`)).data.sound.trackId, track, 'la fiche de la sortie montre le même son');
     assert.ok(R.syncOf(kara.id).get('eclipse').ok, 'relié : prêt pour l’atelier malgré la date à venir');
     assert.ok(all('SELECT 1 FROM cockpit_phrases WHERE user_id = ? AND title = ?', kara.id, 'ÉCLIPSE').length, 'la banque a ses phrases');
     assert.equal((await call(kara.token, 'PUT', '/cockpit/rotation', { songs: [{ song: 'eclipse' }], on: true })).status, 200);
     assert.ok(activeSongs(kara.id).has('eclipse'), 'Monter ma semaine peut le prendre');
     const d = (await call(kara.token, 'GET', `/cockpit/sorties/${id}`)).data;
-    assert.ok(d.cloud.ok && d.cloud.inRotation && d.cloud.rotationOn);
+    assert.ok(d.sound.ok && d.sound.inRotation && d.sound.rotationOn);
     assert.ok(!R.syncOf(nova.id).get('eclipse'), 'rien chez un autre artiste');
-    await call(kara.token, 'PATCH', `/cockpit/sorties/${id}`, { cloudTrack: null });
+    await call(kara.token, 'PUT', '/cockpit/morceaux/eclipse/son', { trackId: null });
     assert.ok(!R.syncOf(kara.id).get('eclipse').ok, 'détaché : il attend de nouveau sa date');
+  });
+  await step('retirer une fiche du Cockpit : morceau, rotation et sortie partent ; son du CLOUD et phrases restent ; une nouvelle sortie le fait revenir', async () => {
+    const { id } = (await call(kara.token, 'POST', '/cockpit/releases', { title: 'BROUILLON', day: '2027-03-01' })).data;
+    assert.ok(R.syncOf(kara.id).has('brouillon'));
+    assert.equal((await call(nova.token, 'DELETE', '/cockpit/morceaux/brouillon')).status, 404, 'pas chez un autre artiste');
+    const tracks = get('SELECT COUNT(*) AS n FROM sound_tracks').n;
+    const d = await call(kara.token, 'DELETE', '/cockpit/morceaux/brouillon');
+    assert.equal(d.status, 200); assert.equal(d.data.releases, 1);
+    assert.ok(!R.syncOf(kara.id).has('brouillon'), 'plus dans les morceaux');
+    assert.equal((await call(kara.token, 'GET', `/cockpit/sorties/${id}`)).status, 404, 'sa sortie est supprimée');
+    assert.equal(get('SELECT COUNT(*) AS n FROM sound_tracks').n, tracks, 'rien n’est effacé dans le CLOUD');
+    await call(kara.token, 'POST', '/cockpit/releases', { title: 'Brouillon', day: '2027-03-02' });
+    assert.ok(R.syncOf(kara.id).has('brouillon'), 'une nouvelle sortie le fait revenir');
   });
   console.log('rotation, conseils, UGC guidée, Visual Finder, son relié à une sortie : tout passe');
 } finally {

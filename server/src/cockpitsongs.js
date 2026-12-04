@@ -31,6 +31,14 @@ db.exec(`CREATE TABLE IF NOT EXISTS cockpit_catalog (
   read_at  INTEGER NOT NULL DEFAULT 0
 )`);
 
+// Les morceaux que l'artiste a retirés du Cockpit (fiche créée par erreur, titre qui n'est pas à lui) : masqués partout, rien n'est effacé.
+db.exec(`CREATE TABLE IF NOT EXISTS cockpit_hidden_songs (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  key     TEXT NOT NULL,
+  title   TEXT NOT NULL DEFAULT '',
+  at      INTEGER NOT NULL,
+  PRIMARY KEY (user_id, key)
+)`);
 const HOUR = 3_600_000;
 const fold = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 /** La clé d'un son : son titre sans « (feat. …) », ni accents, ni ponctuation. */
@@ -97,6 +105,7 @@ export function songsOf(userId) {
   for (const t of all('SELECT name FROM cockpit_tracks WHERE user_id = ? GROUP BY track_id', userId)) add(t.name);
   for (const r of all('SELECT title, day FROM cockpit_releases WHERE user_id = ? ORDER BY day DESC', userId)) add(r.title, { released: r.day, last_day: r.day, album: r.title });
   for (const p of all('SELECT DISTINCT title FROM cockpit_phrases WHERE user_id = ?', userId)) add(p.title);
+  for (const h of all('SELECT key FROM cockpit_hidden_songs WHERE user_id = ?', userId)) songs.delete(h.key);
   return songs;
 }
 
