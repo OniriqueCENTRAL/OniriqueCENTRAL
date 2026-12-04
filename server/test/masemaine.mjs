@@ -143,6 +143,15 @@ try {
     await call(a.token, 'POST', '/cockpit/semaine/actions/' + encodeURIComponent(key) + TZ, { status: 'fait' });
     assert.equal((await call(a.token, 'GET', '/cockpit/semaine' + TZ)).data.actions.find((x) => x.key === key).status, 'fait');
     assert.equal((await call(a.token, 'POST', '/cockpit/semaine/actions/x' + TZ, { status: 'peut-etre' })).status, 400);
+    // « Tout revoir » : les vidéos non publiées partent et sont remontées ; la validée reste.
+    const old = all('SELECT id FROM cut_videos WHERE user_id = ? AND made = 1 AND id != ?', a.id, target).map((v) => v.id);
+    const r = (await call(a.token, 'POST', '/cockpit/semaine/regenerer' + TZ)).data;
+    assert.equal(r.removed, old.length);
+    assert.ok(old.length && old.every((id) => !get('SELECT 1 FROM cut_videos WHERE id = ?', id)), 'les anciennes sont supprimées');
+    assert.ok(get('SELECT 1 FROM cut_videos WHERE id = ?', target), 'la validée reste');
+    await runAtelier();
+    assert.equal(all('SELECT id FROM cut_videos WHERE user_id = ?', a.id).length, before, 'toutes remontées, sans doublon');
+    assert.ok(r.program.history.some((h) => h.reason === 'tout revoir'));
   });
 
   await step('points : une vidéo générée ne compte pas comme un montage de l’artiste', async () => {
@@ -158,7 +167,7 @@ try {
     const post = get('SELECT * FROM cockpit_posts WHERE cut_video_id = ?', posted.id);
     await call(a.token, 'PUT', '/cockpit/rotation' + TZ, { songs: [{ song: 'lune' }, { song: 'soleil' }] });
     const p = get('SELECT * FROM cockpit_programs WHERE user_id = ?', a.id);
-    assert.equal(p.version, 3);
+    assert.equal(p.version, 4); // 1 création, 2 actualisation, 3 « Tout revoir », 4 la rotation
     assert.ok(get("SELECT 1 FROM cockpit_program_versions WHERE program_id = ? AND reason = 'rotation modifiée'", p.id));
     assert.ok(P.needsOf(a.id).every((n) => ['lune', 'soleil'].includes(songKey(get('SELECT title FROM cockpit_phrases WHERE id = ?', n.phraseId).title))), 'plus de besoin pour NUIT');
     assert.deepEqual(get('SELECT * FROM cockpit_posts WHERE id = ?', post.id), post, 'la publication ne change pas');

@@ -439,6 +439,14 @@ function dropVideo(v, free = false, status = 'remplacee') {
   if (free) freeUses(v.id);
   for (const f of [v.stored_as, v.stored_as + '.jpg']) fs.rmSync(path.join(libDir, f), { force: true });
 }
+/** « Tout revoir » de Ma semaine : les vidéos de l'atelier prévues de from à to, ni publiées, ni validées, ni gardées, partent ; l'atelier les
+ *  remonte avec la recette, les conseils et les consignes du moment. Leurs phrases ne sont pas mises au repos (elles peuvent revenir). */
+export function redoWeek(userId, from, to) {
+  const list = all(`SELECT v.* FROM cut_videos v WHERE v.user_id = ? AND v.made = 1 AND v.scheduled_day BETWEEN ? AND ? AND json_extract(v.detail, '$.keep') IS NULL
+    AND json_extract(v.detail, '$.validated') IS NULL AND NOT ${postedOnTiktok}`, userId, from, to);
+  for (const v of list) dropVideo(v, true, 'remplacee');
+  return list.length;
+}
 /** Les vidéos de l'atelier jamais publiées, vieilles de 30 jours, et celles publiées depuis 45 jours, quittent le cloud CUT (leur publication et leur
  *  génération restent au journal et dans l'historique du morceau). Une vidéo gardée par l'artiste (« Garder », detail.keep) ne part jamais seule. */
 export const KEEP_DAYS = 30;

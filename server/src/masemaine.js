@@ -17,7 +17,7 @@ import { rotationView, syncOf } from './rotation.js';
 import { songAnalysis } from './morceaux.js';
 import { experimentsOf } from './experiences.js';
 import { rulesHistory } from './conseilsmorceau.js';
-import { weekVideosOf, atelierNow, LATE } from './pilote.js';
+import { weekVideosOf, atelierNow, LATE, redoWeek, workshop } from './pilote.js';
 import { askLocal } from './cutagent.js';
 import { grounded } from './apprentissage.js';
 import { lastReviewFor } from './bilan.js';
@@ -246,6 +246,15 @@ export function mountMaSemaine(app, { requireUser, wake = () => {} }) {
   app.post('/api/cockpit/semaine/monter', requireUser, member, (req, res) => {
     rateLimit(`semaine:${req.user.id}`, 60, DAY);
     res.json(mountWeek(req.user.id, req.query.tz, { wake }));
+  });
+  // « Tout revoir » : les vidéos pas encore publiées de la semaine (sauf validées ou gardées) sont supprimées et remontées avec ce que l'IA a appris
+  // et les consignes reçues depuis.
+  app.post('/api/cockpit/semaine/regenerer', requireUser, member, (req, res) => {
+    rateLimit(`semaine-redo:${req.user.id}`, 10, DAY);
+    const today = localNow(now(), req.query.tz || 'Europe/Paris').day, removed = redoWeek(req.user.id, today, shift(today, 6));
+    const v = mountWeek(req.user.id, req.query.tz, { wake, reason: 'tout revoir' });
+    if (!testing) setTimeout(() => workshop().catch((e) => console.error('Atelier du Cockpit :', e.message)), 100);
+    res.json({ ...v, removed });
   });
   app.post('/api/cockpit/semaine/actions/:key', requireUser, member, (req, res) => {
     const status = String(req.body?.status || ''), key = String(req.params.key).slice(0, 120);

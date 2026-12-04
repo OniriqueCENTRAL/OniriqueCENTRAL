@@ -793,7 +793,7 @@ async function renderWeek(force) {
     el("p", { className: "small wk-summary", textContent: d.summary }),
     d.program?.aiSummary ? el("p", { className: "small wk-ai" }, crChip("IA", "ia"), " " + d.program.aiSummary) : null,
     d.lastError ? el("p", { className: "small", style: "color:var(--danger)", textContent: "Dernier échec de l’atelier : " + d.lastError + " L’atelier réessaie seul ; « Générer les vidéos manquantes » le relance tout de suite." }) : null,
-    el("div", { className: "tools" }, relaunch, btn("Tout revoir", () => renderWeek(true)), goLink("contenus/calendrier", "Modifier mon planning"),
+    el("div", { className: "tools" }, relaunch, btn("Tout revoir", redoWeek(d)), goLink("contenus/calendrier", "Modifier mon planning"),
       btn("Télécharger les vidéos", downloadWeek(d)), goLink("aujourdhui", "Retour à Cockpit")));
   const steps = card("Préparation", working ? "en cours" : d.program ? "terminée" : "", el("ol", { className: "wk-steps" }, ...d.steps.map((s) => el("li", { className: s.done ? "done" : working && s.key === "generation" ? "now" : "" }, el("b", { textContent: s.label }), el("span", { className: "meta", textContent: s.detail })))));
   const songs = card("Les morceaux de la semaine", d.rotation ? "ta rotation" : "tes campagnes",
@@ -853,6 +853,14 @@ async function renderConsignes(force) {
       el("div", { className: "tools" }, c.quote && !c.phraseFound ? btn("Forcer cette accroche", crDo(async () => { if (!(await ask("Forcer cette accroche ?", { text: c.risky ? "Elle contient un mot que TikTok bride. Les vidéos qui la portent peuvent avoir le son coupé, être moins montrées ou être retirées, et ton compte peut être pénalisé. Elle ne servira qu’aux vidéos de ce morceau sur ce compte." : "Elle a été écartée de ta banque d’accroches (trop longue, trop courte ou répétitive). Elle ne servira qu’aux vidéos de ce morceau sur ce compte.", ok: "Forcer quand même" }))) return false; const r = await api("POST", `/cockpit/consignes/${c.id}/forcer${inTz}`); toast(r.note); }, null, "consignes")) : null, btn("Supprimer", crDo(async () => { if (!(await ask("Supprimer cette consigne ?", { text: "L’atelier ne l’appliquera plus aux prochaines vidéos.", ok: "Supprimer" }))) return false; await api("DELETE", `/cockpit/consignes/${c.id}${inTz}`); }, "Consigne supprimée", "consignes")))))) : empty("Aucune consigne pour ce compte."))], { d, a: account.value }, force);
   if (list.some((c) => c.aiState === "attente")) setTimeout(() => { if (view === "masemaine") { crForget("consignes"); renderConsignes(false); } }, 30_000);
 }
+/** « Tout revoir » : les vidéos pas encore publiées partent et l'atelier les remonte avec les consignes et ce que l'IA a appris depuis. */
+const redoWeek = (d) => async () => {
+  const list = d.days.flatMap((x) => x.items).filter((v) => v.made && !v.postedAt && !v.validated && !v.kept);
+  const kept = d.days.flatMap((x) => x.items).filter((v) => !v.postedAt && v.validated).length;
+  if (!(await ask("Tout revoir ?", { text: `${plural(list.length, "vidéo pas encore publiée", "vidéos pas encore publiées")} de la semaine ${list.length > 1 ? "sont supprimées" : "est supprimée"} et l’atelier les remonte, une à la fois, avec tes consignes et ce que l’IA a appris depuis.` + (kept ? ` ${plural(kept, "vidéo validée reste", "vidéos validées restent")} telle${kept > 1 ? "s" : ""} quelle${kept > 1 ? "s" : ""}.` : "") + " Les vidéos publiées ne bougent pas.", ok: "Tout revoir" }))) return;
+  try { const r = await api("POST", "/cockpit/semaine/regenerer" + inTz); CR.cache.semaine = { at: Date.now(), data: r }; toast(plural(r.removed, "vidéo supprimée", "vidéos supprimées") + " : l’atelier les remonte"); renderWeek(true); }
+  catch (error) { toast(error.message, true); }
+};
 /** Une vidéo après l'autre : le navigateur refuse plusieurs téléchargements lancés d'un coup. */
 const downloadWeek = (d) => async () => {
   const list = d.days.flatMap((x) => x.items);
