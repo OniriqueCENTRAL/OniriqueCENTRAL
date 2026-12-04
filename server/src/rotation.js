@@ -11,7 +11,7 @@ import { db, get, all, run, now } from './db.js';
 import { HttpError, can, rateLimit } from './auth.js';
 import { config } from './config.js';
 import { songsOf, songKey } from './cockpitsongs.js';
-import { promotable, syncPhrases } from './accroches.js';
+import { promotable, syncPhrases, linkedTracks } from './accroches.js';
 
 export const MAX = 3;
 export const PRIORITIES = { haute: 3, moyenne: 2, basse: 1 };
@@ -39,14 +39,14 @@ const timed = (l) => /<\d+:\d/.test(l) || /^\s*\[\d+:\d/m.test(l);
 
 /** L'état de synchronisation de chaque morceau de la discographie : ce qui manque pour que l'atelier puisse le monter. */
 export function syncOf(userId, at = now()) {
-  const tracks = promotable(userId, at), phrases = new Map();
+  const tracks = promotable(userId, at), linked = linkedTracks(userId), phrases = new Map();
   for (const p of all('SELECT title, COUNT(*) AS n FROM cockpit_phrases WHERE user_id = ? AND COALESCE(hidden, 0) = 0 GROUP BY title', userId)) phrases.set(songKey(p.title), (phrases.get(songKey(p.title)) || 0) + p.n);
   const inCloud = new Set(all(`SELECT t.title FROM sound_tracks t JOIN sound_projects p ON p.id = t.project_id WHERE p.user_id = ? AND p.trashed_at IS NULL AND t.trashed_at IS NULL`, userId).map((t) => songKey(t.title)));
   return new Map([...songsOf(userId).values()].map((s) => {
     const t = tracks.get(s.key), problems = [];
     const v = t?.versionId ? get('SELECT stored_as FROM sound_versions WHERE id = ?', t.versionId) : null;
     let broken = false; // une ressource déclarée mais inaccessible : erreur, pas une simple attente
-    if (!t) problems.push(inCloud.has(s.key) || [...inCloud].some((k) => k.startsWith(s.key + ' ')) ? 'paroles absentes ou date de sortie à venir dans ONIRIQUE CLOUD' : 'pas de son à ce titre dans ONIRIQUE CLOUD');
+    if (!t) problems.push(linked.has(s.key) ? 'le son relié à la sortie n’a pas encore de paroles dans ONIRIQUE CLOUD' : inCloud.has(s.key) || [...inCloud].some((k) => k.startsWith(s.key + ' ')) ? 'paroles absentes ou date de sortie à venir dans ONIRIQUE CLOUD' : 'pas de son à ce titre dans ONIRIQUE CLOUD');
     else {
       if (!v || !fs.existsSync(path.join(soundsDir, v.stored_as))) { broken = true; problems.push('fichier audio introuvable sur le serveur : renvoie le son dans ONIRIQUE CLOUD'); }
       if (!timed(t.lyrics)) problems.push('paroles pas calées sur le son (bouton « Caler » dans ONIRIQUE CLOUD)');

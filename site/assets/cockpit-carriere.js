@@ -79,6 +79,7 @@ async function renderDirector(force) {
     if (CR.dirOpen && !data.releases.some((r) => r.id === CR.dirOpen)) CR.dirOpen = null;
     if (!CR.dirOpen) CR.dirOpen = (data.releases.filter((r) => r.inDays >= -28).sort((a, b) => Math.abs(a.inDays) - Math.abs(b.inDays))[0] || data.releases[0])?.id || null;
     if (CR.dirOpen) open = await crGet("sorties/" + CR.dirOpen, force);
+    if (open) open.cloudList = (await crGet("pitch/cloud", force)).tracks;
   } catch (error) { return fail("r-list", error); }
   const list = data.releases.length > 1 ? card("Tes sorties", plural(data.releases.length, "sortie"), el("div", { className: "rows" }, ...data.releases.map((r) => el("div", { className: "item" + (r.id === CR.dirOpen ? " now" : "") },
     el("div", { className: "item-top" }, el("b", { textContent: r.title }), crChip(r.inDays > 0 ? "J-" + r.inDays : r.inDays === 0 ? "Aujourd’hui" : "Sortie il y a " + -r.inDays + " j", r.inDays >= 0 && r.inDays <= 14 ? "acc" : "")),
@@ -108,8 +109,27 @@ function directorCard(r, data) {
         el("p", { className: "meta", textContent: s.how }),
         el("div", { className: "tools" }, btn(s.done ? "Pas faite" : "Faite", tick(s), s.done ? "" : "main"), btn("Déplacer", move(s)),
           s.go ? goLink(s.go, "Y aller") : null, s.link ? (s.link.startsWith("/") ? el("a", { className: "b small", href: s.link, textContent: "Ouvrir" }) : ext(s.link, "Aide officielle")) : null)))))));
-  return el("div", { className: "view" }, top, timeline, el("div", { id: "ri-pitch" }), ficheForm(r, data), smartCard(r, data), r.review ? reviewCard(r) : null,
+  return el("div", { className: "view" }, top, cloudCard(r), timeline, el("div", { id: "ri-pitch" }), ficheForm(r, data), smartCard(r, data), r.review ? reviewCard(r) : null,
     r.contacts.length ? card("Contacts liés à la sortie", plural(r.contacts.length, "contact"), el("div", { className: "chips" }, ...r.contacts.map((c) => el("a", { className: "chip", href: "#resultats/reseau", textContent: c.name, onclick: () => { CR.nwOpen = c.id; } })))) : null);
+}
+/** Le son de la sortie dans ONIRIQUE CLOUD : relié, l'atelier peut monter des TikTok dessus avant même la sortie. */
+function cloudCard(r) {
+  const forget = ["sorties", "sorties/" + r.id, "rotation", "semaine"];
+  const pick = sel([["", "Aucun son relié"], ...r.cloudList.map((t) => [t.id, `${t.title} · ${t.project}${t.lyrics.has ? "" : " · sans paroles"}`])], r.cloudTrack, { ariaLabel: "Son de la sortie dans ONIRIQUE CLOUD" });
+  pick.onchange = crDo(() => api("PATCH", `/cockpit/sorties/${r.id}${inTz}`, { cloudTrack: pick.value ? Number(pick.value) : null }), pick.value ? "Son relié à la sortie" : "Son détaché", ...forget);
+  const c = r.cloud;
+  const toRotation = crDo(async () => {
+    const rot = await api("GET", "/cockpit/rotation" + inTz), songs = rot.songs.map((x) => ({ song: x.key, priority: x.priority }));
+    if (!songs.some((x) => x.song === r.focus)) songs.push({ song: r.focus, priority: "haute" });
+    await api("PUT", "/cockpit/rotation" + inTz, { songs, on: true });
+  }, "Ajouté à la rotation : « Monter ma semaine » le prendra", ...forget);
+  return card("Le son de la sortie", "ONIRIQUE CLOUD",
+    note("Relie le son, même s’il n’est pas encore sorti : l’atelier peut monter des TikTok dessus dès maintenant, pour faire monter l’attente avant la sortie."),
+    fld("Son dans ONIRIQUE CLOUD", pick, r.cloudList.length ? "" : "Aucun son dans ton ONIRIQUE CLOUD : envoie-le d’abord."),
+    c ? el("div", { className: "item small", style: "margin-top:10px" }, el("div", { className: "item-top" }, el("b", { textContent: "Pour l’atelier" }), crChip(c.statusText, c.ok ? "ok" : "warn")),
+      ...c.problems.map((t) => el("p", { className: "meta", textContent: "À faire : " + t })),
+      el("div", { className: "tools" }, c.inRotation && c.rotationOn ? crChip("Dans la rotation de Ma semaine", "ok") : btn(c.inRotation ? "Allumer la rotation de Ma semaine" : "Ajouter à la rotation de Ma semaine", toRotation, "main"),
+        goLink("masemaine", "Ouvrir Ma semaine"))) : null);
 }
 function ficheForm(r, data) {
   const f = {

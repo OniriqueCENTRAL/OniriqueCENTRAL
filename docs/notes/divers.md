@@ -171,6 +171,9 @@
     Spotify ne publie pas de limite de caractères : l'artiste la recopie du formulaire. Le guide (aide Spotify relue le 4/12/2026) est
     statique : le serveur ne fait aucune recherche sur Internet. « Copié » n'est jamais « soumis » ; un pitch validé n'est jamais remplacé
     sans confirmation ; « soumis » (déclaré par l'artiste) coche le pitch dans la préparation de la sortie.
+  - Son relié à une sortie (`cockpit_releases.cloud_track`, `linkedTracks` dans `accroches.js`) : le titre du CLOUD choisi dans la fiche de
+    la sortie remplace celui trouvé par le titre et compte tout de suite pour l'atelier (`promotable`), sans attendre la date (sinon :
+    21 jours avant). Relier remplit la banque de phrases ; « Ajouter à la rotation » met le morceau dans « Monter ma semaine ».
   - Pièges : dans `directorCard`, une variable locale `head` masquait l'aide `head()` : la fiche d'une sortie plantait en production dès
     qu'une sortie existait. Ne pas réutiliser le nom d'une aide commune pour une variable.
   - Pièges : un commentaire `//` ajouté au milieu d'une ligne de cockpit.html avale la fin de la ligne (et tout le script) : jamais de
