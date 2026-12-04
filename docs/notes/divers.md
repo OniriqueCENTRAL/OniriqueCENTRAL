@@ -127,6 +127,8 @@
   → publiee, suivis par `followDue` (boîte : 7 jours, toutes les 10 min) ; la vidéo n'entre au journal qu'à PUBLISH_COMPLETE.
   Clés posées par `onirique-tiktok` (d'abord celles de la Sandbox « Cockpit » pour filmer la démo de l'audit, puis celles de la Production).
   Domaine onirique.store vérifié chez TikTok par `site/tiktokFOCG….txt` : ne pas le supprimer.
+  Pièges : un morceau plus grand que le fichier est refusé (« chunk size is invalid ») : jusqu'à 64 Mo, un seul morceau de la taille du fichier.
+  Le collage dans une saisie masquée par `ssh -t` coupe le secret : `'secret' | ssh root@… onirique-tiktok presse-papiers <clé>`.
   Adresse de retour à déclarer chez TikTok : `https://central.onirique.store/api/cockpit/tiktok/callback` (`PUBLIC_URL`).
 - Piège : `cockpit_generations.id` est un TEXT sans valeur par défaut ; une ligne insérée sans id a un id NULL et toutes se confondent.
 - Piège : dans la page, `.view` sert aussi à des listes (`#b-list`, `#r-list`) : viser `section.view` pour l'écran affiché.

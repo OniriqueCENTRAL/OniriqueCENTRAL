@@ -158,6 +158,10 @@ try {
     assert.deepEqual(Object.keys(JSON.parse(init[3])), ['source_info'], 'en brouillon : seulement le fichier');
     assert.ok(calls.some(([u, m, range]) => u === 'https://upload.test/u' && m === 'PUT' && range === `bytes 0-${MP4.length - 1}/${MP4.length}`));
     assert.equal((await call(nova.token, 'POST', '/cockpit/tiktok/publish', body)).status, 409, 'jamais deux fois');
+    const MB = 1024 * 1024;
+    for (const size of [7 * MB, 64 * MB]) assert.deepEqual(T.chunksOf(size), { chunkSize: size, chunks: [[0, size - 1]] }, 'jusqu’à 64 Mo : un seul morceau de la taille du fichier');
+    const big = T.chunksOf(105 * MB);
+    assert.equal(big.chunkSize, 10 * MB); assert.equal(big.chunks.length, 10); assert.equal(big.chunks.at(-1)[1], 105 * MB - 1, 'le dernier prend le reste');
     status = 'SEND_TO_USER_INBOX';
     await T.followUp(get('SELECT * FROM tiktok_publishes WHERE id = ?', sent.data.id));
     assert.equal((await call(nova.token, 'GET', `/cockpit/tiktok/publish/${sent.data.id}`)).data.status, 'boite');

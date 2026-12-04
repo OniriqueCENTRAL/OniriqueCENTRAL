@@ -21,7 +21,7 @@ import { notePosted } from './pilote.js';
 
 const API = 'https://open.tiktokapis.com/v2';
 const SCOPE = 'user.info.basic,video.upload';
-const MB = 1024 * 1024, CHUNK = 10 * MB; // morceaux de 5 à 64 Mo, le dernier jusqu'à 128 Mo ; moins de 5 Mo : d'un seul coup
+const MB = 1024 * 1024, CHUNK = 10 * MB; // morceaux de 5 à 64 Mo, le dernier jusqu'à 128 Mo ; jusqu'à 64 Mo : d'un seul coup (chunk_size = taille)
 let http = (...args) => fetch(...args);
 /** Pour les tests : remplace l'accès au réseau. */
 export const setHttp = (f) => { http = f; };
@@ -136,7 +136,8 @@ export async function profileOf(userId, openId) {
 
 /** Les morceaux d'un fichier : [début, fin] en octets ; le dernier prend le reste. */
 export function chunksOf(size) {
-  if (size < 5 * MB) return { chunkSize: size, chunks: [[0, size - 1]] };
+  // Un morceau plus grand que le fichier est refusé par TikTok (« chunk size is invalid ») : un fichier jusqu'à 64 Mo part d'un seul coup.
+  if (size <= 64 * MB) return { chunkSize: size, chunks: [[0, size - 1]] };
   const count = Math.max(1, Math.floor(size / CHUNK));
   return { chunkSize: CHUNK, chunks: Array.from({ length: count }, (_, i) => [i * CHUNK, i === count - 1 ? size - 1 : (i + 1) * CHUNK - 1]) };
 }
