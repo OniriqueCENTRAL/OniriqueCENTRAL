@@ -97,21 +97,33 @@ function save(userId, { on, mode, songs }, at = now()) {
   } catch (error) { db.exec('ROLLBACK'); throw error; }
 }
 
-const CLOUD_TRACKS = `SELECT t.id, t.title FROM sound_tracks t JOIN sound_projects p ON p.id = t.project_id WHERE p.user_id = ? AND p.trashed_at IS NULL
+const CLOUD_TRACKS = `SELECT t.id, t.title, t.lyrics, t.current_id FROM sound_tracks t JOIN sound_projects p ON p.id = t.project_id WHERE p.user_id = ? AND p.trashed_at IS NULL
   AND t.trashed_at IS NULL AND p.kind NOT IN ('pack', 'covers', 'trash')`;
 /** Ce qu'on peut mettre en rotation : les titres d'ONIRIQUE CLOUD (sortis ou non), un par morceau. La clé est celle de la discographie quand le
  *  titre y est ; track est le titre du CLOUD qui sera relié s'il ne l'est pas déjà. */
+// Pour un titre pas encore relié, ce que dit le CLOUD lui-même : paroles calées et fichier présent = prêt dès l'ajout (la banque se remplit seule).
+const readiness = (t) => {
+  const v = t.current_id ? get('SELECT stored_as FROM sound_versions WHERE id = ?', t.current_id) : null;
+  if (!v || !fs.existsSync(path.join(soundsDir, v.stored_as))) return [0, 'fichier audio à renvoyer'];
+  return timed(t.lyrics || '') ? [3, 'paroles calées, prêt'] : t.lyrics ? [2, 'paroles à caler'] : [1, 'sans paroles'];
+};
 function cloudChoices(userId, sync, at) {
-  const songs = songsOf(userId), best = promotable(userId, at), out = new Map();
+  const songs = songsOf(userId), hidden = new Set(all('SELECT key FROM cockpit_hidden_songs WHERE user_id = ?', userId).map((h) => h.key));
+  const best = promotable(userId, at), linked = linkedTracks(userId), out = new Map();
   for (const t of all(CLOUD_TRACKS + ' ORDER BY t.id DESC', userId)) {
     const title = songKey(t.title);
     if (!title) continue;
-    const key = songs.has(title) ? title : [...songs.keys()].find((k) => k.length >= 3 && title.startsWith(k + ' ')) || title;
-    if (out.has(key)) continue;
-    const s = sync.get(key);
-    out.set(key, { key, title: s?.title || t.title, track: best.get(key)?.id || t.id, status: s?.status || 'non-synchronise', statusText: s?.statusText || SYNC['non-synchronise'] });
+    const key = songs.has(title) || hidden.has(title) ? title : [...songs.keys()].find((k) => k.length >= 3 && title.startsWith(k + ' ')) || title;
+    const [rank, text] = readiness(t), known = out.get(key);
+    if (known && known.rank >= rank) continue; // plusieurs versions du même titre : celle aux paroles calées, sinon la plus récente
+    out.set(key, { key, title: sync.get(key)?.title || t.title, track: t.id, rank, text });
   }
-  return [...out.values()].sort((a, b) => a.title.localeCompare(b.title, 'fr'));
+  return [...out.values()].map(({ rank, text, ...c }) => {
+    const s = sync.get(c.key), chosen = linked.get(c.key)?.id || best.get(c.key)?.id;
+    if (chosen) c.track = chosen; // déjà relié ou déjà montable : on garde ce son-là
+    if (s?.ok || s?.status === 'erreur') return { ...c, ready: !!s.ok, status: s.status, statusText: s.statusText };
+    return { ...c, ready: rank === 3, status: 'non-synchronise', statusText: text };
+  }).sort((a, b) => b.ready - a.ready || a.title.localeCompare(b.title, 'fr'));
 }
 
 export function rotationView(userId, at = now()) {
@@ -141,12 +153,17 @@ export function mountRotation(app, { requireUser, wake = () => {}, nextOf = () =
       if (list.length > MAX) throw new HttpError(400, `${MAX} sons au plus en rotation.`);
       // Un titre du CLOUD pas encore montable (pas sorti, autre nom) est relié à son morceau : l'atelier peut le monter sans attendre la sortie.
       const ready = promotable(req.user.id);
+      let linked = false;
       for (const x of list) {
         if (!x?.track || ready.has(String(x.song || ''))) continue;
         const t = get(CLOUD_TRACKS + ' AND t.id = ?', req.user.id, Number(x.track) || 0), k = t && songKey(t.title);
         if (!t || !(k === x.song || k.startsWith(x.song + ' '))) throw new HttpError(400, 'Ce son n’est pas dans ton ONIRIQUE CLOUD.');
+        run('DELETE FROM cockpit_hidden_songs WHERE user_id = ? AND key = ?', req.user.id, String(x.song)); // choisi à nouveau : un morceau retiré revient
         linkSong(req.user.id, String(x.song), t.id);
+        linked = true;
       }
+      // Les phrases du son relié entrent dans la banque tout de suite : paroles calées, il est synchronisé sans autre clic.
+      if (linked) { run('UPDATE cockpit_settings SET lyrics_hash = NULL WHERE user_id = ?', req.user.id); syncPhrases(req.user.id); }
       const sync = syncOf(req.user.id), seen = new Set();
       out.songs = list.map((x) => {
         const song = String(x?.song || ''), priority = PRIORITIES[x?.priority] ? x.priority : 'moyenne', s = sync.get(song);

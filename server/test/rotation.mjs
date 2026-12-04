@@ -67,14 +67,25 @@ try {
     const t = Number(run('INSERT INTO sound_tracks (project_id, title, lyrics, created_at) VALUES (?, ?, ?, ?)', project, 'MAQUETTE', [sung(1, 'la maquette me parle encore ce soir'), sung(6, 'je reviens toujours vers la maquette')].join('\n'), at).lastInsertRowid);
     const stored = 'son-maquette.mp3'; fs.writeFileSync(path.join(dataDir, 'sounds', stored), 'x');
     run('UPDATE sound_tracks SET current_id = ? WHERE id = ?', run("INSERT INTO sound_versions (track_id, filename, stored_as, mime, size, created_at) VALUES (?, ?, ?, 'audio/mpeg', 1, ?)", t, stored, stored, at).lastInsertRowid, t);
-    const c = (await call(nova.token, 'GET', '/cockpit/rotation')).data.choices.find((s) => s.title === 'MAQUETTE');
+    // Une version plus récente du même titre, sans paroles : c'est la version aux paroles calées qui est proposée.
+    run('INSERT INTO sound_tracks (project_id, title, lyrics, created_at) VALUES (?, ?, ?, ?)', project, 'MAQUETTE', '', at);
+    const choices = (await call(nova.token, 'GET', '/cockpit/rotation')).data.choices, c = choices.find((s) => s.key === 'maquette');
     assert.ok(c, 'le titre du CLOUD est proposé');
+    assert.equal(choices.filter((s) => s.key === 'maquette').length, 1, 'un seul choix par morceau');
+    assert.equal(c.track, t, 'la version aux paroles calées');
+    assert.equal(c.ready, true, 'annoncé prêt avant même d’être relié');
     assert.equal((await call(kara.token, 'PUT', '/cockpit/rotation', { songs: [{ song: c.key, track: c.track }] })).status, 400, 'pas le CLOUD d’un autre');
     const r = await call(nova.token, 'PUT', '/cockpit/rotation', { songs: [{ song: c.key, track: c.track }], on: true });
     assert.equal(r.status, 200, JSON.stringify(r.data));
-    const s = await call(nova.token, 'POST', '/cockpit/rotation/synchroniser', { song: c.key });
-    assert.equal(s.data.ok, true, JSON.stringify(s.data));
+    assert.equal(r.data.songs[0].ok, true, 'synchronisé dès l’ajout, sans clic de plus : ' + JSON.stringify(r.data.songs[0].problems));
     assert.ok(activeSongs(nova.id).has(c.key), 'il entre dans les générations');
+    await call(nova.token, 'PUT', '/cockpit/rotation', { songs: [] });
+    // Retiré du Cockpit puis choisi à nouveau dans la rotation : il revient.
+    run("INSERT OR REPLACE INTO cockpit_hidden_songs (user_id, key, title, at) VALUES (?, 'maquette', 'MAQUETTE', ?)", nova.id, at);
+    const again = (await call(nova.token, 'GET', '/cockpit/rotation')).data.choices.find((s) => s.key === 'maquette');
+    assert.ok(again, 'toujours proposé');
+    const back = await call(nova.token, 'PUT', '/cockpit/rotation', { songs: [{ song: again.key, track: again.track }] });
+    assert.equal(back.status, 200, JSON.stringify(back.data));
     await call(nova.token, 'PUT', '/cockpit/rotation', { songs: [] });
   });
   await step('rotation : 1, 2 puis 3 sons ; un 4e est refusé ; seuls ces sons sont utilisés', async () => {

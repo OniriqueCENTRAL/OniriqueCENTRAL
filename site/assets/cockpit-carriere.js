@@ -512,7 +512,10 @@ async function renderRotation(force) {
   const move = (i, by) => { const l = [...songs]; [l[i], l[i + by]] = [l[i + by], l[i]]; save({ songs: l }, "Ordre enregistré"); };
   const syncSong = (key) => crDo(async () => { const r = await api("POST", "/cockpit/rotation/synchroniser" + inTz, { song: key }); toast(r.next, !r.ok); }, null, "rotation", "semaine");
   const free = d.choices.filter((s) => !songs.some((x) => x.song === s.key));
-  const pick = sel(songOptions(free.map((s) => ({ key: s.key, title: s.title + " · " + s.statusText })), free.length ? "Choisir un son de ton CLOUD" : "Aucun autre son dans ton CLOUD"), "");
+  // Sortis ou non : les sons aux paroles calées d'abord (ils tournent dès l'ajout), puis ceux qu'il reste à préparer dans le CLOUD.
+  const group = (label, list) => (list.length ? el("optgroup", { label }, ...list.map((s) => el("option", { value: s.key, textContent: s.title + " · " + s.statusText }))) : null);
+  const pick = el("select", { ariaLabel: "Son à ajouter" }, el("option", { value: "", textContent: free.length ? "Choisir un son de ton CLOUD" : "Aucun autre son dans ton CLOUD" }),
+    ...[group("Prêts : paroles calées", free.filter((s) => s.ready)), group("À préparer dans ONIRIQUE CLOUD", free.filter((s) => !s.ready))].filter(Boolean));
   const add = () => { if (!pick.value) return toast("Choisis un son.", true); save({ songs: [...songs, { song: pick.value, track: free.find((s) => s.key === pick.value)?.track, priority: "moyenne" }], ...(d.saved ? {} : { on: true }) }, "Son ajouté à la rotation"); };
   const when = (t) => (t ? new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "jamais");
   const songCard = (s, i) => {
