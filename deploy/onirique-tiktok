@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Branche la publication officielle sur TikTok (Content Posting API, Direct Post) du Cockpit. À lancer sur le VPS, en root :
+#   onirique-tiktok          demande la Client key et le Client secret de l'application TikTok
+#   onirique-tiktok audite   à lancer quand TikTok a validé l'application (les publications ne sont plus limitées à « Moi seulement »)
+#   onirique-tiktok off      retire les clés (la publication officielle disparaît, l'historique reste)
+# Les clés : sur developers.tiktok.com, l'application ONIRIQUE → « Credentials ». Saisies ici sans s'afficher, elles ne quittent pas le serveur.
+set -euo pipefail
+
+ENVFILE=/opt/onirique-central/server/.env
+stop() { echo "$1" >&2; exit 1; }
+clean() { printf '%s' "$1" | sed 's/\x1b\[20[01]~//g' | tr -cd '[:graph:]' | tr -d "'\"\\\\"; }
+
+case "${1:-}" in
+  off) sed -i '/^TIKTOK_CLIENT_KEY=/d; /^TIKTOK_CLIENT_SECRET=/d; /^TIKTOK_AUDITED=/d' "$ENVFILE" ;;
+  audite) grep -q '^TIKTOK_CLIENT_KEY=' "$ENVFILE" || stop "Pose d'abord les clés : onirique-tiktok"
+    sed -i '/^TIKTOK_AUDITED=/d' "$ENVFILE"; echo "TIKTOK_AUDITED='1'" >> "$ENVFILE" ;;
+  "") read -rsp "Client key TikTok (rien ne s'affiche) : " KEY; echo
+    read -rsp "Client secret TikTok (rien ne s'affiche) : " SECRET; echo
+    KEY=$(clean "$KEY"); SECRET=$(clean "$SECRET")
+    [ ${#KEY} -ge 10 ] && [ ${#SECRET} -ge 20 ] || stop "Clé ou secret trop courts. Rien n'est changé."
+    # TikTok dit tout de suite si la paire est bonne (un jeton d'application, qui n'ouvre l'accès à aucun compte), avant de l'enregistrer.
+    BODY=$(curl -s -X POST https://open.tiktokapis.com/v2/oauth/token/ -H 'Content-Type: application/x-www-form-urlencoded' \
+      --data-urlencode "client_key=$KEY" --data-urlencode "client_secret=$SECRET" --data-urlencode 'grant_type=client_credentials' || true)
+    printf '%s' "$BODY" | grep -q '"access_token"' || stop "TikTok refuse cette paire (réponse : $(printf '%s' "$BODY" | head -c 200)). Recopie-les depuis developers.tiktok.com, puis relance. Rien n'est changé."
+    sed -i '/^TIKTOK_CLIENT_KEY=/d; /^TIKTOK_CLIENT_SECRET=/d' "$ENVFILE"
+    printf "TIKTOK_CLIENT_KEY='%s'\nTIKTOK_CLIENT_SECRET='%s'\n" "$KEY" "$SECRET" >> "$ENVFILE" ;;
+  *) stop "Usage : onirique-tiktok [audite|off]" ;;
+esac
+
+chown central:central "$ENVFILE"; chmod 600 "$ENVFILE"
+systemctl restart onirique-central
+sleep 3
+systemctl is-active -q onirique-central || stop "Le serveur n'a pas redémarré : journalctl -u onirique-central"
+case "${1:-}" in
+  off) echo "La publication officielle sur TikTok est coupée. Les comptes reliés et l'historique restent en base." ;;
+  audite) echo "C'est noté : l'application est validée par TikTok, les publications ne sont plus limitées à « Moi seulement »." ;;
+  *) echo "C'est bon. Dans le Cockpit : Plus → Connexions → « Relier mon compte TikTok »." ;;
+esac

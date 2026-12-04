@@ -7,18 +7,26 @@ export const FACE = 'Face caméra'; // à tourner soi-même
 const med = (xs) => { const s = [...xs].sort((a, b) => a - b), m = s.length >> 1; return s.length ? (s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2) : null; };
 const DAY = 86_400_000;
 
-export const VISUAL = /\b(lowpoly|ps2|blender3?d?|3danimation|3dart|animation|stopmotion|claymation|digidix)/, FILM = /(edit|filmtok|spiderman|peterparker|milesmorales|brandnewday|lamourouf|harrypotter|maguire|francoiscivil|arcane|miyazaki|ghibli|devilman|kungfupanda|bref2)/;
+export const VISUAL = /\b(lowpoly|ps2|blender3?d?|3danimation|3dart|animation|stopmotion|claymation|digidix)/, FILM = /(edit|filmtok|movie|film|scene|cinema|serie|anime|manga)/;
+// Les titres de films ne sont plus écrits ici : chaque artiste a les siens, appris de ses propres publications (learnedFilmTags).
 const tagsIn = (caption) => [...String(caption || '').matchAll(/#([\p{L}\p{N}_]+)/gu)].map((m) => plain(m[1]).replace(/[ *]+/g, '')).filter(Boolean);
-/** Le format d'une publication : celui de son montage CUT, sinon ce que disent ses hashtags ; '' quand rien ne le dit. */
-export function detectFormat({ caption = '', edit = null }) {
-  const tags = tagsIn(caption).join(' ');
+/** Les hashtags qu'un artiste met lui-même sur ses « Réplique → drop » (au moins 2 fois, format choisi à la main) : ses films à lui. */
+export function learnedFilmTags(posts) {
+  const count = new Map();
+  for (const p of posts) if (p.format === MOUNTED[0] && !p.format_auto) for (const t of new Set(tagsIn(p.caption))) if (!VISUAL.test(t)) count.set(t, (count.get(t) || 0) + 1);
+  return new Set([...count].filter(([, k]) => k >= 2).map(([t]) => t));
+}
+/** Le format d'une publication : celui de son montage CUT, sinon ce que disent ses hashtags (les mots génériques, puis ceux que l'artiste a
+ *  appris au Cockpit, learned) ; '' quand rien ne le dit. */
+export function detectFormat({ caption = '', edit = null, learned = new Set() }) {
+  const list = tagsIn(caption), tags = list.join(' ');
   if (edit?.prefs) {
     if (edit.prefs.introOn) return MOUNTED[0];
     return VISUAL.test(tags) || (edit.clips || []).some((c) => VISUAL.test(plain(c?.name))) ? MOUNTED[1] : MOUNTED[2];
   }
   if (/\b(twitch|react|reaction|joyca|naskid|facecam|explication|anyme)/.test(tags)) return FACE;
   if (VISUAL.test(tags)) return MOUNTED[1];
-  return FILM.test(tags) ? MOUNTED[0] : '';
+  return FILM.test(tags) || list.some((t) => learned.has(t)) ? MOUNTED[0] : '';
 }
 
 /** Le rendement de chaque vidéo (id → nombre) : ses vues divisées par la médiane des 10 vidéos du même compte les plus proches dans le
@@ -52,7 +60,7 @@ export function nextFormat(ranked, recent, avoid = []) {
 }
 
 /** Les heures de publication d'un compte (minutes de la journée) : n créneaux, espacés d'au moins 2 h 30 tant que la journée le permet, entre
- *  11 h 30 et 22 h 30. Les heures qui ont le mieux rendu ; au départ, la fin d'après-midi et le soir. */
+ *  11 h 30 et 21 h 30 (dernier créneau). Les heures qui ont le mieux rendu ; au départ, la fin d'après-midi et le soir. */
 export function bestTimes(posts, lift, n) {
   const start = { 12: 1.02, 17: 1.05, 18: 1.06, 20: 1.05, 21: 1.04 };
   const by = new Map(grouped(posts, lift, (p) => (p.hour >= 11 && p.hour <= 21 ? String(p.hour) : null)).map((g) => [Number(g.key), g.lift]));

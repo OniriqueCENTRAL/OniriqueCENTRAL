@@ -192,8 +192,8 @@ try {
   const an = analysisOf(measured);
   assert.equal(an.byFormat.find((f) => f.key === '3D').rate, 20);
   assert.equal(an.byHour[0].key, 'Soir (19 h–23 h)');
-  const ab = analysisOf([{ phrase_id: 7, title: 'MGL', text: 'x', hook: 'Spider-Man', views: 1000, saves: 30, day: '2026-11-02', hour: 12, posted_at: 1 },
-    { phrase_id: 7, title: 'MGL', text: 'x', hook: 'Texte seul', views: 1000, saves: 10, day: '2026-11-03', hour: 12, posted_at: 2 }]);
+  const ab = analysisOf([{ network: 'tiktok', phrase_id: 7, title: 'MGL', text: 'x', hook: 'Spider-Man', views: 1000, saves: 30, day: '2026-11-02', hour: 12, posted_at: 1 },
+    { network: 'tiktok', phrase_id: 7, title: 'MGL', text: 'x', hook: 'Texte seul', views: 1000, saves: 10, day: '2026-11-03', hour: 12, posted_at: 2 }]);
   assert.equal(ab.hooks[0].tests[0].hook, 'Spider-Man', 'le test d’accroches classe la meilleure en tête');
 
   // ——— La semaine : modes, joker, pause, rattrapage ———

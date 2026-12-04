@@ -8,6 +8,7 @@ import { remindCut, remindTiktok, publishDueReels } from './cut.js';
 import { remindCockpit } from './cockpit.js';
 import { collectDue } from './cockpitauto.js';
 import { workshop, listenDue, judgeDue, sortDue, remindDay } from './pilote.js';
+import { followDue as tiktokFollowDue } from './tiktok.js';
 import { demarrerRelais } from './vpn.js';
 import { appliquerPrixApres } from './soldes.js';
 import { offrirNoel } from './noel.js';
@@ -51,6 +52,7 @@ setInterval(() => listenDue().catch((error) => console.error('Écoute des films 
 setInterval(() => sortDue().catch((error) => console.error('Tri des fonds :', error.message)), 60_000);
 setInterval(() => judgeDue().catch((error) => console.error('Juge du Cockpit :', error.message)), 60_000);
 setInterval(() => { try { remindDay(); } catch (error) { console.error('Journée du Cockpit :', error.message); } }, 60_000);
+setInterval(() => tiktokFollowDue().catch((error) => console.error('Publication TikTok :', error.message)), 60_000);
 
 // Le ménage de media/ (images et démos que plus rien ne cite), une minute après le démarrage puis chaque jour.
 const sweep = () => { try { const r = sweepMedia(); if (r.files) console.log(`Ménage de media/ : ${r.files} fichiers, ${Math.round(r.bytes / 1048576)} Mo libérés`); } catch (error) { console.error('Ménage de media/ :', error.message); } };

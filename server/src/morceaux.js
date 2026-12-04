@@ -15,6 +15,7 @@ import { db, get, all, run, now } from './db.js';
 import { HttpError, rateLimit, can } from './auth.js';
 import { songsOf, postSongProofs } from './cockpitsongs.js';
 import { lifts } from './pilotregles.js';
+import { momentOf } from './periodes.js';
 import { effectsOf, GENES, grounded } from './apprentissage.js';
 import { askLocal, NoAI } from './cutagent.js';
 import { campaignsOfUser, setCampaign, linkGenerations, STATUSES, GEN_STATUS, json } from './selection.js';
@@ -58,7 +59,7 @@ export function qualitiesOf(posts, at) {
   return out;
 }
 
-const MOMENTS = (h) => (h < 6 ? 'nuit' : h < 12 ? 'matin' : h < 15 ? 'midi' : h < 19 ? 'après-midi' : 'soir');
+const MOMENTS = momentOf;
 const EXTRA = { format: 'Format', accroche: 'Accroche', extrait: 'Extrait du morceau', moment: 'Horaire', jour: 'Jour', compte: 'Compte', hashtags: 'Hashtags', fond: 'Fond' };
 export const geneLabel = (gene, value) => `${GENES[gene]?.label || EXTRA[gene] || gene} : ${GENES[gene]?.names?.[value] || value}`;
 const percent = (e) => (e >= 0 ? '+' : '−') + Math.round(Math.abs(Math.exp(e) - 1) * 100) + ' %';
@@ -69,7 +70,7 @@ export const hookType = (ph) => (/\?\s*$/.test(ph.text) ? 'question' : /refrain/
 const extractOf = (x, ph) => { if (/refrain/.test(ph.why || '')) return 'refrain'; const d = x.durations.get(ph.track_id); if (ph.at == null || !d) return null; const r = ph.at / d; return r < .25 ? 'début' : r > .7 ? 'fin' : 'milieu'; };
 
 /** Tout ce qu'il faut pour analyser les morceaux d'un membre : ses publications avec leur morceau, sa preuve et leur qualité. */
-function contextOf(userId, tz, at) {
+export function contextOf(userId, tz, at) {
   tz = zone(tz);
   const songs = songsOf(userId), proofs = postSongProofs(userId, songs);
   const others = new Set(all('SELECT handle FROM cockpit_tiktok WHERE user_id = ?', userId).map((r) => r.handle));
@@ -108,7 +109,7 @@ function recipesOf(scored) {
   const learned = effectsFor(scored), facts = [...learned.effects.values()].map((e) => ({ gene: e.gene, value: e.value, n: e.n, effect: e.effect, text: geneLabel(e.gene, e.value), change: percent(e.effect), ...confidence(e, learned.noise) }));
   const strong = (f) => f.n >= MIN_RECIPE && (f.level === 'probable' || f.level === 'fiable');
   const best = (gene) => { const f = facts.filter((y) => y.gene === gene && y.n >= MIN_RECIPE).sort((a, b) => b.effect - a.effect)[0]; return f && f.effect > 0 ? f : null; };
-  const pick = (f) => f && { text: f.text, value: f.value, change: f.change, n: f.n, level: f.level, confidence: f.label };
+  const pick = (f) => f && { gene: f.gene, text: f.text, value: f.value, change: f.change, n: f.n, level: f.level, confidence: f.label };
   return { videos: learned.n, noise: learned.noise,
     reproduce: facts.filter((f) => strong(f) && f.effect >= .06).sort((a, b) => b.effect - a.effect).slice(0, 6).map(pick),
     drop: facts.filter((f) => strong(f) && f.effect <= -.06 && f.n >= 4).sort((a, b) => a.effect - b.effect).slice(0, 6).map(pick),
@@ -151,7 +152,7 @@ export function recipeText(rec) {
   if (!rec) return [];
   if (rec.via) return [rec.via + (rec.format ? ' · ' + rec.format : '')];
   return [rec.base ? `Base : ${rec.base}` : null, rec.format ? `Format : ${rec.format}` : null, rec.accroche ? `Accroche : « ${rec.accroche} »` : null,
-    rec.extrait ? `Extrait : ${rec.extrait}` : null, ...(rec.kept || []).map((t) => `Recette gardée : ${t}`), ...(rec.tried || []).map((t) => `Variante testée : ${t}`)].filter(Boolean);
+    rec.extrait ? `Extrait : ${rec.extrait}` : null, rec.experiment ? `Expérience acceptée : ${rec.experiment.text}` : null, ...(rec.kept || []).map((t) => `Recette gardée : ${t}`), ...(rec.tried || []).map((t) => `Variante testée : ${t}`)].filter(Boolean);
 }
 
 /** L'analyse complète d'un morceau ; null s'il n'est pas dans la discographie. */

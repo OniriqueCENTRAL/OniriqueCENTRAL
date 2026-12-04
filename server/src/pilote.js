@@ -18,13 +18,14 @@ import { settingsOf, matchPhrase } from './cockpitauto.js';
 import { askLocal } from './cutagent.js';
 import { foundReplicas, affinity, listenNext, canListen, judgeReplicas } from './repliques.js';
 import { syncPhrases, promotable, parseLyrics, plain } from './accroches.js';
-import { MOUNTED, detectFormat, lifts, nextFormat, bestTimes, jitter, orderPhrases, frankOpinion, EMOJIS } from './pilotregles.js';
+import { MOUNTED, detectFormat, learnedFilmTags, lifts, nextFormat, bestTimes, jitter, orderPhrases, frankOpinion, EMOJIS } from './pilotregles.js';
 import { kindOf, setKind, usesOf, noteUses, freeUses, freshOf, seenIn, filmOrder } from './extraits.js';
 import { recipesOf, publicRecipes, writeCaption } from './descriptions.js';
 import { treeOf, lessonTexts } from './cutbrain.js';
 import { drawGenes, learnedOf, keepGenes, findings, study, lessonsFor, saveLessons, testName, GENES } from './apprentissage.js';
 import { activeSongs, startGeneration, finishGeneration, failGeneration, endVideo, linkGenerations } from './selection.js';
 import { songLearned, songFormats, recipeFor, explainVideos } from './morceaux.js';
+import { forGeneration } from './experiences.js';
 import { passageOf, cutsOf, shotsOf, scanClip, goodStarts, lightOf, sceneStart, probe, quiet, render } from './atelier.js';
 
 const addColumn = (table, column, type) => { if (!all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); };
@@ -82,8 +83,9 @@ export function tidy(userId, at = now()) {
   linkPosts(userId, at);
   linkGenerations(userId);
   keepGenes(userId);
+  const learnedTags = learnedFilmTags(all('SELECT caption, format, format_auto FROM cockpit_posts WHERE user_id = ?', userId));
   for (const p of all("SELECT c.id, c.caption, c.format, v.edit, v.format AS made FROM cockpit_posts c LEFT JOIN cut_videos v ON v.id = c.cut_video_id AND v.user_id = c.user_id WHERE c.user_id = ? AND (c.format = '' OR c.format_auto = 1)", userId)) {
-    const format = p.made || detectFormat({ caption: p.caption, edit: json(p.edit) });
+    const format = p.made || detectFormat({ caption: p.caption, edit: json(p.edit), learned: learnedTags });
     if (format && format !== p.format) run('UPDATE cockpit_posts SET format = ?, format_auto = 1 WHERE id = ?', format, p.id);
   }
   // Les phrases ont changé : les publications et les vidéos qui n'en avaient pas cherchent la leur.
@@ -205,7 +207,10 @@ export async function make(userId, need, at = now()) {
   // Les réglages de la vidéo : l'arborescence de CUT au départ, corrigée par les résultats des vidéos publiées de CE morceau seulement (ses
   // recettes) ; les essais d'un autre morceau ou de tout le compte n'y entrent pas.
   const x = contextOf(userId, at), learned = songLearned(userId, songOfPhrase, x.tz, at), seed = userId + '|' + nextVideoSeed() + '|' + need.day + need.account;
-  const genes = drawGenes({ tree: treeOf(), learned, tests: [], seed }), target = Number(genes.length);
+  // Une expérience acceptée par l'artiste pour ce morceau règle un seul choix, sur une vidéo sur trois (experiences.js) ; le reste suit la recette.
+  const experiment = forGeneration(userId, songOfPhrase), genes = drawGenes({ tree: treeOf(), learned, tests: experiment ? [experiment] : [], seed });
+  if (experiment) genes[experiment.gene] = experiment.value;
+  const target = Number(genes.length);
   let passage = passageOf(track.lyrics, spot, target, version.duration || Infinity);
   if (!passage) throw fail(`« ${phrase.text} » : pas de passage assez long sans phrase que TikTok bride`);
   // La génération est notée dès maintenant : un échec reste dans l'historique du morceau.
@@ -285,10 +290,10 @@ export async function make(userId, need, at = now()) {
     const edit = cutEditOf({ track, passage, genes, clips, replica, bpm, title: track.title });
     const videoId = Number(run(`INSERT INTO cut_videos (id, user_id, name, stored_as, size, duration, caption, phrase_id, format, scheduled_day, account, made, origin, song, generation_id, edit, detail, tiktok_at, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'cockpit', ?, ?, ?, ?, ?, ?)`,
-      nextVideoId(), userId, label, storedAs, size, made.duration, caption, phrase.id, format, need.day, need.account, songOfPhrase, generation, JSON.stringify(edit), JSON.stringify({ replica: replica?.key, found: replica?.id, folder: topic, mode: style.mode, genes, why: phrase.why, score: phrase.score, note: phrase.note, hq: 1, film: format !== MOUNTED[1] && clips[0].id ? 1 : 0, words, caption }), slot > at + 60_000 ? slot : 0, at).lastInsertRowid);
+      nextVideoId(), userId, label, storedAs, size, made.duration, caption, phrase.id, format, need.day, need.account, songOfPhrase, generation, JSON.stringify(edit), JSON.stringify({ replica: replica?.key, found: replica?.id, folder: topic, mode: style.mode, genes, why: phrase.why, score: phrase.score, note: phrase.note, hq: 1, film: format !== MOUNTED[1] && clips[0].id ? 1 : 0, words, caption, ...(experiment ? { experiment: experiment.id } : {}) }), slot > at + 60_000 ? slot : 0, at).lastInsertRowid);
     noteUses(userId, videoId, [...shots.map((s) => ({ id: s.clip.id, from: s.in, to: s.in + s.len })), ...(replica ? [{ id: replica.film.id, from: replica.in, to: replica.in + replica.len }] : [])], at);
     finishGeneration(generation, { videoId, format, sources: [...shots.map((s) => s.clip.id), replica?.film.id],
-      recipe: recipeFor(learned, genes, { format, accroche: phrase.text, extrait: `${Math.round(passage.start)} s à ${Math.round(passage.end)} s du morceau`, compte: need.account ? '@' + need.account : 'compte principal' }) }, at);
+      recipe: recipeFor(learned, genes, { format, accroche: phrase.text, extrait: `${Math.round(passage.start)} s à ${Math.round(passage.end)} s du morceau`, compte: need.account ? '@' + need.account : 'compte principal', ...(experiment ? { experiment } : {}) }) }, at);
     return videoId;
   } catch (error) { failGeneration(generation, error.message, at); throw error; }
 }
@@ -367,9 +372,11 @@ function dropVideo(v, free = false, status = 'remplacee') {
   if (free) freeUses(v.id);
   for (const f of [v.stored_as, v.stored_as + '.jpg']) fs.rmSync(path.join(libDir, f), { force: true });
 }
-/** Les vidéos de l'atelier jamais publiées, vieilles de 14 jours, et celles publiées depuis 45 jours, quittent le cloud CUT (leur publication reste au journal). */
+/** Les vidéos de l'atelier jamais publiées, vieilles de 30 jours, et celles publiées depuis 45 jours, quittent le cloud CUT (leur publication et leur
+ *  génération restent au journal et dans l'historique du morceau). Une vidéo gardée par l'artiste (« Garder », detail.keep) ne part jamais seule. */
+export const KEEP_DAYS = 30;
 export function purge(userId, at = now()) {
-  const old = all(`SELECT v.* FROM cut_videos v WHERE v.user_id = ? AND v.made = 1 AND ((v.created_at < ? AND NOT ${postedOnTiktok}) OR v.created_at < ?)`, userId, at - 14 * DAY, at - 45 * DAY);
+  const old = all(`SELECT v.* FROM cut_videos v WHERE v.user_id = ? AND v.made = 1 AND json_extract(v.detail, '$.keep') IS NULL AND ((v.created_at < ? AND NOT ${postedOnTiktok}) OR v.created_at < ?)`, userId, at - KEEP_DAYS * DAY, at - 45 * DAY);
   for (const v of old) dropVideo(v, !get('SELECT 1 FROM cockpit_posts WHERE cut_video_id = ?', v.id), 'expiree');
   return old.length;
 }
@@ -482,6 +489,7 @@ export function dayOf(userId, tz, at = now()) {
     const d = json(v.detail, {}), p = v.phrase_id ? get('SELECT * FROM cockpit_phrases WHERE id = ?', v.phrase_id) : null;
     shown.push(v);
     return { ...videoView(v), handle: v.account || s.tiktok_handle || '', at: v.tiktok_at || null, text: p?.text || '', song: p?.title || '',
+      kept: !!d.keep, leavesAt: v.made && !d.keep ? v.created_at + KEEP_DAYS * DAY : null, experiment: d.experiment || null,
       why: [p?.why, p?.note != null ? `note du juge ${p.note}/10` : '', d.found ? 'réplique trouvée dans ton film' : d.replica ? 'réplique déjà choisie dans CUT' : ''].filter(Boolean).join(' · ') };
   };
   const byId = (id) => get('SELECT * FROM cut_videos WHERE id = ? AND user_id = ?', id, userId);
@@ -560,14 +568,15 @@ export function mountPilote(app, { requireUser }) {
   app.post('/api/cockpit/pilot/:id/posted', requireUser, member, (req, res) => {
     const v = own(req);
     if (get("SELECT 1 FROM cockpit_posts WHERE user_id = ? AND cut_video_id = ? AND network = 'tiktok'", req.user.id, v.id)) throw new HttpError(409, 'Cette vidéo est déjà notée comme publiée.');
-    const id = Number(run(`INSERT INTO cockpit_posts (user_id, network, cut_video_id, phrase_id, format, hook, url, posted_at, generation_id, created_at) VALUES (?, 'tiktok', ?, ?, ?, '', ?, ?, ?, ?)`,
-      req.user.id, v.id, v.phrase_id, v.format, v.account ? `https://www.tiktok.com/@${v.account}` : '', now(), v.generation_id || null, now()).lastInsertRowid);
-    let short = null;
-    // Le même clip en Short deux heures plus tard, si c'est demandé (compte principal seulement). Un refus de YouTube ne bloque rien.
-    if (settingsOf(req.user.id).pilot_youtube && !v.account && can(req.user, 'youtube')) {
-      try { const at = now() + 2 * HOUR; scheduleShort(v, { title: shortTitle(v.name, v.caption), description: v.caption, publishAt: at }); short = at; } catch (error) { if (!(error instanceof HttpError)) throw error; }
-    }
-    res.status(201).json({ id, short });
+    res.status(201).json(notePosted(req.user, v));
+  });
+  // « Garder » : une vidéo de l'atelier qui ne quitte plus le cloud toute seule (et « Ne plus garder »).
+  app.post('/api/cockpit/pilot/:id/keep', requireUser, member, (req, res) => {
+    const v = own(req), d = json(v.detail, {}), keep = req.body?.keep !== false;
+    if (!v.made) throw new HttpError(400, 'Seules les vidéos de l’atelier partent toutes seules.');
+    if (keep) d.keep = 1; else delete d.keep;
+    run('UPDATE cut_videos SET detail = ? WHERE id = ?', JSON.stringify(d), v.id);
+    res.json({ keep });
   });
   // « Pas celle-là » : la vidéo part, sa phrase se repose trois semaines, l'atelier en monte une autre.
   app.post('/api/cockpit/pilot/:id/replace', requireUser, member, (req, res) => {
@@ -582,6 +591,18 @@ export function mountPilote(app, { requireUser }) {
     if (!testing) setTimeout(() => workshop().catch((e) => console.error('Atelier du Cockpit :', e.message)), 100);
     res.json({ ok: true });
   });
+}
+/** Une vidéo du cloud publiée sur TikTok (bouton « C'est publié », ou publication officielle confirmée par TikTok, tiktok.js) : elle entre au
+ *  journal avec sa phrase, son format, son compte et sa génération ; le Short YouTube suit deux heures plus tard si c'est demandé. url : le lien connu. */
+export function notePosted(user, v, url = '', at = now()) {
+  const id = Number(run(`INSERT INTO cockpit_posts (user_id, network, cut_video_id, phrase_id, format, hook, url, posted_at, generation_id, created_at) VALUES (?, 'tiktok', ?, ?, ?, '', ?, ?, ?, ?)`,
+    user.id, v.id, v.phrase_id, v.format, url || (v.account ? `https://www.tiktok.com/@${v.account}` : ''), at, v.generation_id || null, at).lastInsertRowid);
+  let short = null;
+  // Le même clip en Short deux heures plus tard, si c'est demandé (compte principal seulement). Un refus de YouTube ne bloque rien.
+  if (settingsOf(user.id).pilot_youtube && !v.account && can(user, 'youtube')) {
+    try { const when = at + 2 * HOUR; scheduleShort(v, { title: shortTitle(v.name, v.caption), description: v.caption, publishAt: when }); short = when; } catch (error) { if (!(error instanceof HttpError)) throw error; }
+  }
+  return { id, short };
 }
 /** Prévient quand la journée est prête : une fois par jour, à 9 h, les vidéos montées et leurs heures. */
 export function remindDay(at = now()) {

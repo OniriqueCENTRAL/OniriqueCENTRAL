@@ -11,6 +11,7 @@ import { push } from './push.js';
 import { songsOf, postSongs, songKey } from './cockpitsongs.js';
 import { MOUNTED, lifts, rankFormats, orderPhrases } from './pilotregles.js';
 import { activeSongs } from './selection.js';
+import { momentLabel } from './periodes.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_posts (
   id           INTEGER PRIMARY KEY,
@@ -174,14 +175,16 @@ export function weekPoints({ daysOk, produced, newHooks, spoke, reviewed, stockO
   return { parts, total: Object.values(parts).reduce((s, x) => s + x, 0) };
 }
 
-const hourBand = (h) => (h < 6 || h >= 23 ? 'Nuit (23 h–6 h)' : h < 12 ? 'Matin (6 h–12 h)' : h < 15 ? 'Midi (12 h–15 h)' : h < 19 ? 'Après-midi (15 h–19 h)' : 'Soir (19 h–23 h)');
+const hourBand = momentLabel;
 const WEEKDAYS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'];
 /** Ce qui marche : médianes des vues et des enregistrements pour 1 000 vues, par format, titre, réseau, heure, jour, accroche.
  *  measured = publications dont les vues sont notées, chacune avec day, hour, title et text. */
-export function analysisOf(measured) {
-  const group = (keyOf) => {
+export function analysisOf(every) {
+  // Un Reel ou un Short ne se compare jamais à un TikTok : tout se compte sur TikTok seul, sauf le tableau par réseau.
+  const measured = every.filter((p) => p.network === 'tiktok');
+  const group = (keyOf, list = measured) => {
     const groups = new Map();
-    for (const p of measured) { const k = keyOf(p); if (!k) continue; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
+    for (const p of list) { const k = keyOf(p); if (!k) continue; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(p); }
     return [...groups].map(([key, ps]) => ({ key, n: ps.length, views: median(ps.map((p) => p.views)), rate: median(ps.map(rate)), shares: median(ps.map(shareRate)), reliable: ps.length >= TARGETS.reliable }))
       .sort((a, b) => (b.reliable - a.reliable) || ((b.rate ?? -1) - (a.rate ?? -1)) || (b.views - a.views));
   };
@@ -201,7 +204,7 @@ export function analysisOf(measured) {
   }).filter((g) => g.tests.length >= 2);
   return {
     baseline: { n: measured.length, views: median(measured.map((p) => p.views)), rate: median(measured.map(rate)) },
-    byFormat: group((p) => p.format), byTitle: group((p) => p.title), byNetwork: group((p) => p.network),
+    byFormat: group((p) => p.format), byTitle: group((p) => p.title), byNetwork: group((p) => p.network, every),
     byHour: group((p) => hourBand(p.hour)), byWeekday: group((p) => WEEKDAYS[(new Date(p.day + 'T12:00:00Z').getUTCDay() + 6) % 7]),
     months: group((p) => p.day.slice(0, 7)).sort((a, b) => (a.key < b.key ? -1 : 1)),
     hooks,
@@ -314,7 +317,7 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
   const releases = all('SELECT * FROM cockpit_releases WHERE user_id = ? ORDER BY day', userId);
   const releaseOf = (week) => releases.find((r) => { const s = weeksBetween(r.day, week); return s >= -3 && s <= 0; }) || null;
   const modeOf = (week) => weekRows.get(week)?.mode || (releaseOf(week) ? 'sortie' : 'normal');
-  const videos = all('SELECT created_at FROM cut_videos WHERE user_id = ? AND created_at >= ?', userId, at - 70 * DAY).map((v) => local(v.created_at).day);
+  const videos = all('SELECT created_at FROM cut_videos WHERE user_id = ? AND made = 0 AND created_at >= ?', userId, at - 70 * DAY).map((v) => local(v.created_at).day); // les vidéos de l'atelier ne sont pas un travail de l'artiste
   const stock = stockOf(userId);
   // Le premier jour où chaque accroche a servi (pour compter les accroches nouvelles de la semaine).
   const firstHook = new Map();
@@ -379,7 +382,7 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
   const settled = posts.filter((p) => p.views != null && p.posted_at <= at - 2 * DAY), measured = settled.filter((p) => !p.account);
   const accounts = [...new Set([...tiktokOthers(userId), ...settled.map((p) => p.account)])].filter(Boolean)
     .map((handle) => ({ handle, analysis: analysisOf(settled.filter((p) => p.account === handle)) }));
-  const analysis = analysisOf(measured), wear = wearOf(measured);
+  const analysis = analysisOf(measured), wear = wearOf(measured.filter((p) => p.network === 'tiktok'));
   // Seuls les morceaux en campagne active entrent dans le plan, la journée et l'atelier (morceaux.js) : leurs accroches, leur sortie, leurs vidéos prêtes.
   const active = activeSongs(userId, at), inCampaign = (title) => active.has(songKey(title));
   const release = releaseOf(thisWeek), releasePlanned = release && inCampaign(release.title) ? release : null;

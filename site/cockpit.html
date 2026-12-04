@@ -5,7 +5,7 @@
 <title>Cockpit — ONIRIQUE</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#09080A">
-<link rel="manifest" href="assets/cockpit.json?v=3">
+<link rel="manifest" href="assets/cockpit.json?v=4">
 <link rel="apple-touch-icon" href="assets/cockpit-icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -14,230 +14,281 @@
 <link rel="icon" type="image/png" href="assets/cockpit-icon-192.png">
 <link rel="stylesheet" href="assets/fonts.css">
 <style>
-/* Le Cockpit : la régularité, le plan, les chiffres et la mémoire de la promo des membres ONIRIQUE. Pensé pour le pouce :
-   6 rubriques en bas de l'écran (une colonne à gauche sur ordinateur), « Posté » toujours sous la main, des cibles de 44 px
-   au moins, des chiffres en grand et l'état de chaque chose en couleur ET en mots. Couleurs et polices : da.css. */
+/* ONIRIQUE COCKPIT — « salle de contrôle de nuit ». Noir profond, rouge braise, blanc os. Une scène par écran : un grand titre, un seul
+   geste principal, des chiffres qui montent quand ils arrivent. Cinq destinations : en bas sous le pouce sur téléphone, en colonne à gauche
+   sur ordinateur. Rien n'est caché derrière un survol ; tout suit prefers-reduced-motion. Couleurs et polices : da.css. */
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html { -webkit-text-size-adjust: 100%; background: var(--night); }
-body { margin: 0; min-height: 100dvh; color: var(--mist); font: 400 16px/1.5 var(--f-body); -webkit-font-smoothing: antialiased; background: var(--night); }
+html { -webkit-text-size-adjust: 100%; background: var(--night); color-scheme: dark; }
+body { margin: 0; min-height: 100dvh; color: var(--mist); font: 400 16px/1.55 var(--f-body); -webkit-font-smoothing: antialiased; background: var(--night); overflow-x: hidden; }
+/* La salle : une lueur rouge en haut, un vignetage, un grain très fin. Fixe : rien ne bouge au défilement. */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(120% 60% at 70% -10%, rgba(var(--acc), .22), transparent 60%), radial-gradient(80% 50% at -10% 110%, rgba(var(--acc-lo), .35), transparent 60%),
+    radial-gradient(140% 100% at 50% 50%, transparent 55%, rgba(0,0,0,.6)); }
+body::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .05;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
 a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-button, a, summary, label { touch-action: manipulation; } /* pas de zoom au double toucher */
+button, a, summary, label { touch-action: manipulation; }
 a { -webkit-tap-highlight-color: transparent; }
-/* Ouvert depuis l'icône : les gestes d'une application (ni rebond de page, ni menu de lien, ni texte surligné sur les boutons). */
 html.app { overscroll-behavior-y: none; }
-html.app main > .wrap { animation: none; }
 html.app :is(nav.tabbar, header.top, button, .b, .fab, summary) { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-:focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; border-radius: 8px; }
-.wrap { width: 100%; max-width: 820px; margin-inline: auto; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
+:focus-visible { outline: 2px solid var(--ember-text); outline-offset: 3px; border-radius: 10px; }
+input, select, textarea { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 12px; color: var(--mist); }
+input:focus, select:focus, textarea:focus { border-color: rgba(var(--acc-hi), .6); outline: none; box-shadow: 0 0 0 3px rgba(var(--acc), .18); }
+select option, select optgroup { background: #160f12; }
+.wrap { width: 100%; max-width: 980px; margin-inline: auto; padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
 .ic { display: inline-grid; place-items: center; flex: none; }
 .ic svg { width: 1.25em; height: 1.25em; }
 
-/* En-tête : la marque, le minimum du jour toujours visible, actualiser, les vidéos */
-header.top { position: sticky; top: 0; z-index: 20; border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); }
+/* En-tête : la marque, la journée, actualiser, les vidéos */
+header.top { position: sticky; top: 0; z-index: 20; padding-top: env(safe-area-inset-top); background: linear-gradient(180deg, rgba(9,8,10,.92), rgba(9,8,10,.72)); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
 header.top .wrap { display: flex; align-items: center; gap: 10px; height: 60px; max-width: none; }
-.brand { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; text-decoration: none; font: 800 14px/1 var(--f-display); letter-spacing: .16em; }
-.brand img { width: 32px; height: auto; }
-.brand b { color: var(--ember); font-weight: 800; }
+.brand { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; text-decoration: none; font: 800 13px/1 var(--f-display); letter-spacing: .22em; }
+.brand img { width: 30px; height: auto; filter: drop-shadow(0 0 10px rgba(var(--acc), .5)); }
+.brand b { color: var(--ember-text); font-weight: 800; }
 @media (max-width: 480px) { .brand .long { display: none; } }
-.pill { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.05); color: var(--mist); font: 700 15px/1 var(--f-body); }
-.pill i { width: 10px; height: 10px; border-radius: 50%; background: var(--ember); }
-.pill.ok { border-color: rgba(155,227,176,.5); } .pill.ok i { background: var(--ok); }
-.icon-btn { width: 44px; height: 44px; display: grid; place-items: center; flex: none; border: 0; border-radius: 12px; background: rgba(255,255,255,.05); color: var(--mist); text-decoration: none; }
-.icon-btn svg { width: 22px; height: 22px; }
+.pill { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.04); color: var(--mist); font: 700 14px/1 var(--f-mono); letter-spacing: .04em; }
+.pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--ember); box-shadow: 0 0 10px var(--ember); }
+.pill.ok i { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+.icon-btn { width: 44px; height: 44px; display: grid; place-items: center; flex: none; border: 1px solid transparent; border-radius: 12px; background: rgba(255,255,255,.04); color: var(--mist); text-decoration: none; transition: border-color .2s; }
+.icon-btn:hover { border-color: var(--line); }
+.icon-btn svg { width: 21px; height: 21px; }
 .spin svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { rotate: 360deg; } }
 
-/* Les 6 rubriques, en bas sous le pouce */
-nav.tabbar { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px;
+/* Les cinq destinations */
+nav.tabbar { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px;
   padding: 6px max(6px, env(safe-area-inset-left)) calc(6px + env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-right));
-  background: rgba(12,9,11,.97); border-top: 1px solid var(--line); }
-nav.tabbar button { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 58px; padding: 6px 2px; border: 0; border-radius: 14px;
-  background: none; color: var(--haze); font: 600 12px/1 var(--f-body); }
-nav.tabbar button svg { width: 24px; height: 24px; }
-nav.tabbar button[aria-current="page"] { color: #fff; background: rgba(var(--acc), .2); }
-nav.tabbar button[aria-current="page"] .ic { color: var(--ember-text); }
-.badge { position: absolute; top: 4px; left: calc(50% + 8px); min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--ember); color: #fff; font: 800 12px/20px var(--f-body); }
+  background: rgba(10,8,9,.94); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid var(--line); }
+nav.tabbar button { position: relative; display: grid; justify-items: center; align-content: center; gap: 5px; min-height: 60px; padding: 6px 2px; border: 0; border-radius: 16px;
+  background: none; color: var(--haze); font: 600 11.5px/1.1 var(--f-body); text-align: center; transition: color .2s, background .2s; }
+nav.tabbar button svg { width: 23px; height: 23px; }
+nav.tabbar button small { display: none; }
+nav.tabbar button[aria-current="page"] { color: #fff; background: rgba(var(--acc), .16); }
+nav.tabbar button[aria-current="page"] .ic { color: var(--ember-text); filter: drop-shadow(0 0 8px rgba(var(--acc), .7)); }
+nav.tabbar .nav-brand { display: none; }
+.badge { position: absolute; top: 5px; left: calc(50% + 8px); min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px; background: var(--ember); color: #fff; font: 800 11px/19px var(--f-body); box-shadow: 0 0 0 2px var(--night); }
+@media (max-width: 380px) { nav.tabbar button { font-size: 10px; } }
 
-@media (max-width: 420px) { nav.tabbar button { font-size: 10.5px; padding-inline: 0; } }
+/* « Noter » : toujours là, sauf sur l'écran du jour qui a ses propres boutons */
+.fab { position: fixed; z-index: 31; right: max(16px, env(safe-area-inset-right)); bottom: calc(90px + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 8px;
+  height: 56px; padding: 0 22px 0 16px; border: 0; border-radius: 999px; background: var(--lit); box-shadow: var(--lit-shadow), 0 14px 34px rgba(0,0,0,.6); color: #fff; font: 800 16px/1 var(--f-body); }
+.fab svg { width: 22px; height: 22px; }
+.fab:active, .tile:active, .b:active, .act:active { transform: scale(.97); }
 
-/* « Posté » : toujours là */
-.fab { position: fixed; z-index: 31; right: max(16px, env(safe-area-inset-right)); bottom: calc(86px + env(safe-area-inset-bottom)); display: inline-flex; align-items: center; gap: 8px;
-  height: 58px; padding: 0 24px 0 18px; border: 0; border-radius: 999px; background: var(--lit); box-shadow: var(--lit-shadow), 0 12px 34px rgba(0,0,0,.55); color: #fff; font: 800 17px/1 var(--f-body); }
-.fab svg { width: 24px; height: 24px; }
-.fab:active, .tile:active, .b:active { transform: scale(.97); }
+main { padding-block: 22px calc(190px + env(safe-area-inset-bottom)); }
+.view, .sub { display: grid; gap: 16px; align-content: start; }
 
-main { padding-block: 16px calc(180px + env(safe-area-inset-bottom)); }
-.view, .sub { display: grid; gap: 14px; }
-.card { min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-card); background: rgba(255,255,255,.035); }
-.hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+/* Le titre de chaque écran : petit repère, grand titre, une phrase */
+.screen-head { display: grid; gap: 6px; padding: 6px 2px 4px; }
+.screen-head .kicker { color: var(--ember-text); }
+.screen-head h1 { font: 800 clamp(30px, 7vw, 46px)/1.02 var(--f-display); letter-spacing: -.01em; }
+.screen-head p { color: var(--haze); max-width: 60ch; }
+
+.card { position: relative; min-width: 0; padding: 20px; border: 1px solid var(--line); border-radius: 22px;
+  background: linear-gradient(180deg, rgba(255,255,255,.045), rgba(255,255,255,.015)); box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 20px 40px -24px rgba(0,0,0,.8); }
+.card.glow { border-color: rgba(var(--acc-hi), .35); background: radial-gradient(120% 140% at 100% 0%, rgba(var(--acc), .18), transparent 55%), linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.015)); }
+.hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; }
 h1 { margin: 0; font: 800 26px/1.1 var(--f-display); }
-h2 { margin: 0; font: 700 18px/1.2 var(--f-display); }
-h3 { margin: 18px 0 8px; font: 700 15px/1.2 var(--f-body); color: var(--label); }
+h2 { margin: 0; font: 700 18px/1.2 var(--f-display); letter-spacing: .005em; }
+h3 { margin: 18px 0 8px; font: 700 14px/1.2 var(--f-body); color: var(--label); }
 p { margin: 0; }
-.kicker { font: 500 11px/1.2 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--haze); }
+.kicker { font: 500 11px/1.2 var(--f-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--haze); }
 .muted { color: var(--haze); } .small { font-size: 14px; } .lead { margin-bottom: 12px; }
 .ok { color: var(--ok); } .bad { color: var(--danger); } .accent { color: var(--ember-text); }
-
-/* Puces */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-.chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: rgba(255,255,255,.07); font: 600 13px/1.15 var(--f-body); }
-.chip.ok { background: rgba(155,227,176,.16); color: var(--ok); }
-.chip.bad { background: rgba(255,122,133,.15); color: var(--danger); }
-.chip.acc { background: rgba(var(--acc), .22); color: var(--ember-text); }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.04); font: 600 12.5px/1.15 var(--f-body); }
+.chip.ok { border-color: rgba(155,227,176,.35); background: rgba(155,227,176,.1); color: var(--ok); }
+.chip.bad { border-color: rgba(255,122,133,.35); background: rgba(255,122,133,.1); color: var(--danger); }
+.chip.acc { border-color: rgba(var(--acc-hi), .4); background: rgba(var(--acc), .16); color: var(--ember-text); }
+.chip.ia { border-color: rgba(170,160,255,.45); background: rgba(150,140,255,.12); color: #cfc9ff; }
+.chip.rule { border-color: rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: var(--label); }
 
-/* Boutons */
-.b { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 12px;
-  background: rgba(255,255,255,.05); color: var(--mist); font: 600 15px/1.1 var(--f-body); text-decoration: none; text-align: center; }
-.b:hover { border-color: rgba(var(--acc-hi), .5); }
+/* Boutons : un seul rouge par carte, le geste principal */
+.b { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 18px; border: 1px solid var(--line); border-radius: 14px;
+  background: rgba(255,255,255,.04); color: var(--mist); font: 650 15px/1.1 var(--f-body); text-decoration: none; text-align: center; transition: border-color .2s, background .2s, transform .12s; }
+.b:hover { border-color: rgba(var(--acc-hi), .45); background: rgba(255,255,255,.07); }
 .b.main { border-color: transparent; background: var(--lit); box-shadow: var(--lit-shadow); color: #fff; }
 .b.big { min-height: 54px; padding: 0 22px; font-size: 16px; font-weight: 700; }
-.b.small { min-height: 38px; padding: 0 12px; font-size: 14px; }
+.b.small { min-height: 38px; padding: 0 12px; font-size: 14px; border-radius: 11px; }
 .b.wide { width: 100%; }
 .b.danger { color: var(--danger); }
-.b.on { border-color: rgba(var(--acc-hi), .7); background: rgba(var(--acc), .28); color: #fff; }
-.b:disabled { opacity: .5; cursor: default; }
+.b.on { border-color: rgba(var(--acc-hi), .7); background: rgba(var(--acc), .24); color: #fff; }
+.b:disabled { opacity: .45; cursor: default; }
 .b svg { width: 18px; height: 18px; }
 .actions, .choice { display: flex; flex-wrap: wrap; gap: 8px; }
-.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: rgba(255,255,255,.06); }
-.seg button { min-height: 44px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; color: var(--label); font: 600 14px/1.15 var(--f-body); }
+.seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: 16px; background: rgba(0,0,0,.25); }
+.seg button { min-height: 44px; padding: 6px 10px; border: 0; border-radius: 12px; background: none; color: var(--label); font: 650 14px/1.15 var(--f-body); transition: background .2s, color .2s; }
 .seg button[aria-pressed="true"] { background: var(--mist); color: var(--night); }
-.seg.wrapy { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.seg.wrapy { grid-auto-flow: row; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
+.subnav { position: sticky; top: calc(64px + env(safe-area-inset-top)); z-index: 10; }
+.subnav .seg, .subnav .seg.wrapy { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(max-content, 1fr); overflow-x: auto; scrollbar-width: none; }
+.subnav .seg::-webkit-scrollbar { display: none; }
+.subnav .seg button { padding-inline: 14px; white-space: nowrap; }
+.subnav .seg { background: rgba(12,9,11,.85); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 
-/* Le grand cadran du jour */
+/* Aujourd'hui : la vue d'ensemble */
+.overview { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 760px) { .overview { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ov { display: grid; align-content: start; gap: 6px; min-height: 118px; padding: 16px; border: 1px solid var(--line); border-radius: 20px; background: rgba(0,0,0,.28); color: var(--mist); text-decoration: none; text-align: left; }
+.ov .k { font: 500 10.5px/1.2 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--haze); }
+.ov strong { font: 800 clamp(24px, 6vw, 32px)/1 var(--f-display); font-variant-numeric: tabular-nums; }
+.ov small { color: var(--haze); font-size: 12.5px; line-height: 1.35; }
+.ov.none strong { color: var(--muted); font-size: 22px; }
+/* Les actions du jour : numérotées, avec leurs raisons */
+.acts { display: grid; gap: 12px; }
+.act { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; padding: 18px; border: 1px solid var(--line); border-radius: 22px; background: rgba(0,0,0,.28); overflow: hidden; }
+.act::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: linear-gradient(180deg, var(--ember), transparent); }
+.act .no { font: 800 30px/1 var(--f-display); color: rgba(var(--acc-hi), .85); font-variant-numeric: tabular-nums; }
+.act h3 { margin: 0 0 8px; font: 700 17px/1.3 var(--f-body); color: var(--mist); }
+.act dl { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 6px 12px; margin: 10px 0 14px; font-size: 14px; }
+.act dt { color: var(--haze); } .act dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 420px) { .act { grid-template-columns: 1fr; } .act dl { grid-template-columns: 1fr; gap: 2px; } .act dt { margin-top: 6px; } }
+.sync-line { display: flex; flex-wrap: wrap; gap: 6px; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); } .dot.bad { background: var(--danger); box-shadow: 0 0 8px var(--danger); } .dot.wait { background: #e8c36a; }
+
+/* Le grand cadran */
 .hero { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center; }
 .ring { position: relative; width: 116px; height: 116px; }
 .ring svg { width: 100%; height: 100%; rotate: -90deg; }
-.ring .track { stroke: rgba(255,255,255,.08); }
-.ring .fill { stroke: var(--ember); transition: stroke-dashoffset .7s var(--ease); }
-.ring.done .fill { stroke: var(--ok); }
-.ring b { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font: 800 32px/1 var(--f-display); }
+.ring .track { stroke: rgba(255,255,255,.07); }
+.ring .fill { stroke: var(--ember); filter: drop-shadow(0 0 6px rgba(var(--acc), .6)); transition: stroke-dashoffset 1s var(--ease); }
+.ring.done .fill { stroke: var(--ok); filter: drop-shadow(0 0 6px rgba(155,227,176,.5)); }
+.ring b { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font: 800 30px/1 var(--f-display); }
 .ring b small { display: block; margin-top: 6px; font: 500 10px/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--haze); }
 .status-line { margin-top: 10px; font: 700 17px/1.35 var(--f-body); }
-@media (max-width: 420px) { .ring { width: 96px; height: 96px; } .ring b { font-size: 26px; } h1 { font-size: 22px; } }
-
-/* Les tuiles à toucher */
+@media (max-width: 420px) { .ring { width: 96px; height: 96px; } .ring b { font-size: 24px; } }
 .tiles { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 18px; }
-.tile { display: grid; align-content: start; gap: 6px; min-height: 100px; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.04);
-  color: var(--mist); text-align: left; text-decoration: none; }
+.tile { display: grid; align-content: start; gap: 6px; min-height: 100px; padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: rgba(0,0,0,.25); color: var(--mist); text-align: left; text-decoration: none; }
 .tile .k { display: flex; align-items: center; gap: 8px; font: 600 14px/1.2 var(--f-body); color: var(--label); }
 .tile strong { font: 800 clamp(21px, 6.4vw, 28px)/1.05 var(--f-display); white-space: nowrap; }
 .tile small { color: var(--haze); font-size: 13px; line-height: 1.3; }
-.tile.ok { border-color: rgba(155,227,176,.5); background: rgba(155,227,176,.08); } .tile.ok strong { color: var(--ok); }
-.tile.bad { border-color: rgba(255,122,133,.55); background: rgba(255,122,133,.08); } .tile.bad strong { color: var(--danger); }
+.tile.ok { border-color: rgba(155,227,176,.4); } .tile.ok strong { color: var(--ok); }
+.tile.bad { border-color: rgba(255,122,133,.45); } .tile.bad strong { color: var(--danger); }
 @media (min-width: 680px) { .tiles { grid-template-columns: repeat(4, 1fr); } }
-
-/* Une tuile et son « i » ; les rubriques du haut et leur « i » */
 .tile-box { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
 .tile-box > .aide { position: absolute; right: 12px; top: 12px; margin: 0; }
 .tile-box .k { padding-right: 24px; }
 .with-aide { display: flex; align-items: center; }
 .with-aide > .seg { flex: 1; min-width: 0; }
-/* Les TikTok en avance */
 .ahead { display: grid; grid-template-columns: 54px 1fr; gap: 12px; align-items: start; }
-.ahead img { width: 54px; aspect-ratio: 9 / 16; border-radius: 8px; object-fit: cover; background: #000; }
+.ahead img { width: 54px; aspect-ratio: 9 / 16; border-radius: 9px; object-fit: cover; background: #000; }
 .ahead > div { display: grid; gap: 6px; min-width: 0; }
 
-/* La journée : une vidéo à la fois, en grand, avec un seul gros bouton */
-.day-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.day-head h1 { margin-top: 4px; }
-.day-count { font: 800 26px/1 var(--f-display); white-space: nowrap; }
+/* La prochaine publication : la vidéo en grand, un seul geste */
+.day-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.day-count { font: 800 26px/1 var(--f-display); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .now-post { display: grid; gap: 14px; }
-.now-grid { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 12px; }
-.now-grid video { display: block; width: 100%; aspect-ratio: 9 / 16; border-radius: 14px; background: #000; object-fit: cover; }
+.now-grid { display: grid; grid-template-columns: minmax(0, 40%) minmax(0, 1fr); gap: 14px; }
+.now-grid video { display: block; width: 100%; aspect-ratio: 9 / 16; border-radius: 18px; background: #000; object-fit: cover; box-shadow: 0 24px 50px -20px rgba(var(--acc), .45), 0 0 0 1px var(--line); }
 .now-grid > div { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-@media (min-width: 680px) { .now-grid { grid-template-columns: 240px minmax(0, 1fr); } }
-.now-to { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid rgba(var(--acc-hi), .5); border-radius: 14px; background: rgba(var(--acc), .1); }
-.now-to { font-size: 14px; } .now-to b { font: 800 17px/1.2 var(--f-display); overflow-wrap: anywhere; }
+@media (min-width: 680px) { .now-grid { grid-template-columns: 260px minmax(0, 1fr); } }
+.now-to { display: grid; gap: 2px; padding: 12px 14px; border: 1px solid rgba(var(--acc-hi), .4); border-radius: 16px; background: rgba(var(--acc), .1); font-size: 14px; }
+.now-to b { font: 800 17px/1.2 var(--f-display); overflow-wrap: anywhere; }
 .now-post .field { flex: 1; grid-template-rows: auto 1fr; }
 .now-post textarea { width: 100%; min-height: 112px; padding: 10px 12px; border-radius: 14px; font: 500 16px/1.4 var(--f-body); resize: vertical; field-sizing: content; }
-.b.huge { width: 100%; min-height: 64px; font-size: 18px; }
+.b.huge { width: 100%; min-height: 62px; font-size: 18px; border-radius: 18px; }
 .now-post .actions > * { flex: 1 1 0; justify-content: center; min-width: 96px; }
-.step { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.035); color: var(--mist); text-align: left; font: inherit; }
+.step { display: grid; grid-template-columns: 44px 1fr auto; gap: 12px; align-items: center; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 16px; background: rgba(0,0,0,.22); color: var(--mist); text-align: left; font: inherit; }
 .step img { width: 44px; aspect-ratio: 9 / 16; border-radius: 8px; object-fit: cover; background: #000; }
 .step .ic { justify-self: center; } .step > .actions { grid-column: 2 / -1; } .step > .actions .b { min-height: 44px; } .step.ok .ic { color: var(--ok); } .step b { display: block; overflow-wrap: anywhere; } .step small { color: var(--haze); }
-.over { display: grid; justify-items: center; gap: 10px; padding: 20px 8px; text-align: center; } .over .ic svg { width: 44px; height: 44px; } .over .ic { color: var(--ok); }
+.over { display: grid; justify-items: center; gap: 10px; padding: 22px 8px; text-align: center; } .over .ic svg { width: 44px; height: 44px; } .over .ic { color: var(--ok); }
 #j-more > .rows { gap: 14px; }
+/* La progression réelle d'une publication TikTok : chaque étape s'allume quand le serveur la confirme */
+.track { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.track li { display: grid; grid-template-columns: 26px 1fr; gap: 12px; align-items: center; color: var(--muted); }
+.track li i { width: 26px; height: 26px; border-radius: 50%; border: 2px solid currentColor; display: grid; place-items: center; font-style: normal; font-size: 13px; }
+.track li.done { color: var(--ok); } .track li.now { color: var(--mist); } .track li.now i { border-color: var(--ember); border-top-color: transparent; animation: spin 1s linear infinite; }
+.track li.fail { color: var(--danger); }
 
-/* L'application : la poser sur l'écran d'accueil, les notifications, le travail hors connexion */
-.app-card { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; margin-bottom: 14px; padding: 12px 14px; border: 1px solid rgba(var(--acc-hi), .5); border-radius: var(--r-card); background: rgba(var(--acc), .1); color: var(--mist); text-align: left; font: inherit; }
+.app-card { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; margin-bottom: 16px; padding: 12px 14px; border: 1px solid rgba(var(--acc-hi), .4); border-radius: 22px; background: rgba(var(--acc), .1); color: var(--mist); text-align: left; font: inherit; }
 .app-card img { width: 52px; height: 52px; border-radius: 12px; }
 .app-card b { display: block; font: 700 16px/1.25 var(--f-body); } .app-card small { display: block; margin-top: 2px; color: var(--haze); font-size: 13.5px; line-height: 1.35; }
 .app-card .ic svg { width: 24px; height: 24px; }
-.offline { margin-bottom: 14px; padding: 12px 14px; border-left: 4px solid var(--ember); border-radius: 12px; background: rgba(var(--acc), .08); font-size: 15px; }
+.offline { margin-bottom: 16px; padding: 12px 14px; border-left: 3px solid var(--ember); border-radius: 12px; background: rgba(var(--acc), .08); font-size: 15px; }
 ol.how { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; counter-reset: how; }
 ol.how li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
 ol.how li::before { counter-increment: how; content: counter(how); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: rgba(var(--acc), .28); font: 700 14px/1 var(--f-body); }
 ol.how svg { width: 20px; height: 20px; vertical-align: -4px; }
-
 .why.learned li { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; } .why.learned .chip { justify-content: center; min-width: 62px; }
 
-/* Alertes */
 .alerts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.alerts li { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-left: 4px solid var(--haze); border-radius: 12px; background: rgba(255,255,255,.04); font-size: 15px; line-height: 1.4; }
-.alerts li.high { border-left-color: var(--danger); background: rgba(255,122,133,.09); }
-.alerts li.mid { border-left-color: var(--ember); background: rgba(var(--acc), .08); }
+.alerts li { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--haze); border-radius: 14px; background: rgba(0,0,0,.22); font-size: 15px; line-height: 1.4; }
+.alerts li.high { border-left-color: var(--danger); background: rgba(255,122,133,.07); }
+.alerts li.mid { border-left-color: var(--ember); background: rgba(var(--acc), .07); }
+.alerts li.ok { border-left-color: var(--ok); }
+.alerts li[role="button"] { cursor: pointer; }
 .alerts .ic { margin-top: 1px; }
 
-/* Cartes de publication et lignes */
 .rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.todo { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: rgba(0,0,0,.25); }
+.todo { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: rgba(0,0,0,.25); }
 .todo.compact { gap: 8px; padding: 12px 14px; }
 .quote { font: 700 19px/1.35 var(--f-body); overflow-wrap: anywhere; }
 .todo.compact .quote { font-size: 16px; }
-.item { display: grid; gap: 6px; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: rgba(255,255,255,.035); }
-.item.now { border-color: rgba(var(--acc-hi), .6); background: rgba(var(--acc), .08); }
+.item { display: grid; gap: 6px; min-width: 0; padding: 13px 14px; border: 1px solid var(--line); border-radius: 16px; background: rgba(0,0,0,.2); }
+.item.now { border-color: rgba(var(--acc-hi), .5); background: rgba(var(--acc), .07); }
 .item-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .item-top b { font-weight: 700; overflow-wrap: anywhere; }
 .meta { color: var(--haze); font-size: 13.5px; line-height: 1.4; }
 .net { flex: none; padding: 5px 7px; border-radius: 6px; font: 700 10.5px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; background: rgba(255,255,255,.1); }
 .net.instagram { background: rgba(225,48,108,.3); } .net.youtube { background: rgba(255,40,40,.28); }
 .tools { display: flex; flex-wrap: wrap; gap: 6px; }
-.tools .b { min-height: 38px; padding: 0 10px; font-size: 13.5px; }
+.tools .b { min-height: 40px; padding: 0 11px; font-size: 13.5px; }
 .dayblock + .dayblock { margin-top: 6px; }
 
-/* Chiffres */
-.big-num { font: 800 46px/1 var(--f-display); }
+.big-num { font: 800 50px/1 var(--f-display); font-variant-numeric: tabular-nums; }
 .big-num small { font-size: 20px; color: var(--haze); }
 .kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 @media (min-width: 680px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.kpi { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.04); }
+.kpi { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 18px; background: rgba(0,0,0,.25); }
 .kpi > span { display: block; color: var(--haze); font-size: 13px; }
-.kpi strong { display: block; margin: 4px 0; font: 800 24px/1.1 var(--f-display); overflow-wrap: anywhere; }
+.kpi strong { display: block; margin: 4px 0; font: 800 24px/1.1 var(--f-display); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .kpi.win strong { font-size: 17px; line-height: 1.25; }
 .kpi em { font-style: normal; font-size: 13px; font-weight: 600; }
 .spark { display: block; width: 100%; height: 40px; margin-top: 8px; }
+.spark polyline { stroke-dasharray: 600; stroke-dashoffset: 600; animation: draw 1.4s var(--ease) forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
 .barwrap { position: relative; margin: 14px 0 6px; }
-.bar { height: 14px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
-.bar > i { display: block; height: 100%; border-radius: 999px; background: var(--ember); transition: width .7s var(--ease); }
-.bar.ok > i { background: var(--ok); }
-.bar.thin { height: 8px; }
+.bar { height: 12px; border-radius: 999px; background: rgba(255,255,255,.07); overflow: hidden; }
+.bar > i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, rgba(var(--acc-lo), 1), var(--ember)); transform-origin: left; animation: grow 1s var(--ease) both; }
+.bar.ok > i { background: linear-gradient(90deg, #3e8f5a, var(--ok)); }
+@keyframes grow { from { transform: scaleX(0); } }
+.bar.thin { height: 7px; }
 .mark { position: absolute; top: -4px; bottom: -4px; width: 3px; border-radius: 2px; background: var(--mist); }
 .histo { display: grid; grid-template-columns: 74px 1fr 64px; align-items: center; gap: 10px; font-size: 13.5px; }
 .tips { display: grid; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; }
 .tips li { display: flex; gap: 10px; align-items: baseline; font-size: 15px; }
 .tips b { flex: none; min-width: 44px; color: var(--ok); font: 800 15px/1 var(--f-display); }
+.reliab { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); color: var(--haze); font-size: 12.5px; }
+.verdicts { display: grid; gap: 10px; }
+@media (min-width: 760px) { .verdicts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.verdict { padding: 16px; border: 1px solid var(--line); border-radius: 18px; background: rgba(0,0,0,.25); }
+.verdict h3 { margin: 0 0 10px; font: 700 13px/1.2 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; }
+.verdict.good h3 { color: var(--ok); } .verdict.bad h3 { color: var(--danger); } .verdict.test h3 { color: var(--ember-text); }
+.verdict ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14.5px; }
 
-/* Campagnes */
+/* Musique : pochettes, statuts */
 .stages { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin: 16px 0 14px; padding: 0; list-style: none; }
-.stages li { padding-top: 10px; border-top: 4px solid rgba(255,255,255,.12); color: var(--haze); font: 600 12px/1.25 var(--f-body); }
+.stages li { padding-top: 10px; border-top: 3px solid rgba(255,255,255,.12); color: var(--haze); font: 600 12px/1.25 var(--f-body); }
 .stages li.past { border-top-color: rgba(var(--acc), .55); }
 .stages li.now { border-top-color: var(--ember); color: var(--mist); }
 @media (max-width: 520px) { .stages li:not(.now) { font-size: 0; } }
-#cp-fold, #cp-untied { scroll-margin-top: 76px; }
-.songs { display: grid; gap: 8px; }
-.song { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; padding: 10px 14px 10px 10px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.035); color: var(--mist); text-align: left; text-decoration: none; }
-.song:hover { border-color: rgba(var(--acc-hi), .5); }
+#cp-fold, #cp-untied { scroll-margin-top: 130px; }
+.songs { display: grid; gap: 10px; }
+@media (min-width: 760px) { .songs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.song { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 14px; align-items: center; width: 100%; padding: 10px 14px 10px 10px; border: 1px solid var(--line); border-radius: 20px; background: rgba(0,0,0,.25); color: var(--mist); text-align: left; text-decoration: none; transition: border-color .2s, transform .2s; }
+.song:hover { border-color: rgba(var(--acc-hi), .45); transform: translateY(-1px); }
 .song b { display: block; font: 700 17px/1.25 var(--f-body); overflow-wrap: anywhere; }
 .song .chips { margin-top: 6px; }
 .song .note { font: 800 22px/1 var(--f-display); text-align: right; } .song .note small { display: block; margin-top: 4px; color: var(--haze); font: 400 12px/1 var(--f-body); }
-.sleeve { display: grid; place-items: center; width: 64px; aspect-ratio: 1; border-radius: 10px; object-fit: cover; background: rgba(255,255,255,.07); color: var(--haze); }
+.sleeve { display: grid; place-items: center; width: 72px; aspect-ratio: 1; border-radius: 12px; object-fit: cover; background: rgba(255,255,255,.06); color: var(--haze); box-shadow: 0 10px 24px -12px rgba(0,0,0,.9); }
 .sleeve svg { width: 24px; height: 24px; }
-.song-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 18px; align-items: center; }
-.song-head .sleeve { width: 104px; }
-@media (max-width: 420px) { .song { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; } .song .sleeve { width: 52px; } .song-head .sleeve { width: 84px; } }
+.song-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 20px; align-items: center; }
+.song-head .sleeve { width: 128px; border-radius: 16px; box-shadow: 0 30px 60px -24px rgba(var(--acc), .5); }
+@media (max-width: 420px) { .song { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; } .song .sleeve { width: 56px; } .song-head .sleeve { width: 92px; } }
 .lights { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .lights li { display: grid; grid-template-columns: 22px 1fr; gap: 10px; align-items: start; }
 .lights .ic { margin-top: 2px; color: var(--haze); } .lights li.ok .ic { color: var(--ok); }
@@ -245,21 +296,27 @@ ol.how svg { width: 20px; height: 20px; vertical-align: -4px; }
 .camp h2 { font-size: 20px; }
 .camp .sum { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 .camp .sum strong { font: 800 30px/1 var(--f-display); }
-.camp dl { display: grid; grid-template-columns: 92px 1fr; gap: 8px 14px; margin: 14px 0 0; font-size: 15px; }
-.camp dt { color: var(--haze); } .camp dd { margin: 0; overflow-wrap: anywhere; }
-.camp-dl { display: grid; grid-template-columns: 92px 1fr; gap: 8px 14px; margin: 4px 0 6px; font-size: 15px; }
-.camp-dl dt { color: var(--haze); } .camp-dl dd { margin: 0; overflow-wrap: anywhere; }
+.camp dl, .camp-dl { display: grid; grid-template-columns: 96px 1fr; gap: 8px 14px; margin: 14px 0 0; font-size: 15px; }
+.camp dt, .camp-dl dt { color: var(--haze); } .camp dd, .camp-dl dd { margin: 0; overflow-wrap: anywhere; }
 .camp .fold { margin-top: 16px; } .camp .fold > summary { font-size: 15px; }
 .why { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 15px; }
 .why li { display: grid; grid-template-columns: 20px 1fr; gap: 8px; }
 .why .ic { margin-top: 3px; } .why .yes .ic { color: var(--ok); } .why .no .ic { color: var(--haze); } .why .warn .ic { color: var(--danger); }
-.advice { margin-top: 14px; padding: 12px 14px; border-radius: 12px; background: rgba(var(--acc), .1); font-size: 15px; }
-.advice b { display: block; margin-bottom: 4px; color: var(--ember-text); font: 700 13px/1.2 var(--f-body); }
+.advice { margin-top: 14px; padding: 12px 14px; border: 1px solid rgba(170,160,255,.3); border-radius: 14px; background: rgba(150,140,255,.08); font-size: 15px; }
+.advice b { display: block; margin-bottom: 4px; color: #cfc9ff; font: 700 13px/1.2 var(--f-body); }
+.advice.rule { border-color: rgba(var(--acc-hi), .3); background: rgba(var(--acc), .08); } .advice.rule b { color: var(--ember-text); }
 ol.steps { display: grid; gap: 8px; margin: 0; padding-left: 22px; font-size: 15px; }
+/* Le plan de sortie : une frise */
+.timeline { position: relative; display: grid; gap: 4px; margin: 0; padding: 0 0 0 22px; list-style: none; }
+.timeline::before { content: ""; position: absolute; left: 7px; top: 6px; bottom: 6px; width: 2px; background: linear-gradient(180deg, var(--ember), rgba(var(--acc), .1)); }
+.timeline li { position: relative; padding: 8px 0 10px; }
+.timeline li::before { content: ""; position: absolute; left: -20px; top: 14px; width: 12px; height: 12px; border-radius: 50%; background: var(--night); border: 2px solid var(--ember); }
+.timeline li.passee { opacity: .55; } .timeline li.passee::before { background: var(--ember); }
+.timeline li.proche::before { box-shadow: 0 0 0 4px rgba(var(--acc), .25); background: var(--ember-text); }
+.timeline b { display: block; } .timeline .when { font: 500 11px/1.2 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ember-text); }
 
-/* Calendrier */
-.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 440px; }
-.cal button, .cal span { aspect-ratio: 1; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 9px; background: rgba(255,255,255,.05); color: var(--haze); font: 600 12px/1 var(--f-body); padding: 0; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; max-width: 460px; }
+.cal button, .cal span { aspect-ratio: 1; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,.04); color: var(--haze); font: 600 12px/1 var(--f-body); padding: 0; }
 .cal span { aspect-ratio: auto; border: 0; background: none; font: 500 11px/1 var(--f-mono); }
 .cal .ok { background: var(--ok); border-color: var(--ok); color: #0b2a15; }
 .cal .part { background: rgba(var(--acc), .55); border-color: rgba(var(--acc-hi), .6); color: #fff; }
@@ -267,19 +324,17 @@ ol.steps { display: grid; gap: 8px; margin: 0; padding-left: 22px; font-size: 15
 .cal .joker { background: rgba(120,160,255,.55); border-color: rgba(150,180,255,.8); color: #fff; }
 .cal .pause { background: rgba(255,255,255,.2); color: #fff; }
 .cal .future { opacity: .35; }
-.cal .today { outline: 3px solid var(--mist); outline-offset: 2px; }
+.cal .today { outline: 2px solid var(--mist); outline-offset: 2px; }
 .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; color: var(--haze); font-size: 13px; }
 .legend i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border: 1px solid var(--line); border-radius: 4px; }
 
-/* Tableaux */
 .scroll { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 th, td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
 th { font: 500 11px/1.2 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--haze); }
 .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cellbar { display: block; height: 6px; margin-top: 6px; border-radius: 999px; background: rgba(var(--acc), .75); }
+.cellbar { display: block; height: 5px; margin-top: 6px; border-radius: 999px; background: rgba(var(--acc), .75); transform-origin: left; animation: grow .9s var(--ease) both; }
 
-/* Formulaires et dépliants */
 .form { display: grid; gap: 12px; }
 .field { display: grid; gap: 6px; font: 600 14px/1.2 var(--f-body); color: var(--label); }
 .field > input, .field > select, .field > textarea, .search, .num-in { width: 100%; min-height: 48px; padding: 10px 14px; border-radius: 12px; font-size: 16px; }
@@ -288,40 +343,65 @@ th { font: 500 11px/1.2 var(--f-mono); letter-spacing: .1em; text-transform: upp
 @media (max-width: 520px) { .grid2.stack { grid-template-columns: 1fr; } }
 .toolbar { display: grid; gap: 10px; }
 .switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; font-weight: 600; }
-.switch input { width: 26px; height: 26px; }
+.switch input { width: 24px; height: 24px; accent-color: rgb(var(--acc)); }
+.switch.off { opacity: .45; }
 details.fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-block: -7px; list-style: none; cursor: pointer; font: 700 17px/1.2 var(--f-display); }
 details.fold > summary::-webkit-details-marker { display: none; }
-details.fold > summary::after { content: "+"; flex: none; color: var(--haze); font: 400 26px/1 var(--f-body); }
-details.fold[open] > summary::after { content: "–"; }
+details.fold > summary::after { content: "+"; flex: none; color: var(--haze); font: 400 26px/1 var(--f-body); transition: rotate .25s var(--ease); }
+details.fold[open] > summary::after { rotate: 45deg; }
 details.fold[open] > summary { margin-bottom: 7px; }
-details.fold.flat { padding: 0; border: 0; background: none; }
+details.fold.flat { padding: 0; border: 0; background: none; box-shadow: none; }
 
-/* La feuille « Posté » : en bas de l'écran sur téléphone */
-dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-height: 92dvh; margin: auto; padding: 0; overflow: auto; color: var(--mist); }
+dialog.sheet { width: min(580px, calc(100vw - 24px)); max-width: none; max-height: 92dvh; margin: auto; padding: 0; overflow: auto; color: var(--mist); background: #120d10; border: 1px solid var(--line); border-radius: 26px; box-shadow: 0 40px 80px rgba(0,0,0,.7); }
+dialog.sheet::backdrop { background: rgba(4,3,4,.72); backdrop-filter: blur(4px); }
+dialog.sheet[open] { animation: sheet .35s var(--ease); }
+@keyframes sheet { from { opacity: 0; translate: 0 24px; } }
 .sheet form { display: grid; gap: 14px; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); }
-.sheet .sheet-actions { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom)); margin: 0 -18px calc(-18px - env(safe-area-inset-bottom)); padding: 14px 18px calc(18px + env(safe-area-inset-bottom)); background: #171113; border-top: 1px solid var(--line); }
+.sheet .sheet-actions { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom)); margin: 0 -18px calc(-18px - env(safe-area-inset-bottom)); padding: 14px 18px calc(18px + env(safe-area-inset-bottom)); background: #120d10; border-top: 1px solid var(--line); }
 .sheet .grab { justify-self: center; width: 44px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.2); }
 @media (max-width: 640px) { dialog.sheet { width: 100vw; margin: auto 0 0; border-radius: 26px 26px 0 0; } }
+.tt-head { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; align-items: start; }
+.tt-head video { width: 96px; aspect-ratio: 9 / 16; border-radius: 12px; background: #000; object-fit: cover; }
+.tt-who { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: rgba(0,0,0,.25); }
+.tt-who img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; background: #222; }
+.notice { padding: 10px 12px; border-left: 3px solid #e8c36a; border-radius: 10px; background: rgba(232,195,106,.08); font-size: 13.5px; }
 
-/* Messages */
-.toasts { position: fixed; z-index: 60; left: 50%; bottom: calc(160px + env(safe-area-inset-bottom)); display: grid; gap: 8px; width: min(92vw, 440px); translate: -50% 0; pointer-events: none; }
-.toast { padding: 13px 16px; border: 1px solid var(--line); border-radius: 14px; background: #1f181a; box-shadow: 0 12px 34px rgba(0,0,0,.55); font-weight: 600; animation: toast .25s var(--ease); }
+.toasts { position: fixed; z-index: 60; left: 50%; bottom: calc(170px + env(safe-area-inset-bottom)); display: grid; gap: 8px; width: min(92vw, 440px); translate: -50% 0; pointer-events: none; }
+.toast { padding: 13px 16px; border: 1px solid var(--line); border-radius: 16px; background: #1d1518; box-shadow: 0 14px 34px rgba(0,0,0,.6); font-weight: 600; animation: toast .3s var(--ease); }
 .toast.err { border-color: rgba(255,122,133,.6); color: #ffd6da; }
 @keyframes toast { from { opacity: 0; translate: 0 10px; } }
-@media (prefers-reduced-motion: reduce) { .toast, .spin svg { animation: none; } .bar > i, .ring .fill { transition: none; } }
 
-/* Petits téléphones, ou affichage agrandi */
-@media (max-width: 360px) { nav.tabbar button { font-size: 9px; } nav.tabbar button svg { width: 22px; height: 22px; } header.top .wrap { gap: 6px; } .brand { font-size: 12px; letter-spacing: .06em; } .brand img { width: 26px; } .pill { padding: 0 10px; }
-  .card { padding: 14px; } .now-grid { grid-template-columns: minmax(0, 1fr); } .tile { padding: 12px; } .tile strong { font-size: 18px; } .tile .k { font-size: 13px; } .now-grid video { width: 60%; margin-inline: auto; } }
+/* Entrées : chaque écran arrive par vagues, et les cartes qui entrent dans l'écran se lèvent */
+.enter > * { animation: rise .55s var(--ease) both; }
+.enter > *:nth-child(2) { animation-delay: .05s; } .enter > *:nth-child(3) { animation-delay: .1s; } .enter > *:nth-child(4) { animation-delay: .15s; }
+.enter > *:nth-child(5) { animation-delay: .2s; } .enter > *:nth-child(n+6) { animation-delay: .25s; }
+@keyframes rise { from { opacity: 0; translate: 0 14px; } }
+.rv { opacity: 0; translate: 0 18px; transition: opacity .6s var(--ease), translate .6s var(--ease); }
+.rv.in { opacity: 1; translate: 0 0; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .rv { opacity: 1; translate: 0 0; }
+}
 
-/* Ordinateur : les rubriques passent dans une colonne à gauche */
+@media (max-width: 360px) { header.top .wrap { gap: 6px; } .brand { font-size: 11px; letter-spacing: .08em; } .brand img { width: 24px; } .pill { padding: 0 10px; }
+  .card { padding: 15px; } .now-grid { grid-template-columns: minmax(0, 1fr); } .tile { padding: 12px; } .tile strong { font-size: 18px; } .now-grid video { width: 62%; margin-inline: auto; } }
+
+/* Ordinateur : la colonne des destinations à gauche, chacune avec sa phrase */
 @media (min-width: 1000px) {
-  nav.tabbar { top: 61px; right: auto; width: 230px; grid-template-columns: 1fr; align-content: start; gap: 6px; padding: 20px 14px; border-top: 0; border-right: 1px solid var(--line); }
-  nav.tabbar button { display: flex; align-items: center; justify-content: flex-start; gap: 12px; min-height: 50px; padding: 0 16px; font-size: 15px; }
-  .badge { position: static; margin-left: auto; }
-  main { padding: 24px 0 120px 230px; }
+  nav.tabbar { top: 0; right: auto; width: 268px; grid-template-columns: 1fr; align-content: start; gap: 6px; padding: 22px 16px; border-top: 0; border-right: 1px solid var(--line); background: rgba(8,6,7,.8); }
+  nav.tabbar .nav-brand { display: flex; align-items: center; gap: 10px; margin: 0 6px 26px; text-decoration: none; font: 800 13px/1 var(--f-display); letter-spacing: .22em; }
+  nav.tabbar .nav-brand img { width: 34px; height: auto; filter: drop-shadow(0 0 12px rgba(var(--acc), .55)); } nav.tabbar .nav-brand b { color: var(--ember-text); }
+  nav.tabbar button { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; justify-items: start; gap: 2px 12px; min-height: 58px; padding: 8px 14px; font-size: 15px; text-align: left; }
+  nav.tabbar button .ic { grid-row: span 2; }
+  nav.tabbar button small { display: block; grid-column: 2; color: var(--muted); font: 500 12px/1.2 var(--f-body); }
+  nav.tabbar button[aria-current="page"] { box-shadow: inset 3px 0 0 var(--ember); }
+  .badge { position: static; grid-row: 1 / span 2; grid-column: 3; margin-left: auto; }
+  header.top { margin-left: 268px; }
+  header.top .brand { visibility: hidden; }
+  main { padding: 28px 0 120px 268px; }
   .fab { right: 32px; bottom: 32px; }
-  .toasts { bottom: 110px; }
+  .toasts { bottom: 110px; left: calc(50% + 134px); }
+  .subnav { top: 70px; }
 }
 </style>
 <link rel="stylesheet" href="/assets/da.css?v=9">
@@ -336,7 +416,7 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
     <a class="icon-btn" id="h-videos" href="mes-videos" aria-label="Mes vidéos CUT" title="Mes vidéos CUT"></a>
   </div>
 </header>
-<nav class="tabbar" id="tabbar" aria-label="Rubriques du Cockpit" hidden></nav>
+<nav class="tabbar" id="tabbar" aria-label="Destinations du Cockpit" hidden></nav>
 
 <main>
 <div class="wrap">
@@ -344,11 +424,14 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
   <p class="offline" id="offline" role="status" hidden></p>
   <div class="card" id="gate" hidden></div>
 
-  <!-- ——— Aujourd'hui ——— -->
-  <section class="view" id="v-jour" hidden>
-    <div class="card" id="p-day"></div>
-    <div class="card" id="p-opinion-card" hidden><div class="hd"><h2>L’avis franc</h2></div><ul class="alerts" id="p-opinion"></ul></div>
-    <div class="card" id="p-learn-card" hidden><div class="hd"><h2>Ce que le pilote a appris</h2><span class="kicker" id="p-learn-n"></span></div><div id="p-learn-seg" style="margin-bottom:12px"></div><div class="form" id="p-learn"></div></div>
+  <!-- ——— Aujourd'hui : la vue d'ensemble, 1 à 3 actions, la prochaine publication, l'important ——— -->
+  <section class="view enter" id="v-aujourdhui" hidden>
+    <header class="screen-head"><p class="kicker" id="g-day"></p><h1>Aujourd’hui</h1><p id="g-lead"></p></header>
+    <div class="overview" id="g-overview"></div>
+    <div class="card" id="g-start" hidden></div>
+    <div class="card" id="g-actions-card" hidden><div class="hd"><h2>Tes actions du jour</h2><span class="kicker" id="g-actions-n"></span></div><div class="acts" id="g-actions"></div></div>
+    <div class="card glow" id="p-day"></div>
+    <div class="card" id="g-alerts-card" hidden><div class="hd"><h2>Important</h2></div><ul class="alerts" id="g-alerts"></ul></div>
     <details class="fold flat" id="j-more"><summary>Le détail du jour</summary><div class="rows">
     <div class="card" id="j-hero"></div>
     <div class="card" id="j-alerts-card"><div class="hd"><h2>À savoir</h2><span class="kicker" id="j-alerts-count"></span></div><ul class="alerts" id="j-alerts"></ul></div>
@@ -371,28 +454,109 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
     </div></details>
   </section>
 
-  <!-- ——— Semaine ——— -->
-  <section class="view" id="v-semaine" hidden>
-    <div class="card" id="w-hero"></div>
-    <div class="card"><div class="hd"><h2>Mode de la semaine</h2></div><div id="w-modes"></div>
-      <p class="muted small" id="w-mode-note" style="margin-top:10px"></p>
-      <div class="actions" style="margin-top:12px"><button class="b" type="button" id="w-joker"></button></div>
-      <p class="muted small" style="margin-top:8px">Un joker par semaine : une journée excusée, sans justification.</p></div>
-    <div class="card"><div class="hd"><h2>Le plan</h2><span class="kicker" id="w-plan-count"></span></div><p class="muted small lead" id="w-formats"></p><a class="b main wide" id="w-mount" href="cut#plan" hidden style="margin-bottom:12px"></a><div id="w-plan"></div></div>
-    <div class="card"><div class="hd"><h2>8 semaines</h2><span class="chip" id="w-streak"></span></div><div class="cal" id="cal"></div>
-      <div class="legend"><span><i style="background:var(--ok)"></i>minimum fait</span><span><i style="background:rgba(var(--acc),.55)"></i>en partie</span>
-        <span><i style="background:repeating-linear-gradient(45deg,rgba(var(--acc),.6) 0 3px,rgba(var(--acc),.2) 3px 6px)"></i>rattrapé</span><span><i style="background:rgba(120,160,255,.55)"></i>joker</span><span><i style="background:rgba(255,255,255,.2)"></i>pause</span><span><i></i>rien</span></div>
-      <p class="muted small" style="margin-top:10px">Touche une case pour voir le détail du jour. La règle : jamais deux jours manqués de suite.</p></div>
-    <div class="card"><div class="hd"><h2>Bilan du lundi</h2><span class="chip" id="w-review-state"></span></div><ul class="rows" id="w-review"></ul>
-      <button class="b big wide" type="button" id="w-reviewed" style="margin-top:12px"></button></div>
-    <div class="card"><div class="hd"><h2>Points, semaine après semaine</h2></div><div class="rows" id="w-history"></div></div>
+  <!-- ——— Contenus : le calendrier de la semaine, les phrases, le journal ——— -->
+  <section class="view enter" id="v-contenus" hidden>
+    <header class="screen-head"><p class="kicker">Contenus</p><h1>Ce que tu publies</h1><p>La semaine, les phrases de tes paroles et tout ce qui est parti.</p></header>
+    <div class="subnav"><div id="ct-seg" class="with-aide" data-aide="seg:contenus"></div></div>
+    <div class="sub" id="ct-calendrier">
+      <div class="card" id="w-hero"></div>
+      <div class="card"><div class="hd"><h2>Mode de la semaine</h2></div><div id="w-modes"></div>
+        <p class="muted small" id="w-mode-note" style="margin-top:10px"></p>
+        <div class="actions" style="margin-top:12px"><button class="b" type="button" id="w-joker"></button></div>
+        <p class="muted small" style="margin-top:8px">Un joker par semaine : une journée excusée, sans justification.</p></div>
+      <div class="card"><div class="hd"><h2>Le plan</h2><span class="kicker" id="w-plan-count"></span></div><p class="muted small lead" id="w-formats"></p><a class="b main wide" id="w-mount" href="cut#plan" hidden style="margin-bottom:12px"></a><div id="w-plan"></div></div>
+      <div class="card"><div class="hd"><h2>8 semaines</h2><span class="chip" id="w-streak"></span></div><div class="cal" id="cal"></div>
+        <div class="legend"><span><i style="background:var(--ok)"></i>minimum fait</span><span><i style="background:rgba(var(--acc),.55)"></i>en partie</span>
+          <span><i style="background:repeating-linear-gradient(45deg,rgba(var(--acc),.6) 0 3px,rgba(var(--acc),.2) 3px 6px)"></i>rattrapé</span><span><i style="background:rgba(120,160,255,.55)"></i>joker</span><span><i style="background:rgba(255,255,255,.2)"></i>pause</span><span><i></i>rien</span></div>
+        <p class="muted small" style="margin-top:10px">Touche une case pour voir le détail du jour. La règle : jamais deux jours manqués de suite.</p></div>
+      <div class="card"><div class="hd"><h2>Bilan du lundi</h2><span class="chip" id="w-review-state"></span></div><ul class="rows" id="w-review"></ul>
+        <button class="b big wide" type="button" id="w-reviewed" style="margin-top:12px"></button></div>
+      <div class="card"><div class="hd"><h2>Points, semaine après semaine</h2></div><p class="muted small lead">Seules tes vidéos publiées comptent : celles que l’atelier monte d’avance ne rapportent rien tant qu’elles ne sont pas sorties.</p><div class="rows" id="w-history"></div></div>
+    </div>
+    <div class="sub" id="ct-phrases">
+      <details class="card fold" id="b-add"><summary>Ajouter des phrases</summary>
+        <form class="form" id="b-form">
+          <label class="field">Titre<input id="b-title" list="titles" maxlength="100" required placeholder="MGL"></label>
+          <label class="field">Les phrases, une par ligne<textarea id="b-texts" rows="4" required placeholder="Les lignes de tes paroles qui se comprennent seules"></textarea></label>
+          <button class="b main big" type="submit">Ajouter</button>
+        </form></details>
+      <div class="toolbar"><input class="search" id="b-search" type="search" placeholder="Chercher une phrase ou un titre" aria-label="Chercher une phrase"><div id="b-filter" class="with-aide" data-aide="filtre:phrases"></div></div>
+      <div class="view" id="b-list"></div>
+    </div>
+    <div class="sub" id="ct-journal">
+      <div class="toolbar"><input class="search" id="jr-search" type="search" placeholder="Chercher (phrase, format, accroche, légende)" aria-label="Chercher une publication"><div id="jr-filter" class="with-aide" data-aide="filtre:journal"></div></div>
+      <div class="hd" style="margin:0"><span class="kicker" data-aide="journal"><span id="jr-count"></span></span><button class="b small" type="button" id="jr-csv"></button></div>
+      <div class="rows" id="jr-list"></div>
+    </div>
   </section>
 
-  <!-- ——— Stats ——— -->
-  <section class="view" id="v-stats" hidden>
-    <div id="st-seg" class="with-aide" data-aide="seg:stats"></div>
-    <div class="sub" id="st-marche"></div>
-    <div class="sub" id="st-audience">
+  <!-- ——— Musique & campagnes : la discographie, chaque morceau, les sorties ——— -->
+  <section class="view enter" id="v-musique" hidden>
+    <header class="screen-head" id="mu-head"><p class="kicker">Musique & campagnes</p><h1>Tes morceaux</h1><p>Ceux que tu pousses, leurs chiffres à eux, leurs expériences et tes sorties.</p></header>
+    <div class="subnav" id="mu-nav"><div id="mu-seg" class="with-aide" data-aide="seg:musique"></div></div>
+    <div class="sub" id="mu-morceaux">
+    <div class="card" id="cp-m" hidden><div class="hd"><h2>Mes morceaux en campagne</h2><span class="kicker" id="cp-m-count"></span></div>
+      <p class="muted small lead">Seuls les morceaux « En campagne » reçoivent des vidéos : le plan, l’atelier, CUT et l’agent ne travaillent que pour eux. En pause ou hors campagne, rien n’est effacé.</p>
+      <div class="kpis" id="cp-m-totals" style="margin-bottom:14px"></div>
+      <div class="rows" id="cp-m-list"></div>
+      <details class="fold flat" id="cp-m-off" hidden style="margin-top:12px"><summary id="cp-m-off-n"></summary><div class="rows" id="cp-m-off-list"></div></details></div>
+    <div class="card" id="mu-compare" hidden><div class="hd"><h2>Comparer mes morceaux</h2><span class="kicker" id="mu-compare-n"></span></div>
+      <p class="muted small lead">Chaque morceau avec ses propres vidéos TikTok vérifiées : jamais mélangées avec celles d’un autre. Moins de 5 vidéos, c’est une piste.</p>
+      <div class="scroll"><table id="mu-compare-table"></table></div></div>
+    <div class="card" id="cp-songs" hidden><div class="hd"><h2>Tes sons</h2><span class="kicker" id="cp-count"></span></div><div id="cp-sort" class="with-aide" data-aide="tri:sons" style="margin-bottom:12px"></div><div class="songs" id="cp-list"></div></div>
+    <div class="card" id="cp-hero"></div>
+    <div class="card" id="cp-untied" hidden><div class="hd"><h2>Vidéos sans son</h2><span class="kicker" id="cp-untied-count"></span></div>
+      <p class="muted small lead">Le Cockpit n’a pas reconnu leur son. Touche-le, les plus vues d’abord : leurs chiffres compteront pour lui, et les vidéos à la même légende suivent.</p><div class="rows" id="cp-untied-list"></div>
+      <div class="actions" style="margin-top:12px"><button class="b" type="button" id="cp-untied-more">Voir plus</button></div></div>
+    <div class="card" id="cp-past" hidden><div class="hd"><h2>Avant le Cockpit</h2><span class="kicker" id="cp-past-at"></span></div>
+      <p class="muted small lead">Va chercher toutes tes anciennes vidéos (TikTok, et Instagram ou YouTube s’ils sont reliés) avec leurs vues et leurs enregistrements, et les range par son.</p>
+      <div class="actions"><button class="b main" type="button" id="cp-past-go">Récupérer l’historique</button><button class="b" type="button" id="cp-past-sort" hidden></button></div>
+      <ul class="rows" id="cp-past-report" style="margin-top:12px"></ul></div>
+    <details class="card fold" id="cp-fold" hidden><summary>Mon profil de campagne <span class="chip" id="cp-state"></span></summary>
+      <form class="form" id="cp-form">
+        <p class="muted small">Ce que seul toi peux voir. Dans Spotify for Artists (sur ordinateur) : Audience, choisis le pays, puis relève les écoutes des 28 derniers jours et, dans Segments, les auditeurs actifs mensuels.</p>
+        <div class="grid2 stack"><label class="field">Budget du mois (€)<input id="cp-budget" type="number" min="0" inputmode="numeric" placeholder="200"></label><label class="field">Pays visé<input id="cp-market" maxlength="60" placeholder="France"></label></div>
+        <div class="grid2 stack"><label class="field">Écoutes, 28 jours<input id="cp-streams" type="number" min="0" inputmode="numeric"></label><label class="field">Auditeurs actifs mensuels<input id="cp-active" type="number" min="0" inputmode="numeric"></label></div>
+        <label class="switch">J’ai une page de lien avec le pixel Meta<input type="checkbox" id="cp-link"></label>
+        <button class="b main big" type="submit">Enregistrer et recalculer</button>
+      </form></details>
+    <details class="card fold" id="cp-how" hidden><summary>Comment l’agent décide</summary><ul class="rows">
+      <li class="item small">Le catalogue vient de ta page Spotify (Plus, Connexions) : le Cockpit retrouve le même artiste sur Deezer, dont le service public donne toutes les sorties, et le relit chaque jour.</li>
+      <li class="item small">Le son d’une vidéo : celui de sa phrase, de sa vidéo CUT, d’un hashtag (#tontitre), d’un « artiste - titre » dans la légende, d’une ligne de tes paroles du CLOUD, ou d’une vidéo à la même légende. Tu peux toujours le choisir toi-même.</li>
+      <li class="item small">La note d’un son sur 100 : sortie récente ou proche, vidéo très au-dessus de ta médiane, son qui monte (Spotify ou Deezer), enregistrements meilleurs que d’habitude. Un ordre de priorité, pas une prévision.</li>
+      <li class="item small">Les conditions de Spotify (1 000 écoutes sur 28 jours, 5 000 auditeurs actifs et 21 jours après la sortie pour Marquee, 100 $ au moins) viennent de son aide officielle, lue en novembre 2026. Elles changent : Spotify for Artists a toujours le dernier mot.</li>
+      <li class="item small">Une vidéo « qui a fait ses preuves » : publiée il y a 2 à 45 jours, au moins 1,5 fois ta médiane, et pas moins d’enregistrements que d’habitude. Une vidéo avec un extrait de film n’est jamais proposée en publicité.</li>
+      <li class="item small">Les verdicts (Lancer, Préparer, Attendre) sont des règles calculées sur tes chiffres. Les stades, la répartition du budget et les coûts par clic sont des repères, pas des promesses. Rien n’est lancé ni payé d’ici : tu lances tout toi-même.</li>
+      <li class="item small">L’avis de l’agent est écrit par une IA gratuite qui tourne sur le serveur ONIRIQUE : tes chiffres ne partent nulle part ailleurs. Il est marqué « Avis IA » : à vérifier, ce n’est pas une décision, et il ne change ni les verdicts ni les budgets.</li></ul></details>
+    </div>
+    <div class="sub" id="mu-sorties">
+      <div class="card glow" id="r-plan" hidden><div class="hd"><h2>Plan de sortie</h2><span class="kicker" id="r-plan-at"></span></div>
+        <p class="muted small lead">Des rappels, pas des cases cochées à ta place : le Cockpit ne voit ni ton pitch Spotify ni tes pré-sauvegardes.</p><ol class="timeline" id="r-plan-steps"></ol></div>
+      <details class="card fold" id="r-add"><summary>Ajouter une sortie</summary>
+        <form class="form" id="r-form">
+          <p class="muted small">De S-3 à S0, la semaine passe en mode Sortie (3 TikTok par jour) et le plan pousse le titre. Les vidéos comptent quand leur phrase vient de ce titre.</p>
+          <div class="grid2 stack"><label class="field">Titre (comme dans la banque)<input id="r-title" list="titles" maxlength="100" required></label><label class="field">Date de sortie<input id="r-day" type="date" required></label></div>
+          <button class="b main big" type="submit">Ajouter la sortie</button>
+        </form></details>
+      <div class="view" id="r-list"></div>
+    </div>
+    <div class="sub" id="cp-song" hidden></div>
+  </section>
+
+  <!-- ——— Résultats : ce qui marche, ce qui ne marche plus, ce qu'il faut tester ——— -->
+  <section class="view enter" id="v-resultats" hidden>
+    <header class="screen-head"><p class="kicker">Résultats</p><h1>Ce que disent tes chiffres</h1><p>Toujours avec le nombre de vidéos, la date et ce qui manque. Un écart dit ce qui va avec les vues, pas ce qui les cause.</p></header>
+    <div class="subnav"><div id="rs-seg" class="with-aide" data-aide="seg:resultats"></div></div>
+    <div class="sub" id="rs-marche">
+      <div class="card" id="rs-verdicts"></div>
+      <div class="view" id="st-marche"></div>
+    </div>
+    <div class="sub" id="rs-apprentissage">
+      <div class="card" id="p-opinion-card" hidden><div class="hd"><h2>L’avis franc</h2></div><ul class="alerts" id="p-opinion"></ul></div>
+      <div class="card" id="rs-exp"><div class="hd"><h2>Les expériences</h2><span class="kicker" id="rs-exp-n"></span></div><div class="rows" id="rs-exp-list"></div></div>
+      <div class="card" id="p-learn-card" hidden><div class="hd"><h2>Ce que le pilote a appris</h2><span class="kicker" id="p-learn-n"></span></div><div id="p-learn-seg" style="margin-bottom:12px"></div><div class="form" id="p-learn"></div></div>
+    </div>
+    <div class="sub" id="rs-audience">
       <div class="card" id="au-run"></div>
       <div class="kpis" id="au-kpis"></div>
       <div class="card" id="au-tracks-card" hidden><div class="hd"><h2>Tes titres sur Spotify</h2></div>
@@ -410,103 +574,26 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
     </div>
   </section>
 
-  <!-- ——— Campagnes ——— -->
-  <section class="view" id="v-campagnes" hidden>
-    <div class="sub" id="cp-home">
-    <div class="card" id="cp-hero"></div>
-    <div class="card" id="cp-m" hidden><div class="hd"><h2>Mes morceaux en campagne</h2><span class="kicker" id="cp-m-count"></span></div>
-      <p class="muted small lead">Seuls les morceaux « En campagne » reçoivent des vidéos : le plan, l’atelier, CUT et l’agent ne travaillent que pour eux. En pause ou hors campagne, rien n’est effacé.</p>
-      <div class="kpis" id="cp-m-totals" style="margin-bottom:14px"></div>
-      <div class="rows" id="cp-m-list"></div>
-      <details class="fold flat" id="cp-m-off" hidden style="margin-top:12px"><summary id="cp-m-off-n"></summary><div class="rows" id="cp-m-off-list"></div></details></div>
-    <div class="card" id="cp-past" hidden><div class="hd"><h2>Avant le Cockpit</h2><span class="kicker" id="cp-past-at"></span></div>
-      <p class="muted small lead">Va chercher toutes tes anciennes vidéos (TikTok, et Instagram ou YouTube s’ils sont reliés) avec leurs vues et leurs enregistrements, et les range par son.</p>
-      <div class="actions"><button class="b main" type="button" id="cp-past-go">Récupérer l’historique</button><button class="b" type="button" id="cp-past-sort" hidden></button></div>
-      <ul class="rows" id="cp-past-report" style="margin-top:12px"></ul></div>
-    <div class="card" id="cp-songs" hidden><div class="hd"><h2>Tes sons</h2><span class="kicker" id="cp-count"></span></div><div id="cp-sort" class="with-aide" data-aide="tri:sons" style="margin-bottom:12px"></div><div class="songs" id="cp-list"></div></div>
-    <div class="card" id="cp-untied" hidden><div class="hd"><h2>Vidéos sans son</h2><span class="kicker" id="cp-untied-count"></span></div>
-      <p class="muted small lead">Le Cockpit n’a pas reconnu leur son. Touche-le, les plus vues d’abord : leurs chiffres compteront pour lui, et les vidéos à la même légende suivent.</p><div class="rows" id="cp-untied-list"></div>
-      <div class="actions" style="margin-top:12px"><button class="b" type="button" id="cp-untied-more">Voir plus</button></div></div>
-    <details class="card fold" id="cp-fold" hidden><summary>Mon profil de campagne <span class="chip" id="cp-state"></span></summary>
-      <form class="form" id="cp-form">
-        <p class="muted small">Ce que seul toi peux voir. Dans Spotify for Artists (sur ordinateur) : Audience, choisis le pays, puis relève les écoutes des 28 derniers jours et, dans Segments, les auditeurs actifs mensuels.</p>
-        <div class="grid2 stack"><label class="field">Budget du mois (€)<input id="cp-budget" type="number" min="0" inputmode="numeric" placeholder="200"></label><label class="field">Pays visé<input id="cp-market" maxlength="60" placeholder="France"></label></div>
-        <div class="grid2 stack"><label class="field">Écoutes, 28 jours<input id="cp-streams" type="number" min="0" inputmode="numeric"></label><label class="field">Auditeurs actifs mensuels<input id="cp-active" type="number" min="0" inputmode="numeric"></label></div>
-        <label class="switch">J’ai une page de lien avec le pixel Meta<input type="checkbox" id="cp-link"></label>
-        <button class="b main big" type="submit">Enregistrer et recalculer</button>
-      </form></details>
-    <details class="card fold" id="cp-how" hidden><summary>Comment l’agent décide</summary><ul class="rows">
-      <li class="item small">Le catalogue vient de ta page Spotify (Plus, Réglages) : le Cockpit retrouve le même artiste sur Deezer, dont le service public donne toutes les sorties, et le relit chaque jour.</li>
-      <li class="item small">Le son d’une vidéo : celui de sa phrase, de sa vidéo CUT, d’un hashtag (#tontitre), d’un « artiste - titre » dans la légende, d’une ligne de tes paroles du CLOUD, ou d’une vidéo à la même légende. Tu peux toujours le choisir toi-même.</li>
-      <li class="item small">La note d’un son sur 100 : sortie récente ou proche, vidéo très au-dessus de ta médiane, son qui monte (Spotify ou Deezer), enregistrements meilleurs que d’habitude. Un ordre de priorité, pas une prévision.</li>
-      <li class="item small">Les conditions de Spotify (1 000 écoutes sur 28 jours, 5 000 auditeurs actifs et 21 jours après la sortie pour Marquee, 100 $ au moins) viennent de son aide officielle, lue en novembre 2026. Elles changent : Spotify for Artists a toujours le dernier mot.</li>
-      <li class="item small">Une vidéo « qui a fait ses preuves » : publiée il y a 2 à 45 jours, au moins 1,5 fois ta médiane, et pas moins d’enregistrements que d’habitude. Une vidéo avec un extrait de film n’est jamais proposée en publicité.</li>
-      <li class="item small">Les stades, la répartition du budget et les coûts par clic sont des repères, pas des promesses. Rien n’est lancé ni payé d’ici : tu lances tout toi-même.</li>
-      <li class="item small">L’avis de l’agent est écrit par une IA gratuite qui tourne sur le serveur ONIRIQUE : tes chiffres ne partent nulle part ailleurs. Elle ne change ni les verdicts ni les budgets.</li></ul></details>
-    </div>
-    <div class="sub" id="cp-song" hidden></div>
-  </section>
-
-  <!-- ——— Contenu ——— -->
-  <section class="view" id="v-contenu" hidden>
-    <div id="co-seg" class="with-aide" data-aide="seg:contenu"></div>
-    <div class="sub" id="co-phrases">
-      <details class="card fold" id="b-add"><summary>Ajouter des phrases</summary>
-        <form class="form" id="b-form">
-          <label class="field">Titre<input id="b-title" list="titles" maxlength="100" required placeholder="MGL"></label>
-          <label class="field">Les phrases, une par ligne<textarea id="b-texts" rows="4" required placeholder="Les lignes de tes paroles qui se comprennent seules"></textarea></label>
-          <button class="b main big" type="submit">Ajouter</button>
-        </form></details>
-      <div class="toolbar"><input class="search" id="b-search" type="search" placeholder="Chercher une phrase ou un titre" aria-label="Chercher une phrase"><div id="b-filter" class="with-aide" data-aide="filtre:phrases"></div></div>
-      <div class="view" id="b-list"></div>
-    </div>
-    <div class="sub" id="co-journal">
-      <div class="toolbar"><input class="search" id="jr-search" type="search" placeholder="Chercher (phrase, format, accroche, légende)" aria-label="Chercher une publication"><div id="jr-filter" class="with-aide" data-aide="filtre:journal"></div></div>
-      <div class="hd" style="margin:0"><span class="kicker" data-aide="journal"><span id="jr-count"></span></span><button class="b small" type="button" id="jr-csv"></button></div>
-      <div class="rows" id="jr-list"></div>
-    </div>
-  </section>
-
-  <!-- ——— Plus ——— -->
-  <section class="view" id="v-plus" hidden>
-    <div id="pl-seg" class="with-aide" data-aide="seg:plus"></div>
-    <div class="sub" id="pl-sorties">
-      <details class="card fold" id="r-add"><summary>Ajouter une sortie</summary>
-        <form class="form" id="r-form">
-          <p class="muted small">De S-3 à S0, la semaine passe en mode Sortie (3 TikTok par jour) et le plan pousse le titre. Les vidéos comptent quand leur phrase vient de ce titre.</p>
-          <div class="grid2 stack"><label class="field">Titre (comme dans la banque)<input id="r-title" list="titles" maxlength="100" required></label><label class="field">Date de sortie<input id="r-day" type="date" required></label></div>
-          <button class="b main big" type="submit">Ajouter la sortie</button>
-        </form></details>
-      <div class="view" id="r-list"></div>
-    </div>
-    <div class="sub" id="pl-radar">
-      <div class="card"><div class="hd"><h2>À venir</h2><span class="kicker" id="f-at"></span></div>
-        <p class="muted small lead">Films et séries des 60 prochains jours, notés sur 100 : attente du moment, suite d’une saga, genre qui donne de bonnes répliques, date proche. Une estimation de l’attente, pas une prévision de succès.</p>
-        <div class="rows" id="films"></div></div>
-      <div class="card"><div class="hd"><h2>Mon radar</h2></div><div class="rows" id="ev-list"></div>
-        <details class="fold flat" style="margin-top:14px"><summary>Ajouter à la main</summary>
-          <form class="form" id="ev-form"><div class="grid2 stack"><label class="field">Titre<input id="ev-title" maxlength="120" required></label><label class="field">Date<input id="ev-day" type="date" required></label></div>
-            <label class="field">Note<input id="ev-note" maxlength="300" placeholder="Réplique à couper sur le refrain de MGL"></label>
-            <button class="b main big" type="submit">Ajouter au radar</button></form></details></div>
-    </div>
-    <div class="sub" id="pl-contacts">
-      <details class="card fold" id="c-add"><summary>Ajouter un contact</summary>
-        <form class="form" id="c-form"><div class="grid2 stack"><label class="field">Nom<input id="c-name" maxlength="100" required></label><label class="field">Rôle<input id="c-role" maxlength="100" placeholder="feat, graphiste 3D, monteur…"></label></div>
-          <label class="field">Prochaine action<input id="c-next" maxlength="300" placeholder="Lui envoyer la prod de DEAD"></label>
-          <button class="b main big" type="submit">Ajouter le contact</button></form></details>
-      <div class="rows" id="c-list"></div>
-    </div>
-    <div class="sub" id="pl-reglages">
+  <!-- ——— Plus : connexions, réglages, démarrage, contacts, radar ——— -->
+  <section class="view enter" id="v-plus" hidden>
+    <header class="screen-head"><p class="kicker">Plus</p><h1>Réglages et outils</h1><p>Tes comptes, l’atelier, les rappels, et ce qui sert moins souvent.</p></header>
+    <div class="subnav"><div id="pl-seg" class="with-aide" data-aide="seg:plus"></div></div>
+    <div class="sub" id="pl-connexions">
+      <div class="card"><div class="hd"><h2>Connexions</h2><span class="kicker" id="cx-at"></span></div>
+        <p class="muted small lead">L’état de chaque source, sans mot de passe : relevé des pages publiques, ou connexion officielle quand le réseau en propose une.</p><ul class="rows" id="cx-sync"></ul></div>
+      <div class="card" id="cx-tt"><div class="hd"><h2>Publication TikTok officielle</h2></div><div class="form" id="cx-tt-body"></div></div>
       <div class="card"><div class="hd"><h2>Relevé automatique</h2></div>
         <p class="muted small lead">À 5 h et 17 h, le Cockpit lit seul tes pages : TikTok (abonnés, vidéos, vues, enregistrements, partages), Spotify (abonnés, popularité de l’artiste et de chaque titre), Instagram et YouTube s’ils sont reliés dans ton compte.</p>
         <form class="form" id="s-form"><div class="grid2 stack"><label class="field">Page artiste Spotify<input id="s-spotify" maxlength="200" placeholder="https://open.spotify.com/artist/…"></label>
           <label class="field">Compte TikTok principal<input id="s-tiktok" maxlength="80" placeholder="@tjrseuhz"></label></div>
           <label class="field">Autres comptes TikTok (comptes spam…), un par ligne<textarea id="s-others" rows="3" maxlength="1600" autocapitalize="none" spellcheck="false" placeholder="@moncomptespam"></textarea></label>
-          <p class="muted small">Leurs vidéos et leurs chiffres arrivent seuls aussi. Les objectifs, les paliers et l’analyse restent ceux du compte principal ; chaque autre compte a sa propre analyse dans Stats.</p>
+          <p class="muted small">Leurs vidéos et leurs chiffres arrivent seuls aussi. Les objectifs, les paliers et l’analyse restent ceux du compte principal ; chaque autre compte a sa propre analyse dans Résultats.</p>
           <div class="actions"><button class="b" type="submit">Enregistrer</button><button class="b main" type="button" id="s-refresh">Actualiser maintenant</button></div></form>
         <ul class="rows" id="s-report" style="margin-top:12px"></ul></div>
+    </div>
+    <div class="sub" id="pl-reglages">
       <div class="card"><div class="hd"><h2>Pilote</h2></div>
-        <p class="muted small lead">Les accroches viennent des paroles d’ONIRIQUE CLOUD. L’atelier monte d’avance les vidéos du jour et des deux suivants, dans ton style CUT, avec tes fonds. Rien ne part tout seul sur TikTok.</p>
+        <p class="muted small lead">Les accroches viennent des paroles d’ONIRIQUE CLOUD. L’atelier monte d’avance les vidéos du jour et des deux suivants, dans ton style CUT, avec tes fonds. Rien ne part tout seul sur TikTok. Une vidéo montée et jamais publiée part au bout de 30 jours, sauf si tu la gardes.</p>
         <label class="switch">Monter mes vidéos d’avance<input type="checkbox" id="pi-on"></label>
         <label class="switch">Sans extraits de films, rien que des univers visuels<input type="checkbox" id="pi-films"></label>
         <label class="switch">Envoyer aussi en Short YouTube, deux heures après TikTok<input type="checkbox" id="pi-youtube"></label>
@@ -525,7 +612,26 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
         <div class="actions"><button class="b" type="button" id="i-install"></button><button class="b" type="button" id="i-csv"></button></div>
         <p class="muted small" id="i-note" style="margin-top:10px"></p></div>
       <div class="card"><div class="hd"><h2>Raccourcis clavier</h2></div>
-        <ul class="rows small"><li><b>N</b> · noter une publication</li><li><b>1</b> à <b>6</b> · changer de rubrique</li><li><b>R</b> · actualiser</li><li><b>/</b> · chercher (Contenu)</li></ul></div>
+        <ul class="rows small"><li><b>N</b> · noter une publication</li><li><b>1</b> à <b>5</b> · changer de destination</li><li><b>R</b> · actualiser</li><li><b>/</b> · chercher (Contenus)</li></ul></div>
+    </div>
+    <div class="sub" id="pl-demarrage"><div class="card" id="ob-card"><div class="hd"><h2>Démarrage</h2><span class="kicker" id="ob-n"></span></div><ol class="how" id="ob-list"></ol>
+      <div class="actions" style="margin-top:16px"><button class="b" type="button" id="ob-skip"></button></div></div></div>
+    <div class="sub" id="pl-contacts">
+      <details class="card fold" id="c-add"><summary>Ajouter un contact</summary>
+        <form class="form" id="c-form"><div class="grid2 stack"><label class="field">Nom<input id="c-name" maxlength="100" required></label><label class="field">Rôle<input id="c-role" maxlength="100" placeholder="feat, graphiste 3D, monteur…"></label></div>
+          <label class="field">Prochaine action<input id="c-next" maxlength="300" placeholder="Lui envoyer la prod de DEAD"></label>
+          <button class="b main big" type="submit">Ajouter le contact</button></form></details>
+      <div class="rows" id="c-list"></div>
+    </div>
+    <div class="sub" id="pl-radar">
+      <div class="card"><div class="hd"><h2>À venir</h2><span class="kicker" id="f-at"></span></div>
+        <p class="muted small lead">Films et séries des 60 prochains jours, notés sur 100 : attente du moment, suite d’une saga, genre qui donne de bonnes répliques, date proche. Une estimation de l’attente, pas une prévision de succès.</p>
+        <div class="rows" id="films"></div></div>
+      <div class="card"><div class="hd"><h2>Mon radar</h2></div><div class="rows" id="ev-list"></div>
+        <details class="fold flat" style="margin-top:14px"><summary>Ajouter à la main</summary>
+          <form class="form" id="ev-form"><div class="grid2 stack"><label class="field">Titre<input id="ev-title" maxlength="120" required></label><label class="field">Date<input id="ev-day" type="date" required></label></div>
+            <label class="field">Note<input id="ev-note" maxlength="300" placeholder="Réplique à couper sur le refrain de MGL"></label>
+            <button class="b main big" type="submit">Ajouter au radar</button></form></details></div>
     </div>
   </section>
 </div>
@@ -548,6 +654,32 @@ dialog.sheet { width: min(560px, calc(100vw - 24px)); max-width: none; max-heigh
     <div class="grid2 stack"><label class="field">Quand<input type="datetime-local" id="p-at"></label><label class="field">Lien (facultatif)<input id="p-url" type="url" maxlength="500" placeholder="https://www.tiktok.com/@…"></label></div>
     <p class="bad small" id="p-error" aria-live="polite"></p>
     <div class="grid2 sheet-actions"><button class="b big" type="button" id="p-cancel">Annuler</button><button class="b main big" type="submit" id="p-save">Noter</button></div>
+  </form>
+</dialog>
+<dialog class="sheet" id="tt-dlg" aria-labelledby="tt-h">
+  <form id="tt-form" method="dialog">
+    <span class="grab" aria-hidden="true"></span>
+    <h2 id="tt-h">Publier sur TikTok</h2>
+    <div class="tt-head"><video id="tt-prev" controls playsinline preload="metadata" aria-label="La vidéo qui sera envoyée"></video>
+      <div class="form"><label class="field">Compte<select id="tt-account"></select></label><div class="tt-who" id="tt-who"></div></div></div>
+    <div class="form" id="tt-fields">
+      <label class="field">Description<textarea id="tt-title" rows="3" maxlength="2200"></textarea></label>
+      <label class="field">Qui peut voir la vidéo<select id="tt-privacy" required></select></label>
+      <label class="switch">Autoriser les commentaires<input type="checkbox" id="tt-comment"></label>
+      <label class="switch">Autoriser les duos<input type="checkbox" id="tt-duet"></label>
+      <label class="switch">Autoriser les collages<input type="checkbox" id="tt-stitch"></label>
+      <label class="switch">Contenu commercial (promotion d’une marque, d’un produit, d’un service)<input type="checkbox" id="tt-commercial"></label>
+      <div class="form" id="tt-brands" hidden>
+        <label class="switch">Ta marque (toi, ton projet)<input type="checkbox" id="tt-yourbrand"></label>
+        <label class="switch">Contenu de marque (une marque tierce)<input type="checkbox" id="tt-branded"></label>
+        <p class="muted small" id="tt-brand-note" aria-live="polite"></p></div>
+      <label class="switch">Contenu généré par IA<input type="checkbox" id="tt-aigc"></label>
+      <label class="consent switch"><span id="tt-declare"></span><input type="checkbox" id="tt-consent"></label>
+      <p class="notice" id="tt-note"></p>
+    </div>
+    <div id="tt-track" hidden><ol class="track" id="tt-steps"></ol><p class="status-line" id="tt-state" aria-live="polite"></p></div>
+    <p class="bad small" id="tt-error" aria-live="polite"></p>
+    <div class="grid2 sheet-actions"><button class="b big" type="button" id="tt-close">Fermer</button><button class="b main big" type="submit" id="tt-send">Publier</button></div>
   </form>
 </dialog>
 <dialog class="sheet" id="ask-dlg" aria-labelledby="ask-title">
@@ -582,7 +714,7 @@ const el = (tag, props = {}, ...children) => { const node = Object.assign(docume
 const standalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 document.documentElement.classList.toggle("app", standalone);
-if (standalone) document.querySelector(".brand").href = "#jour"; // l’accueil du site n’a pas de bouton retour dans l’application
+if (standalone) document.querySelector(".brand").href = "#aujourdhui"; // l’accueil du site n’a pas de bouton retour dans l’application
 const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const NETWORK = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube" };
 const CANDIDATES = ["Réplique → drop", "Univers visuel en série", "Le son naît dans ONIRIQUE", "Phrase plein écran"];
@@ -614,6 +746,7 @@ const ICONS = {
   alert: '<path d="M12 3l10 18H2L12 3z"/><path d="M12 10v4M12 17.5v.5"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
   flame: '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 1.5 1 2 2 3 4 0-3-1-5 0-7z"/>', download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>', share: '<path d="M12 3v12M8 7l4-4 4 4"/><path d="M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/>', bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2z"/><path d="M10 21h4"/>',
 };
+Object.assign(ICONS, { aujourdhui: ICONS.jour, contenus: ICONS.contenu, musique: ICONS.disc, resultats: ICONS.stats });
 const svg = (name) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
 const icon = (name) => el("span", { className: "ic", innerHTML: svg(name) });
 $("h-refresh").innerHTML = svg("refresh"); $("h-videos").innerHTML = svg("video");
@@ -622,11 +755,30 @@ $("jr-csv").append(icon("download"), "CSV"); $("i-csv").append(icon("download"),
 
 // ——— Les petits « i » : à quoi sert chaque option (clés expliquées dans assets/aide.js) ———
 const AIDE = {
-  "nav:jour": "Ce qu’il y a à faire aujourd’hui", "nav:semaine": "Les points, le mode, le plan et le calendrier", "nav:stats": "Ce qui marche et ton audience",
-  "nav:campagnes": "Où mettre ton budget de promo, selon ton stade",
-  "nav:contenu": "Tes phrases et le journal de tes publications", "nav:plus": "Sorties, radar, contacts et réglages",
+  "nav:aujourdhui": "Le point du jour, tes actions et la prochaine vidéo", "nav:contenus": "La semaine, tes phrases et le journal de tes publications",
+  "nav:musique": "Tes morceaux, leurs campagnes, leurs expériences et tes sorties", "nav:resultats": "Ce qui marche, ce qui ne marche plus, ce qu’il faut tester, ton audience",
+  "nav:plus": "Connexions, réglages, démarrage, contacts et radar",
+  "Tes actions du jour": "Trois au plus, de la plus utile à la moins utile. Chacune dit pourquoi, sur quoi elle se fonde, pour quel morceau et comment faire. « Calcul sur tes chiffres » : une règle ; « Avis IA » : un texte d’IA, à vérifier.",
+  "Important": "Seulement ce qui demande ton attention : une connexion en panne, une publication en cours ou en échec, une sortie proche, un morceau qui décroche ou une vidéo qui part.",
+  "seg:contenus": "Semaine : les points, le mode, le plan et le calendrier.\nPhrases : la réserve de lignes de tes paroles.\nJournal : tout ce que tu as publié.",
+  "seg:musique": "Morceaux : ceux que tu pousses, la comparaison, ta discographie et tes campagnes payantes.\nSorties : le plan de chaque sortie.",
+  "seg:resultats": "Ce qui marche : tes vidéos comparées entre elles.\nExpériences : ce que le Cockpit essaie, et ce qu’il a appris.\nAudience : tes abonnés et auditeurs dans le temps.",
+  "Comparer mes morceaux": "Les morceaux en campagne ou en pause, côte à côte, chacun avec ses seules vidéos TikTok vérifiées. « Piste » : moins de 5 vidéos, rien de sûr.",
+  "Plan de sortie": "Les étapes de la prochaine sortie, de quatre semaines avant à quatre semaines après. Des rappels : le Cockpit ne voit ni ton pitch Spotify ni tes pré-sauvegardes, il ne les coche jamais à ta place.",
+  "Les expériences": "Un réglage essayé sur une vidéo sur trois d’un morceau (longueur, rythme, cadre…), comparé aux autres vidéos du même morceau. Tu acceptes ou refuses ; tu peux arrêter quand tu veux, la recette du morceau reprend.",
+  "Connexions": "Chaque source et son état : connectée, en attente du premier relevé, en erreur, autorisation expirée ou pas branchée. « Relevé partiel » : une source a échoué, les autres sont passées.",
+  "Publication TikTok officielle": "Publier depuis le Cockpit par l’API officielle de TikTok, après avoir relié ton compte chez TikTok. Ni mot de passe ni robot : l’autorisation reste sur le serveur et se retire d’un bouton.",
+  "Démarrage": "Les cinq réglages qui font marcher le Cockpit. Chacun se fait une fois ; la carte disparaît d’Aujourd’hui quand tout est fait, ou quand tu la caches.",
+  "Publier sur TikTok": "La vidéo part sur ton compte par l’API officielle de TikTok. Rien n’est coché d’avance : tu choisis qui la voit et ce qui est permis. Elle est notée dans ton journal quand TikTok confirme.",
+  "#tt-account": "Le compte TikTok relié où publier. Son nom vient de TikTok.", "#tt-title": "Le texte sous la vidéo, hashtags compris (2 200 signes au plus).",
+  "#tt-privacy": "Qui pourra voir la vidéo : seulement ce que TikTok permet à ce compte. Aucun choix par défaut.",
+  "#tt-comment": "Grisé : coupé dans les réglages de ton compte TikTok.", "#tt-duet": "Grisé : coupé dans les réglages de ton compte TikTok.", "#tt-stitch": "Grisé : coupé dans les réglages de ton compte TikTok.",
+  "#tt-commercial": "À cocher si la vidéo fait la promotion d’une marque, d’un produit ou d’un service, le tien compris.",
+  "#tt-yourbrand": "Ta marque : la vidéo est marquée « Contenu promotionnel ».", "#tt-branded": "Une marque tierce (partenariat) : la vidéo est marquée « Partenariat rémunéré » et ne peut pas être privée.",
+  "#tt-aigc": "À cocher si la vidéo est générée ou fortement modifiée par une IA : TikTok l’étiquette.",
   // Aujourd'hui
-  "Aujourd’hui": "Ton minimum du jour, en 3 points : poster tes TikTok, répondre aux commentaires, noter les chiffres à 48 h. Le cadran se remplit à chaque point fait ; le même compte est toujours affiché en haut de l’écran. Le reste est du bonus.",
+  "Aujourd’hui": "Le point du jour : quatre repères (chacun avec sa date et sa source ; « — » quand la donnée manque, jamais inventée), tes actions du jour, la prochaine vidéo à publier et l’important. Le détail (minimum, plan, vidéos en avance, chiffres à noter) est replié en bas.",
+  "La prochaine vidéo": "La vidéo que l’atelier a préparée pour maintenant, son compte, sa description et un seul geste pour la publier. Rien ne part sans toi.",
   "L’avis franc": "Ce que disent tes chiffres, sans politesse : ce qui monte, ce qui s’use, ce qui manque. Que des règles sur tes vraies vidéos, chacune comparée à celles publiées autour d’elle.",
   "Le détail du jour": "Tout le reste : le minimum, les alertes, le plan, les vidéos en avance. Rien d’obligatoire.",
   "Pilote": "Ce qui se fait sans toi : les accroches, les montages, l’heure, le compte et la description.",
@@ -636,7 +788,7 @@ const AIDE = {
   "Mes morceaux en campagne": "Les morceaux que tu choisis de pousser sur TikTok. Le Cockpit ne génère, ne propose et ne conseille que pour eux. Chaque morceau a ses propres chiffres et ses propres recettes, jamais mélangés avec ceux d’un autre.",
   "#pi-on": "L’atelier du serveur monte une à deux vidéos par jour et par compte, deux jours d’avance, contrôlées avant d’arriver ici. Coupé : il ne monte plus rien.",
   "#pi-youtube": "Quand tu confirmes une publication sur ton compte principal, la même vidéo part sur ta chaîne YouTube deux heures plus tard.",
-  "puce:mode": "Le rythme de la semaine : combien de TikTok par jour on te demande. Il se change dans Semaine. « auto » : le Cockpit a baissé le rythme après deux semaines difficiles.",
+  "puce:mode": "Le rythme de la semaine : combien de TikTok par jour on te demande. Il se change dans Contenus, Semaine. « auto » : le Cockpit a baissé le rythme après deux semaines difficiles.",
   "puce:serie": "Le nombre de jours d’affilée où ton minimum est fait. Un joker ou une pause annoncée ne casse pas la série.",
   "puce:sortie": "La sortie en cours et où tu en es : S-3 veut dire trois semaines avant, S+0 la semaine de la sortie.",
   "tuile:TikTok": "Les TikTok notés aujourd’hui sur le nombre demandé. Touche pour noter une publication. Avec le relevé automatique, ils arrivent aussi seuls.",
@@ -662,7 +814,6 @@ const AIDE = {
   "Bilan du lundi": "Cinq minutes le lundi pour relire la semaine passée et choisir la suivante. Touche le bouton quand c’est fait : +10 points.",
   "Points, semaine après semaine": "Tes 8 dernières semaines. Une barre verte : 110 points ou plus.",
   // Stats
-  "seg:stats": "Ce qui marche : tes vidéos comparées entre elles.\nAudience : tes abonnés et auditeurs dans le temps.",
   "vues médianes": "Les vues de ta vidéo « du milieu » : la moitié fait plus, la moitié fait moins. Un seul gros succès ne la fausse pas.",
   "enreg. pour 1 000 vues": "Sur 1 000 personnes qui voient la vidéo, combien l’enregistrent. Le meilleur signe qu’on veut retrouver le son.",
   "vidéos mesurées": "Les vidéos de plus de 48 h dont les vues sont connues : ce sont elles que l’analyse utilise.", "formats fiables": "Les formats essayés au moins 5 fois : en dessous, on ne peut rien conclure.",
@@ -674,20 +825,19 @@ const AIDE = {
   "Tendance par mois": "Les vues médianes de chaque mois : est-ce que ça monte ?", "Comment l’analyse marche": "D’où viennent les chiffres et comment ils sont comparés.",
   "Vid.": "Le nombre de vidéos comptées.", "Vues méd.": "Vues médianes : celles de la vidéo du milieu.", "Enreg./1 000": "Enregistrements pour 1 000 vues.", "Partages/1 000": "Partages pour 1 000 vues : on fait découvrir ta vidéo à quelqu’un.",
   "Auditeurs mensuels Spotify": "Les personnes qui t’ont écouté sur Spotify ces 28 derniers jours. À noter à la main, depuis Spotify for Artists.", "Abonnés Spotify": "Ceux qui suivent ta page artiste. Relevé seul.",
-  "Popularité Spotify": "Une note de Spotify, de 0 à 100, qui suit tes écoutes récentes. Relevée seule.", "Abonnés TikTok": "Relevés seuls si ton pseudo est dans Réglages.", "J’aime TikTok": "Le total des j’aime de ton profil TikTok.",
+  "Popularité Spotify": "Une note de Spotify, de 0 à 100, qui suit tes écoutes récentes. Relevée seule.", "Abonnés TikTok": "Relevés seuls si ton pseudo est dans Plus, Connexions.", "J’aime TikTok": "Le total des j’aime de ton profil TikTok.",
   "Abonnés Instagram": "Relevés seuls si Instagram est relié dans ton compte.", "Abonnés YouTube": "Relevés seuls si ta chaîne est reliée dans ton compte.",
   "Tes titres sur Spotify": "Chaque titre, sa popularité et le nombre de vidéos que tu as faites dessus : tu vois si tes vidéos font écouter le son.",
   "Pop.": "Popularité Spotify, de 0 à 100.", "Évolution": "Ce que la popularité a gagné ou perdu depuis la date indiquée.", "Vidéos 28 j": "Tes vidéos sur ce titre ces 28 derniers jours.",
   "Noter à la main": "Pour les chiffres que le relevé ne peut pas lire, surtout les auditeurs mensuels Spotify.", "Historique": "Tous les chiffres d’audience notés, jour par jour. La corbeille retire une ligne.",
   "#a-day": "Le jour de ces chiffres.", "#a-spotify": "Les auditeurs mensuels, dans Spotify for Artists.", "#a-tiktok": "Laisse vide si le relevé s’en occupe.", "#a-instagram": "Laisse vide si le relevé s’en occupe.", "#a-youtube": "Laisse vide si le relevé s’en occupe.",
   // Contenu
-  "seg:contenu": "Phrases : la réserve de lignes de tes paroles à utiliser en vidéo.\nJournal : tout ce que tu as publié.",
   "Ajouter des phrases": "Mets ici les lignes de tes paroles qui se comprennent seules. Le plan pioche dedans.", "#b-title": "Le nom du son d’où viennent les phrases. Garde toujours la même écriture.", "#b-texts": "Une phrase par ligne, 50 d’un coup au plus.",
   "filtre:phrases": "Toutes, celles que tu n’as jamais postées, ou celles qui ont le mieux marché.\nSur chaque phrase : Posté note une publication, Légende copie le texte à coller, Modifier la corrige, la corbeille la retire (tes publications restent).",
   "filtre:journal": "Un seul réseau, ou les publications sans format (à compléter pour l’analyse).",
   "journal": "Modifier : change la phrase, le format, la date…\nChiffres : note les vues et les enregistrements.\nVoir : ouvre la publication.\nCorbeille : la retire du journal, pas du réseau.\nCSV : tout le journal, pour un tableur.",
   // Plus
-  "seg:plus": "Sorties : prépare la promo d’un son.\nRadar : les films et séries à utiliser.\nContacts : feats, graphistes, monteurs.\nRéglages : relevé, rappels, légendes.",
+  "seg:plus": "Connexions : tes comptes et l’état de chaque relevé.\nRéglages : l’atelier, les rappels, les légendes.\nDémarrage : les réglages de base.\nContacts : feats, graphistes, monteurs.\nRadar : les films et séries à utiliser.",
   "Ajouter une sortie": "Donne le son et sa date : le Cockpit fixe combien de vidéos faire chaque semaine, de 3 semaines avant (S-3) à 4 semaines après (S+4), et le plan pousse ce titre.",
   "#r-title": "Le même nom que dans tes phrases, sinon ses vidéos ne sont pas comptées.", "#r-day": "Le jour où le son sort.",
   "À venir": "Les films et séries qui arrivent : une réplique attendue attire du monde sur ta vidéo. Plus la note est haute, plus c’est attendu. Suivre l’ajoute à ton radar.",
@@ -770,40 +920,51 @@ function sparkline(points) {
   return el("span", { innerHTML: `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><polyline fill="none" stroke="rgb(var(--acc-hi))" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${xy}"/></svg>` });
 }
 
-// ——— Les rubriques : l'adresse (#stats/audience) suit la rubrique, le bouton retour du téléphone aussi ———
-const VIEWS = [["jour", "Aujourd’hui"], ["semaine", "Semaine"], ["stats", "Stats"], ["campagnes", "Campagnes"], ["contenu", "Contenu"], ["plus", "Plus"]];
-const SUBS = { stats: [["marche", "Ce qui marche"], ["audience", "Audience"]], contenu: [["phrases", "Phrases"], ["journal", "Journal"]],
-  plus: [["sorties", "Sorties"], ["radar", "Radar"], ["contacts", "Contacts"], ["reglages", "Réglages"]] };
-const PREFIX = { stats: "st", contenu: "co", plus: "pl" };
-let view = "jour", sub = {};
+// ——— Les cinq destinations : l'adresse (#resultats/audience) suit l'écran, le bouton retour du téléphone aussi ———
+const VIEWS = [["aujourdhui", "Aujourd’hui"], ["contenus", "Contenus"], ["musique", "Musique"], ["resultats", "Résultats"], ["plus", "Plus"]];
+const NAV_SMALL = { aujourdhui: "Le point et la vidéo du jour", contenus: "Semaine, phrases, journal", musique: "Morceaux, campagnes, sorties", resultats: "Ce qui marche, ce qu’on teste", plus: "Connexions et réglages" };
+const SUBS = { contenus: [["calendrier", "Semaine"], ["phrases", "Phrases"], ["journal", "Journal"]], musique: [["morceaux", "Morceaux"], ["sorties", "Sorties"]],
+  resultats: [["marche", "Ce qui marche"], ["apprentissage", "Expériences"], ["audience", "Audience"]],
+  plus: [["connexions", "Connexions"], ["reglages", "Réglages"], ["demarrage", "Démarrage"], ["contacts", "Contacts"], ["radar", "Radar"]] };
+const PREFIX = { contenus: "ct", musique: "mu", resultats: "rs", plus: "pl" };
+// Les anciennes adresses (favoris, notifications déjà parties, raccourcis de l'icône) mènent au même endroit.
+const OLD = { jour: ["aujourdhui"], semaine: ["contenus", "calendrier"], stats: ["resultats"], contenu: ["contenus"], campagnes: ["musique"] };
+let view = "aujourdhui", sub = {};
 try { sub = JSON.parse(store.get("onirique.cockpit.sub", "{}")) || {}; } catch { sub = {}; }
+const known = (v) => VIEWS.some(([k]) => k === v);
 function readHash() {
-  const [v, s] = decodeURIComponent(location.hash.slice(1)).split("/");
-  view = VIEWS.some(([k]) => k === v) ? v : /[?&]app=1/.test(location.search) && !state ? "jour" : store.get("onirique.cockpit.view", "jour"); // depuis l’icône : la journée
-  if (!VIEWS.some(([k]) => k === view)) view = "jour";
+  let [v, s] = decodeURIComponent(location.hash.slice(1)).split("/");
+  if (OLD[v]) { s = s || OLD[v][1]; v = OLD[v][0]; }
+  if (v === "plus" && s === "sorties") v = "musique";
+  if (known(v) && decodeURIComponent(location.hash.slice(1)) !== v + (s ? "/" + s : "")) history.replaceState(null, "", location.pathname + location.search + "#" + v + (s ? "/" + encodeURIComponent(s) : ""));
+  const saved = store.get("onirique.cockpit.view", "aujourdhui");
+  view = known(v) ? v : /[?&]app=1/.test(location.search) && !state ? "aujourdhui" : OLD[saved]?.[0] || saved; // depuis l'icône : la journée
+  if (!known(view)) view = "aujourdhui";
   if (s && SUBS[view] && SUBS[view].some(([k]) => k === s)) sub[view] = s;
-  if (view === "campagnes") campSong = s || null;
+  if (view === "musique") campSong = s && !SUBS.musique.some(([k]) => k === s) ? s : null;
 }
-function go(v, s) { const target = "#" + v + (s ? "/" + s : ""); if (location.hash !== target) location.hash = target; else show(); }
+function go(v, s) { const target = "#" + v + (s ? "/" + encodeURIComponent(s) : ""); if (location.hash !== target) location.hash = target; else show(); }
 addEventListener("hashchange", () => { readHash(); show(); scrollTo(0, 0); });
 function show() {
   store.set("onirique.cockpit.view", view); store.set("onirique.cockpit.sub", JSON.stringify(sub));
   for (const [k] of VIEWS) $("v-" + k).hidden = !state || k !== view;
-  for (const b of $("tabbar").children) b.setAttribute("aria-current", b.dataset.key === view ? "page" : "false");
+  for (const b of $("tabbar").children) if (b.dataset.key) b.setAttribute("aria-current", b.dataset.key === view ? "page" : "false");
   for (const [v, list] of Object.entries(SUBS)) {
-    const current = sub[v] || list[0][0];
+    const current = v === "musique" && campSong ? "" : sub[v] || list[0][0];
     $(PREFIX[v] + "-seg").replaceChildren(seg(list, current, (k) => go(v, k), list.length > 3 ? "wrapy" : ""));
     for (const [k] of list) $(PREFIX[v] + "-" + k).hidden = k !== current;
   }
-  if (state && view === "campagnes" && campSong && songData?.key !== campSong) loadSong();
+  $("cp-song").hidden = !campSong; $("mu-head").hidden = !!campSong;
+  if (state && view === "musique" && campSong && songData?.key !== campSong) loadSong();
+  if (state && view === "resultats" && (sub.resultats || "marche") === "apprentissage") loadExperiments();
   drawApp();
-  $("fab").hidden = !state || (view === "jour" && !!pilot); // la journée a son propre bouton
-  $("cp-home").hidden = !!campSong; $("cp-song").hidden = !campSong;
+  $("fab").hidden = !state || view === "aujourdhui"; // la journée a ses propres boutons
   aides();
+  reveal();
 }
 
 // ——— Le chargement ———
-let state = null, pilot = null, auto = null, camp = null, campSong = null, songData = null, videos = [], devices = 0, loadedAt = 0, eveningOpened = false;
+let state = null, pilot = null, guide = null, expAll = null, auto = null, camp = null, campSong = null, songData = null, videos = [], devices = 0, loadedAt = 0, eveningOpened = false;
 const LAST = "onirique.cockpit.last", who = (token || "").slice(-12);
 let loads = 0, typed = false;
 const openedAt = Date.now();
@@ -822,7 +983,7 @@ async function load() {
     store.set(LAST, JSON.stringify({ who, at: loadedAt, pilot, state, auto }));
     offline(0);
     open_();
-    loadCampaigns();
+    loadCampaigns(); loadGuide();
     api("GET", "/cut/library").then((lib) => { videos = lib.videos; devices = lib.devices; $("j-ahead-card").hidden = false; render(); dropOld(new Set(videos.map((v) => v.id))); }).catch(() => {});
   } catch (error) {
     if (turn !== loads) return;
@@ -865,18 +1026,278 @@ function render() {
   $("h-progress").replaceChildren(el("i"), pause ? "Pause" : done + " / 3");
   $("h-progress").title = "Minimum du jour : " + done + " sur 3";
   if (pilot) { const left = pilot.items.length + !pilot.replies.done, all = left + pilot.done.length + pilot.replies.done; $("h-progress").className = "pill" + (left ? "" : " ok"); $("h-progress").replaceChildren(el("i"), all - left + " / " + all); $("h-progress").title = "Ta journée"; }
-  $("h-progress").onclick = () => go("jour");
+  $("h-progress").onclick = () => go("aujourdhui");
   const untagged = s.posts.filter((p) => p.auto && !p.format && recentPost(p)).length;
-  const badges = { jour: pilot ? pilot.items.filter((i) => i.state === "ready").length : pause ? 0 : 3 - done, campagnes: camp ? camp.songs.filter((x) => x.go.length).length : 0, contenu: untagged, plus: s.contacts.filter((c) => c.overdue).length };
-  $("tabbar").replaceChildren(...VIEWS.map(([key, label]) => {
-    const b = el("button", { type: "button", title: AIDE["nav:" + key], onclick: () => go(key) }, icon(key), el("span", { textContent: label }), badges[key] ? el("span", { className: "badge", textContent: badges[key] }) : null);
+  const badges = { aujourdhui: pilot ? pilot.items.filter((i) => i.state === "ready").length : pause ? 0 : 3 - done, musique: camp ? camp.songs.filter((x) => x.go.length).length : 0, contenus: untagged, plus: s.contacts.filter((c) => c.overdue).length };
+  $("tabbar").replaceChildren(el("a", { className: "nav-brand", href: standalone ? "#aujourdhui" : "/", innerHTML: '<img src="assets/cockpit-logo.svg" alt="" width="420" height="340"><span>ONIRIQUE <b>COCKPIT</b></span>' }), ...VIEWS.map(([key, label]) => {
+    const b = el("button", { type: "button", title: AIDE["nav:" + key], onclick: () => go(key) }, icon(key), el("span", { textContent: label }), el("small", { textContent: NAV_SMALL[key] }), badges[key] ? el("span", { className: "badge", textContent: badges[key] }) : null);
     b.dataset.key = key;
     return b;
   }));
   $("titles").replaceChildren(...[...new Set(s.phrases.map((p) => p.title))].map((t) => el("option", { value: t })));
   $("hooks").replaceChildren(...[...new Set(s.posts.map((p) => p.hook).filter(Boolean))].slice(0, 60).map((h) => el("option", { value: h })));
-  renderPilot(); renderJour(s, tasks, done, pause); renderSemaine(s); renderStats(s); renderAudience(s); renderCampagnes(); renderPhrases(s); renderJournal(s); renderSorties(s); renderRadar(s); renderContacts(s); renderReglages();
+  renderPilot(); renderJour(s, tasks, done, pause); renderSemaine(s); renderStats(s); renderAudience(s); renderCampagnes(); renderPhrases(s); renderJournal(s); renderSorties(s); renderRadar(s); renderContacts(s); renderReglages(); renderGuide();
   show();
+}
+
+// ——— Aujourd'hui : la vue d'ensemble, 1 à 3 actions, l'important (conseils.js) ———
+const SRC = { ia: ["ia", "Avis IA, à vérifier"], regle: ["rule", "Calcul sur tes chiffres"] };
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+/** Un chiffre qui monte jusqu'à sa valeur, une seule fois par valeur ; immobile si l'appareil le demande. */
+const counted = new Map();
+function countUp(node, key, value, fmt = n) {
+  if (value == null || still.matches || counted.get(key) === value || !(value > 0)) { node.textContent = value == null ? "—" : fmt(value); counted.set(key, value); return; }
+  counted.set(key, value);
+  const t0 = performance.now(), step = (t) => { const k = Math.min(1, (t - t0) / 900); node.textContent = fmt(value * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+/** Les cartes sous l'écran se lèvent quand on y arrive ; celles déjà visibles ne bougent jamais. */
+const seen = "IntersectionObserver" in window ? new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) { e.target.classList.add("in"); seen.unobserve(e.target); } }, { rootMargin: "0px 0px -6% 0px" }) : null;
+function reveal() {
+  if (!seen || still.matches) return;
+  for (const c of document.querySelectorAll("section.view:not([hidden]) .card:not(.rv)")) if (c.getBoundingClientRect().top > innerHeight) { c.classList.add("rv"); seen.observe(c); }
+}
+const goTo = (path) => { const [v, ...rest] = path.split("/"); go(v, rest.length ? decodeURIComponent(rest.join("/")) : undefined); };
+async function loadGuide() {
+  try { guide = await api("GET", "/cockpit/guide" + inTz); renderGuide(); renderPilot(); aides(); } catch { /* le reste de l'écran tient sans lui */ }
+}
+function ov(key, labelText, value, hint, path) {
+  const strong = el("strong");
+  countUp(strong, key, value);
+  return el("button", { className: "ov" + (value == null ? " none" : ""), type: "button", onclick: () => goTo(path) }, el("span", { className: "k", textContent: labelText }), strong, el("small", { textContent: hint }));
+}
+function renderGuide() {
+  renderConnexions(); renderStart(); renderReleasePlan(); renderVerdicts();
+  $("g-day").textContent = state ? dayText(state.today.day) : "";
+  const g = guide;
+  $("g-actions-card").hidden = $("g-alerts-card").hidden = !g;
+  if (!g) { $("g-overview").replaceChildren(); $("g-lead").textContent = ""; return; }
+  const o = g.overview, r = o.release;
+  $("g-lead").textContent = r ? "« " + r.title + " » sort " + (r.inDays ? "dans " + plural(r.inDays, "jour") : "aujourd’hui") + ". " + (o.campaign.active ? plural(o.campaign.active, "morceau", "morceaux") + " en campagne." : "")
+    : o.campaign.active ? "En campagne : " + o.campaign.songs.map((s) => s.title).join(", ") + "." : "Aucun morceau en campagne pour l’instant.";
+  $("g-overview").replaceChildren(
+    ov("listeners", "Auditeurs Spotify", o.listeners?.value, o.listeners ? "noté le " + short(o.listeners.day) + ", à la main" : "à noter depuis Spotify for Artists", "resultats/audience"),
+    ov("followers", "Abonnés TikTok", o.followers?.value, o.followers ? "relevé le " + short(o.followers.day) : "relevé pas encore branché", o.followers ? "resultats/audience" : "plus/connexions"),
+    ov("median", "Vues médianes", o.recent.medianViews, o.recent.measured ? "TikTok, sur " + plural(o.recent.measured, "vidéo mesurée", "vidéos mesurées") : "aucune vidéo mesurée", "resultats/marche"),
+    ov("week", "Points de la semaine", o.week.points, "sur " + o.week.max + ", tenue à " + o.week.kept + " · " + o.week.tiktoks + "/" + o.week.perWeek + " TikTok", "contenus/calendrier"));
+  $("g-actions-card").hidden = !g.actions.length;
+  $("g-actions-n").textContent = g.actions.length ? plural(g.actions.length, "action") : "";
+  $("g-actions").replaceChildren(...g.actions.map((a, i) => el("article", { className: "act" }, el("span", { className: "no", textContent: String(i + 1).padStart(2, "0") }),
+    el("div", {}, el("div", { className: "chips", style: "margin-bottom:8px" }, el("span", { className: "chip " + SRC[a.source][0], textContent: SRC[a.source][1] })), el("h3", { textContent: a.title }),
+      el("dl", {}, ...dd("Pourquoi", a.why), ...dd("Sur quoi", a.basis), ...dd("Morceau", a.song), ...dd("But", a.goal), ...dd("Comment", a.how)),
+      el("button", { className: "b main", type: "button", textContent: a.button.label, onclick: () => goTo(a.button.go) })))));
+  $("g-alerts-card").hidden = !g.alerts.length;
+  $("g-alerts").replaceChildren(...g.alerts.map((a) => el("li", { className: a.level, role: "button", tabIndex: 0, onclick: () => goTo(a.go), onkeydown: (event) => { if (event.key === "Enter") goTo(a.go); } },
+    icon(a.level === "high" ? "alert" : "info"), el("span", { textContent: a.text }))));
+  if (view === "resultats" && expAll) renderExperimentsAll();
+  reveal();
+}
+
+// ——— Plus : connexions (relevé, réseaux reliés, publication TikTok officielle) ———
+const ttBack = (() => { // le retour de TikTok après « Relier mon compte »
+  const q = new URLSearchParams(location.search), s = q.get("tiktok"), r = q.get("raison");
+  if (!s) return null;
+  q.delete("tiktok"); q.delete("raison");
+  history.replaceState(null, "", location.pathname + ([...q].length ? "?" + q : "") + location.hash);
+  return { s, r };
+})();
+const ttAccounts = () => (guide?.tiktok?.accounts || []).filter((a) => a.state === "connecté");
+async function ttConnect() { try { const { url } = await api("POST", "/cockpit/tiktok/connect"); location.href = url; } catch (error) { toast(error.message, true); } }
+function renderConnexions() {
+  const g = guide, t = g?.tiktok;
+  if (ttBack && g) { toast(ttBack.s === "ok" ? "Compte TikTok relié" : (ttBack.s === "refus" ? "Connexion refusée sur TikTok" : "La connexion TikTok n’a pas abouti") + (ttBack.r ? " : " + ttBack.r : ""), ttBack.s !== "ok"); ttBack.s = ttBack.r = ""; }
+  $("cx-at").textContent = g?.sync.lastRun ? "dernier relevé " + when(g.sync.lastRun) : "";
+  const LV = { ok: "ok", bad: "bad", wait: "wait" };
+  $("cx-sync").replaceChildren(...(!g ? [el("li", { className: "item small muted", textContent: "Lecture des connexions…" })] : g.sync.sources.map((x) => el("li", { className: "item" },
+    el("div", { className: "item-top" }, el("b", {}, el("span", { className: "dot " + (LV[x.level] || "") }), " " + x.label), el("span", { className: "chip " + (x.level === "ok" ? "ok" : x.level === "bad" ? "bad" : ""), textContent: x.state + (x.partial ? " · relevé partiel" : "") })),
+    el("p", { className: "meta", textContent: x.level === "ok" && x.at ? "Dernier relevé réussi : " + when(x.at) + "." : x.text })))));
+  const body = $("cx-tt-body");
+  if (!t) return body.replaceChildren();
+  if (!t.configured) return body.replaceChildren(el("p", { textContent: "Pas encore ouverte : l’application ONIRIQUE attend son accès officiel chez TikTok (Content Posting API)." }),
+    el("p", { className: "muted small", textContent: "Ni mot de passe, ni robot : tant que TikTok n’a pas donné son accord, « Publier sur TikTok » ouvre TikTok avec la vidéo et copie la description, comme avant." }));
+  body.replaceChildren(...[
+    t.rules.unaudited ? el("p", { className: "notice", textContent: t.rules.unaudited }) : null,
+    el("p", { className: "muted small", textContent: t.rules.scheduling }),
+    ...t.accounts.map((a) => el("div", { className: "item" }, el("div", { className: "item-top" }, el("b", { textContent: "@" + (a.username || a.nickname || "compte") }), el("span", { className: "chip " + (a.state === "connecté" ? "ok" : "bad"), textContent: a.state })),
+      el("p", { className: "meta", textContent: "Relié le " + new Date(a.since).toLocaleDateString("fr-FR") + ". L’autorisation reste sur le serveur ONIRIQUE, jamais sur ce téléphone." }),
+      el("div", { className: "tools" }, a.state === "connecté" ? null : el("button", { className: "b small main", type: "button", textContent: "Relier à nouveau", onclick: ttConnect }),
+        el("button", { className: "b small danger", type: "button", textContent: "Déconnecter", onclick: act(async () => {
+          if (!await ask("Déconnecter @" + (a.username || a.nickname || "ce compte") + " ?", { text: "L’autorisation est retirée chez TikTok. L’historique de tes publications reste.", ok: "Déconnecter" })) return false;
+          await api("DELETE", "/cockpit/tiktok/" + encodeURIComponent(a.openId));
+        }, "Compte déconnecté") })))),
+    el("div", { className: "actions" }, el("button", { className: "b" + (t.accounts.length ? "" : " main"), type: "button", textContent: t.accounts.length ? "Relier un autre compte" : "Relier mon compte TikTok", onclick: ttConnect })),
+    t.publishes.length ? el("h3", { textContent: "Dernières publications" }) : null,
+    t.publishes.length ? el("ul", { className: "rows" }, ...t.publishes.slice(0, 5).map((p) => el("li", { className: "item small" }, el("div", { className: "item-top" }, el("b", { textContent: p.title ? p.title.slice(0, 70) : "Vidéo " + p.videoId }),
+      el("span", { className: "chip " + (p.status === "publiee" ? "ok" : p.status === "echec" ? "bad" : "acc"), textContent: p.statusText })), el("p", { className: "meta", textContent: when(p.createdAt) + " · " + p.privacy + (p.error ? " · " + p.error : "") })))) : null,
+  ].filter(Boolean));
+}
+
+// ——— Plus : démarrage (aussi en carte sur Aujourd'hui tant qu'il reste une étape, sauf si on le cache) ———
+const START = "onirique.cockpit.start";
+function startSteps() {
+  if (!state) return [];
+  return [["Ta page Spotify", "Tout ton catalogue arrive seul, avec la popularité de chaque titre.", !!auto?.settings.spotifyArtist, "plus/connexions"],
+    ["Ton compte TikTok", "Tes vidéos et leurs chiffres arrivent seuls, deux fois par jour.", !!auto?.settings.tiktokHandle, "plus/connexions"],
+    ["Tes morceaux en campagne", "Le Cockpit ne prépare des vidéos que pour eux.", !!morceaux?.active, "musique"],
+    ["Ta prochaine sortie", "Le plan de sortie et le rappel du pitch Spotify se calent dessus.", state.releases.some((r) => r.day >= state.today.day), "musique/sorties"],
+    ["Les rappels", "Une notification à ton heure pour publier.", $("r-on").checked, "plus/reglages"]];
+}
+function renderStart() {
+  const steps = startSteps(), done = steps.filter((x) => x[2]).length, hidden = store.get(START, "") === "1", next = steps.find((x) => !x[2]);
+  $("ob-n").textContent = steps.length ? done + " sur " + steps.length : "";
+  $("ob-list").replaceChildren(...steps.map(([t, why, ok, path]) => el("li", {}, el("span", {}, el("b", { className: ok ? "ok" : "", textContent: t + (ok ? " : fait" : "") }), el("span", { className: "meta", style: "display:block", textContent: why }),
+    ok ? null : el("button", { className: "b small", type: "button", style: "margin-top:8px", textContent: "Y aller", onclick: () => goTo(path) })))));
+  $("ob-skip").textContent = hidden ? "Le remontrer sur Aujourd’hui" : "Ne plus le montrer sur Aujourd’hui";
+  $("g-start").hidden = !next || hidden;
+  if (next && !hidden) $("g-start").replaceChildren(el("div", { className: "hd" }, el("h3", { style: "margin:0", textContent: "Bien démarrer" }), el("span", { className: "kicker", textContent: done + " sur " + steps.length })),
+    el("p", { className: "muted small lead", textContent: "Prochaine étape : " + next[0] + ". " + next[1] }),
+    el("div", { className: "actions" }, el("button", { className: "b main", type: "button", textContent: "Continuer", onclick: () => goTo(next[3]) }), el("button", { className: "b", type: "button", textContent: "Toute la liste", onclick: () => go("plus", "demarrage") })));
+}
+$("ob-skip").onclick = () => { store.set(START, store.get(START, "") === "1" ? "" : "1"); renderStart(); };
+
+// ——— Musique : le plan de la prochaine sortie, en frise ———
+function renderReleasePlan() {
+  const p = guide?.releasePlan;
+  $("r-plan").hidden = !p;
+  if (!p) return;
+  const tag = (d) => { const k = between(p.day, d); return k === 0 ? "Jour J" : "J" + (k > 0 ? "+" : "") + k; };
+  $("r-plan-at").textContent = "« " + p.title + " » · " + short(p.day);
+  $("r-plan-steps").replaceChildren(...[...p.steps].sort((a, b) => a.when.localeCompare(b.when)).map((x) => el("li", { className: x.state },
+    el("span", { className: "when", textContent: tag(x.when) + " · " + short(x.when) }), el("b", { textContent: x.title }), el("span", { className: "meta", style: "display:block", textContent: x.how }),
+    x.link ? el("a", { className: "small", href: x.link, target: "_blank", rel: "noopener", textContent: "L’aide officielle de Spotify" }) : null)));
+}
+
+// ——— Résultats : ce qui marche, ce qui ne marche plus, ce qu'il faut tester, et la solidité de tout ça ———
+function renderVerdicts() {
+  const s = state;
+  if (!s) return;
+  const a = s.analysis, l = pilot?.learned, d = guide?.definitions;
+  const B = a.baseline, vs = (f) => (B.rate != null && f.rate != null ? f.rate / B.rate : B.views ? f.views / B.views : 1);
+  const said = (f) => "« " + f.key + " » : " + (f.rate != null ? n(f.rate) + " enreg./1 000 (ta normale : " + n(B.rate) + "), " : "") + n(f.views) + " vues méd. sur " + plural(f.n, "vidéo");
+  const good = [...a.byFormat.filter((f) => f.reliable && vs(f) >= 1.15).slice(0, 2).map(said), ...(l?.good || []).slice(0, 2).map((f) => f.text + " (" + plural(f.n, "vidéo") + ")")];
+  const bad = [...s.wear.map((w) => "« " + w.format + " » s’use : de " + n(w.best) + " à " + n(w.now) + " vues méd."), ...a.byFormat.filter((f) => f.reliable && vs(f) <= .85).slice(0, 2).map(said),
+    ...(l?.bad || []).slice(0, 2).map((f) => f.text + " (" + plural(f.n, "vidéo") + ")")];
+  const test = [...(guide?.experiments || []).map((e) => (e.status === "acceptee" ? "En cours : " : "Proposé : ") + e.what.toLowerCase() + " « " + e.text + " »"),
+    ...a.byFormat.filter((f) => !f.reliable).slice(0, 2).map((f) => "« " + f.key + " » : " + plural(f.n, "vidéo") + " seulement, à continuer pour savoir")];
+  const conf = a.baseline.n < 5 ? "trop peu de vidéos pour conclure" : a.baseline.n < 20 ? "confiance faible" : a.baseline.n < 60 ? "confiance moyenne" : "confiance correcte";
+  const col = (cls, title, list, empty) => el("div", { className: "verdict " + cls }, el("h3", { textContent: title }), list.length ? el("ul", {}, ...list.slice(0, 4).map((t) => el("li", { textContent: t }))) : el("p", { className: "muted small", textContent: empty }));
+  $("rs-verdicts").replaceChildren(el("div", { className: "verdicts" }, col("good", "Ce qui marche", a.baseline.n < 5 ? [] : good, a.baseline.n < 5 ? "Pas assez de vidéos mesurées pour le dire." : "Rien de net encore."),
+    col("bad", "Ce qui ne marche plus", bad, "Rien de net en dessous de ta normale."), col("test", "À tester", test, "Rien en attente.")),
+  el("div", { className: "reliab" }, el("span", { textContent: plural(a.baseline.n, "vidéo TikTok mesurée", "vidéos TikTok mesurées") + " · " + conf }), el("span", { textContent: "lu le " + when(loadedAt || Date.now()) }),
+    ...(d ? [d.fiable, d.correlation, d.retention].map((t) => el("span", { textContent: t })) : [])));
+}
+
+// ——— Les expériences : proposées, acceptées ou refusées, mesurées, arrêtables (experiences.js) ———
+const EXP_RULES = "Une vidéo sur trois du morceau porte le réglage, les autres suivent sa recette. Bilan à 6 vidéos mesurées ou au bout de 30 jours ; un écart n’est « net » qu’avec 5 vidéos au moins de chaque côté et 15 % d’écart.";
+function expRow(e, withSong) {
+  const song = withSong && (morceaux?.songs || []).find((x) => x.key === e.song);
+  const decide = (what, done) => act(async () => { await api("POST", "/cockpit/experiences/" + e.id + "/" + what); expAll = null; if (songData?.key === e.song) songData = null; }, done);
+  return el("div", { className: "item" + (e.status === "acceptee" ? " now" : "") },
+    el("div", { className: "item-top" }, el("b", { textContent: e.what + " : " + e.text }), el("span", { className: "chip " + ({ proposee: "acc", acceptee: "ok" }[e.status] || ""), textContent: e.statusText })),
+    el("div", { className: "chips" }, el("span", { className: "chip " + (e.source === "ia" ? "ia" : "rule"), textContent: e.sourceText + (e.source === "ia" ? " · à vérifier" : "") }), song ? el("a", { className: "chip", href: "#musique/" + encodeURIComponent(e.song), textContent: song.title }) : null),
+    e.why ? el("p", { className: "meta", textContent: e.why }) : null,
+    e.result ? el("p", { className: "small " + (e.result.sure ? (e.result.verdict === "mieux" ? "ok" : e.result.verdict === "moins" ? "bad" : "") : ""), textContent: e.result.text }) : null,
+    e.status === "proposee" ? el("div", { className: "tools" }, el("button", { className: "b small main", type: "button", textContent: "Essayer", onclick: decide("accept", "Expérience lancée : une vidéo sur trois") }),
+      el("button", { className: "b small", type: "button", textContent: "Non merci", onclick: decide("refuse", "Expérience écartée") }))
+      : e.status === "acceptee" ? el("div", { className: "tools" }, el("button", { className: "b small", type: "button", textContent: "Arrêter", onclick: decide("stop", "Expérience arrêtée : la recette reprend") })) : null);
+}
+function expCard(list) {
+  return el("div", { className: "card" }, headOf("Ses expériences", list.length ? plural(list.length, "expérience") : ""), el("p", { className: "muted small lead", textContent: EXP_RULES }),
+    el("div", { className: "rows" }, ...(list.length ? list.map((e) => expRow(e, false)) : [el("p", { className: "muted", textContent: "Aucune pour l’instant : le Cockpit en propose dès qu’une piste des chiffres ou une idée de l’IA concerne ce morceau." })])));
+}
+let expLoading = false;
+async function loadExperiments() {
+  if (expAll) return renderExperimentsAll();
+  if (expLoading) return;
+  expLoading = true;
+  try { expAll = (await api("GET", "/cockpit/experiences" + inTz)).experiments; renderExperimentsAll(); aides(); }
+  catch (error) { $("rs-exp-list").replaceChildren(el("p", { className: "muted", textContent: error.message })); }
+  finally { expLoading = false; }
+}
+function renderExperimentsAll() {
+  const list = expAll || [];
+  $("rs-exp-n").textContent = list.length ? plural(list.length, "expérience") : "";
+  $("rs-exp-list").replaceChildren(el("p", { className: "muted small", textContent: EXP_RULES }), ...(list.length ? list.map((e) => expRow(e, true))
+    : [el("p", { className: "muted", textContent: expAll ? "Aucune encore : elles viennent des pistes de chaque morceau en campagne et des idées de l’IA." : "Chargement…" })]));
+}
+
+// ——— La publication TikTok officielle : la feuille suit les règles de TikTok (compte, visibilité sans choix par défaut, options décochées,
+// contenu commercial, déclaration, aperçu) ; la progression ne s'allume que quand le serveur la confirme. ———
+const MUC = "https://www.tiktok.com/legal/page/global/music-usage-confirmation/en", BCP = "https://www.tiktok.com/legal/page/global/bc-policy/en";
+let ttVideo = null, ttCreator = null, ttPub = null, ttTimer = 0;
+const ttLink = (href, text) => el("a", { href, target: "_blank", rel: "noopener", textContent: text });
+function openTiktok(v) {
+  const accounts = ttAccounts();
+  if (!accounts.length) return go("plus", "connexions");
+  ttVideo = v; ttPub = null; ttCreator = null; clearTimeout(ttTimer);
+  $("tt-account").replaceChildren(...accounts.map((a) => el("option", { value: a.openId, textContent: "@" + (a.username || a.nickname) })));
+  const handle = accounts.find((a) => a.username === v.handle);
+  if (handle) $("tt-account").value = handle.openId;
+  $("tt-prev").src = localUrl(v); $("tt-prev").poster = v.poster || "";
+  $("tt-title").value = $("now-caption")?.value ?? v.caption ?? "";
+  for (const id of ["tt-comment", "tt-duet", "tt-stitch", "tt-commercial", "tt-yourbrand", "tt-branded", "tt-aigc", "tt-consent"]) $(id).checked = false;
+  $("tt-fields").hidden = false; $("tt-track").hidden = true; $("tt-error").textContent = "";
+  $("tt-note").textContent = "Après l’envoi, TikTok traite la vidéo : elle peut mettre quelques minutes à apparaître sur ton profil. Le Cockpit suit et la note dans ton journal quand TikTok confirme."
+    + (guide.tiktok.rules.unaudited ? " " + guide.tiktok.rules.unaudited : "");
+  $("tt-dlg").showModal();
+  loadCreator();
+}
+async function loadCreator() {
+  ttCreator = null; ttRules();
+  $("tt-who").replaceChildren(el("span", { className: "muted small", textContent: "Ce que TikTok permet à ce compte…" }));
+  $("tt-privacy").replaceChildren(el("option", { value: "", textContent: "Choisir…" }));
+  try { ttCreator = await api("GET", "/cockpit/tiktok/" + encodeURIComponent($("tt-account").value) + "/creator"); }
+  catch (error) { $("tt-who").replaceChildren(el("span", { className: "bad small", textContent: error.message })); return; }
+  const c = ttCreator;
+  $("tt-who").replaceChildren(c.avatar ? el("img", { src: c.avatar, alt: "" }) : "", el("span", {}, el("b", { textContent: c.nickname || c.username }), c.username ? el("small", { className: "muted", textContent: " @" + c.username }) : null));
+  $("tt-privacy").replaceChildren(el("option", { value: "", textContent: "Choisir…" }), ...c.privacy.map((p) => el("option", { value: p.value, textContent: p.label })));
+  for (const [id, off] of [["tt-comment", c.commentDisabled], ["tt-duet", c.duetDisabled], ["tt-stitch", c.stitchDisabled]]) { $(id).checked = false; $(id).disabled = off; $(id).closest("label").classList.toggle("off", off); }
+  ttRules();
+}
+function ttRules() {
+  const on = $("tt-commercial").checked, yours = on && $("tt-yourbrand").checked, branded = on && $("tt-branded").checked;
+  $("tt-brands").hidden = !on;
+  for (const o of $("tt-privacy").options) if (o.value === "SELF_ONLY") { o.disabled = branded; if (branded && o.selected) $("tt-privacy").value = ""; }
+  $("tt-brand-note").textContent = !on ? "" : !yours && !branded ? "Dis si la vidéo fait la promotion de ta marque, d’une marque tierce, ou des deux."
+    : (branded ? "La vidéo sera marquée « Partenariat rémunéré ». Un contenu de marque ne peut pas être privé." : "La vidéo sera marquée « Contenu promotionnel ».");
+  $("tt-declare").replaceChildren(...(branded ? ["En publiant, tu acceptes la ", ttLink(BCP, "politique des contenus de marque"), " et la ", ttLink(MUC, "confirmation d’utilisation de la musique"), " de TikTok."]
+    : ["En publiant, tu acceptes la ", ttLink(MUC, "confirmation d’utilisation de la musique"), " de TikTok."]));
+  $("tt-send").disabled = !ttCreator || !$("tt-privacy").value || !$("tt-consent").checked || (on && !yours && !branded) || !!ttPub;
+}
+for (const id of ["tt-privacy", "tt-commercial", "tt-yourbrand", "tt-branded", "tt-consent"]) $(id).addEventListener("change", ttRules);
+$("tt-account").onchange = loadCreator;
+$("tt-close").onclick = () => $("tt-dlg").close();
+$("tt-dlg").addEventListener("close", () => { clearTimeout(ttTimer); if (ttPub && ttPub.status !== "echec") load(); });
+$("tt-form").onsubmit = async (event) => {
+  event.preventDefault();
+  ttRules();
+  if ($("tt-send").disabled) return;
+  const on = $("tt-commercial").checked;
+  ttPub = { status: "envoi" }; ttTrack();
+  try {
+    ttPub = await api("POST", "/cockpit/tiktok/publish", { videoId: ttVideo.id, openId: $("tt-account").value, title: $("tt-title").value, privacy: $("tt-privacy").value,
+      allowComment: $("tt-comment").checked, allowDuet: $("tt-duet").checked, allowStitch: $("tt-stitch").checked,
+      commercial: { on, yourBrand: on && $("tt-yourbrand").checked, branded: on && $("tt-branded").checked }, aigc: $("tt-aigc").checked, consent: $("tt-consent").checked });
+    ttTrack();
+  } catch (error) { ttPub = null; $("tt-fields").hidden = false; $("tt-track").hidden = true; $("tt-error").textContent = error.message; ttRules(); }
+};
+function ttTrack() {
+  const p = ttPub, at = { envoi: 0, traitement: 1, publiee: 3, echec: -1 }[p.status];
+  $("tt-fields").hidden = true; $("tt-track").hidden = false; $("tt-error").textContent = ""; $("tt-send").disabled = true;
+  $("tt-steps").replaceChildren(...["Envoi du fichier à TikTok", "TikTok traite la vidéo", "Publiée sur ton profil"].map((t, i) => {
+    const cls = p.status === "echec" ? (i === 0 ? "fail" : "") : i < at ? "done" : i === at ? "now" : "";
+    return el("li", { className: cls }, el("i", { textContent: cls === "done" ? "✓" : cls === "fail" ? "!" : "" }), el("span", { textContent: t }));
+  }));
+  $("tt-state").textContent = p.status === "publiee" ? "C’est en ligne. Elle entre dans ton journal." : p.status === "echec" ? "Rien n’est publié : " + p.error : p.status === "envoi" ? "Envoi en cours, garde cette page ouverte." : "Ça peut prendre quelques minutes. Tu peux fermer : le Cockpit continue de suivre.";
+  clearTimeout(ttTimer);
+  if (p.id && p.status === "traitement") ttTimer = setTimeout(async () => { try { ttPub = await api("GET", "/cockpit/tiktok/publish/" + p.id); } catch { /* on réessaie */ } if ($("tt-dlg").open) ttTrack(); }, 8000);
+}
+/** Les gestes en plus sous la vidéo du jour : la publication officielle (si un compte est relié), la garder, la retoucher. */
+function videoTools(v) {
+  return [ttAccounts().length ? el("button", { className: "b", type: "button", onclick: () => openTiktok(v) }, icon("share"), "Publier via TikTok (officiel)") : null,
+    v.made ? el("button", { className: "b" + (v.kept ? " on" : ""), type: "button", title: v.leavesAt ? "Sinon, elle part le " + new Date(v.leavesAt).toLocaleDateString("fr-FR") : "", textContent: v.kept ? "Gardée" : "Garder",
+      onclick: act(() => api("POST", "/cockpit/pilot/" + v.id + "/keep", { keep: !v.kept }), v.kept ? "Elle partira au bout de 30 jours si elle n’est pas publiée" : "Gardée : elle ne part plus seule") }) : null,
+    el("a", { className: "b", href: "cut#reediter/" + v.id }, icon("edit"), "Ouvrir dans CUT")].filter(Boolean);
 }
 
 // ——— Aujourd'hui ———
@@ -942,7 +1363,8 @@ function nowPost(i) {
   else box.append(go_, el("div", { className: "actions" },
     el("button", { className: "b", type: "button", onclick: posted(v) }, icon("check"), "Déjà publiée"),
     v.made ? el("button", { className: "b", type: "button", textContent: "Pas celle-là", onclick: act(async () => { if (!await ask("Remplacer cette vidéo ?", { text: "L’atelier en monte une autre, avec une autre phrase.", ok: "Remplacer" })) return false; await api("POST", "/cockpit/pilot/" + v.id + "/replace"); current = null; }) }) : el("a", { className: "b", href: "mes-videos?v=" + v.id, textContent: "Ouvrir" })));
-  box.append(el("p", { className: "muted small", textContent: [v.song, i.format, v.why].filter(Boolean).join(" · ") }));
+  box.append(el("div", { className: "actions" }, ...videoTools(v)));
+  box.append(el("p", { className: "muted small", textContent: [v.song, i.format, v.why, v.experiment && "vidéo d’expérience"].filter(Boolean).join(" · ") }));
   const w = v.campaign;
   if (w) box.append(el("div", { className: "advice" }, el("b", { textContent: "Pourquoi cette vidéo" }),
     el("p", { className: "small", textContent: "Pour « " + w.song + " », en campagne." + (w.recipe.length ? " " + w.recipe.join(" · ") + "." : "") }),
@@ -952,7 +1374,7 @@ function nowPost(i) {
 }
 function stepRow(i) {
   const v = i.video, where = (i.video ? v.handle : i.handle) ? "@" + (i.video ? v.handle : i.handle) : "TikTok";
-  if (!v && i.blocked) return el("a", { className: "step", href: "#campagnes" }, icon("info"), el("span", {}, el("b", { textContent: "Rien à monter" }), el("small", { textContent: "Aucun morceau en campagne : choisis-en dans Campagnes" })), icon("open"));
+  if (!v && i.blocked) return el("a", { className: "step", href: "#musique" }, icon("info"), el("span", {}, el("b", { textContent: "Rien à monter" }), el("small", { textContent: "Aucun morceau en campagne : choisis-en dans Musique" })), icon("open"));
   if (!v) return el("div", { className: "step" }, icon("refresh"), el("span", {}, el("b", { textContent: "L’atelier monte la vidéo" }), el("small", { textContent: where + (i.text ? " · « " + i.text + " »" : "") })), el("span"));
   const img = el("img", { src: v.poster, alt: "", loading: "lazy" });
   img.onerror = () => { img.style.visibility = "hidden"; };
@@ -968,7 +1390,7 @@ function renderPilot() {
   $("j-more").open ||= !pilot;
   if (!pilot) return;
   // Une vidéo en lecture ou une description en cours d’écriture n’est pas redessinée par un rafraîchissement sans nouveauté.
-  const key = JSON.stringify([pilot.films, pilot.filmVideos, pilot.items.map((i) => [i.state, i.video?.id]), pilot.done.map((d) => d.id), pilot.replies.done, pilot.busy, pilot.note, current, asked]);
+  const key = JSON.stringify([pilot.films, pilot.filmVideos, ttAccounts().length, pilot.items.map((i) => [i.state, i.video?.id, i.video?.kept]), pilot.done.map((d) => d.id), pilot.replies.done, pilot.busy, pilot.note, current, asked]);
   if (key !== pilotDrawn || !box.children.length) {
     pilotDrawn = key;
     const ready = pilot.items.filter((i) => i.state === "ready"), now = ready.find((i) => i.video.id === current) || ready[0], rest = pilot.items.filter((i) => i !== now);
@@ -977,11 +1399,11 @@ function renderPilot() {
     const reply = el("div", { className: "step" + (pilot.replies.done ? " ok" : "") },
       icon(pilot.replies.done ? "check" : "chat"), el("span", {}, el("b", { textContent: "Répondre aux commentaires" }), el("small", { textContent: pilot.replies.done ? "Fait" : "Une dizaine suffit" })), el("span", { className: "actions" }, pilot.replies.url && !pilot.replies.done ? el("a", { className: "b small", href: pilot.replies.url, target: "_blank", rel: "noopener", textContent: "Ouvrir" }) : null, el("button", { className: "b small", type: "button", textContent: pilot.replies.done ? "Décocher" : "Fait", onclick: tick })));
     box.replaceChildren(
-      el("div", { className: "day-head" }, el("div", {}, el("p", { className: "kicker", textContent: dayText(pilot.day) }), el("h1", { textContent: "Aujourd’hui" })),
+      el("div", { className: "day-head" }, el("div", {}, el("p", { className: "kicker", textContent: "Ta journée de publication" }), el("h2", { textContent: "La prochaine vidéo" })),
         el("div", { className: "day-count", ariaLabel: pilot.done.length + " publiées sur " + total }, pilot.done.length + "/" + total)),
       now ? nowPost(now) : el("div", { className: "over" }, left ? null : icon("check"),
         el("p", { className: "status-line", textContent: pilot.mode.perDay === 0 ? "Pause annoncée : rien à publier." : pilot.campaigns && !pilot.campaigns.count ? "Aucun morceau en campagne : le Cockpit ne génère et ne propose rien." : pilot.items.length ? "L’atelier prépare tes vidéos : quelques minutes par vidéo." : left ? "Tout est publié. Il reste les commentaires." : "Journée finie." }),
-        pilot.campaigns && !pilot.campaigns.count && pilot.mode.perDay ? el("a", { className: "b main", href: "#campagnes", textContent: "Choisir mes morceaux" }) : null,
+        pilot.campaigns && !pilot.campaigns.count && pilot.mode.perDay ? el("a", { className: "b main", href: "#musique", textContent: "Choisir mes morceaux" }) : null,
         pilot.nextAt ? el("p", { className: "muted", textContent: "La prochaine : " + slotText(pilot.nextAt) + "." }) : null),
       pilot.note && pilot.items.some((i) => i.state === "making") ? el("p", { className: "muted small", style: "margin-top:12px", textContent: "Atelier : " + pilot.note + "." }) : "",
       el("label", { className: "switch", style: "margin-top:14px" }, "Sans extraits de films", el("input", { type: "checkbox", checked: !pilot.films, id: "now-films", onchange: (event) => setFilms(!event.target.checked, event.target) })),
@@ -1032,7 +1454,7 @@ function renderLearned(force) {
       return;
     }
     $("p-learn-n").textContent = plural(learnData.recipes.videos, "vidéo mesurée", "vidéos mesurées");
-    $("p-learn").replaceChildren(...learnedBlocks(learnData, true), el("div", { className: "actions" }, el("a", { className: "b", href: "#campagnes/" + encodeURIComponent(learnData.key), textContent: "Toute sa campagne" })));
+    $("p-learn").replaceChildren(...learnedBlocks(learnData, true), el("div", { className: "actions" }, el("a", { className: "b", href: "#musique/" + encodeURIComponent(learnData.key), textContent: "Toute sa campagne" })));
     return;
   }
   $("p-learn-n").textContent = plural(l.videos, "vidéo");
@@ -1112,8 +1534,8 @@ function renderJour(s, tasks, done, pause) {
       tile(s.stock < s.targets.stockMin ? "bad" : "ok", "box", "Stock", String(s.stock), s.stock < s.targets.stockMin ? "trop bas : monte des vidéos" : "vidéos d’avance", null, "mes-videos")));
 
   const extra = [];
-  if (auto && !auto.settings.tiktokHandle) extra.push({ level: "mid", text: "Branche ton TikTok (Plus → Réglages) : tes vidéos et leurs chiffres arriveront seuls, deux fois par jour.", go: ["plus", "reglages"] });
-  for (const [name, r] of Object.entries(auto && auto.report || {})) if (name.startsWith("tiktok") && !r.ok) extra.push({ level: "mid", text: "Le dernier relevé " + sourceName(name) + " a échoué : " + r.error + ".", go: ["plus", "reglages"] });
+  if (auto && !auto.settings.tiktokHandle) extra.push({ level: "mid", text: "Branche ton TikTok (Plus → Connexions) : tes vidéos et leurs chiffres arriveront seuls, deux fois par jour.", go: ["plus", "connexions"] });
+  for (const [name, r] of Object.entries(auto && auto.report || {})) if (name.startsWith("tiktok") && !r.ok) extra.push({ level: "mid", text: "Le dernier relevé " + sourceName(name) + " a échoué : " + r.error + ".", go: ["plus", "connexions"] });
   for (const f of (auto ? auto.films : []).filter((x) => !x.followed && x.score >= 70)) {
     const k = between(t.day, f.day);
     if (k >= 0 && k <= 10) extra.push({ level: "low", text: "Radar : « " + f.title + " » (" + f.score + "/100) sort " + (k ? "dans " + plural(k, "jour") : "aujourd’hui") + ". Prépare 2 ou 3 répliques.", go: ["plus", "radar"] });
@@ -1227,7 +1649,7 @@ function renderSemaine(s) {
     winners.length ? "Formats en tête : " + winners.map((x) => x.key + " (" + n(x.views) + " vues médianes)").join(", ") + "." : "Pas encore 5 vidéos mesurées par format : continue de tester les formats-candidats.",
     s.wear.length ? "Usure : " + s.wear.map((x) => x.format).join(", ") + " — garde-le en appoint." : "Aucun format usé.",
     "Choisis 3 accroches à tester et le mode de la semaine (plus haut).",
-    "Note les auditeurs mensuels Spotify (Stats → Audience).",
+    "Note les auditeurs mensuels Spotify (Résultats → Audience).",
   ].map((text) => el("li", { className: "item", textContent: text })));
   $("w-reviewed").textContent = w.reviewed ? "Bilan fait ✓ (annuler)" : "J’ai fait le bilan · +10 pts";
   $("w-reviewed").className = "b big wide" + (w.reviewed ? "" : " main");
@@ -1263,7 +1685,7 @@ function renderStats(s) {
     $("st-marche").replaceChildren(...[pick].filter(Boolean), other ? el("div", { className: "card" }, el("h2", { textContent: "Pas encore de vidéo mesurée" }),
       el("p", { className: "muted", style: "margin-top:8px", textContent: "Les vidéos de @" + other.handle + " entrent ici 48 h après leur publication." })) : el("div", { className: "card" }, el("h2", { textContent: "Pas encore de vidéo mesurée" }),
       el("p", { className: "muted", style: "margin:8px 0 14px", textContent: "Branche ton TikTok : tes vidéos et leurs chiffres arrivent seuls, et l’analyse se remplit toute seule." }),
-      el("button", { className: "b main big", type: "button", textContent: "Brancher le relevé", onclick: () => go("plus", "reglages") })), how);
+      el("button", { className: "b main big", type: "button", textContent: "Brancher le relevé", onclick: () => go("plus", "connexions") })), how);
     return;
   }
   const win = (list, labelText) => {
@@ -1331,7 +1753,7 @@ function renderAudience(s) {
   runReport(run);
   const now = el("button", { className: "b main", type: "button", textContent: "Actualiser maintenant" });
   now.onclick = () => refreshNow(now);
-  $("au-run").replaceChildren(el("div", { className: "hd" }, el("h2", { textContent: "Relevé automatique" }), el("button", { className: "b small", type: "button", textContent: "Réglages", onclick: () => go("plus", "reglages") })),
+  $("au-run").replaceChildren(el("div", { className: "hd" }, el("h2", { textContent: "Relevé automatique" }), el("button", { className: "b small", type: "button", textContent: "Connexions", onclick: () => go("plus", "connexions") })),
     run, el("div", { className: "actions", style: "margin-top:12px" }, now));
   $("au-kpis").replaceChildren(...METRICS.map(([key, labelText]) => {
     const pts = s.audience.filter((a) => a[key] != null);
@@ -1393,10 +1815,11 @@ async function loadSong() {
   const key = campSong;
   if (songData?.key !== key) { songData = { key }; $("cp-song").replaceChildren(el("div", { className: "card muted", textContent: "Chargement…" })); }
   try {
-    const [d, m] = await Promise.all([api("GET", "/cockpit/campaigns/" + encodeURIComponent(key) + inTz), api("GET", "/cockpit/morceaux/" + encodeURIComponent(key) + inTz).catch(() => null)]);
-    if (key === campSong) { songData = { ...d, morceau: m }; renderSong(); aides(); }
+    const [d, m, e] = await Promise.all([api("GET", "/cockpit/campaigns/" + encodeURIComponent(key) + inTz), api("GET", "/cockpit/morceaux/" + encodeURIComponent(key) + inTz).catch(() => null),
+      api("GET", "/cockpit/experiences" + inTz + "&song=" + encodeURIComponent(key)).catch(() => null)]);
+    if (key === campSong) { songData = { ...d, morceau: m, experiments: e?.experiments }; renderSong(); aides(); }
   }
-  catch (error) { if (key === campSong) $("cp-song").replaceChildren(el("div", { className: "card" }, el("p", { textContent: error.message }), el("button", { className: "b", type: "button", style: "margin-top:12px", textContent: "Tous mes sons", onclick: () => go("campagnes") }))); }
+  catch (error) { if (key === campSong) $("cp-song").replaceChildren(el("div", { className: "card" }, el("p", { textContent: error.message }), el("button", { className: "b", type: "button", style: "margin-top:12px", textContent: "Tous mes sons", onclick: () => go("musique") }))); }
 }
 const sleeve = (x) => (x.cover ? el("img", { className: "sleeve", src: x.cover, alt: "", loading: "lazy" }) : el("span", { className: "sleeve", innerHTML: svg("disc") }));
 const outOn = (x) => (x.age == null ? "Date inconnue" : x.age < 0 ? "Sort le " + short(x.lastDay) : "Sorti le " + new Date((x.released || x.lastDay) + "T12:00").toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }));
@@ -1419,13 +1842,13 @@ function renderCampagnes() {
   $("cp-count").textContent = c.songs.length ? plural(c.songs.length, "son") : "";
   $("cp-sort").replaceChildren(seg([["score", "À pousser"], ["date", "Récents"], ["videos", "Vidéos"]], songSort, (k) => { songSort = k; store.set("onirique.cockpit.songs", k); renderCampagnes(); aides(); }));
   const sorted = songSort === "date" ? [...c.songs].sort((a, b) => (b.lastDay || "").localeCompare(a.lastDay || "")) : songSort === "videos" ? [...c.songs].sort((a, b) => b.videos28 - a.videos28 || b.videos - a.videos) : c.songs;
-  $("cp-list").replaceChildren(...(sorted.length ? sorted.map((x) => el("a", { className: "song", href: "#campagnes/" + encodeURIComponent(x.key) }, sleeve(x),
+  $("cp-list").replaceChildren(...(sorted.length ? sorted.map((x) => el("a", { className: "song", href: "#musique/" + encodeURIComponent(x.key) }, sleeve(x),
     el("div", {}, el("b", { textContent: x.title }), el("span", { className: "meta", textContent: [outOn(x), plural(x.videos, "vidéo"), x.views != null && n(x.views) + " vues méd.", x.popularity != null && "pop. " + x.popularity].filter(Boolean).join(" · ") }),
       el("div", { className: "chips" }, x.campaign === "active" ? el("span", { className: "chip ok", textContent: "En campagne" }) : x.campaign === "pause" ? el("span", { className: "chip acc", textContent: "En pause" }) : null,
         x.go.length ? el("span", { className: "chip ok", textContent: x.go.length + " à lancer" }) : null, c.running === x.key ? el("span", { className: "chip acc", textContent: "L’agent lit…" }) : x.advised ? el("span", { className: "chip acc", textContent: "Avis du " + new Date(x.advised).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) }) : null,
         ...x.reasons.slice(0, 2).map((t) => el("span", { className: "chip", textContent: t })))),
     el("span", { className: "note", textContent: x.score }, el("small", { textContent: "/ 100" }))))
-    : [el("p", { className: "muted", textContent: "Aucun son encore : colle le lien de ta page artiste Spotify, toutes tes sorties arrivent au prochain relevé." }), el("div", { className: "actions" }, el("button", { className: "b main", type: "button", textContent: "Brancher ma page Spotify", onclick: () => go("plus", "reglages") }))]));
+    : [el("p", { className: "muted", textContent: "Aucun son encore : colle le lien de ta page artiste Spotify, toutes tes sorties arrivent au prochain relevé." }), el("div", { className: "actions" }, el("button", { className: "b main", type: "button", textContent: "Brancher ma page Spotify", onclick: () => go("plus", "connexions") }))]));
   renderPast();
   const untied = c.songs.length ? c.untied : [], titleOf = new Map(c.songs.map((x) => [x.key, x.title]));
   $("cp-untied-more").hidden = untied.length <= untiedShown;
@@ -1455,7 +1878,8 @@ function campCard(r, tip) {
     el("ul", { className: "why" }, ...reasons("yes", "check", r.why), ...reasons("no", "info", r.missing), ...reasons("warn", "alert", r.caution)),
     el("dl", {}, ...dd("À promouvoir", r.title), ...dd("Vidéo", r.video && (r.video.url ? el("a", { href: r.video.url, target: "_blank", rel: "noopener", textContent: r.video.name }) : r.video.name)),
       ...dd("Objectif", r.goal), ...dd("Public", r.target), ...dd("Avant le", r.deadline && dayText(r.deadline))),
-    tip ? el("div", { className: "advice" }, el("b", { textContent: "L’agent" }), tip) : null,
+    el("div", { className: "advice rule" }, el("b", { textContent: "Verdict des règles : " + word }), el("p", { className: "small", textContent: "Calculé sur tes chiffres et les conditions officielles. Rien n’est lancé ni payé d’ici : c’est toi qui décides, et qui lances." })),
+    tip ? el("div", { className: "advice" }, el("b", {}, el("span", { className: "chip ia", textContent: "Avis IA" }), " à vérifier, ce n’est pas une décision"), tip) : null,
     el("details", { className: "fold flat" }, el("summary", { textContent: "Comment faire, quoi regarder, quand couper" }),
       el("ol", { className: "steps" }, ...r.steps.map((t) => el("li", { textContent: t }))),
       el("h3", { textContent: "Quoi regarder" }), el("p", { className: "small", textContent: r.measure }), el("h3", { textContent: "Quand couper" }), el("p", { className: "small", textContent: r.stop }),
@@ -1471,7 +1895,7 @@ function renderSong() {
   const trouble = a.status === "sans-ia" ? "L’IA du serveur n’est pas disponible pour l’instant (" + a.error + "). Les recommandations ci-dessous ne dépendent pas d’elle."
     : a.status === "erreur" ? "La dernière demande n’a pas abouti (" + a.error + "). Réessaie plus tard." : "";
   $("cp-song").replaceChildren(...[
-    el("div", { className: "actions" }, el("a", { className: "b small", href: "#campagnes", textContent: "← Tous mes sons" })),
+    el("div", { className: "actions" }, el("a", { className: "b small", href: "#musique", textContent: "← Tous mes sons" })),
     el("div", { className: "card" }, el("div", { className: "song-head" }, sleeve(d), el("div", {}, el("h1", { textContent: d.title }), el("p", { className: "muted small", style: "margin-top:6px", textContent: outOn(d) + (d.album && d.album !== d.title ? " · « " + d.album + " »" : "") }),
       el("div", { className: "chips", style: "margin-top:10px" }, el("span", { className: "chip acc", textContent: d.score + " / 100" }), ...d.reasons.map((t) => el("span", { className: "chip", textContent: t })), d.url ? el("a", { className: "chip", href: d.url, target: "_blank", rel: "noopener", textContent: "Écouter" }) : null))),
       el("div", { className: "kpis", style: "margin-top:16px" }, kpi("Vidéos sur ce son", n(d.count), d.videos28 + " TikTok en 28 jours"), kpi("Vues médianes", n(d.views), viewsHint, viewsCls), kpi("Enreg. pour 1 000 vues", n(d.rate), rateHint, rateCls),
@@ -1479,11 +1903,11 @@ function renderSong() {
         d.total ? kpi("Vues au total", n(d.total), plural(d.measured, "vidéo mesurée", "vidéos mesurées")) : null, d.plays != null ? kpi("Écoutes Spotify", n(d.plays), "depuis la sortie") : null),
       !d.measured && camp && d.age > 0 && !d.morceau?.stats.published ? el("div", { style: "margin-top:16px" }, el("p", { className: "muted small lead", textContent: camp.history.at ? "Aucune vidéo rattachée à ce son : regarde « Vidéos sans son » dans Tous mes sons." : "Ce son est sorti avant ton Cockpit : ses vidéos ne sont pas encore là." }),
         el("button", { className: "b main", type: "button", disabled: camp.history.running, textContent: camp.history.running ? "Lecture de tes anciennes vidéos…" : "Récupérer l’historique", onclick: (event) => getPast(event.currentTarget) })) : null),
-    ...morceauCards(d.morceau),
+    ...morceauCards(d.morceau), expCard(d.experiments || []),
     el("div", { className: "card" }, el("div", { className: "hd" }, el("h2", { textContent: "Les feux de ce son" }), el("span", { className: "kicker", textContent: d.signals.filter((x) => x.ok).length + " sur " + d.signals.length })),
       el("ul", { className: "lights" }, ...d.signals.map((x) => el("li", { className: x.ok ? "ok" : "" }, icon(x.ok ? "check" : "info"), el("div", {}, el("b", { textContent: x.label }), el("span", { className: "meta", textContent: x.text }))))),
       el("p", { className: "status-line", style: "margin-top:18px", textContent: d.spend.asked == null ? "Donne ton budget dans « Mon profil de campagne » pour voir les montants." : (d.spend.used ? "Environ " + n(d.spend.used) + " € à mettre sur ce son, sur " + n(d.spend.asked) + " € ce mois-ci." : "Rien à dépenser sur ce son pour l’instant : garde tes " + n(d.spend.asked) + " €.") + (d.spend.cap != null && d.spend.cap < d.spend.asked ? " À ton stade, pas plus de " + n(d.spend.cap) + " €." : "") })),
-    el("div", { className: "card" }, ...[el("div", { className: "hd" }, el("h2", { textContent: "L’avis de l’agent" }), a.at ? el("span", { className: "kicker", textContent: when(a.at) }) : null),
+    el("div", { className: "card" }, ...[el("div", { className: "hd" }, el("h2", { textContent: "L’avis de l’agent" }), el("span", { className: "chip ia", textContent: "IA · à vérifier" })), a.at ? el("p", { className: "kicker", style: "margin-bottom:10px", textContent: "Écrit le " + when(a.at) }) : null,
       trouble && !a.running ? el("p", { className: "bad small lead", textContent: trouble }) : null,
       a.diagnostic ? el("p", { textContent: a.diagnostic }) : el("p", { className: "muted", textContent: "Il lit les chiffres de ce son, ses vidéos, sa place parmi tes autres sons et les recommandations ci-dessous, puis te dit quoi faire pour lui, à ton stade." }),
       a.semaine?.length ? el("h3", { textContent: "Cette semaine" }) : null, a.semaine?.length ? el("ol", { className: "steps" }, ...a.semaine.map((t) => el("li", { textContent: t }))) : null,
@@ -1531,7 +1955,7 @@ async function setCampaign(key, status) {
 }
 function morceauRow(x) {
   const meta = [x.published ? plural(x.published, "vidéo vérifiée", "vidéos vérifiées") : "aucune vidéo vérifiée", x.medianViews != null && n(x.medianViews) + " vues méd.", x.savesPer1000 != null && x.savesPer1000 + " enreg./1 000", x.generated && plural(x.generated, "générée", "générées")].filter(Boolean).join(" · ");
-  return el("div", { className: "item" }, el("div", { className: "item-top" }, el("a", { href: "#campagnes/" + encodeURIComponent(x.key), textContent: x.title }), qualityChip(x.quality)),
+  return el("div", { className: "item" }, el("div", { className: "item-top" }, el("a", { href: "#musique/" + encodeURIComponent(x.key), textContent: x.title }), qualityChip(x.quality)),
     el("p", { className: "meta", textContent: meta }),
     x.toConfirm ? el("p", { className: "meta", textContent: plural(x.toConfirm, "vidéo à confirmer", "vidéos à confirmer") + " (rattachées par leur légende seulement)" }) : null,
     x.origin === "reprise" && x.status === "active" ? el("p", { className: "meta", textContent: "Repris de ton pilote d’avant : garde-le ou retire-le." }) : null,
@@ -1545,11 +1969,19 @@ function renderMorceaux() {
   $("cp-m-count").textContent = m.active ? m.active + " en campagne" : "";
   $("cp-m-totals").hidden = !m.totals.published && !m.totals.generated;
   $("cp-m-totals").replaceChildren(kpiOf("Morceaux suivis", m.totals.songs), kpiOf("Vidéos vérifiées", m.totals.published), kpiOf("Vues au total", m.totals.views), kpiOf("Vidéos générées", m.totals.generated));
-  $("cp-m-list").replaceChildren(...(on.length ? on.map(morceauRow) : [el("p", { className: "muted", textContent: m.songs.length ? "Aucun morceau en campagne : le Cockpit ne génère et ne propose rien. Choisis ci-dessous ceux à pousser." : "Ta discographie est vide : branche ta page Spotify (Plus, Réglages) ou range un son avec ses paroles dans ONIRIQUE CLOUD." })]));
+  $("cp-m-list").replaceChildren(...(on.length ? on.map(morceauRow) : [el("p", { className: "muted", textContent: m.songs.length ? "Aucun morceau en campagne : le Cockpit ne génère et ne propose rien. Choisis ci-dessous ceux à pousser." : "Ta discographie est vide : branche ta page Spotify (Plus, Connexions) ou range un son avec ses paroles dans ONIRIQUE CLOUD." })]));
   $("cp-m-off").hidden = !off.length;
   if (!on.length) $("cp-m-off").open = true;
   $("cp-m-off-n").textContent = (on.length ? "Ajouter un morceau" : "Ta discographie") + " (" + off.length + ")";
   $("cp-m-off-list").replaceChildren(...off.map(morceauRow));
+  const maxV = Math.max(1, ...on.map((x) => x.medianViews || 0));
+  $("mu-compare").hidden = on.length < 2;
+  $("mu-compare-n").textContent = on.length >= 2 ? plural(on.length, "morceau", "morceaux") : "";
+  $("mu-compare-table").replaceChildren(el("thead", {}, el("tr", {}, ...["Morceau", "Vidéos", "Vues méd.", "Enreg./1 000", "Qualité"].map((t, i) => el("th", { className: i ? "n" : "", textContent: t })))),
+    el("tbody", {}, ...on.map((x) => el("tr", {}, el("td", {}, el("a", { href: "#musique/" + encodeURIComponent(x.key), textContent: x.title }), (x.published || 0) < 5 ? el("span", { className: "muted small", textContent: " · piste" }) : null,
+      el("span", { className: "cellbar", style: "width:" + Math.max(4, Math.round(((x.medianViews || 0) / maxV) * 100)) + "%" })),
+      el("td", { className: "n", textContent: x.published || 0 }), el("td", { className: "n", textContent: n(x.medianViews) }), el("td", { className: "n", textContent: x.savesPer1000 ?? "—" }), el("td", { className: "n" }, qualityChip(x.quality) || "—")))));
+  renderStart();
 }
 /** Ce que les vidéos d'un morceau ont appris : le résumé, ses meilleurs choix, les recettes à reproduire ou abandonner, les pistes. */
 function learnedBlocks(m, short) {
@@ -1789,7 +2221,7 @@ $("app-card").append(icon("add"));
 /** La carte du haut : dans un navigateur, poser le Cockpit sur l’écran d’accueil ; ouvert depuis l’icône, allumer les notifications. */
 function drawApp() {
   const bell = standalone && canPush && Notification.permission === "default" && state;
-  $("app-card").hidden = !!window.oniriqueApp || (state && view !== "jour") || (installed && !bell);
+  $("app-card").hidden = !!window.oniriqueApp || (state && view !== "aujourdhui") || (installed && !bell);
   $("app-title").textContent = bell ? "Active les notifications" : "Mets le Cockpit sur ton écran d’accueil";
   $("app-text").textContent = bell ? "Le matin, ta journée ; puis chaque vidéo à son heure." : "Il s’ouvre comme une appli, en plein écran, avec les rappels.";
   $("app-card").lastChild.innerHTML = svg(bell ? "bell" : "add");
@@ -1882,12 +2314,12 @@ $("p-form").onsubmit = async (event) => {
 
 // ——— Raccourcis clavier (ordinateur) ———
 addEventListener("keydown", (event) => {
-  if (!state || event.ctrlKey || event.metaKey || event.altKey || $("post-dlg").open || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
+  if (!state || event.ctrlKey || event.metaKey || event.altKey || $("post-dlg").open || $("tt-dlg").open || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
   const k = event.key.toLowerCase();
   if (k === "n") { event.preventDefault(); openPost(); }
   else if (k === "r") { event.preventDefault(); $("h-refresh").click(); }
-  else if (k >= "1" && k <= "6") go(VIEWS[Number(k) - 1][0]);
-  else if (k === "/") { event.preventDefault(); go("contenu"); setTimeout(() => $((sub.contenu || "phrases") === "journal" ? "jr-search" : "b-search").focus(), 50); }
+  else if (k >= "1" && k <= "5") go(VIEWS[Number(k) - 1][0]);
+  else if (k === "/") { event.preventDefault(); const at = sub.contenus === "journal" ? "journal" : "phrases"; go("contenus", at); setTimeout(() => $(at === "journal" ? "jr-search" : "b-search").focus(), 50); }
 });
 
 readHash();

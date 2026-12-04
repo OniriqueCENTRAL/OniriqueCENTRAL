@@ -45,6 +45,9 @@ import { mountCockpitAuto } from './cockpitauto.js';
 import { mountCampaigns } from './campaigns.js';
 import { mountPilote, wake } from './pilote.js';
 import { mountMorceaux } from './morceaux.js';
+import { mountExperiences } from './experiences.js';
+import { mountTiktok } from './tiktok.js';
+import { mountConseils } from './conseils.js';
 import { backfill } from './selection.js';
 import { mountBeatStoreHooks } from './beatstore.js';
 import { ownsGoogleState, googleMailerCallback } from './packsend.js';
@@ -656,6 +659,9 @@ export function createApp() {
   mountCampaigns(app, { requireUser });             // les recommandations de campagnes du Cockpit, et son agent (IA du VPS)
   backfill();                                       // les vidéos de l'atelier d'avant les campagnes rejoignent « Générées par Cockpit »
   mountMorceaux(app, { requireUser, wake });        // les morceaux en campagne : la sélection de l'artiste, leurs analyses et leurs recettes
+  mountExperiences(app, { requireUser, wake });     // les expériences : une idée acceptée par l'artiste, testée sur une vidéo sur trois, mesurée
+  mountTiktok(app, { requireUser, wrap });          // la publication officielle sur TikTok (Content Posting API, Direct Post)
+  mountConseils(app, { requireUser });              // l'écran Aujourd'hui : actions du jour, alertes, synchronisations, plan de sortie
   // Envoi de fichiers : des fichiers lourds partagés par un lien qui expire.
   mountEnvoi(app, { requireVerified, receiveFile, wrap });
   // Les clips partagés depuis ONIRIQUE CENTRAL (page /clip, lue par Discord).

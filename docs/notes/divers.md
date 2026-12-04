@@ -90,7 +90,7 @@
   arrivés seuls se relient à leur vidéo. Rendement d'une vidéo = ses vues / médiane de ses 10 voisines dans le temps (jamais une moyenne globale).
 - Atelier (`server/src/atelier.js`) : ffmpeg + ASS sur le VPS (nice 19, un montage à la fois, ~75 s), deux jours d'avance, dans le style des derniers
   montages CUT. « Réplique → drop » reprend les répliques choisies dans CUT et celles trouvées dans les films de la banque de fonds (3 fois en 14 jours
-  au plus), sinon le film passe seul. Contrôle avant d'entrer au cloud CUT (durée, son, noir, texte) ; vidéos jamais publiées effacées à 14 jours.
+  au plus), sinon le film passe seul. Contrôle avant d'entrer au cloud CUT (durée, son, noir, texte) ; vidéos jamais publiées effacées à 30 jours, sauf celles que l'artiste garde (« Garder », `detail.keep`).
 - Répliques (`server/src/repliques.js`, `ecoute.py`) : faster-whisper large-v3-turbo (MIT), installé par `onirique-repliques` dans
   `/opt/onirique-repliques`. Les vidéos d'au moins 60 s de la banque du membre (jamais celle d'un autre) sont écoutées une fois, par morceaux de
   5 minutes, quand le serveur est calme ; 3 fois la durée du film, 2,2 Go de mémoire. Passages de 8 à 20 s notés par des règles, puis par le juge.
@@ -112,6 +112,22 @@
   Une analyse à la fois, file commune avec le superviseur, tout en priorité basse ; gardée un an.
 - Piège : les polices de l’atelier (woff2) passent par libass, dont la taille compte la hauteur de ligne : facteur `line` de chaque police.
 - Piège : un `ALTER TABLE` en tête d'un module importé par `cockpit.js` s'exécute avant la création de `cockpit_posts` (imports ESM d'abord) : toutes les bases neuves cassent ; garder ces modules légers (`selection.js`) et les analyses à part.
+- Refonte du Cockpit (déc. 2026) : cinq destinations (Aujourd'hui, Contenus, Musique, Résultats, Plus) ; les anciennes adresses (`#jour`,
+  `#semaine`, `#stats`, `#campagnes/…`, `#contenu/…`, `#plus/sorties`) sont redirigées par `readHash` (notifications déjà parties, favoris,
+  raccourcis de l'icône). « Aujourd'hui » lit `/api/cockpit/guide` (`conseils.js`) : vue d'ensemble, 3 actions au plus (pourquoi, sur quoi,
+  morceau, but, comment ; source `regle` ou `ia`), alertes, états de synchronisation, plan de sortie. Les définitions (moments de la journée,
+  médiane, fiabilité, corrélation) sont dans `periodes.js`, pas recopiées ailleurs. L'analyse « ce qui marche » ne compte que les TikTok ;
+  Reels et Shorts n'entrent que dans le tableau par réseau. Les points ne comptent plus les vidéos montées par l'atelier.
+- Expériences (`experiences.js`, `cockpit_experiments`) : proposées depuis les pistes d'un morceau et les idées de l'IA, acceptées ou refusées par
+  l'artiste, une seule en cours par morceau ; l'atelier applique le réglage à une génération sur trois (`detail.experiment`), le bilan compare aux
+  autres vidéos du même morceau (« net » : 5 vidéos de chaque côté et 15 %). Montage seulement (gènes), pas encore l'accroche ni le format.
+- Publication TikTok officielle (`tiktok.js`) : Login Kit + Content Posting API (Direct Post), jetons scellés côté serveur, `creator_info` relu à
+  chaque feuille, aucun choix par défaut, déclaration obligatoire, une seule publication par vidéo et par compte, suivi par `followDue` chaque minute ;
+  la publication n'entre au journal qu'à PUBLISH_COMPLETE. Pas de publication différée chez TikTok : le Cockpit rappelle à l'heure choisie.
+  Clés posées par `onirique-tiktok` ; `onirique-tiktok audite` quand TikTok a validé l'application (avant : « Moi seulement », compte privé).
+  Adresse de retour à déclarer chez TikTok : `https://central.onirique.store/api/cockpit/tiktok/callback` (`PUBLIC_URL`).
+- Piège : `cockpit_generations.id` est un TEXT sans valeur par défaut ; une ligne insérée sans id a un id NULL et toutes se confondent.
+- Piège : dans la page, `.view` sert aussi à des listes (`#b-list`, `#r-list`) : viser `section.view` pour l'écran affiché.
 - Piège : `clips.length = 0` sans vider `segments` fait planter l'aperçu de CUT ; passer par `dropClips()`.
 - Pièges : le `fetch` de Node abandonne une requête sans réponse au bout de 5 minutes (délai d'en-têtes d'undici), or
   Ollama ne répond qu'une fois tout calculé : appeler l'IA par `node:http`. Sur le VPS (3 cœurs bridés : à 5, mesuré le 30/11/2026, l’IA écrit deux à trois fois moins vite, le VPS n’a que 4 vrais cœurs), gemma3:4b lit

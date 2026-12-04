@@ -5,6 +5,7 @@
 // disent pas. Aucune mesure n'est écrite par l'IA.
 import { db, all, get, run, now } from './db.js';
 import { lifts } from './pilotregles.js';
+import { momentOf } from './periodes.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_lessons (
   user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -55,7 +56,7 @@ export function keepGenes(userId) {
 }
 
 /** Le moment d'une publication, en gène. */
-const moment = (hour) => (hour < 6 ? 'nuit' : hour < 12 ? 'matin' : hour < 17 ? 'après-midi' : hour < 21 ? 'début de soirée' : 'soir');
+const moment = momentOf;
 /** Les effets de chaque valeur de chaque gène sur le rendement (en logarithme : 0 = rien, 0,1 ≈ 10 % de vues en plus), tous gènes pris ensemble : ce
  *  que fait une police ne doit pas être ce que fait le format qui va avec. Peu de vidéos, peu d'effet. posts : { lift, genes }. */
 export function effectsOf(posts, rounds = 8, ridge = 5) {
