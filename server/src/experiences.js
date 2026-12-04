@@ -174,7 +174,7 @@ export function settle(userId, tz, at = now()) {
   return ended;
 }
 
-const SOURCES = { ia: 'Idée de l’IA', piste: 'Piste des chiffres', regle: 'Accroche usée', artiste: 'Ton hypothèse' };
+const SOURCES = { ia: 'Idée de l’IA', piste: 'Piste des chiffres', regle: 'Accroche usée', artiste: 'Ton hypothèse', conseil: 'Conseil du morceau' };
 const view = (e, r) => ({ id: e.id, song: e.song, gene: e.gene, value: e.value, text: paramLabel(e.gene, e.value), what: PARAMS[e.gene]?.label || e.gene,
   baseline: e.baseline ? paramLabel(e.gene, e.baseline) : 'la recette du morceau', planned: e.planned || ENOUGH, metrics: 'qualité (vues rapportées à tes médianes, enregistrements, partages, commentaires)',
   source: e.source, sourceText: SOURCES[e.source] || e.source, why: e.why, status: e.status, statusText: STATUS[e.status], category: categoryOf(e, r), auto: !!e.auto,

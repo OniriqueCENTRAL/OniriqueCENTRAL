@@ -152,7 +152,7 @@ export function recipeText(rec) {
   if (!rec) return [];
   if (rec.via) return [rec.via + (rec.format ? ' · ' + rec.format : '')];
   return [rec.base ? `Base : ${rec.base}` : null, rec.format ? `Format : ${rec.format}` : null, rec.accroche ? `Accroche : « ${rec.accroche} »` : null,
-    rec.extrait ? `Extrait : ${rec.extrait}` : null, rec.experiment ? `Expérience acceptée : ${rec.experiment.text}` : null, ...(rec.kept || []).map((t) => `Recette gardée : ${t}`), ...(rec.tried || []).map((t) => `Variante testée : ${t}`)].filter(Boolean);
+    rec.extrait ? `Extrait : ${rec.extrait}` : null, rec.experiment ? `Expérience acceptée : ${rec.experiment.text}` : null, ...(rec.conseils || []).map((t) => `Conseil appliqué : ${t}`), rec.rotation ? `Rotation : son n° ${rec.rotation.position}, priorité ${rec.rotation.priority}` : null, ...(rec.kept || []).map((t) => `Recette gardée : ${t}`), ...(rec.tried || []).map((t) => `Variante testée : ${t}`)].filter(Boolean);
 }
 
 /** L'analyse complète d'un morceau ; null s'il n'est pas dans la discographie. */

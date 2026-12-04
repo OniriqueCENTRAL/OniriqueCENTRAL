@@ -73,6 +73,19 @@ db.exec(`CREATE TABLE IF NOT EXISTS cockpit_ugc (
   UNIQUE (user_id, url)
 )`);
 db.exec('CREATE INDEX IF NOT EXISTS cockpit_ugc_song ON cockpit_ugc (user_id, song)');
+db.exec(`CREATE TABLE IF NOT EXISTS cockpit_ugc_searches (
+  id         INTEGER PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  song       TEXT NOT NULL,
+  queries    TEXT NOT NULL,
+  opened     TEXT NOT NULL DEFAULT '{}',
+  added      INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  last_at    INTEGER NOT NULL
+)`);
+// La recherche guidée (ugcguide.js) : d'où vient la vidéo, ses favoris, l'aperçu officiel (oEmbed) quand la plateforme le donne.
+for (const [c, type] of [['search_id', 'INTEGER'], ['saves', 'INTEGER'], ['thumbnail', "TEXT NOT NULL DEFAULT ''"], ['author_name', "TEXT NOT NULL DEFAULT ''"], ['embed_at', 'INTEGER']])
+  if (!cols('cockpit_ugc').includes(c)) db.exec(`ALTER TABLE cockpit_ugc ADD COLUMN ${c} ${type}`);
 /** La colonne des genres de l'artiste vit avec ses réglages (table de cockpitauto.js, parfois chargée après). */
 const ensureGenres = () => { const c = cols('cockpit_settings'); if (c.length && !c.includes('genres')) db.exec("ALTER TABLE cockpit_settings ADD COLUMN genres TEXT NOT NULL DEFAULT ''"); return c.length > 0; };
 ensureGenres();
@@ -214,16 +227,18 @@ export function addUgc(userId, input, at = now()) {
   const handle = handleOf(input.handle) || p.handle;
   const contact = handle ? get('SELECT id FROM cockpit_contacts WHERE user_id = ? AND platform = ? AND handle = ?', userId, p.platform, handle) : null;
   const num = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) || Number(v) < 0 ? null : Math.round(Number(v)));
-  const stats = ['views', 'likes', 'comments', 'shares'].some((k) => num(input[k]) != null);
+  const stats = ['views', 'likes', 'comments', 'shares', 'saves'].some((k) => num(input[k]) != null), search = input.searchId ? get('SELECT id FROM cockpit_ugc_searches WHERE id = ? AND user_id = ?', Number(input.searchId), userId) : null;
   const id = Number(run(`INSERT INTO cockpit_ugc (user_id, platform, url, ext_id, handle, contact_id, song, suggested, sound_id, confidence, origin, title, posted_day, views, likes, comments, shares, stats_at, stats_source, created_at, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, userId, p.platform, p.url, p.ext, handle, contact?.id || null, a.song || null, a.suggested || null, soundId, a.confidence,
-  input.origin || 'manuel', text(input.title, 200), dayOk(input.day) ? input.day : null, num(input.views), num(input.likes), num(input.comments), num(input.shares), stats ? at : null, stats ? (input.statsSource || 'saisie') : '', at, at).lastInsertRowid);
+  (input.searchId ? 'recherche-guidee' : input.origin) || 'manuel', text(input.title, 200), dayOk(input.day) ? input.day : null, num(input.views), num(input.likes), num(input.comments), num(input.shares), stats ? at : null, stats ? (input.statsSource || 'saisie') : '', at, at).lastInsertRowid);
+  if (num(input.saves) != null) run('UPDATE cockpit_ugc SET saves = ? WHERE id = ?', num(input.saves), id);
+  if (search) { run('UPDATE cockpit_ugc SET search_id = ? WHERE id = ?', search.id, id); run('UPDATE cockpit_ugc_searches SET added = added + 1, last_at = ? WHERE id = ?', at, search.id); }
   return { id };
 }
 const median = (xs) => { const s = xs.filter((x) => x != null).sort((a, b) => a - b); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const ugcView = (u, titles) => ({ id: u.id, platform: u.platform, url: u.url, handle: u.handle, contactId: u.contact_id, song: u.song, songTitle: titles.get(u.song) || null, suggested: u.suggested,
   suggestedTitle: titles.get(u.suggested) || null, confidence: u.confidence, confidenceText: CONFIDENCE[u.confidence], origin: u.origin, title: u.title, day: u.posted_day,
-  views: u.views, likes: u.likes, comments: u.comments, shares: u.shares, statsAt: u.stats_at, statsSource: u.stats_source, rights: u.rights, rightsText: RIGHTS[u.rights], note: u.note });
+  views: u.views, likes: u.likes, comments: u.comments, shares: u.shares, saves: u.saves ?? null, thumbnail: u.thumbnail || '', authorName: u.author_name || '', searchId: u.search_id || null, embedAt: u.embed_at || null, statsAt: u.stats_at, statsSource: u.stats_source, rights: u.rights, rightsText: RIGHTS[u.rights], note: u.note });
 /** Les créateurs : regroupés par profil, notés sur leur pertinence (usage de tes sons, interactions observées, régularité, relation, univers),
  *  jamais sur leur nombre d'abonnés. Chaque note dit sur combien de vidéos elle repose. */
 export function creatorsOf(userId, ugc, contacts) {
@@ -394,7 +409,7 @@ export function mountReseau(app, { requireUser }) {
     if (Object.hasOwn(b, 'rights')) { if (!RIGHTS[b.rights]) throw new HttpError(400, 'État des droits inconnu.'); f.rights = b.rights; }
     if (Object.hasOwn(b, 'note')) f.note = text(b.note, 500);
     if (Object.hasOwn(b, 'contactId')) { const id = b.contactId ? Number(b.contactId) : null; if (id && !get('SELECT 1 FROM cockpit_contacts WHERE id = ? AND user_id = ?', id, req.user.id)) throw new HttpError(400, 'Contact introuvable.'); f.contact_id = id; }
-    for (const k of ['views', 'likes', 'comments', 'shares']) if (Object.hasOwn(b, k)) { const v = b[k] === '' || b[k] == null ? null : Number(b[k]); if (v != null && !(Number.isInteger(v) && v >= 0)) throw new HttpError(400, 'Chiffre invalide.'); f[k] = v; f.stats_at = now(); f.stats_source = 'saisie'; }
+    for (const k of ['views', 'likes', 'comments', 'shares', 'saves']) if (Object.hasOwn(b, k)) { const v = b[k] === '' || b[k] == null ? null : Number(b[k]); if (v != null && !(Number.isInteger(v) && v >= 0)) throw new HttpError(400, 'Chiffre invalide.'); f[k] = v; f.stats_at = now(); f.stats_source = 'saisie'; }
     if (Object.keys(f).length) run(`UPDATE cockpit_ugc SET ${Object.keys(f).map((k) => k + ' = ?').join(', ')}, updated_at = ? WHERE id = ?`, ...Object.values(f), now(), u.id);
     res.json(ugcView(get('SELECT * FROM cockpit_ugc WHERE id = ?', u.id), titlesOf(req.user.id)));
   });

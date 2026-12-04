@@ -11,6 +11,7 @@ import { push } from './push.js';
 import { songsOf, postSongs, songKey } from './cockpitsongs.js';
 import { MOUNTED, lifts, rankFormats, orderPhrases } from './pilotregles.js';
 import { activeSongs } from './selection.js';
+import { rotationWeights } from './rotation.js';
 import { momentLabel } from './periodes.js';
 import { contactsOf } from './reseau.js';
 
@@ -397,7 +398,7 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
   const formats = rankFormats(mine, lift, at).filter((f) => (noFilms ? [MOUNTED[1]] : MOUNTED).some((m) => norm(m) === norm(f.key)));
   const focus = new Set([...songs.values()].filter((s) => s.last_day && s.last_day <= today && s.last_day >= shift(today, -28)).map((s) => s.key)), recent = new Map();
   for (const p of mine) if (p.songKey && p.posted_at >= at - 7 * DAY) recent.set(p.songKey, (recent.get(p.songKey) || 0) + 1);
-  const ordered = orderPhrases(phrases.filter((p) => inCampaign(p.title)), { focus, recent, at, keyOf: (p) => songKey(p.title) }).map((p) => ({ ...p, best: p.best != null && p.best >= 1.3 * (analysis.baseline.rate ?? 0) && !(p.auto && at - p.lastUsed < 21 * DAY) ? p.best : null }));
+  const ordered = orderPhrases(phrases.filter((p) => inCampaign(p.title)), { focus, recent, at, keyOf: (p) => songKey(p.title), weights: rotationWeights(userId) }).map((p) => ({ ...p, best: p.best != null && p.best >= 1.3 * (analysis.baseline.rate ?? 0) && !(p.auto && at - p.lastUsed < 21 * DAY) ? p.best : null }));
   const planning = { today, perDay: MODES[mode].perDay, postedToday: todayEntry.tiktoks, phrases: ordered, formats, candidates: noFilms ? [MOUNTED[1]] : MOUNTED, releaseTitle: releasePlanned ? releasePlanned.title : null, ready };
   const plan = planWeek(planning);
   if (!active.size) for (const i of plan.items) if (!i.phraseId && !i.videoId) i.why = 'aucun morceau en campagne';

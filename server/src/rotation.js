@@ -1,0 +1,139 @@
+// MES SONS EN ROTATION : de 1 à 3 morceaux choisis par l'artiste sur l'accueil. Quand la rotation est allumée, ce sont les SEULS morceaux que le plan,
+// la journée et l'atelier utilisent (selection.js, activeSongs) ; éteinte, les morceaux en campagne reprennent la main, rien n'est effacé.
+// Seuls les morceaux réellement prêts dans ONIRIQUE CLOUD sont sélectionnables : son dans le CLOUD avec ses paroles, fichier audio présent sur le
+// serveur, paroles calées, phrases dans la banque. Un morceau de la rotation qui perd l'un de ces points est signalé et mis de côté jusqu'à réparation.
+// Répartition : équilibrée (autant pour chacun) ou par priorité (haute 3, moyenne 2, basse 1), avec ce qui a déjà été publié ou monté (pilotregles.js).
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { db, get, all, run, now } from './db.js';
+import { HttpError, can, rateLimit } from './auth.js';
+import { config } from './config.js';
+import { songsOf, songKey } from './cockpitsongs.js';
+import { promotable } from './accroches.js';
+
+export const MAX = 3;
+export const PRIORITIES = { haute: 3, moyenne: 2, basse: 1 };
+export const MODES = { equilibree: 'Équilibrée : autant de vidéos pour chaque son', priorite: 'Par priorité : plus de vidéos pour les sons prioritaires' };
+db.exec(`CREATE TABLE IF NOT EXISTS cockpit_rotation (
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  song     TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  priority TEXT NOT NULL DEFAULT 'moyenne',
+  added_at INTEGER NOT NULL,
+  PRIMARY KEY (user_id, song)
+)`);
+let ready = false;
+const ensure = () => { // cockpit_settings vient de cockpitauto.js, chargé avant ou après ce module
+  if (ready) return true;
+  const cols = all('PRAGMA table_info(cockpit_settings)').map((c) => c.name);
+  if (!cols.length) return false;
+  if (!cols.includes('rotation_on')) db.exec('ALTER TABLE cockpit_settings ADD COLUMN rotation_on INTEGER NOT NULL DEFAULT 0');
+  if (!cols.includes('rotation_mode')) db.exec("ALTER TABLE cockpit_settings ADD COLUMN rotation_mode TEXT NOT NULL DEFAULT 'equilibree'");
+  return (ready = true);
+};
+const soundsDir = path.join(config.dataDir, 'sounds');
+const timed = (l) => /<\d+:\d/.test(l) || /^\s*\[\d+:\d/m.test(l);
+
+/** L'état de synchronisation de chaque morceau de la discographie : ce qui manque pour que l'atelier puisse le monter. */
+export function syncOf(userId, at = now()) {
+  const tracks = promotable(userId, at), phrases = new Map();
+  for (const p of all('SELECT title, COUNT(*) AS n FROM cockpit_phrases WHERE user_id = ? AND COALESCE(hidden, 0) = 0 GROUP BY title', userId)) phrases.set(songKey(p.title), (phrases.get(songKey(p.title)) || 0) + p.n);
+  const inCloud = new Set(all(`SELECT t.title FROM sound_tracks t JOIN sound_projects p ON p.id = t.project_id WHERE p.user_id = ? AND p.trashed_at IS NULL AND t.trashed_at IS NULL`, userId).map((t) => songKey(t.title)));
+  return new Map([...songsOf(userId).values()].map((s) => {
+    const t = tracks.get(s.key), problems = [];
+    const v = t?.versionId ? get('SELECT stored_as FROM sound_versions WHERE id = ?', t.versionId) : null;
+    if (!t) problems.push(inCloud.has(s.key) || [...inCloud].some((k) => k.startsWith(s.key + ' ')) ? 'paroles absentes ou date de sortie à venir dans ONIRIQUE CLOUD' : 'pas de son à ce titre dans ONIRIQUE CLOUD');
+    else {
+      if (!v || !fs.existsSync(path.join(soundsDir, v.stored_as))) problems.push('fichier audio introuvable sur le serveur');
+      if (!timed(t.lyrics)) problems.push('paroles pas calées sur le son (bouton « Caler » dans ONIRIQUE CLOUD)');
+      if (!phrases.get(s.key)) problems.push('aucune phrase dans la banque (elle se remplit dans l’heure après la synchronisation)');
+    }
+    return [s.key, { key: s.key, title: s.title, cover: s.cover, released: s.released, ok: !problems.length, problems, trackId: t?.id || null }];
+  }));
+}
+
+/** La rotation telle qu'elle est enregistrée (sans vérifier la synchronisation : rapide). */
+export function rotationOf(userId) {
+  const s = ensure() ? get('SELECT rotation_on, rotation_mode FROM cockpit_settings WHERE user_id = ?', userId) : null;
+  const songs = all('SELECT song, position, priority, added_at FROM cockpit_rotation WHERE user_id = ? ORDER BY position', userId);
+  const on = !!s?.rotation_on && songs.length > 0, mode = MODES[s?.rotation_mode] ? s.rotation_mode : 'equilibree';
+  return { on, mode, songs, placeOf: (key) => { const r = on && songs.find((x) => x.song === key); return r ? { position: r.position, priority: r.priority, mode } : null; } };
+}
+/** Les morceaux de la rotation qui peuvent être montés, ou null si la rotation est éteinte (les campagnes s'appliquent). */
+export function rotationSongs(userId, at = now()) {
+  const r = rotationOf(userId);
+  if (!r.on) return null;
+  const tracks = promotable(userId, at);
+  return new Set(r.songs.map((x) => x.song).filter((k) => tracks.has(k) && fs.existsSync(path.join(soundsDir, get('SELECT stored_as FROM sound_versions WHERE id = ?', tracks.get(k).versionId)?.stored_as || '-'))));
+}
+/** Le poids de chaque morceau pour l'ordre des phrases (pilotregles.js) ; null hors rotation. */
+export function rotationWeights(userId) {
+  const r = rotationOf(userId);
+  return r.on ? new Map(r.songs.map((x) => [x.song, r.mode === 'priorite' ? PRIORITIES[x.priority] || 2 : 1])) : null;
+}
+
+function save(userId, { on, mode, songs }, at = now()) {
+  ensure();
+  run('INSERT INTO cockpit_settings (user_id) VALUES (?) ON CONFLICT (user_id) DO NOTHING', userId);
+  db.exec('BEGIN');
+  try {
+    if (songs) {
+      const keep = new Map(all('SELECT song, added_at FROM cockpit_rotation WHERE user_id = ?', userId).map((x) => [x.song, x.added_at]));
+      run('DELETE FROM cockpit_rotation WHERE user_id = ?', userId);
+      songs.forEach((x, i) => run('INSERT INTO cockpit_rotation (user_id, song, position, priority, added_at) VALUES (?, ?, ?, ?, ?)', userId, x.song, i + 1, x.priority, keep.get(x.song) || at));
+    }
+    if (on != null) run('UPDATE cockpit_settings SET rotation_on = ? WHERE user_id = ?', on ? 1 : 0, userId);
+    if (mode) run('UPDATE cockpit_settings SET rotation_mode = ? WHERE user_id = ?', mode, userId);
+    db.exec('COMMIT');
+  } catch (error) { db.exec('ROLLBACK'); throw error; }
+}
+
+export function rotationView(userId, at = now()) {
+  const r = rotationOf(userId), sync = syncOf(userId, at);
+  const stats = new Map(all(`SELECT song, COUNT(*) AS n, MAX(created_at) AS last FROM cockpit_generations WHERE user_id = ? AND status != 'echec' GROUP BY song`, userId).map((g) => [g.song, g]));
+  const posted = new Map(all("SELECT v.song, COUNT(*) AS n FROM cockpit_posts p JOIN cut_videos v ON v.id = p.cut_video_id AND v.user_id = p.user_id WHERE p.user_id = ? AND p.network = 'tiktok' GROUP BY v.song", userId).map((p) => [p.song, p.n]));
+  const card = (key, extra = {}) => { const s = sync.get(key) || { key, title: key, ok: false, problems: ['n’est plus dans ta discographie'] };
+    return { ...s, generated: stats.get(key)?.n || 0, lastGeneration: stats.get(key)?.last || null, published: posted.get(key) || 0, ...extra }; };
+  return { on: r.on, saved: rotationOf(userId).songs.length > 0, enabled: !!(ensure() && get('SELECT rotation_on FROM cockpit_settings WHERE user_id = ?', userId)?.rotation_on), mode: r.mode, modes: MODES, priorities: Object.keys(PRIORITIES), max: MAX,
+    songs: r.songs.map((x) => card(x.song, { position: x.position, priority: x.priority })),
+    eligible: [...sync.values()].filter((s) => s.ok).map((s) => card(s.key)),
+    blocked: [...sync.values()].filter((s) => !s.ok).map((s) => ({ key: s.key, title: s.title, problems: s.problems })) };
+}
+
+export function mountRotation(app, { requireUser, wake = () => {}, nextOf = () => [] }) {
+  const member = (req, _res, next) => (can(req.user, 'cockpit') ? next() : next(new HttpError(403, 'Le Cockpit est réservé aux membres ONIRIQUE et aux abonnés CLOUD qui ont pris l’option Cockpit.')));
+  app.get('/api/cockpit/rotation', requireUser, member, (req, res) => {
+    const v = rotationView(req.user.id);
+    res.json({ ...v, next: v.on ? nextOf(req.user.id, req.query.tz) : [] });
+  });
+  // Toute la rotation d'un coup (enregistrée à chaque changement de l'écran) : sons dans l'ordre, priorités, mode, allumée ou non.
+  app.put('/api/cockpit/rotation', requireUser, member, (req, res) => {
+    rateLimit(`rotation:${req.user.id}`, 300, 86_400_000);
+    const b = req.body || {}, out = {};
+    if (Object.hasOwn(b, 'songs')) {
+      const list = Array.isArray(b.songs) ? b.songs : [];
+      if (list.length > MAX) throw new HttpError(400, `${MAX} sons au plus en rotation.`);
+      const sync = syncOf(req.user.id), current = new Set(rotationOf(req.user.id).songs.map((x) => x.song)), seen = new Set();
+      out.songs = list.map((x) => {
+        const song = String(x?.song || ''), priority = PRIORITIES[x?.priority] ? x.priority : 'moyenne', s = sync.get(song);
+        if (seen.has(song)) throw new HttpError(400, 'Un son ne peut être qu’une fois dans la rotation.');
+        seen.add(song);
+        if (!s) throw new HttpError(400, 'Ce son n’est pas dans ta discographie.');
+        // Un son déjà en rotation peut rester (signalé) même s'il a perdu sa synchronisation ; un nouveau doit être prêt.
+        if (!s.ok && !current.has(song)) throw new HttpError(400, `« ${s.title} » n’est pas prêt dans ONIRIQUE CLOUD : ${s.problems.join(' ; ')}.`);
+        return { song, priority };
+      });
+    }
+    if (Object.hasOwn(b, 'mode')) { if (!MODES[b.mode]) throw new HttpError(400, 'Mode inconnu.'); out.mode = b.mode; }
+    if (Object.hasOwn(b, 'on')) out.on = !!b.on;
+    const songsAfter = out.songs || rotationOf(req.user.id).songs;
+    if (out.on && !songsAfter.length) throw new HttpError(400, 'Choisis au moins un son pour allumer la rotation.');
+    if (out.songs && !out.songs.length) out.on = false; // plus de son : la rotation s'éteint, les campagnes reprennent
+    save(req.user.id, out);
+    wake(req.user.id);
+    const v = rotationView(req.user.id);
+    res.json({ ...v, next: v.on ? nextOf(req.user.id, req.query.tz) : [] });
+  });
+  app.post('/api/cockpit/rotation/relancer', requireUser, member, (req, res) => { wake(req.user.id); res.json({ ok: true }); });
+}

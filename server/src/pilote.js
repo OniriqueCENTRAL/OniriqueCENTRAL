@@ -27,6 +27,10 @@ import { activeSongs, startGeneration, finishGeneration, failGeneration, endVide
 import { songLearned, songFormats, recipeFor, explainVideos } from './morceaux.js';
 import { forGeneration, testedOf } from './experiences.js';
 import { variantNeed } from './variantes.js';
+import { visualPolicy } from './visuels.js';
+import { rulesFor, applyRules, noteRuleUses, hookFits } from './conseilsmorceau.js';
+import { rotationOf, rotationWeights } from './rotation.js';
+import { hookType } from './morceaux.js';
 import { passageOf, cutsOf, shotsOf, scanClip, goodStarts, lightOf, sceneStart, probe, quiet, render } from './atelier.js';
 
 const addColumn = (table, column, type) => { if (!all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); };
@@ -143,7 +147,7 @@ export function needsOf(userId, at = now()) {
   const main = c.toMount.filter((i) => i.phraseId && i.day <= last && !(i.day === x.today && late)).map((i) => { const format = x.s.pilot_films === 0 ? MOUNTED[1] : nextFormat(rankedFor(i.title), recent, busy.get(i.day)); recent.unshift(format); if (!busy.has(i.day)) busy.set(i.day, []); busy.get(i.day).push(format); return { account: '', day: i.day, format, phraseId: i.phraseId }; });
   const taken = new Set([...c.plan.items, ...c.toMount].map((i) => i.phraseId)), spare = [];
   const focus = new Set([...x.songs.values()].filter((s) => s.last_day && s.last_day <= x.today && s.last_day >= shift(x.today, -28)).map((s) => s.key));
-  const active = activeSongs(userId, at), list = c.mode.perDay ? orderPhrases(c.phrases.filter((p) => active.has(songKey(p.title))), { focus, at, keyOf: (p) => songKey(p.title) }) : [];
+  const active = activeSongs(userId, at), list = c.mode.perDay ? orderPhrases(c.phrases.filter((p) => active.has(songKey(p.title))), { focus, at, keyOf: (p) => songKey(p.title), weights: rotationWeights(userId) }) : [];
   for (const account of x.others) for (let d = late ? shift(x.today, 1) : x.today; d <= last; d = shift(d, 1)) {
     if (x.posts.some((p) => p.account === account && p.day === d) || get(`SELECT 1 FROM cut_videos v WHERE v.user_id = ? AND v.account = ? AND v.scheduled_day = ? AND NOT ${postedOnTiktok}`, userId, account, d)) continue;
     const used = new Set(all('SELECT phrase_id FROM cut_videos WHERE user_id = ? AND account = ? AND created_at >= ?', userId, account, at - 14 * DAY).map((v) => v.phrase_id));
@@ -153,10 +157,10 @@ export function needsOf(userId, at = now()) {
   return [...main, ...spare].sort((a, b) => a.day.localeCompare(b.day) || (a.account > b.account) - (a.account < b.account));
 }
 async function backgroundsOf(userId) {
-  const folders = new Map(all('SELECT id, name FROM cut_bg_folders WHERE user_id = ?', userId).map((f) => [f.id, f.name])), out = [];
+  const folders = new Map(all('SELECT id, name FROM cut_bg_folders WHERE user_id = ?', userId).map((f) => [f.id, f.name])), out = [], { blocked } = visualPolicy(userId);
   for (const b of all('SELECT * FROM cut_backgrounds WHERE user_id = ? ORDER BY id', userId)) {
     const file = path.join(bgDir, b.stored_as), image = b.mime.startsWith('image/'), folder = folders.get(b.folder_id) || '';
-    if (/ONIRIQUE CUT/i.test(b.name) || !fs.existsSync(file)) continue;
+    if (/ONIRIQUE CUT/i.test(b.name) || blocked.has(b.id) || !fs.existsSync(file)) continue; // un fond relié à une référence sans droits confirmés reste de côté
     let scan = get('SELECT * FROM cut_bg_scans WHERE bg_id = ?', b.id);
     if (!scan && !image) {
       const duration = (await probe(file)).duration;
@@ -225,6 +229,21 @@ export async function make(userId, need, at = now()) {
     : ['accroche', 'passage'].includes(experiment?.gene) ? phraseFor(userId, phrase, experiment, spotOf, version.duration, at) : null;
   if (other) { phrase = other; if (experiment) applied = true; }
   if (experiment?.gene === 'format') need = { ...need, format: experiment.value };
+  // Les conseils appliqués par l'artiste à CE morceau (conseilsmorceau.js) : accroche et passage changent la phrase, le format et les gènes suivent.
+  // Un réglage en expérience reste à l'expérience ; une variante garde les siens.
+  const rules = need.variant ? [] : rulesFor(userId, songOfPhrase).filter((r) => r.param !== experiment?.gene), phraseOk = {};
+  const thirdOf = (ph) => { const s = spotOf(ph); return s == null || !(version.duration > 0) ? null : s < version.duration / 3 ? 'debut' : s < 2 * version.duration / 3 ? 'milieu' : 'fin'; };
+  const fitsRule = (r, ph) => (r.param === 'accroche' ? hookFits(r, ph, hookType) : (() => { const t = thirdOf(ph); return t != null && (r.op === 'eviter' ? t !== r.value : t === r.value); })());
+  const phraseRules = rules.filter((r) => r.param === 'accroche' || r.param === 'passage');
+  if (phraseRules.length && !other && !phraseRules.every((r) => fitsRule(r, phrase))) {
+    const pool = all('SELECT * FROM cockpit_phrases WHERE user_id = ? AND COALESCE(hidden, 0) = 0 AND (rest IS NULL OR rest < ?)', userId, at).filter((ph) => songKey(ph.title) === songOfPhrase && spotOf(ph) != null)
+      .sort((a, b) => (b.note ?? -1) - (a.note ?? -1) || (b.score ?? 0) - (a.score ?? 0));
+    const alt = pool.find((ph) => phraseRules.every((r) => fitsRule(r, ph))) || pool.find((ph) => fitsRule(phraseRules[0], ph));
+    if (alt) phrase = alt;
+  }
+  for (const r of phraseRules) phraseOk[r.param] = fitsRule(r, phrase);
+  const formatRules = rules.filter((r) => r.param === 'format');
+  if (formatRules.length) need = { ...need, format: applyRules(formatRules, { genes: {}, format: need.format }).format };
   const spot = spotOf(phrase);
   if (spot == null) throw fail(`« ${phrase.title} » : paroles pas calées sur le son (bouton « Caler » dans ONIRIQUE CLOUD)`);
   const edits = all('SELECT edit FROM cut_videos WHERE user_id = ? AND edit IS NOT NULL ORDER BY created_at DESC LIMIT 30', userId).map((v) => json(v.edit, {}));
@@ -233,6 +252,7 @@ export async function make(userId, need, at = now()) {
   const x = contextOf(userId, at), learned = songLearned(userId, songOfPhrase, x.tz, at), seed = userId + '|' + nextVideoSeed() + '|' + need.day + need.account;
   const genes = drawGenes({ tree: treeOf(), learned, tests: experiment && GENES[experiment.gene] ? [experiment] : [], seed });
   if (experiment && GENES[experiment.gene]) genes[experiment.gene] = experiment.value;
+  applyRules(rules.filter((r) => GENES[r.param]), { genes, format: need.format });
   if (need.variant?.genes) Object.assign(genes, need.variant.genes);
   const target = Number(genes.length);
   let passage = passageOf(track.lyrics, spot, target, version.duration || Infinity);
@@ -313,7 +333,7 @@ export async function make(userId, need, at = now()) {
       const busy = mine.filter((p) => p.day === need.day).length + get(`SELECT COUNT(*) AS n FROM cut_videos v WHERE v.user_id = ? AND v.account = ? AND v.scheduled_day = ? AND NOT ${postedOnTiktok}`, userId, need.account, need.day).n;
       slot = localTime(need.day, times[Math.min(busy, times.length - 1)] ?? 18 * 60, x.tz);
     }
-    const tried = appliedTest(experiment, { genes, format, swapped: applied }), variant = need.variant ? { parent: need.variant.parent, kind: need.variant.kind, platform: need.variant.platform } : null;
+    const tried = appliedTest(experiment, { genes, format, swapped: applied }), rotation = rotationOf(userId).placeOf(songOfPhrase), variant = need.variant ? { parent: need.variant.parent, kind: need.variant.kind, platform: need.variant.platform } : null;
     const storedAs = crypto.randomBytes(16).toString('hex'), size = fs.statSync(made.file).size;
     fs.renameSync(made.file, path.join(libDir, storedAs));
     const label = `${track.title} - ${phrase.text}`.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').slice(0, 100);
@@ -321,9 +341,11 @@ export async function make(userId, need, at = now()) {
     const videoId = Number(run(`INSERT INTO cut_videos (id, user_id, name, stored_as, size, duration, caption, phrase_id, format, scheduled_day, account, made, origin, song, generation_id, edit, detail, tiktok_at, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'cockpit', ?, ?, ?, ?, ?, ?)`,
       nextVideoId(), userId, label, storedAs, size, made.duration, caption, phrase.id, format, need.day, need.account, songOfPhrase, generation, JSON.stringify(edit), JSON.stringify({ replica: replica?.key, found: replica?.id, folder: topic, mode: style.mode, genes, why: phrase.why, score: phrase.score, note: phrase.note, hq: 1, film: format !== MOUNTED[1] && clips[0].id ? 1 : 0, words, caption, ...(tried ? { experiment: tried.id } : {}), ...(variant ? { variant, keep: 1 } : {}) }), slot > at + 60_000 ? slot : 0, at).lastInsertRowid);
+    const advised = noteRuleUses(rules, { genes, format, phraseOk }, generation, at); // seulement les conseils que la vidéo respecte vraiment
     noteUses(userId, videoId, [...shots.map((s) => ({ id: s.clip.id, from: s.in, to: s.in + s.len })), ...(replica ? [{ id: replica.film.id, from: replica.in, to: replica.in + replica.len }] : [])], at);
     finishGeneration(generation, { videoId, format, sources: [...shots.map((s) => s.clip.id), replica?.film.id],
-      recipe: recipeFor(learned, genes, { format, accroche: phrase.text, extrait: `${Math.round(passage.start)} s à ${Math.round(passage.end)} s du morceau`, compte: need.account ? '@' + need.account : 'compte principal', ...(tried ? { experiment: tried } : {}), ...(variant ? { variant } : {}) }) }, at);
+      recipe: recipeFor(learned, genes, { format, accroche: phrase.text, extrait: `${Math.round(passage.start)} s à ${Math.round(passage.end)} s du morceau`, compte: need.account ? '@' + need.account : 'compte principal', ...(tried ? { experiment: tried } : {}), ...(variant ? { variant } : {}),
+        ...(advised.length ? { conseils: advised.map((r) => r.label) } : {}), ...(rotation ? { rotation } : {}) }) }, at);
     if (variant) run('UPDATE cut_videos SET parent_id = ? WHERE id = ?', variant.parent, videoId);
     return videoId;
   } catch (error) { failGeneration(generation, error.message, at); throw error; }

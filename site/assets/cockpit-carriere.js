@@ -1,4 +1,5 @@
-// ONIRIQUE COCKPIT — le directeur de sortie, le laboratoire IA, les variantes, « Mon audience », Créateurs & UGC et le réseau professionnel.
+// ONIRIQUE COCKPIT — le directeur de sortie, le laboratoire IA, les variantes, « Mon audience », Créateurs & UGC, le réseau professionnel,
+// les sons en rotation, les conseils de chaque morceau, la recherche UGC guidée et le Visual Finder.
 // Script classique chargé après celui de cockpit.html : il en reprend les outils ($, el, api, ask, toast, seg, sparkline, ring, headOf, plural, n,
 // short, dayText, inTz, go, show, state, camp, videos, expAll, expRow…). Chaque écran lit sa propre adresse de l'API et ne se redessine pas pendant
 // qu'on écrit dedans.
@@ -22,7 +23,7 @@ const crBusy = (root) => root && root.contains(document.activeElement) && /^(INP
 function crDraw(id, nodes, data, force) {
   const root = $(id); if (!root) return;
   const key = JSON.stringify(data);
-  if (!force && (CR.drawn[id] === key || crBusy(root))) return;
+  if (!force && root.childElementCount && (CR.drawn[id] === key || crBusy(root))) return; // un conteneur recréé vide se redessine toujours
   CR.drawn[id] = key;
   root.replaceChildren(...nodes.filter(Boolean));
   if (typeof aides === "function") aides();
@@ -55,7 +56,10 @@ const pctText = (p) => (p == null ? "" : (p > 0 ? "+" : "") + String(p).replace(
 /** Appelée par show() de cockpit.html à chaque changement d'écran. */
 function career(v, s, force) {
   if (!state) return;
-  const job = v === "musique" && s === "sorties" ? renderDirector
+  if (v === "resultats" && s === "ugc") renderUgcGuide(force);
+  const job = v === "aujourdhui" ? renderRotation
+    : v === "contenus" && s === "visuels" ? renderVisual
+    : v === "musique" && s === "sorties" ? renderDirector
     : v === "contenus" && s === "variantes" ? renderVariants
     : v === "contenus" && s === "labo" ? renderLab
     : v === "resultats" && s === "audience" ? renderMyAudience
@@ -460,3 +464,243 @@ function contactCard(c, d, songs, rels) {
 }
 
 if (state) show();
+
+// ——— Mes sons en rotation (Aujourd'hui) ———
+const PRIO_NAMES = { haute: "Priorité haute", moyenne: "Priorité moyenne", basse: "Priorité basse" };
+async function renderRotation(force) {
+  if (view !== "aujourdhui") return;
+  let d; try { d = await crGet("rotation", force); } catch (error) { return fail("ro-root", error); }
+  const songs = d.songs.map((s) => ({ song: s.key, priority: s.priority }));
+  const save = (body, done) => crDo(() => api("PUT", "/cockpit/rotation" + inTz, body), done, "rotation")();
+  const move = (i, by) => { const l = [...songs]; [l[i], l[i + by]] = [l[i + by], l[i]]; save({ songs: l }, "Ordre enregistré"); };
+  const free = d.eligible.filter((s) => !songs.some((x) => x.song === s.key));
+  const pick = sel(songOptions(free.map((s) => ({ key: s.key, title: s.title })), free.length ? "Choisir un son synchronisé" : "Aucun autre son prêt"), "");
+  const add = () => { if (!pick.value) return toast("Choisis un son.", true); save({ songs: [...songs, { song: pick.value, priority: "moyenne" }], ...(d.saved ? {} : { on: true }) }, "Son ajouté à la rotation"); };
+  const when = (t) => (t ? new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "jamais");
+  const songCard = (s, i) => {
+    const prio = sel(Object.entries(PRIO_NAMES), s.priority, { ariaLabel: "Priorité de " + s.title });
+    prio.onchange = () => save({ songs: songs.map((x, k) => (k === i ? { ...x, priority: prio.value } : x)) }, "Priorité enregistrée");
+    return el("div", { className: "item" + (s.ok ? " now" : "") },
+      el("div", { style: "display:flex;gap:12px;align-items:center" }, s.cover ? el("img", { src: s.cover, alt: "", loading: "lazy", style: "width:56px;height:56px;border-radius:10px;object-fit:cover;flex:none" }) : el("span", { className: "chip", textContent: "n° " + s.position }),
+        el("div", { style: "min-width:0;flex:1" }, el("div", { className: "item-top" }, el("b", { textContent: s.position + ". " + s.title }), crChip(s.ok ? "Synchronisé" : "À réparer", s.ok ? "ok" : "bad")),
+          el("span", { className: "meta", textContent: (s.released ? "Sorti le " + new Date(s.released + "T12:00").toLocaleDateString("fr-FR") + " · " : "") + `${plural(s.generated, "vidéo générée", "vidéos générées")} · ${plural(s.published, "publiée", "publiées")} · dernière génération : ${when(s.lastGeneration)}` }))),
+      s.ok ? null : el("p", { className: "small", style: "color:var(--bad)", textContent: "Mis de côté, plus rien n’est monté : " + s.problems.join(" ; ") + "." }),
+      el("div", { className: "tools" }, d.mode === "priorite" ? prio : null, i > 0 ? btn("Monter", () => move(i, -1)) : null, i < songs.length - 1 ? btn("Descendre", () => move(i, 1)) : null,
+        goLink("musique/" + s.key, "Fiche du morceau"), btn("Retirer", () => save({ songs: songs.filter((_, k) => k !== i) }, "Son retiré"), "danger")));
+  };
+  const mode = sel(Object.entries(d.modes), d.mode, { ariaLabel: "Répartition" });
+  mode.onchange = () => save({ mode: mode.value }, "Répartition enregistrée");
+  crDraw("ro-root", [el("div", { className: "card" }, ...head("Mes sons en rotation", d.on ? plural(d.songs.length, "son") + " sur " + d.max + " · en marche" : d.saved ? "en pause" : "aucun"),
+    note(d.on ? "Les vidéos du jour et de la semaine ne prennent que ces sons. Rien d’autre n’est monté." : d.saved ? "En pause : les morceaux en campagne reprennent la main. Ta rotation est gardée." : "Choisis de 1 à 3 sons : ce seront les seuls utilisés pour tes vidéos quotidiennes. Seuls les sons synchronisés avec ONIRIQUE CLOUD (son, paroles calées, phrases) peuvent être choisis."),
+    d.songs.length ? el("div", { className: "rows" }, ...d.songs.map(songCard)) : null,
+    songs.length < d.max ? el("div", { className: "tools", style: "align-items:end;margin-top:12px" }, fld("Ajouter un son", pick), btn("Ajouter", add, "main")) : el("p", { className: "meta", style: "margin-top:10px", textContent: "3 sons au plus : retires-en un pour en mettre un autre." }),
+    d.songs.length ? el("div", { className: "tools", style: "align-items:end;margin-top:12px" }, fld("Répartition", mode), btn(d.on ? "Mettre en pause" : "Relancer la rotation", () => save({ on: !d.on }, d.on ? "Rotation en pause" : "Rotation relancée"), d.on ? "" : "main"),
+      d.on ? btn("Relancer les générations", crDo(() => api("POST", "/cockpit/rotation/relancer"), "L’atelier repasse dans quelques minutes", "rotation")) : null) : null,
+    d.next?.length ? el("details", { className: "fold", style: "margin-top:12px" }, el("summary", { textContent: "Les prochaines vidéos" }),
+      el("div", { className: "rows" }, ...d.next.map((x) => el("div", { className: "item small" }, el("b", { textContent: (x.day ? dayText(x.day) + " · " : "") + (x.title || "") }), el("span", { className: "meta", textContent: [x.format, x.text && "« " + x.text + " »"].filter(Boolean).join(" · ") }))))) : null,
+    d.blocked.length ? el("details", { className: "fold", style: "margin-top:12px" }, el("summary", { textContent: plural(d.blocked.length, "son pas encore prêt", "sons pas encore prêts") }),
+      ...d.blocked.map((b) => el("p", { className: "meta", textContent: `${b.title} : ${b.problems.join(" ; ")}` }))) : null)], d, force);
+}
+
+// ——— Les conseils d'un morceau (fiche du morceau) ———
+const STATUS_RULE = { active: ["Active", "ok"], terminee: ["Terminée", ""], desactivee: ["Désactivée", "bad"], remplacee: ["Remplacée", ""] };
+async function renderSongAdvice(key, force) {
+  if (!$("cs-root")) return;
+  let d; try { d = await crGet("morceaux/" + encodeURIComponent(key) + "/conseils", force); } catch (error) { return fail("cs-root", error); }
+  if (campSong !== key) return;
+  const path = "/cockpit/morceaux/" + encodeURIComponent(key);
+  const again = (fn, done) => async () => { try { if (await fn() === false) return; crForget("morceaux/" + encodeURIComponent(key) + "/conseils"); if (done) toast(done); renderSongAdvice(key, true); } catch (error) { toast(error.message, true); } };
+  const picked = new Set();
+  const scope = sel(Object.entries(d.scopes), "3", { ariaLabel: "Durée" });
+  const apply = again(async () => {
+    if (!picked.size) { toast("Coche au moins un conseil.", true); return false; }
+    const r = await api("POST", path + "/conseils/appliquer" + inTz, { ids: [...picked], scope: scope.value });
+    toast(r.note);
+  });
+  const row = (x) => {
+    const box = el("input", { type: "checkbox", ariaLabel: "Choisir ce conseil", disabled: !x.applicable || !!x.active, onchange: (e) => { if (e.target.checked) picked.add(x.id); else picked.delete(x.id); } });
+    return el("div", { className: "item" + (x.active ? " now" : "") },
+      el("div", { className: "item-top" }, el("label", { style: "display:flex;gap:10px;align-items:flex-start" }, box, el("b", { textContent: x.text })),
+        crChip(x.kind === "piste" ? "À vérifier" : x.kind === "eviter" ? "À éviter" : "À privilégier", x.kind === "privilegier" ? "ok" : x.kind === "eviter" ? "bad" : "")),
+      el("span", { className: "meta", textContent: "Pourquoi : " + x.reasoning }),
+      el("span", { className: "meta", textContent: `${x.stats} · fiabilité ${x.level || "—"}${x.confidence != null ? " (" + x.confidence + ")" : ""}` }),
+      el("span", { className: "small", textContent: "Dans CUT : " + x.paramText + (x.active ? " · appliqué" : !x.applicable ? " · ne se règle pas ici" : "") }),
+      x.testable ? el("div", { className: "tools" }, btn("Suivre comme expérience", again(async () => { const r = await api("POST", path + "/conseils/experience" + inTz, { id: x.id }); toast(r.status === "acceptee" ? "Expérience lancée : une vidéo sur trois la porte" : "Expérience proposée dans le laboratoire (mode manuel)"); }))) : null);
+  };
+  const ruleRow = (r) => el("div", { className: "item small" },
+    el("div", { className: "item-top" }, el("b", { textContent: r.paramText }), crChip(...(STATUS_RULE[r.status] || [r.status, ""]))),
+    el("span", { className: "meta", textContent: `Accepté le ${new Date(r.createdAt).toLocaleDateString("fr-FR")} pour ${r.scopeText} · ${plural(r.used, "génération l’a respecté", "générations l’ont respecté")}${r.remaining != null && r.status === "active" ? " · encore " + r.remaining : ""}${r.endReason ? " · " + r.endReason : ""}` }),
+    el("span", { className: "meta", textContent: "Résultat : " + r.result.text }),
+    r.status === "active" ? el("div", { className: "tools" }, btn("Désactiver (retour aux réglages d’avant)", again(() => api("POST", `${path}/regles/${r.id}/desactiver`), "Conseil désactivé"), "danger")) : null);
+  crDraw("cs-root", [el("div", { className: "card" }, ...head("Conseils de l’IA", "calculés sur ce morceau seul"),
+    note(d.enough ? `Comparés sur les ${plural(d.videos, "vidéo vérifiée", "vidéos vérifiées")} de « ${d.title} » : jamais avec les chiffres d’un autre morceau.` : d.note + " Les conseils apparaîtront avec les vidéos mesurées."),
+    d.advice.length ? el("div", { className: "rows" }, ...d.advice.map(row)) : empty("Aucun conseil pour l’instant."),
+    d.advice.some((x) => x.applicable && !x.active) ? el("div", { className: "tools", style: "align-items:end;margin-top:12px" }, fld("Pour", scope), btn("Appliquer à mes prochaines vidéos", apply, "main")) : null,
+    d.advice.length && !d.inCampaign ? el("p", { className: "meta", textContent: "Ce morceau n’est ni en campagne ni en rotation : les réglages acceptés attendront qu’il le soit." }) : null,
+    note("Un seul conseil par réglage : un nouveau remplace l’ancien. L’atelier ne compte une génération que si la vidéo finale respecte vraiment le conseil."),
+    d.rules.length ? el("details", { className: "fold", open: d.rules.some((r) => r.status === "active") }, el("summary", { textContent: "Conseils acceptés (" + d.rules.length + ")" }), el("div", { className: "rows" }, ...d.rules.map(ruleRow))) : null,
+    d.log.length ? el("details", { className: "fold" }, el("summary", { textContent: "Historique des conseils proposés" }),
+      ...d.log.map((l) => el("p", { className: "meta", textContent: `${new Date(l.first_at).toLocaleDateString("fr-FR")} → ${new Date(l.last_at).toLocaleDateString("fr-FR")} : ${l.text}` }))) : null)], d, force);
+}
+
+// ——— La recherche UGC guidée (Croissance → Créateurs & UGC) ———
+const KIND_NAMES = { son: "Son officiel", tiktok: "TikTok", hashtag: "Hashtags", web: "Le Web" };
+async function renderUgcGuide(force) {
+  let songs, hist, sound = null, ranks;
+  try {
+    songs = await songsList();
+    CR.ugSong = CR.ugSong && songs.some((s) => s.key === CR.ugSong) ? CR.ugSong : songs[0]?.key || "";
+    [hist, ranks, sound] = await Promise.all([crGet("ugc/recherches", force), crGet("ugc/classements" + (CR.ugSong ? "?song=" + encodeURIComponent(CR.ugSong) : ""), force), CR.ugSong ? crGet("ugc/son/" + encodeURIComponent(CR.ugSong), force) : null]);
+  } catch (error) { return fail("ug-guide", error); }
+  if (!songs.length) return crDraw("ug-guide", [card("Recherche guidée", "", empty("Ta discographie est vide : branche ta page Spotify ou range un son dans ONIRIQUE CLOUD."))], {}, force);
+  const search = hist.searches.find((s) => s.song === CR.ugSong);
+  const forget = ["ugc/recherches", "ugc", "ugc/classements?song=" + encodeURIComponent(CR.ugSong)];
+  const songPick = sel(songOptions(songs), CR.ugSong, { ariaLabel: "Morceau" });
+  songPick.onchange = () => { CR.ugSong = songPick.value; renderUgcGuide(true); };
+  const f = { soundUrl: inp({ value: sound.soundUrl, placeholder: "https://www.tiktok.com/music/…" }), soundName: inp({ value: sound.soundName, placeholder: "son original - " + sound.artist }), isrc: inp({ value: sound.isrc, placeholder: "FRXXX2400001" }), variants: inp({ value: sound.variants, placeholder: "autres écritures du titre, séparées par des virgules" }) };
+  const saveSound = el("form", { className: "form" }, fld("Adresse du son sur TikTok", f.soundUrl, sound.help), fld("Nom du son sur TikTok", f.soundName), el("div", { className: "grid2 stack" }, fld("ISRC (facultatif)", f.isrc), fld("Variantes du titre", f.variants)),
+    el("div", { className: "tools" }, el("button", { className: "b main", type: "submit", textContent: "Enregistrer" }), sound.soundUrl ? ext(sound.soundUrl, "Vérifier le son sur TikTok") : null));
+  saveSound.onsubmit = (e) => { e.preventDefault(); crDo(async () => { await api("PUT", "/cockpit/ugc/son/" + encodeURIComponent(CR.ugSong), Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value]))); }, "Son enregistré", "ugc/son/" + encodeURIComponent(CR.ugSong))(); };
+  const prepare = crDo(() => api("POST", "/cockpit/ugc/recherches", { song: CR.ugSong }), "Recherches prêtes", ...forget);
+  const open = (q) => { window.open(q.url, "_blank", "noopener"); api("POST", `/cockpit/ugc/recherches/${search.id}/ouverte`, { query: q.id }).then(() => { crForget("ugc/recherches"); renderUgcGuide(true); }).catch(() => {}); };
+  const qRow = (q) => el("div", { className: "item small" }, el("div", { className: "item-top" }, el("b", { textContent: q.label }), crChip(search.opened[q.id] ? "Ouverte le " + new Date(search.opened[q.id]).toLocaleDateString("fr-FR") : "Recherche non ouverte", search.opened[q.id] ? "ok" : "")),
+    el("span", { className: "meta", textContent: q.query }), el("div", { className: "tools" }, btn("Ouvrir", () => open(q), "main"), btn("Copier", () => crCopy(q.query, "Recherche copiée"))));
+  const n = (ph) => el("input", { type: "number", min: 0, inputMode: "numeric", placeholder: ph, style: "width:100%" });
+  const a = { url: inp({ placeholder: "https://www.tiktok.com/@createur/video/…" }), views: n("vues"), likes: n("j’aime"), comments: n("commentaires"), shares: n("partages"), saves: n("favoris"), day: el("input", { type: "date" }) };
+  const addForm = el("form", { className: "form" }, fld("Adresse de la vidéo trouvée", a.url, "Colle l’adresse depuis la plateforme. Le Cockpit en garde l’adresse, l’aperçu officiel et tes chiffres : rien n’est téléchargé."),
+    el("div", { className: "grid2 stack" }, fld("Vues", a.views), fld("J’aime", a.likes), fld("Commentaires", a.comments), fld("Partages", a.shares), fld("Favoris", a.saves), fld("Publiée le", a.day)),
+    el("button", { className: "b main", type: "submit", textContent: "Ajouter cette vidéo" }));
+  addForm.onsubmit = (e) => { e.preventDefault(); crDo(async () => {
+    const r = await api("POST", "/cockpit/ugc", { url: a.url.value.trim(), song: CR.ugSong, searchId: search?.id, day: a.day.value || null, ...Object.fromEntries(["views", "likes", "comments", "shares", "saves"].map((k) => [k, a[k].value === "" ? null : Number(a[k].value)])) });
+    const x = r.results?.[0];
+    if (x?.error) throw new Error(x.error);
+    if (x?.existed) return toast("Déjà dans ta liste");
+    const o = await api("POST", `/cockpit/ugc/${x.id}/apercu`).catch(() => null);
+    toast(o?.ok ? "Vidéo ajoutée avec son aperçu officiel" : "Vidéo ajoutée. " + (o?.why || "Aperçu indisponible."));
+  }, "", ...forget)(); };
+  const tab = CR.ugTab || "vues", R = ranks[tab];
+  const rankRow = (r, i) => el("div", { className: "item small" }, el("div", { style: "display:flex;gap:10px;align-items:center" }, r.thumbnail ? el("img", { src: r.thumbnail, alt: "", loading: "lazy", style: "width:42px;aspect-ratio:9/16;border-radius:8px;object-fit:cover;flex:none" }) : null,
+    el("div", { style: "min-width:0;flex:1" }, el("div", { className: "item-top" }, el("a", { href: r.url, target: "_blank", rel: "noopener", textContent: `${i + 1}. ${r.handle ? "@" + r.handle : r.platform}` }), tab === "inspirations" ? crChip(r.score + " / 100", "acc") : null),
+      el("span", { className: "meta", textContent: [r.views != null && fr(r.views) + " vues", r.perDay != null && fr(r.perDay) + " / jour", r.engagement != null && String(r.engagement).replace(".", ",") + " % d’engagement", r.ageDays != null ? "il y a " + plural(r.ageDays, "jour") : "date inconnue"].filter(Boolean).join(" · ") }))),
+    r.contactId ? null : el("div", { className: "tools" }, btn("Ajouter aux contacts", crDo(async () => { const c = await api("POST", `/cockpit/ugc/${r.id}/contact`, {}); toast(c.existed ? "Déjà dans tes contacts" : "Ajouté à ton réseau"); crForget("reseau"); }, "", ...forget))));
+  const group = (title, rows) => (rows?.length ? [el("p", { className: "kicker", style: "margin-top:12px", textContent: title }), el("div", { className: "rows" }, ...rows.slice(0, 10).map(rankRow))] : []);
+  const ia = crDo(async () => { const r = await api("POST", "/cockpit/ugc/inspirations/ia"); CR.ugIa = r; }, "", "x");
+  const byKind = search ? Object.keys(KIND_NAMES).map((k) => [k, search.queries.filter((q) => q.kind === k)]).filter(([, l]) => l.length) : [];
+  crDraw("ug-guide", [
+    el("div", { className: "card" }, ...head("Recherche guidée", "sans compte développeur ni clé"), note("Le Cockpit prépare les recherches ; tu les ouvres sur les pages publiques des plateformes, avec ton compte. Il ne lit pas les résultats et ne surveille rien en arrière-plan : il ne dit jamais avoir trouvé une vidéo que tu n’as pas ajoutée."),
+      el("div", { className: "tools", style: "align-items:end" }, fld("Morceau", songPick), btn(search ? "Mettre à jour les recherches" : "Préparer les recherches", prepare, search ? "" : "main")),
+      el("details", { className: "fold", style: "margin-top:12px", open: !sound.soundUrl }, el("summary", { textContent: sound.soundUrl ? "Son TikTok : enregistré" : "Son TikTok : à renseigner (recommandé)" }), saveSound),
+      ...byKind.flatMap(([k, l]) => [el("p", { className: "kicker", style: "margin-top:14px", textContent: KIND_NAMES[k] }), el("div", { className: "rows" }, ...l.map(qRow))]),
+      search ? el("p", { className: "meta", style: "margin-top:10px", textContent: `Recherche préparée le ${new Date(search.createdAt).toLocaleDateString("fr-FR")} · ${plural(Object.keys(search.opened).length, "ouverte", "ouvertes")} · ${plural(search.added, "vidéo ajoutée", "vidéos ajoutées")}` }) : null),
+    search ? fold("Coller une vidéo trouvée", addForm) : null,
+    el("div", { className: "card" }, ...head("Classements", `${plural(R.n ?? R.list?.length ?? 0, "vidéo chiffrée", "vidéos chiffrées")} · fiabilité ${R.reliability}`),
+      seg([["vues", "Plus vues"], ["engagement", "Plus engageantes"], ["inspirations", "Meilleures inspirations"]], tab, (k) => { CR.ugTab = k; renderUgcGuide(true); }, "wrapy"),
+      note(R.note + (ranks.missing ? ` ${plural(ranks.missing, "vidéo n’a", "vidéos n’ont")} pas encore de chiffres : statistiques inconnues.` : "")),
+      ...(tab === "inspirations" ? (R.list.length ? [el("div", { className: "rows" }, ...R.list.map(rankRow))] : [empty("Aucun résultat : note les chiffres des vidéos trouvées.")])
+        : [...group("Récentes (30 jours)", R.recentes), ...group("Plus anciennes", R.anciennes), ...group("Sans date", R.sansDate)]),
+      tab !== "inspirations" && !R.n ? empty("Aucun résultat : ajoute des vidéos et leurs chiffres.") : null,
+      tab === "inspirations" ? el("div", { className: "tools", style: "margin-top:12px" }, btn("Demander à l’IA ce qui mérite d’être repris", ia)) : null,
+      tab === "inspirations" && CR.ugIa ? el("div", { className: "rows", style: "margin-top:10px" }, ...CR.ugIa.picks.map((p) => el("p", { className: "small", textContent: "• " + p.why })), note(CR.ugIa.note)) : null),
+    hist.searches.length ? fold("Historique des recherches", ...hist.searches.map((s) => el("p", { className: "meta", textContent: `${s.title} · préparée le ${new Date(s.createdAt).toLocaleDateString("fr-FR")} · dernière activité le ${new Date(s.lastAt).toLocaleDateString("fr-FR")} · ${plural(Object.keys(s.opened).length, "recherche ouverte", "recherches ouvertes")} · ${plural(s.added, "vidéo ajoutée", "vidéos ajoutées")}` })), note(hist.note)) : null,
+  ], { hist, ranks, sound, tab, ia: CR.ugIa, song: CR.ugSong }, force);
+}
+
+// ——— Visual Finder (Contenus) ———
+const RIGHTS_CLS = { licence: "ok", "domaine-public": "ok", cc: "ok", autorisation: "ok", soumis: "bad", inconnus: "", indisponible: "bad" };
+const MONTAGES = ["Réplique → drop", "Univers visuel en série", "Clip + paroles", "Ambiance de fond", "Transition", "Autre"];
+async function renderVisual(force) {
+  if (!(view === "contenus" && sub.contenus === "visuels")) return;
+  let d, songs; try { [d, songs] = await Promise.all([crGet("visuels", force), songsList()]); } catch (error) { return fail("vf-root", error); }
+  CR.vfFilters ||= new Set(); CR.vfLangs ||= new Set(); CR.vfPick ||= new Set(); CR.vfSource ||= "youtube"; CR.vfOpened ||= new Set();
+  const query = el("input", { type: "search", value: CR.vfQuery || "", placeholder: "Quel visuel recherches-tu ? Un film, une scène, une ambiance...", ariaLabel: "Quel visuel recherches-tu ?", style: "width:100%;font-size:18px;padding:16px 18px;border-radius:14px" });
+  const toggles = (map, set) => el("div", { className: "chips", style: "margin-top:10px" }, ...Object.entries(map).map(([k, label]) => el("button", { type: "button", className: "chip" + (set.has(k) ? " acc" : ""), textContent: label, ariaPressed: String(set.has(k)),
+    onclick: () => { if (set.has(k)) set.delete(k); else set.add(k); CR.vfQuery = query.value; renderVisual(true); } })));
+  const iaBox = el("input", { type: "checkbox", checked: !!CR.vfIa, onchange: (e) => { CR.vfIa = e.target.checked; } });
+  const run = async (event) => {
+    event?.preventDefault();
+    CR.vfQuery = query.value; CR.vfOpened = new Set();
+    try { toast(CR.vfIa ? "Recherches prêtes ; l’IA du serveur réfléchit (jusqu’à quelques minutes)…" : "Recherches prêtes");
+      CR.vfPlan = await api("POST", "/cockpit/visuels/recherche", { query: query.value, filters: [...CR.vfFilters], langs: [...CR.vfLangs], ia: !!CR.vfIa }); crForget("visuels"); renderVisual(true); }
+    catch (error) { toast(error.message, true); }
+  };
+  const form = el("form", {}, query, toggles(d.filters, CR.vfFilters), toggles(d.langs, CR.vfLangs),
+    el("div", { className: "tools", style: "margin-top:12px;align-items:center" }, el("button", { className: "b main", type: "submit", textContent: "Préparer la recherche" }), el("label", { className: "small", style: "display:flex;gap:8px;align-items:center" }, iaBox, "Demander aussi à l’IA du serveur (plus lent)")));
+  form.onsubmit = run;
+  const P = CR.vfPlan, source = d.sources.find((s) => s.key === CR.vfSource) || d.sources[0];
+  const qRow = (x) => {
+    const link = x.links.find((l) => l.source === source.key) || x.links[0], k = link.url;
+    return el("div", { className: "item small" }, el("div", { className: "item-top" }, el("b", { textContent: x.q }), x.lang ? crChip(d.langs[x.lang] || x.lang) : null, crChip(CR.vfOpened.has(k) ? "Ouverte" : "Pas encore ouverte", CR.vfOpened.has(k) ? "ok" : "")),
+      x.label ? el("span", { className: "meta", textContent: x.label + (x.lang === "vf" || x.lang === "vostfr" ? " · la langue n’est pas garantie : vérifie en regardant" : "") }) : null,
+      el("div", { className: "tools" }, el("a", { className: "b small main", href: link.url, target: "_blank", rel: "noopener", textContent: "Ouvrir sur " + (d.sources.find((s) => s.key === link.source)?.name || link.source), onclick: () => { CR.vfOpened.add(k); setTimeout(() => renderVisual(true), 300); } }), btn("Copier", () => crCopy(x.q, "Recherche copiée"))));
+  };
+  const section = (title, list, hint) => (list?.length ? [el("p", { className: "kicker", style: "margin-top:14px", textContent: title }), hint ? note(hint) : null, el("div", { className: "rows" }, ...list.map(qRow))] : []);
+  const sourcePick = sel(P ? P.sources.map((s) => [s.key, s.name]) : [], source.key, { ariaLabel: "Source" });
+  sourcePick.onchange = () => { CR.vfSource = sourcePick.value; renderVisual(true); };
+  const results = P ? el("div", { className: "card" }, ...head("Recherches prêtes", `« ${P.query} »`), note(P.state),
+    el("div", { className: "tools", style: "align-items:end" }, fld("Ouvrir dans", sourcePick)), el("p", { className: "meta", textContent: (P.sources.find((s) => s.key === CR.vfSource) || P.sources[0]).rights }),
+    ...section("En français", P.fr), ...section("En anglais", P.en), ...section("Autres interprétations", P.interpretations, "Ta demande peut vouloir dire plusieurs choses : une recherche par piste."),
+    ...section("Par plans (description)", P.shots), ...section("Alternatives utilisables légalement", P.legal, "Banques sous licence, domaine public, Creative Commons : la licence reste à lire sur chaque page."),
+    ...(P.ia ? [note(P.ia.note), ...section("IA : en français", P.ia.fr), ...section("IA : en anglais", P.ia.en), ...section("IA : interprétations", P.ia.interpretations)] : []),
+    el("details", { className: "fold", style: "margin-top:12px" }, el("summary", { textContent: "Les droits de chaque source" }), ...P.sources.map((s) => el("p", { className: "meta", textContent: s.name + " : " + s.rights })))) : null;
+  // Ajouter une référence
+  const r = { url: inp({ placeholder: "https://…" }), title: inp({ placeholder: "Titre, scène, plan" }), kind: sel(d.kinds, "scene"), lang: sel(d.langs, "inconnue"), langChecked: el("input", { type: "checkbox" }),
+    collection: sel([["", "Sans collection"], ...d.collections.map((c) => [c.id, c.name])], CR.vfCol || ""), tags: inp({ placeholder: "pluie, plan de dos, néons" }), moods: inp({ placeholder: "solitude, nostalgie" }),
+    montage: sel(MONTAGES.map((m) => [m, m]), MONTAGES[0]), notes: el("textarea", { rows: 2, placeholder: "Ce qui t’intéresse dans ce plan", style: "width:100%;padding:10px 14px;border-radius:12px" }), song: sel(songOptions(songs, "Aucun morceau"), "") };
+  const addRef = el("form", { className: "form" }, fld("Adresse (vidéo, image ou page)", r.url), fld("Titre", r.title), el("div", { className: "grid2 stack" }, fld("Type", r.kind), fld("Langue", r.lang), fld("Collection", r.collection), fld("Morceau associé", r.song), fld("Type de montage", r.montage)),
+    el("label", { className: "small", style: "display:flex;gap:8px;align-items:center" }, r.langChecked, "J’ai vérifié la langue en regardant"), fld("Tags", r.tags), fld("Ambiances", r.moods), fld("Notes", r.notes),
+    el("button", { className: "b main", type: "submit", textContent: "Ajouter à mes références" }));
+  addRef.onsubmit = (e) => { e.preventDefault(); crDo(async () => {
+    const x = await api("POST", "/cockpit/visuels/refs", { url: r.url.value.trim(), title: r.title.value, kind: r.kind.value, lang: r.lang.value, langChecked: r.langChecked.checked, collectionId: r.collection.value || null, tags: r.tags.value, moods: r.moods.value, montage: r.montage.value, notes: r.notes.value, songs: r.song.value ? [r.song.value] : [] });
+    const o = await api("POST", `/cockpit/visuels/refs/${x.id}/apercu`).catch(() => null);
+    toast(o?.ok ? "Référence ajoutée avec son aperçu" : "Référence ajoutée" + (o?.why ? " · " + o.why : ""));
+  }, "", "visuels")(); };
+  // La bibliothèque
+  const col = CR.vfCol ? Number(CR.vfCol) : null, refs = d.refs.filter((x) => !col || x.collectionId === col);
+  const newCol = crDo(async () => { const a = await ask("Nouvelle collection", { fields: [["Nom", ""]], ok: "Créer" }); if (!a?.[0]) return false; const c = await api("POST", "/cockpit/visuels/collections", { name: a[0] }); CR.vfCol = String(c.id); }, "Collection créée", "visuels");
+  const sendToCut = (x) => crDo(async () => {
+    const go = await api("POST", `/cockpit/visuels/refs/${x.id}/cut`);
+    if (!await ask("Envoyer ton fichier vers CUT", { text: go.note + " Il ira dans le dossier « Références ONIRIQUE » de ta banque de fonds.", ok: "Choisir le fichier" })) return false;
+    const file = await new Promise((resolve) => { const i = el("input", { type: "file", accept: "video/*,image/*" }); i.onchange = () => resolve(i.files[0] || null); i.click(); });
+    if (!file) return false;
+    toast("Envoi vers CUT…");
+    const resp = await fetch(`/api/cut/backgrounds?name=${encodeURIComponent(go.name)}&folder=${go.folderId}`, { method: "POST", body: file, headers: { Authorization: "Bearer " + token, "Content-Type": file.type || "application/octet-stream" } });
+    const bg = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(bg.error || "Envoi refusé (" + resp.status + ")");
+    await api("PATCH", "/cockpit/visuels/refs/" + x.id, { bgId: bg.id });
+  }, "Fichier dans ta banque CUT, relié à la référence", "visuels");
+  const refCard = (x) => {
+    const rights = sel(d.rights, x.rights), proof = inp({ value: x.rightsUrl, placeholder: "Lien de la licence ou de l’autorisation" }), attribution = inp({ value: x.attribution, placeholder: "Auteur, licence (si demandé)" });
+    const yes = (v) => el("input", { type: "checkbox", checked: v === 1 }), commercial = yes(x.commercial), modify = yes(x.modify), pick = el("input", { type: "checkbox", checked: CR.vfPick.has(x.id), onchange: (e) => { if (e.target.checked) CR.vfPick.add(x.id); else CR.vfPick.delete(x.id); } });
+    const saveRights = crDo(() => api("PATCH", "/cockpit/visuels/refs/" + x.id, { rights: rights.value, rightsUrl: proof.value.trim(), attribution: attribution.value, commercial: commercial.checked, modify: modify.checked }), "Droits enregistrés", "visuels");
+    return el("div", { className: "item" + (x.usable ? " now" : "") },
+      x.thumbnail ? el("img", { src: x.thumbnail, alt: "", loading: "lazy", style: "width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:10px" }) : el("div", { className: "muted small", style: "aspect-ratio:16/9;display:grid;place-items:center;border-radius:10px;background:rgba(255,255,255,.04)", textContent: x.source || "Sans aperçu" }),
+      el("div", { className: "item-top" }, el("label", { style: "display:flex;gap:8px;align-items:flex-start;min-width:0" }, pick, el("b", { textContent: x.title || x.url })), crChip(x.rightsText, RIGHTS_CLS[x.rights])),
+      el("span", { className: "meta", textContent: [x.source, x.langText + (x.lang !== "inconnue" && !x.langChecked ? " (non vérifiée)" : ""), x.duration != null && Math.floor(x.duration / 60) + " min " + String(x.duration % 60).padStart(2, "0"), x.orientation, x.montage].filter(Boolean).join(" · ") }),
+      x.tags.length || x.moods.length ? el("span", { className: "meta", textContent: [...x.tags, ...x.moods].map((t) => "#" + t).join(" ") }) : null,
+      x.songs.length ? el("span", { className: "small", textContent: "Morceaux : " + x.songs.map((k) => songs.find((s) => s.key === k)?.title || k).join(", ") }) : null,
+      el("span", { className: "small", style: x.usable ? "color:var(--ok)" : "", textContent: x.usable ? (x.bgId ? "Fichier autorisé dans ta banque CUT : l’atelier peut le monter." : "Droits confirmés : tu peux envoyer ton fichier vers CUT.") : "Inspiration seulement. " + x.usableWhy }),
+      el("details", { className: "fold" }, el("summary", { textContent: "Droits" }), el("div", { className: "form" }, fld("Statut", rights), fld("Preuve", proof), fld("Attribution", attribution),
+        el("label", { className: "small", style: "display:flex;gap:8px" }, commercial, "Usage commercial permis (vidéo de promotion)"), el("label", { className: "small", style: "display:flex;gap:8px" }, modify, "Modification permise (montage, recadrage)"),
+        note("Vu en ligne ne veut pas dire réutilisable. Ne note « vérifié » que si tu as lu la licence ou obtenu l’autorisation."), btn("Enregistrer les droits", saveRights, "main"))),
+      el("div", { className: "tools" }, ext(x.url, "Ouvrir"), x.usable && !x.bgId ? btn("Envoyer mon fichier vers CUT", sendToCut(x), "main") : null, x.bgId ? el("a", { className: "b small", href: "cut", textContent: "Ouvrir dans CUT" }) : null,
+        btn("Retirer", crDo(async () => { if (!await ask("Retirer cette référence ?", { text: "Le fichier éventuel reste dans ta banque CUT.", ok: "Retirer" })) return false; CR.vfPick.delete(x.id); await api("DELETE", "/cockpit/visuels/refs/" + x.id); }, "Référence retirée", "visuels"), "danger")));
+  };
+  const conceptSong = sel(songOptions(songs), songs[0]?.key || "", { ariaLabel: "Morceau" });
+  const concepts = crDo(async () => { if (!CR.vfPick.size) { toast("Coche des références dans ta bibliothèque.", true); return false; } toast("L’IA prépare des idées…"); CR.vfConcepts = await api("POST", "/cockpit/visuels/concepts", { song: conceptSong.value, refs: [...CR.vfPick] }); }, "", "x");
+  const C = CR.vfConcepts;
+  crDraw("vf-root", [
+    el("div", { className: "card glow" }, ...head("Visual Finder", "films, scènes, ambiances, low poly"), form,
+      note("Le Cockpit prépare des recherches en français et en anglais et les ouvre sur les sites publics. Il ne lit pas les pages de résultats : aucun résultat n’est inventé.")),
+    results,
+    fold("Ajouter une référence", addRef),
+    el("div", { className: "card" }, ...head("Mes références visuelles", plural(d.refs.length, "référence")),
+      el("div", { className: "chips" }, ...[["", "Toutes"], ...d.collections.map((c) => [String(c.id), `${c.name} (${c.n})`])].map(([k, label]) => el("button", { type: "button", className: "chip" + ((CR.vfCol || "") === k ? " acc" : ""), textContent: label, onclick: () => { CR.vfCol = k; renderVisual(true); } })),
+        el("button", { type: "button", className: "chip", textContent: "+ Collection", onclick: newCol })),
+      refs.length ? el("div", { style: "display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:12px;margin-top:12px" }, ...refs.map(refCard)) : empty(d.refs.length ? "Rien dans cette collection." : "Aucune référence : colle l’adresse d’un plan qui t’inspire."),
+      note(d.rules)),
+    el("div", { className: "card" }, ...head("Idées de montage", "à partir des références cochées"),
+      el("div", { className: "tools", style: "align-items:end" }, fld("Morceau", conceptSong), btn(`Proposer des idées (${CR.vfPick.size} cochée${CR.vfPick.size > 1 ? "s" : ""})`, concepts, "main")),
+      C ? el("div", { className: "rows", style: "margin-top:12px" }, ...C.concepts.map((c) => el("div", { className: "item" }, el("b", { textContent: c.title }), el("span", { textContent: c.idea }), c.shots ? el("span", { className: "meta", textContent: c.shots }) : null, c.onScreen ? el("span", { className: "meta", textContent: "À l’écran : " + c.onScreen }) : null)),
+        note(`${C.source === "ia" ? "Idées de l’IA du serveur." : "L’IA du serveur n’a pas répondu : idée tirée de tes références par des règles."} ${C.note} Montables : ${C.usable.length} · inspirations seules : ${C.inspiration.length}.`)) : null),
+  ], { d, plan: P, f: [...CR.vfFilters, ...CR.vfLangs], col: CR.vfCol, src: CR.vfSource, op: [...CR.vfOpened], c: C, s: songs.length }, force);
+}

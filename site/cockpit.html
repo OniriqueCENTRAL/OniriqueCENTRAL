@@ -428,6 +428,7 @@ dialog.sheet[open] { animation: sheet .35s var(--ease); }
   <section class="view enter" id="v-aujourdhui" hidden>
     <header class="screen-head"><p class="kicker" id="g-day"></p><h1>Aujourd’hui</h1><p id="g-lead"></p></header>
     <div class="overview" id="g-overview"></div>
+    <div id="ro-root"></div>
     <div class="card" id="g-start" hidden></div>
     <div class="card" id="g-actions-card" hidden><div class="hd"><h2>Tes actions du jour</h2><span class="kicker" id="g-actions-n"></span></div><div class="acts" id="g-actions"></div></div>
     <div class="card glow" id="p-day"></div>
@@ -489,6 +490,7 @@ dialog.sheet[open] { animation: sheet .35s var(--ease); }
       <div class="rows" id="jr-list"></div>
     </div>
     <div class="sub" id="ct-variantes"><div id="va-root"></div></div>
+    <div class="sub" id="ct-visuels"><div id="vf-root"></div></div>
     <div class="sub" id="ct-labo">
       <div class="card" id="lb-mode"></div>
       <div class="card" id="p-opinion-card" hidden><div class="hd"><h2>L’avis franc</h2></div><ul class="alerts" id="p-opinion"></ul></div>
@@ -575,7 +577,7 @@ dialog.sheet[open] { animation: sheet .35s var(--ease); }
         </form></details>
       <details class="card fold"><summary>Historique</summary><div class="scroll"><table id="a-table"></table></div></details>
     </div>
-    <div class="sub" id="rs-ugc"><div id="ug-root"></div></div>
+    <div class="sub" id="rs-ugc"><div id="ug-guide"></div><div id="ug-root"></div></div>
     <div class="sub" id="rs-reseau"><div id="nw-root"></div></div>
   </section>
 
@@ -906,7 +908,7 @@ function sparkline(points) {
 // ——— Les cinq destinations : l'adresse (#resultats/audience) suit l'écran, le bouton retour du téléphone aussi ———
 const VIEWS = [["aujourdhui", "Aujourd’hui"], ["contenus", "Contenus"], ["musique", "Musique"], ["resultats", "Croissance"], ["plus", "Plus"]];
 const NAV_SMALL = { aujourdhui: "Le point et la vidéo du jour", contenus: "Semaine, variantes, laboratoire", musique: "Morceaux, campagnes, sorties", resultats: "Audience, créateurs, réseau", plus: "Connexions et réglages" };
-const SUBS = { contenus: [["calendrier", "Semaine"], ["phrases", "Phrases"], ["journal", "Publications"], ["variantes", "Variantes"], ["labo", "Laboratoire IA"]], musique: [["morceaux", "Morceaux"], ["sorties", "Sorties"]],
+const SUBS = { contenus: [["calendrier", "Semaine"], ["phrases", "Phrases"], ["journal", "Publications"], ["variantes", "Variantes"], ["labo", "Laboratoire IA"], ["visuels", "Visual Finder"]], musique: [["morceaux", "Morceaux"], ["sorties", "Sorties"]],
   resultats: [["marche", "Ce qui marche"], ["audience", "Mon audience"], ["ugc", "Créateurs & UGC"], ["reseau", "Réseau"]],
   plus: [["connexions", "Connexions"], ["reglages", "Réglages"], ["demarrage", "Démarrage"], ["radar", "Radar"]] };
 const PREFIX = { contenus: "ct", musique: "mu", resultats: "rs", plus: "pl" };
@@ -1875,7 +1877,7 @@ function renderSong() {
         d.total ? kpi("Vues au total", n(d.total), plural(d.measured, "vidéo mesurée", "vidéos mesurées")) : null, d.plays != null ? kpi("Écoutes Spotify", n(d.plays), "depuis la sortie") : null),
       !d.measured && camp && d.age > 0 && !d.morceau?.stats.published ? el("div", { style: "margin-top:16px" }, el("p", { className: "muted small lead", textContent: camp.history.at ? "Aucune vidéo rattachée à ce son : regarde « Vidéos sans son » dans Tous mes sons." : "Ce son est sorti avant ton Cockpit : ses vidéos ne sont pas encore là." }),
         el("button", { className: "b main", type: "button", disabled: camp.history.running, textContent: camp.history.running ? "Lecture de tes anciennes vidéos…" : "Récupérer l’historique", onclick: (event) => getPast(event.currentTarget) })) : null),
-    ...morceauCards(d.morceau), expCard(d.experiments || []),
+    ...morceauCards(d.morceau), el("div", { id: "cs-root" }), expCard(d.experiments || []),
     el("div", { className: "card" }, el("div", { className: "hd" }, el("h2", { textContent: "Les feux de ce son" }), el("span", { className: "kicker", textContent: d.signals.filter((x) => x.ok).length + " sur " + d.signals.length })),
       el("ul", { className: "lights" }, ...d.signals.map((x) => el("li", { className: x.ok ? "ok" : "" }, icon(x.ok ? "check" : "info"), el("div", {}, el("b", { textContent: x.label }), el("span", { className: "meta", textContent: x.text }))))),
       el("p", { className: "status-line", style: "margin-top:18px", textContent: d.spend.asked == null ? "Donne ton budget dans « Mon profil de campagne » pour voir les montants." : (d.spend.used ? "Environ " + n(d.spend.used) + " € à mettre sur ce son, sur " + n(d.spend.asked) + " € ce mois-ci." : "Rien à dépenser sur ce son pour l’instant : garde tes " + n(d.spend.asked) + " €.") + (d.spend.cap != null && d.spend.cap < d.spend.asked ? " À ton stade, pas plus de " + n(d.spend.cap) + " €." : "") })),
@@ -1897,6 +1899,7 @@ function renderSong() {
         el("p", { className: "meta", textContent: [when(q.postedAt), q.views != null && n(q.views) + " vues", q.rate != null && q.rate + " enreg./1 000", q.views == null && q.likes != null && n(q.likes) + " j’aime", q.format].filter(Boolean).join(" · ") }), el("div", { className: "tools" }, pick));
     }))) : null,
   ].filter(Boolean));
+  if (typeof renderSongAdvice === "function") renderSongAdvice(d.key); // les conseils de ce morceau : assets/cockpit-carriere.js
   clearTimeout(campTimer);
   if (a.running) campTimer = setTimeout(() => { if (campSong === d.key) loadSong(); }, 20_000);
 }
@@ -2275,5 +2278,5 @@ if (kept && kept.state.today.day === new Date().toLocaleDateString("sv")) { ({ p
 if (!token) gate('<h2>Connecte-toi d’abord</h2><p class="muted" style="margin:8px 0 14px">Le Cockpit suit ta promo : il lui faut ton compte ONIRIQUE.</p><a class="b main big" href="compte?next=cockpit">Se connecter</a>');
 else { load(); loadReminder(); }
 </script>
-<script src="/assets/cockpit-carriere.js?v=1"></script>
+<script src="/assets/cockpit-carriere.js?v=2"></script>
 </html>

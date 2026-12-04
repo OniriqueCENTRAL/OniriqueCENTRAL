@@ -6,6 +6,7 @@ import { db, get, all, run, now } from './db.js';
 import { HttpError } from './auth.js';
 import { songsOf, songKey } from './cockpitsongs.js';
 import { promotable } from './accroches.js';
+import { rotationSongs } from './rotation.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_campaign_songs (
   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -80,7 +81,8 @@ export function campaignsOfUser(userId, at = now()) {
     .map((r) => [r.song, { status: r.status, origin: r.origin, since: r.updated_at, created: r.created_at }]));
 }
 /** Les clés des morceaux en campagne active : seuls eux peuvent être proposés, montés ou conseillés. */
-export const activeSongs = (userId, at = now()) => new Set([...campaignsOfUser(userId, at)].filter(([, c]) => c.status === 'active').map(([k]) => k));
+// La rotation de l'accueil (rotation.js), quand elle est allumée, remplace les campagnes : seuls ses sons prêts dans le CLOUD, jamais un autre.
+export const activeSongs = (userId, at = now()) => rotationSongs(userId, at) || new Set([...campaignsOfUser(userId, at)].filter(([, c]) => c.status === 'active').map(([k]) => k));
 /** Change le statut d'un morceau de la discographie. Rien n'est effacé : vidéos, générations et chiffres restent. */
 export function setCampaign(userId, key, status, at = now()) {
   if (!Object.hasOwn(STATUSES, status)) throw new HttpError(400, 'Statut inconnu : active, pause ou off.');

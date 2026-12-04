@@ -80,7 +80,8 @@ export const tagOf = (t) => '#' + plain(t).replace(/[ *]+/g, '');
 
 /** Les accroches dans l'ordre où les essayer : note des règles et de l'IA, ce qui a déjà rendu, les sorties récentes d'abord, et un même son ne
  *  s'enchaîne pas. focus : clés des sons sortis depuis moins de 28 jours ; recent : clé → publications des 7 derniers jours. */
-export function orderPhrases(phrases, { focus = new Set(), recent = new Map(), at = 0, keyOf }) {
+export function orderPhrases(phrases, { focus = new Set(), recent = new Map(), at = 0, keyOf, weights = null }) {
+  if (weights) return weightedOrder(phrases, { focus, recent, at, keyOf, weights });
   const value = (p) => (p.score ?? 60) + (p.note != null ? 4 * (p.note - 5) : 0) + (p.lift != null ? Math.max(-25, Math.min(25, (p.lift - 1) * 15)) : 0)
     + (focus.has(keyOf(p)) ? 15 : 0) - (p.lastUsed && at - p.lastUsed < 21 * DAY ? 45 : 0) - 3 * Math.min(5, recent.get(keyOf(p)) || 0);
   const left = phrases.filter((p) => !(p.rest > at)).map((p) => ({ p, v: value(p), k: keyOf(p) })), out = [], last = [];
@@ -92,6 +93,21 @@ export function orderPhrases(phrases, { focus = new Set(), recent = new Map(), a
     if (last.length > 4) last.shift();
   }
   return out;
+}
+
+/** La rotation : chaque morceau garde son ordre de phrases à lui, puis les morceaux passent à tour de rôle selon leur poids (round-robin pondéré
+ *  lissé) ; un morceau déjà beaucoup publié cette semaine part avec du retard. Aucun morceau hors de weights n'entre. */
+function weightedOrder(phrases, { focus, recent, at, keyOf, weights }) {
+  const queues = new Map([...weights.keys()].map((k) => [k, orderPhrases(phrases.filter((p) => keyOf(p) === k), { focus, recent, at, keyOf })]));
+  const total = [...weights.values()].reduce((s, w) => s + w, 0), credit = new Map([...weights.keys()].map((k) => [k, -(recent.get(k) || 0) * total / Math.max(1, weights.size)])), out = [];
+  for (;;) {
+    const live = [...queues].filter(([, q]) => q.length);
+    if (!live.length) return out;
+    for (const [k] of live) credit.set(k, credit.get(k) + weights.get(k));
+    const [k, q] = live.reduce((a, b) => (credit.get(b[0]) > credit.get(a[0]) ? b : a));
+    credit.set(k, credit.get(k) - total);
+    out.push(q.shift());
+  }
 }
 
 const n = (x) => Math.round(x).toLocaleString('fr-FR');

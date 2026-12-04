@@ -50,6 +50,11 @@ import { mountSorties } from './sorties.js';
 import { mountAudience } from './audience.js';
 import { mountVariantes } from './variantes.js';
 import { mountReseau } from './reseau.js';
+import { mountConseilsMorceau } from './conseilsmorceau.js';
+import { mountRotation } from './rotation.js';
+import { mountVisuels } from './visuels.js';
+import { mountUgcGuide } from './ugcguide.js';
+import { cockpitOf as planOf } from './cockpit.js';
 import { mountTiktok } from './tiktok.js';
 import { mountConseils } from './conseils.js';
 import { backfill } from './selection.js';
@@ -668,6 +673,10 @@ export function createApp() {
   mountAudience(app, { requireUser });              // mon audience : imports datés, segments Spotify, constats sur le public
   mountVariantes(app, { requireUser, wake });       // le recyclage : variantes d'une vidéo du cloud CUT, montées par l'atelier, avec leur filiation
   mountReseau(app, { requireUser });                // le réseau professionnel (contacts étendus) et les créateurs & UGC
+  mountConseilsMorceau(app, { requireUser, wake });  // les conseils d'un morceau, appliqués aux prochaines générations de l'atelier
+  mountRotation(app, { requireUser, wake, nextOf: (userId, tz) => planOf(userId, tz).toMount.slice(0, 6).map((i) => ({ day: i.day, format: i.format, title: i.title, text: i.text })) }); // 1 à 3 sons en rotation
+  mountUgcGuide(app, { requireUser });             // la recherche UGC guidée : requêtes prêtes, liens collés, aperçus officiels, classements
+  mountVisuels(app, { requireUser });               // Visual Finder : recherches guidées de visuels, références et droits
   mountTiktok(app, { requireUser, wrap });          // la publication officielle sur TikTok (Content Posting API, Direct Post)
   mountConseils(app, { requireUser });              // l'écran Aujourd'hui : actions du jour, alertes, synchronisations, plan de sortie
   // Envoi de fichiers : des fichiers lourds partagés par un lien qui expire.

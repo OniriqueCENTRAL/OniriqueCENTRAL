@@ -137,6 +137,20 @@
     jamais de téléchargement ni d'envoi de message par le Cockpit. L'ancienne adresse `#plus/contacts` mène à `#resultats/reseau`.
   - Pièges : `PUT /api/cockpit/audience/:day` existait déjà et avalait `/audience/metric` : d'où le préfixe `mon-audience`. Un sous-titre long
     dans `headOf` ne se coupe pas et élargit la page sur téléphone : `.view, .sub` ont une colonne `minmax(0, 1fr)`.
+- Rotation, conseils par morceau, UGC guidée, Visual Finder (déc. 2026, test `server/test/rotation.mjs`) :
+  - Sons en rotation (`rotation.js`, `cockpit_rotation`, `cockpit_settings.rotation_on/rotation_mode`) : 1 à 3 sons sur Aujourd'hui ; allumée,
+    elle remplace les campagnes dans `activeSongs` (plan, journée, atelier, labo) ; seuls les sons synchronisés (son CLOUD, fichier présent,
+    paroles calées, phrases) sont ajoutables ; un son qui perd sa synchronisation est signalé et n'est plus monté. Poids par priorité dans
+    `orderPhrases` (`weights`).
+  - Conseils par morceau (`conseilsmorceau.js`, `cockpit_song_rules`, `cockpit_song_rule_uses`) : tirés des recettes du seul morceau ; une règle
+    par réglage, pour 1, 3, 5 générations ou jusqu'à désactivation ; `make()` les applique (gènes, format, phrase) et ne compte une génération
+    que si la vidéo finale les respecte ; la recette de la génération les nomme.
+  - UGC guidée (`ugcguide.js`, `cockpit_ugc_searches`, `cockpit_song_sounds`) : recherches prêtes ouvertes par l'artiste, adresse collée,
+    aperçu oEmbed public sans clé, classements séparés récentes / anciennes ; aucune lecture de page ni surveillance.
+  - Visual Finder (`visuels.js`, `cockpit_visual_refs`, `_collections`, `_searches`) : requêtes FR/EN par règles (et IA locale à la demande),
+    liens vers les sources publiques ; une référence n'est utilisable dans CUT qu'avec preuve + usage commercial + modification confirmés, et
+    toujours avec le fichier de l'artiste ; un fond relié à une référence sans droits confirmés est écarté par `backgroundsOf`.
+  - Pièges : `crDraw` gardait l'ancien rendu quand le conteneur était recréé vide (fiche du morceau) : il redessine désormais tout conteneur vide.
 - Envoi TikTok officiel (`tiktok.js`) : Login Kit + Content Posting API en mode Upload (brouillon dans la boîte de réception, portée
   `video.upload`), pas de Direct Post (interdit aux comptes publics avant l'audit, et l'artiste ne veut pas de compte privé). Jetons scellés
   côté serveur, accord explicite avant l'envoi, un seul envoi par vidéo et par compte ; états envoi → traitement → boite (SEND_TO_USER_INBOX)
