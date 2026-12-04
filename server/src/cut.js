@@ -338,9 +338,12 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
 
   // ——— Le cloud CUT des membres ONIRIQUE (vip, admin, fondateurs) ———
   fs.mkdirSync(libDir, { recursive: true });
-  // Les fichiers dont la vidéo n'existe plus (compte supprimé, par exemple) partent au démarrage.
+  // Les fichiers dont la vidéo n'existe plus (compte supprimé, par exemple) partent au démarrage. Les dossiers
+  // (la corbeille de « Trier mes vidéos ») restent : rmSync sans recursive refuse un dossier et arrêtait le serveur.
   const kept = new Set(all('SELECT stored_as FROM cut_videos').map((v) => v.stored_as));
-  for (const name of fs.readdirSync(libDir)) if (!kept.has(name.replace(/\.jpg$/, ''))) fs.rmSync(path.join(libDir, name), { force: true });
+  for (const entry of fs.readdirSync(libDir, { withFileTypes: true })) {
+    if (entry.isFile() && !kept.has(entry.name.replace(/\.jpg$/, ''))) fs.rmSync(path.join(libDir, entry.name), { force: true });
+  }
   // Les membres ONIRIQUE, l'équipe et les abonnés CLOUD qui ont l'option Cockpit (le Cockpit y range ses vidéos).
   const onirique = (req, _res, next) => (can(req.user, 'cockpit') ? next() : next(new HttpError(403, 'Le cloud CUT vient avec le Cockpit.')));
   const ownVideo = (req) => {

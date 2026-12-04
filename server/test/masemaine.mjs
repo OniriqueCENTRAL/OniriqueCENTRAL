@@ -6,6 +6,9 @@ import path from 'node:path';
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'onirique-central-semaine-'));
 Object.assign(process.env, { DATA_DIR: dataDir, PAYMENTS_MODE: 'demo', PORT: '0', ADMIN_EMAIL: '', ADMIN_PASSWORD: '', SMTP_HOST: 'test', MAIL_FROM: 'support@test.local', SITE_URL: 'https://site.test' });
+// Une corbeille déjà là au démarrage (cut-library/corbeille) : le serveur démarre et la garde.
+fs.mkdirSync(path.join(dataDir, 'cut-library', 'corbeille'), { recursive: true });
+fs.writeFileSync(path.join(dataDir, 'cut-library', 'corbeille', 'deja'), 'x');
 const { createApp } = await import('../src/app.js');
 const { run, get, all, setSetting } = await import('../src/db.js');
 const { outbox } = await import('../src/mail.js');
@@ -14,7 +17,9 @@ const { activeSongs, startGeneration, finishGeneration } = await import('../src/
 const { songKey } = await import('../src/cockpitsongs.js');
 
 setSetting('sounds_disk_max', 1);
-const server = createApp().listen(0), base = `http://127.0.0.1:${server.address().port}`, TZ = '?tz=Europe/Paris';
+const server = createApp().listen(0);
+assert.ok(fs.existsSync(path.join(dataDir, 'cut-library', 'corbeille', 'deja')), 'la corbeille survit au démarrage');
+const base = `http://127.0.0.1:${server.address().port}`, TZ = '?tz=Europe/Paris';
 const call = async (token, method, url, body) => {
   const r = await fetch(base + '/api' + url, { method, body: body && JSON.stringify(body), headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) } });
   return { status: r.status, data: await r.json().catch(() => ({})) };
