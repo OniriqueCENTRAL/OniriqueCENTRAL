@@ -8,7 +8,7 @@ import { db, get, all, run, now } from './db.js';
 import { HttpError, rateLimit } from './auth.js';
 import { GENES } from './apprentissage.js';
 import { MOUNTED } from './pilotregles.js';
-import { plain } from './accroches.js';
+import { plain, riskyLine } from './accroches.js';
 import { songKey, songsOf } from './cockpitsongs.js';
 import { tiktokOthers } from './cockpit.js';
 import { askLocal } from './cutagent.js';
@@ -73,7 +73,7 @@ export const consignesFor = (userId, song, account = '') => all('SELECT * FROM c
   .map((c) => ({ ...c, rules: json(c.rules, []) }));
 
 const view = (userId) => (c) => ({ id: c.id, account: c.account, text: c.text, song: c.song, songTitle: c.song ? songsOf(userId).get(c.song)?.title || c.song : null, quote: c.quote,
-  phraseFound: !!c.phrase_id, rules: json(c.rules, []).map((r) => `${r.param === 'format' ? 'Format' : GENES[r.param]?.label} : ${r.op === 'eviter' ? 'éviter ' : ''}${GENES[r.param]?.names?.[r.value] || r.value}`),
+  phraseFound: !!c.phrase_id, risky: !c.phrase_id && !!c.quote && riskyLine(c.quote), rules: json(c.rules, []).map((r) => `${r.param === 'format' ? 'Format' : GENES[r.param]?.label} : ${r.op === 'eviter' ? 'éviter ' : ''}${GENES[r.param]?.names?.[r.value] || r.value}`),
   understood: c.understood, aiState: c.ai_state, createdAt: c.created_at });
 
 export function mountConsignes(app, { requireUser, member }) {
@@ -91,6 +91,7 @@ export function mountConsignes(app, { requireUser, member }) {
     understand(id);
     res.status(201).json({ ...view(req.user.id)(get('SELECT * FROM cockpit_consignes WHERE id = ?', id)),
       note: phrase ? `Accroche retrouvée dans « ${phrase.title} » : l’atelier la prend pour les prochaines vidéos de ce morceau sur ce compte.`
+        : quote && riskyLine(quote) ? 'Cette accroche contient un mot que TikTok bride (violence, drogue, sexe, insulte…) : l’atelier écarte ces phrases pour ne pas faire couper ou masquer ta vidéo, elle ne sera donc pas utilisée.'
         : quote ? 'Accroche introuvable dans tes paroles synchronisées : vérifie l’orthographe, ou que le morceau est calé dans ONIRIQUE CLOUD.' : 'Consigne enregistrée : l’IA la relit.' });
   });
   app.delete('/api/cockpit/consignes/:id', requireUser, member, (req, res) => {

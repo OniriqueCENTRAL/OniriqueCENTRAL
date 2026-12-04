@@ -844,7 +844,7 @@ async function renderConsignes(force) {
     list.length ? el("div", { className: "rows" }, ...list.map((c) => el("div", { className: "item" },
       el("div", { className: "item-top" }, el("b", { textContent: c.songTitle || "Tous mes morceaux" }), crChip(...AI_STATE[c.aiState])),
       el("p", { className: "small", textContent: c.text }),
-      c.quote ? el("p", { className: "meta", textContent: c.phraseFound ? `Accroche utilisée : « ${c.quote} »` : `« ${c.quote} » : introuvable dans tes paroles synchronisées` }) : null,
+      c.quote ? el("p", { className: "meta", textContent: c.phraseFound ? `Accroche utilisée : « ${c.quote} »` : c.risky ? `« ${c.quote} » : contient un mot que TikTok bride, l’atelier ne l’utilise pas (pour ne pas faire couper ou masquer la vidéo)` : `« ${c.quote} » : introuvable dans tes paroles synchronisées` }) : null,
       c.understood ? el("p", { className: "small wk-ai" }, crChip("IA", "ia"), " Ce que j’ai compris : " + c.understood) : null,
       c.rules.length ? el("p", { className: "meta", textContent: "Réglages appliqués : " + c.rules.join(" · ") }) : null,
       el("div", { className: "tools" }, btn("Supprimer", crDo(async () => { if (!(await ask("Supprimer cette consigne ?", { text: "L’atelier ne l’appliquera plus aux prochaines vidéos.", ok: "Supprimer" }))) return false; await api("DELETE", `/cockpit/consignes/${c.id}${inTz}`); }, "Consigne supprimée", "consignes")))))) : empty("Aucune consigne pour ce compte."))], { d, a: account.value }, force);

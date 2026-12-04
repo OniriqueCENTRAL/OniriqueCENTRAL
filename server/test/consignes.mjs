@@ -48,6 +48,10 @@ try {
   const missing = await call(a.token, 'POST', '/cockpit/consignes', { text: 'Utilise « une phrase qui n’existe pas » partout' });
   assert.equal(missing.data.phraseFound, false);
 
+  const risky = await call(a.token, 'POST', '/cockpit/consignes', { text: 'Utilise « fuck un pédophile » au max' });
+  assert.equal(risky.data.risky, true);
+  assert.match(risky.data.note, /TikTok bride/);
+  run('DELETE FROM cockpit_consignes WHERE id = ?', risky.data.id);
   const list = await call(a.token, 'GET', '/cockpit/consignes');
   assert.deepEqual(list.data.accounts, ['', 'aya.second']);
   assert.equal(list.data.consignes.length, 2);
