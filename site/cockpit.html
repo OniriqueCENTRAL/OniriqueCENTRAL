@@ -1254,11 +1254,11 @@ $("tt-form").onsubmit = async (event) => {
 function ttTrack() {
   const p = ttPub, at = { envoi: 0, traitement: 1, boite: 2, publiee: 3, echec: -1 }[p.status];
   $("tt-fields").hidden = true; $("tt-track").hidden = false; $("tt-error").textContent = ""; $("tt-send").disabled = true;
-  $("tt-steps").replaceChildren(...["Envoi du fichier à TikTok", "TikTok prépare le brouillon", "Dans ta boîte de réception TikTok"].map((t, i) => {
+  $("tt-steps").replaceChildren(...["Envoi du fichier à TikTok", "TikTok prépare le brouillon", "TikTok dit l’avoir mise dans ta boîte"].map((t, i) => {
     const cls = p.status === "echec" ? (i === 0 ? "fail" : "") : i < at ? "done" : i === at ? "now" : "";
     return el("li", { className: cls }, el("i", { textContent: cls === "done" ? "✓" : cls === "fail" ? "!" : "" }), el("span", { textContent: t }));
   }));
-  $("tt-state").textContent = p.status === "publiee" ? "Publiée : elle entre dans ton journal." : p.status === "boite" ? "C’est arrivé : ouvre TikTok, touche la notification, colle la description et publie."
+  $("tt-state").textContent = p.status === "publiee" ? "Publiée : elle entre dans ton journal." : p.status === "boite" ? "TikTok dit l’avoir mise dans ta boîte de réception : ouvre l’appli TikTok, touche la notification, colle la description et publie. Si rien n’arrive, TikTok ne l’a pas livrée, même s’il dit le contraire."
     : p.status === "echec" ? "Rien n’est envoyé : " + p.error : p.status === "envoi" ? "Envoi en cours, garde cette page ouverte." : "Ça peut prendre quelques minutes. Tu peux fermer : le Cockpit continue de suivre.";
   clearTimeout(ttTimer);
   if (p.id && p.status === "traitement") ttTimer = setTimeout(async () => { try { ttPub = await api("GET", "/cockpit/tiktok/publish/" + p.id); } catch { /* on réessaie */ } if ($("tt-dlg").open) ttTrack(); }, 8000);

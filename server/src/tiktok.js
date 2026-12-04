@@ -193,8 +193,8 @@ export async function followUp(row, at = now()) {
     if (!post && v && user) post = notePosted(user, v, url, at).id;
     setStep(row.id, { status: 'publiee', step: 'publiée', post_id: post });
   } else if (d.status === 'FAILED') setStep(row.id, { status: 'echec', step: '', fail_reason: failText(d.fail_reason) });
-  else if (d.status === 'SEND_TO_USER_INBOX') setStep(row.id, { status: 'boite', step: 'dans ta boîte de réception TikTok' });
-  else setStep(row.id, { step: row.status === 'boite' ? 'dans ta boîte de réception TikTok' : 'TikTok prépare le brouillon' });
+  else if (d.status === 'SEND_TO_USER_INBOX') setStep(row.id, { status: 'boite', step: 'TikTok dit l’avoir mise dans ta boîte de réception' });
+  else setStep(row.id, { step: row.status === 'boite' ? 'TikTok dit l’avoir mise dans ta boîte de réception' : 'TikTok prépare le brouillon' });
   return get('SELECT * FROM tiktok_publishes WHERE id = ?', row.id);
 }
 /** Chaque minute : les publications en traitement depuis plus de 20 s ; une publication bloquée plus de 2 h est notée en échec. */
@@ -208,7 +208,7 @@ export async function followDue(at = now()) {
   run("UPDATE tiktok_publishes SET status = 'echec', fail_reason = 'Envoi interrompu : rien n’a été publié, tu peux renvoyer.', updated_at = ? WHERE status = 'envoi' AND updated_at < ?", at, at - 30 * 60_000);
 }
 
-const STATUS = { envoi: 'Envoi en cours', traitement: 'TikTok prépare le brouillon', boite: 'Dans ta boîte TikTok', publiee: 'Publiée', echec: 'Échec' };
+const STATUS = { envoi: 'Envoi en cours', traitement: 'TikTok prépare le brouillon', boite: 'Envoyée, selon TikTok', publiee: 'Publiée', echec: 'Échec' };
 export const publishView = (r) => ({ id: r.id, openId: r.open_id, videoId: r.video_id, status: r.status, statusText: STATUS[r.status], step: r.step, error: r.fail_reason || null,
   title: r.title, postId: r.post_id, createdAt: r.created_at, updatedAt: r.updated_at });
 /** L'état de la publication TikTok d'un membre, pour l'écran Connexions et la feuille de publication. */
