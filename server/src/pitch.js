@@ -73,7 +73,8 @@ const hash = (s) => crypto.createHash('sha1').update(String(s || '')).digest('he
 /** Les paroles sans leurs repères de temps (LRC, mot par mot) ni balises. */
 export const plainLyrics = (l) => String(l || '').replace(/<\d+:\d+(?:[.:]\d+)?>/g, '').replace(/^\s*\[(?:\d+:\d+(?:[.:]\d+)?|[a-z]+:[^\]]*)\]/gim, '').split('\n').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
 const DAYS = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / DAY);
-const todayOf = (at = now()) => new Date(at).toISOString().slice(0, 10);
+// Le jour à Paris, comme les dates de sortie : en UTC, entre minuit et 1 h (2 h l'été), il restait un jour de trop avant la sortie.
+const todayOf = (at = now()) => new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
 
 /** Les titres du CLOUD de l'artiste (les siens, hors packs, covers et corbeille), avec toutes leurs versions audio. */
 export function cloudTracks(userId, q = '') {
