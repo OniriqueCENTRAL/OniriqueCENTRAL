@@ -150,7 +150,7 @@
 - Consignes à l'IA, par compte (`consignes.js`, `cockpit_consignes`, test `server/test/consignes.mjs`) : texte libre dans « Ma semaine » ;
   la citation entre guillemets est retrouvée dans `cockpit_phrases` sans IA et `make()` la prend pour chaque vidéo du morceau sur ce compte
   (avant les conseils, après une expérience d'accroche ou une variante) ; l'IA du VPS rend ensuite « ce que j'ai compris » et des réglages
-  (gènes, format) filtrés par `cleanRules`. IA injoignable : `ai_state = 'echec'`, l'accroche reste appliquée.
+  (gènes, format) filtrés par `cleanRules`. IA injoignable : `ai_state = 'echec'`, l'accroche reste appliquée. « Forcer cette accroche » (`forced`) : ligne cherchée dans les paroles de `promotable`, gardée en phrase cachée (`hidden = 1`, `auto = 0`) pour que seule la consigne la prenne ; effacée avec la consigne si aucune vidéo ne s'en sert.
 - « Trier mes vidéos » (Mes vidéos CUT, catégorie Cockpit) : `cut_video_trash`, 7 jours pour restaurer ; ne touche que `origin = 'cockpit'`
   sans `edited_from` créées avant le décompte affiché ; les générations passent à « supprimee » (historique gardé).
   - Conseils par morceau (`conseilsmorceau.js`, `cockpit_song_rules`, `cockpit_song_rule_uses`) : tirés des recettes du seul morceau ; une règle

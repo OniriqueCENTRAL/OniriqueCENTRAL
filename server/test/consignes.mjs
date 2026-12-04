@@ -51,7 +51,21 @@ try {
   const risky = await call(a.token, 'POST', '/cockpit/consignes', { text: 'Utilise « fuck un pédophile » au max' });
   assert.equal(risky.data.risky, true);
   assert.match(risky.data.note, /TikTok bride/);
-  run('DELETE FROM cockpit_consignes WHERE id = ?', risky.data.id);
+  // Forcer : la ligne est retrouvée dans les paroles calées d'un morceau montable, gardée comme phrase cachée, puis effacée avec la consigne.
+  run("INSERT INTO cockpit_songs (user_id, key, title, released, last_day) VALUES (?, ?, 'MGL', '2026-01-10', '2026-01-10')", a.id, songKey('MGL'));
+  const project = run("INSERT INTO sound_projects (user_id, title, kind, created_at) VALUES (?, 'EP', '', ?)", a.id, Date.now()).lastInsertRowid;
+  run('INSERT INTO sound_tracks (project_id, title, lyrics, created_at) VALUES (?, ?, ?, ?)', project, 'MGL', '[00:01.00] Fuck un pédophile, fuck Femtogo\n[00:04.00] la suite du couplet ici', Date.now());
+  assert.equal((await call(simple.token, 'POST', `/cockpit/consignes/${risky.data.id}/forcer`)).status, 403);
+  const forced = await call(a.token, 'POST', `/cockpit/consignes/${risky.data.id}/forcer`);
+  assert.equal(forced.status, 200, JSON.stringify(forced.data));
+  assert.equal(forced.data.forced, true);
+  assert.equal(forced.data.songTitle, 'MGL');
+  const kept = get('SELECT * FROM cockpit_consignes WHERE id = ?', risky.data.id);
+  assert.equal(get('SELECT hidden FROM cockpit_phrases WHERE id = ?', kept.phrase_id).hidden, 1, 'la phrase forcée reste hors de la banque');
+  assert.equal(consignesFor(a.id, songKey('MGL'), '')[0].phrase_id, kept.phrase_id);
+  assert.equal((await call(a.token, 'POST', `/cockpit/consignes/${risky.data.id}/forcer`)).status, 409);
+  assert.equal((await call(a.token, 'DELETE', `/cockpit/consignes/${risky.data.id}`)).status, 200);
+  assert.equal(get('SELECT 1 AS x FROM cockpit_phrases WHERE id = ?', kept.phrase_id), undefined, 'la phrase forcée part avec la consigne');
   const list = await call(a.token, 'GET', '/cockpit/consignes');
   assert.deepEqual(list.data.accounts, ['', 'aya.second']);
   assert.equal(list.data.consignes.length, 2);

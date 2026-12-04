@@ -8,7 +8,7 @@ import { db, get, all, run, now } from './db.js';
 import { HttpError, rateLimit } from './auth.js';
 import { GENES } from './apprentissage.js';
 import { MOUNTED } from './pilotregles.js';
-import { plain, riskyLine } from './accroches.js';
+import { plain, riskyLine, promotable, parseLyrics } from './accroches.js';
 import { songKey, songsOf } from './cockpitsongs.js';
 import { tiktokOthers } from './cockpit.js';
 import { askLocal } from './cutagent.js';
@@ -27,6 +27,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS cockpit_consignes (
   ai_state   TEXT NOT NULL DEFAULT 'attente',
   created_at INTEGER NOT NULL
 )`);
+// forced : l'artiste a forcé une accroche que le filtre TikTok écarte ; sa phrase (cachée de la banque) n'existe que pour cette consigne.
+if (!all('PRAGMA table_info(cockpit_consignes)').some((c) => c.name === 'forced')) db.exec('ALTER TABLE cockpit_consignes ADD COLUMN forced INTEGER NOT NULL DEFAULT 0');
 
 /** Le texte cité entre guillemets (« », " ", “ ”), le plus long s'il y en a plusieurs. */
 export const quoteOf = (text) => [...String(text).matchAll(/[«"“]\s*([^«»"“”]{3,200}?)\s*[»"”]/g)].map((m) => m[1].trim()).sort((a, b) => b.length - a.length)[0] || '';
@@ -39,6 +41,20 @@ function phraseOf(userId, quote) {
     .map((ph) => { const t = plain(ph.text); return { ph, d: t === q ? 0 : t.includes(q) ? t.length - q.length : q.includes(t) && t.length >= 8 ? q.length - t.length + 1 : null }; })
     .filter((x) => x.d != null).sort((a, b) => a.d - b.d)[0]?.ph || null;
 }
+/** Forcer une accroche écartée de la banque (mot que TikTok bride, phrase trop longue…) : la ligne est cherchée dans les paroles calées des
+ *  morceaux montables et gardée comme phrase cachée, pour que seule cette consigne la prenne (jamais le reste du planning). */
+function forcedPhrase(userId, quote, at = now()) {
+  const q = plain(quote);
+  for (const t of promotable(userId, at).values()) {
+    const l = parseLyrics(t.lyrics).find((x) => { const p = plain(x.text); return x.at != null && p && (p.includes(q) || (p.length >= 8 && q.startsWith(p))); });
+    if (l) return { id: Number(run("INSERT INTO cockpit_phrases (user_id, title, text, auto, why, at, track_id, hidden, created_at) VALUES (?, ?, ?, 0, 'forcée par une consigne', ?, ?, 1, ?)",
+      userId, t.title, quote.charAt(0).toUpperCase() + quote.slice(1), l.at, t.id, at).lastInsertRowid), title: t.title };
+  }
+  return null;
+}
+/** La phrase forcée d'une consigne part avec elle, sauf si une vidéo ou une publication s'en sert. */
+const dropForced = (c) => c?.forced && c.phrase_id && !get('SELECT 1 FROM cut_videos WHERE phrase_id = ?', c.phrase_id) && !get('SELECT 1 FROM cockpit_posts WHERE phrase_id = ?', c.phrase_id)
+  && run('DELETE FROM cockpit_phrases WHERE id = ? AND hidden = 1 AND auto = 0', c.phrase_id);
 /** Le morceau nommé dans la consigne (son titre écrit en toutes lettres), sinon null. */
 function songNamed(userId, text) {
   const t = ' ' + plain(text) + ' ';
@@ -73,7 +89,7 @@ export const consignesFor = (userId, song, account = '') => all('SELECT * FROM c
   .map((c) => ({ ...c, rules: json(c.rules, []) }));
 
 const view = (userId) => (c) => ({ id: c.id, account: c.account, text: c.text, song: c.song, songTitle: c.song ? songsOf(userId).get(c.song)?.title || c.song : null, quote: c.quote,
-  phraseFound: !!c.phrase_id, risky: !c.phrase_id && !!c.quote && riskyLine(c.quote), rules: json(c.rules, []).map((r) => `${r.param === 'format' ? 'Format' : GENES[r.param]?.label} : ${r.op === 'eviter' ? 'éviter ' : ''}${GENES[r.param]?.names?.[r.value] || r.value}`),
+  phraseFound: !!c.phrase_id, risky: !!c.quote && riskyLine(c.quote), forced: !!c.forced, rules: json(c.rules, []).map((r) => `${r.param === 'format' ? 'Format' : GENES[r.param]?.label} : ${r.op === 'eviter' ? 'éviter ' : ''}${GENES[r.param]?.names?.[r.value] || r.value}`),
   understood: c.understood, aiState: c.ai_state, createdAt: c.created_at });
 
 export function mountConsignes(app, { requireUser, member }) {
@@ -94,7 +110,18 @@ export function mountConsignes(app, { requireUser, member }) {
         : quote && riskyLine(quote) ? 'Cette accroche contient un mot que TikTok bride (violence, drogue, sexe, insulte…) : l’atelier écarte ces phrases pour ne pas faire couper ou masquer ta vidéo, elle ne sera donc pas utilisée.'
         : quote ? 'Accroche introuvable dans tes paroles synchronisées : vérifie l’orthographe, ou que le morceau est calé dans ONIRIQUE CLOUD.' : 'Consigne enregistrée : l’IA la relit.' });
   });
+  app.post('/api/cockpit/consignes/:id/forcer', requireUser, member, (req, res) => {
+    const c = get('SELECT * FROM cockpit_consignes WHERE id = ? AND user_id = ?', Number(req.params.id) || 0, req.user.id);
+    if (!c) throw new HttpError(404, 'Consigne introuvable.');
+    if (c.phrase_id) throw new HttpError(409, 'Cette accroche est déjà utilisée.');
+    if (!c.quote) throw new HttpError(400, 'Cette consigne ne cite pas d’accroche entre guillemets.');
+    const ph = forcedPhrase(req.user.id, c.quote);
+    if (!ph) throw new HttpError(404, 'Accroche introuvable dans les paroles calées de tes morceaux (ONIRIQUE CLOUD, bouton « Caler ») : vérifie l’orthographe.');
+    run('UPDATE cockpit_consignes SET phrase_id = ?, song = ?, forced = 1 WHERE id = ?', ph.id, songKey(ph.title), c.id);
+    res.json({ ...view(req.user.id)(get('SELECT * FROM cockpit_consignes WHERE id = ?', c.id)), note: `Accroche forcée dans « ${ph.title} » : l’atelier la prend pour les prochaines vidéos de ce morceau sur ce compte.` });
+  });
   app.delete('/api/cockpit/consignes/:id', requireUser, member, (req, res) => {
+    dropForced(get('SELECT * FROM cockpit_consignes WHERE id = ? AND user_id = ?', Number(req.params.id) || 0, req.user.id));
     if (!run('DELETE FROM cockpit_consignes WHERE id = ? AND user_id = ?', Number(req.params.id) || 0, req.user.id).changes) throw new HttpError(404, 'Consigne introuvable.');
     res.json({ ok: true });
   });
