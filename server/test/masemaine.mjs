@@ -89,9 +89,11 @@ try {
     const v = (await call(a.token, 'GET', '/cockpit/semaine' + TZ)).data, mine = made.filter((x) => x.userId === a.id);
     assert.ok(mine.length >= 7);
     assert.ok(mine.every((x) => ['lune', 'soleil', 'nuit'].includes(x.song)), 'jamais PLUIE, hors rotation');
-    assert.ok(new Set(mine.map((x) => x.day)).size === 7, 'les sept jours');
+    // Après 22 h 30, l'atelier ne monte plus rien pour le jour même (needsOf, pilote.js) : six jours dans ce cas.
+    const late = (await import('../src/cut.js')).localNow(Date.now(), 'Europe/Paris').minutes > 22 * 60 + 30;
+    assert.ok(new Set(mine.map((x) => x.day)).size === (late ? 6 : 7), 'les sept jours');
     assert.equal(v.counts.preparing, 0); assert.equal(v.counts.generated, v.counts.toPublish); assert.equal(v.counts.progress, 100);
-    assert.ok(v.days.every((d) => d.items.length >= 1 && d.items.every((i) => i.url && i.caption)), 'chaque jour a ses cartes vidéo');
+    assert.ok(v.days.slice(late ? 1 : 0).every((d) => d.items.length >= 1 && d.items.every((i) => i.url && i.caption)), 'chaque jour a ses cartes vidéo');
     assert.ok(v.actions.some((x) => x.key.startsWith('publier:')) && v.actions.every((x) => x.status === 'a-faire' && x.why && x.priority));
     assert.ok(v.summary.includes('LUNE') && v.songs.every((s) => s.statusText === 'Synchronisé'));
     const lune = mine.filter((x) => x.song === 'lune').length, nuit = mine.filter((x) => x.song === 'nuit').length;

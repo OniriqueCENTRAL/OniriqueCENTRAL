@@ -181,6 +181,8 @@
     est reprise une fois au démarrage puis vidée.
   - Retirer un morceau (`DELETE /api/cockpit/morceaux/:key`, `cockpit_hidden_songs`) : masqué dans `songsOf`, hors rotation et campagnes,
     ses sorties supprimées ; CLOUD, vidéos, phrases et chiffres restent. Une nouvelle sortie au même titre le fait revenir.
+  - Pièges : après 22 h 30 (`LATE`, pilote.js), plus rien ne se monte pour le jour même ; « Ma semaine » ne compte plus ces vidéos « en préparation »,
+    et `test/masemaine.mjs` attend six jours à cette heure-là (il échouait le soir et bloquait `deploy.sh`).
   - Pièges : `crDo` redessine la vue par `career()`, qui ne relance pas la fiche du morceau (`renderSong`) : une carte de cette fiche se
     redessine elle-même après son action.
   - Pièges : dans `directorCard`, une variable locale `head` masquait l'aide `head()` : la fiche d'une sortie plantait en production dès

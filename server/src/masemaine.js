@@ -17,7 +17,7 @@ import { rotationView, syncOf } from './rotation.js';
 import { songAnalysis } from './morceaux.js';
 import { experimentsOf } from './experiences.js';
 import { rulesHistory } from './conseilsmorceau.js';
-import { weekVideosOf, atelierNow } from './pilote.js';
+import { weekVideosOf, atelierNow, LATE } from './pilote.js';
 import { askLocal } from './cutagent.js';
 import { grounded } from './apprentissage.js';
 import { lastReviewFor } from './bilan.js';
@@ -152,10 +152,10 @@ export function weekView(userId, tz, at = now()) {
   const c = cockpitOf(userId, tz, at), today = c.today.day, end = shift(today, 6), program = programOf(userId, today);
   const ws = weekSongs(userId, at), videos = weekVideosOf(userId, c.tz, at), busy = atelierNow(), s = get('SELECT pilot_note, mount_until FROM cockpit_settings WHERE user_id = ?', userId) || {};
   const mounting = !!(s.mount_until && s.mount_until >= today), titles = new Map([...songsOf(userId).values()].map((x) => [x.key, x.title]));
-  const days = [];
+  const days = [], late = localNow(at, c.tz).minutes > LATE; // tard le soir, les vidéos du jour restantes ne se monteront plus
   for (let d = today; d <= end; d = shift(d, 1)) {
     const mine = videos.filter((v) => v.scheduledDay === d);
-    const pending = c.toMount.filter((i) => i.day === d).map((i) => ({ format: i.format, text: i.text || '', song: i.title || '',
+    const pending = c.toMount.filter((i) => i.day === d && !(late && d === today)).map((i) => ({ format: i.format, text: i.text || '', song: i.title || '',
       state: !i.phraseId ? 'bloque' : busy?.userId === userId && busy.day === d ? 'en-cours' : mounting || d <= shift(today, 2) ? 'en-file' : 'a-lancer',
       why: !i.phraseId ? (i.why || (ws.eligible.size ? 'plus de phrase disponible pour ce jour : ajoute des phrases ou un morceau synchronisé' : 'aucun morceau synchronisé dans ta rotation')) : '' }));
     days.push({ day: d, weekday: weekday(d), items: mine, pending });

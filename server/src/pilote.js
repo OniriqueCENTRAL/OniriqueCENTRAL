@@ -139,8 +139,10 @@ export function rewrite(userId) {
 
 // ——— L'atelier : les besoins, puis un montage à la fois ———
 /** Ce qu'il reste à monter pour aujourd'hui et les deux jours suivants, le plus pressé d'abord. */
+/** Après cette heure (en minutes), plus rien ne se monte pour le jour même : la vidéo n'aurait plus le temps d'être publiée. */
+export const LATE = 22 * 60 + 30;
 export function needsOf(userId, at = now()) {
-  const x = contextOf(userId, at), c = cockpitOf(userId, x.tz, at), late = localNow(at, x.tz).minutes > 22 * 60 + 30;
+  const x = contextOf(userId, at), c = cockpitOf(userId, x.tz, at), late = localNow(at, x.tz).minutes > LATE;
   const last = [shift(x.today, AHEAD), x.s.mount_until && x.s.mount_until <= shift(x.today, 6) ? x.s.mount_until : ''].sort().at(-1);
   const recent = [...all(`SELECT v.format FROM cut_videos v WHERE v.user_id = ? AND v.account = '' AND v.made = 1 AND NOT ${postedOnTiktok} ORDER BY v.id DESC`, userId), ...x.of('')].map((v) => v.format);
   const busy = new Map(); // jour → formats déjà montés ou publiés
