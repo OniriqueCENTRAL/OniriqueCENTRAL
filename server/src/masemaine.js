@@ -22,6 +22,7 @@ import { askLocal } from './cutagent.js';
 import { grounded } from './apprentissage.js';
 import { lastReviewFor } from './bilan.js';
 import { pitchesForReleases } from './pitch.js';
+import { mountConsignes } from './consignes.js';
 
 const DAY = 86_400_000;
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_programs (
@@ -239,6 +240,7 @@ export function noteChange(userId, reason, at = now()) {
 
 export function mountMaSemaine(app, { requireUser, wake = () => {} }) {
   const member = (req, _res, next) => (can(req.user, 'cockpit') ? next() : next(new HttpError(403, 'Le Cockpit est réservé aux membres ONIRIQUE et aux abonnés CLOUD qui ont pris l’option Cockpit.')));
+  mountConsignes(app, { requireUser, member }); // les consignes écrites à l'IA, par compte (consignes.js)
   app.get('/api/cockpit/semaine', requireUser, member, (req, res) => res.json(weekView(req.user.id, req.query.tz)));
   // Le bouton : ouvert à tout membre du Cockpit (l'atelier est sur le serveur, il ne dépend pas d'AUTOMATIQUE de CUT, réservé aux fondateurs).
   app.post('/api/cockpit/semaine/monter', requireUser, member, (req, res) => {

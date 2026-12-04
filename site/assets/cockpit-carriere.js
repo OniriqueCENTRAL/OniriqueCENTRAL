@@ -808,7 +808,33 @@ async function renderWeek(force) {
   const history = d.program?.history?.length ? fold("Historique du programme", el("ul", { className: "rows" }, ...d.program.history.map((h) => el("li", { className: "meta", textContent: `Version ${h.version} · ${new Date(h.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · ${h.reason}` })))) : null;
   if (!force && [...($("ms-root")?.querySelectorAll("video") || [])].some((v) => !v.paused)) return; // pas de coupure en pleine lecture
   crDraw("ms-root", [hero, steps, songs, days, actions, strategy, exps, history], d, force);
+  renderConsignes(force);
   renderBilan(force);
+}
+// Les consignes à l'IA, par compte : l'accroche citée entre guillemets est prise tout de suite, l'IA du VPS dit ce qu'elle a compris ensuite.
+const AI_STATE = { attente: ["L’IA la relit…", ""], fait: ["Comprise", "ok"], echec: ["IA indisponible", "bad"] };
+async function renderConsignes(force) {
+  if (view !== "masemaine") return;
+  let d; try { d = await crGet("consignes", force); } catch (error) { return fail("ms-consignes", error); }
+  const who = (a) => (a ? "@" + a : "Compte principal" + (auto?.settings?.tiktokHandle ? " (@" + String(auto.settings.tiktokHandle).replace(/^@/, "") + ")" : ""));
+  const account = sel(d.accounts.map((a) => [a, who(a)]), CR.consAccount || "", { ariaLabel: "Compte" });
+  const text = el("textarea", { rows: 4, value: CR.consDraft || "", placeholder: "Ex. : l’accroche « je suis parti sans rien dire » sur ce son marche très bien sur TikTok, utilise-la un maximum : elle pose une question qu’on veut voir résolue. Garde aussi les paroles en haut." });
+  text.oninput = () => { CR.consDraft = text.value; };
+  account.onchange = () => { CR.consAccount = account.value; renderConsignes(true); };
+  const send = crDo(async () => { const r = await api("POST", "/cockpit/consignes" + inTz, { account: account.value, text: text.value }); CR.consDraft = ""; toast(r.note, !r.phraseFound && !!r.quote); }, null, "consignes");
+  const list = d.consignes.filter((c) => c.account === account.value);
+  crDraw("ms-consignes", [card("Mes consignes à l’IA", "par compte",
+    note("Écris librement ce qui marche et ce que tu veux. Cite une accroche entre guillemets : l’atelier la prend pour chaque vidéo de ce morceau sur ce compte. Explique pourquoi : l’IA le relit, te dit ce qu’elle a compris et en tire des réglages de montage."),
+    fld("Compte", account), fld("Ta consigne", text),
+    el("div", { className: "tools" }, btn("Donner la consigne", send, "main")),
+    list.length ? el("div", { className: "rows" }, ...list.map((c) => el("div", { className: "item" },
+      el("div", { className: "item-top" }, el("b", { textContent: c.songTitle || "Tous mes morceaux" }), crChip(...AI_STATE[c.aiState])),
+      el("p", { className: "small", textContent: c.text }),
+      c.quote ? el("p", { className: "meta", textContent: c.phraseFound ? `Accroche utilisée : « ${c.quote} »` : `« ${c.quote} » : introuvable dans tes paroles synchronisées` }) : null,
+      c.understood ? el("p", { className: "small wk-ai" }, crChip("IA", "ia"), " Ce que j’ai compris : " + c.understood) : null,
+      c.rules.length ? el("p", { className: "meta", textContent: "Réglages appliqués : " + c.rules.join(" · ") }) : null,
+      el("div", { className: "tools" }, btn("Supprimer", crDo(async () => { if (!(await ask("Supprimer cette consigne ?", { text: "L’atelier ne l’appliquera plus aux prochaines vidéos.", ok: "Supprimer" }))) return false; await api("DELETE", `/cockpit/consignes/${c.id}${inTz}`); }, "Consigne supprimée", "consignes")))))) : empty("Aucune consigne pour ce compte."))], { d, a: account.value }, force);
+  if (list.some((c) => c.aiState === "attente")) setTimeout(() => { if (view === "masemaine") { crForget("consignes"); renderConsignes(false); } }, 30_000);
 }
 /** Une vidéo après l'autre : le navigateur refuse plusieurs téléchargements lancés d'un coup. */
 const downloadWeek = (d) => async () => {
