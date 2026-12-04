@@ -215,7 +215,9 @@ export const publishView = (r) => ({ id: r.id, openId: r.open_id, videoId: r.vid
 export function stateOf(userId, at = now()) {
   const accounts = all('SELECT * FROM tiktok_accounts WHERE user_id = ? ORDER BY created_at', userId).map((a) => ({ openId: a.open_id, username: a.username, nickname: a.nickname,
     state: a.error === 'expiree' || a.refresh_expires_at <= at ? 'autorisation expirée' : 'connecté', since: a.created_at }));
-  return { configured: configured(), audited: config.tiktokAudited, accounts,
+  // Réservée aux fondateurs pour l'instant : pour les autres, elle reste fermée.
+  const founder = get('SELECT role FROM users WHERE id = ?', userId)?.role === 'founder';
+  return { configured: configured() && founder, audited: config.tiktokAudited, accounts,
     publishes: all('SELECT * FROM tiktok_publishes WHERE user_id = ? ORDER BY created_at DESC LIMIT 30', userId).map(publishView),
     rules: { scheduling: 'L’envoi part au moment où tu le valides. Pour plus tard : le Cockpit prépare la vidéo et te rappelle à l’heure choisie.',
       inbox: 'La vidéo arrive en brouillon dans ta boîte de réception TikTok : touche la notification de TikTok pour la finir (texte, visibilité, musique) et la publier. Elle peut mettre quelques minutes à arriver. Au plus 5 brouillons en attente par 24 h.',
@@ -224,17 +226,18 @@ export function stateOf(userId, at = now()) {
 
 export function mountTiktok(app, { requireUser, wrap }) {
   const member = (req, _res, next) => (can(req.user, 'cockpit') ? next() : next(new HttpError(403, 'Le Cockpit est réservé aux membres ONIRIQUE et aux abonnés CLOUD qui ont pris l’option Cockpit.')));
+  const founder = (req, _res, next) => (req.user.role === 'founder' ? next() : next(new HttpError(403, 'La publication TikTok officielle est réservée aux fondateurs pour l’instant.')));
   app.get('/api/cockpit/tiktok', requireUser, member, (req, res) => res.json(stateOf(req.user.id)));
-  app.post('/api/cockpit/tiktok/connect', requireUser, member, (req, res) => { rateLimit(`tiktok-connect:${req.user.id}`, 20, 3600_000); res.json({ url: connectUrl(req.user.id) }); });
+  app.post('/api/cockpit/tiktok/connect', requireUser, member, founder, (req, res) => { rateLimit(`tiktok-connect:${req.user.id}`, 20, 3600_000); res.json({ url: connectUrl(req.user.id) }); });
   // Le retour de TikTok, sans jeton ONIRIQUE (c'est TikTok qui redirige) : le state dit de quel membre il s'agit.
   app.get('/api/cockpit/tiktok/callback', wrap(async (req, res) => {
     const back = (status, message = '') => res.redirect(`${config.siteUrl}/cockpit?tiktok=${status}${message ? '&raison=' + encodeURIComponent(message.slice(0, 200)) : ''}#plus/connexions`);
     if (req.query.error) return back('refus', String(req.query.error_description || 'Connexion refusée sur TikTok.'));
     try { await finishConnect(String(req.query.state || ''), String(req.query.code || '')); back('ok'); } catch (error) { back('erreur', error.message); }
   }));
-  app.delete('/api/cockpit/tiktok/:openId', requireUser, member, wrap(async (req, res) => { await disconnect(req.user.id, req.params.openId); res.json(stateOf(req.user.id)); }));
-  app.get('/api/cockpit/tiktok/:openId/profile', requireUser, member, wrap(async (req, res) => { rateLimit(`tiktok-profile:${req.user.id}`, 20, 60_000); res.json(await profileOf(req.user.id, req.params.openId)); }));
-  app.post('/api/cockpit/tiktok/publish', requireUser, member, wrap(async (req, res) => {
+  app.delete('/api/cockpit/tiktok/:openId', requireUser, member, founder, wrap(async (req, res) => { await disconnect(req.user.id, req.params.openId); res.json(stateOf(req.user.id)); }));
+  app.get('/api/cockpit/tiktok/:openId/profile', requireUser, member, founder, wrap(async (req, res) => { rateLimit(`tiktok-profile:${req.user.id}`, 20, 60_000); res.json(await profileOf(req.user.id, req.params.openId)); }));
+  app.post('/api/cockpit/tiktok/publish', requireUser, member, founder, wrap(async (req, res) => {
     rateLimit(`tiktok-publish:${req.user.id}`, 30, 86_400_000);
     res.status(202).json(await publish(req.user, req.body));
   }));

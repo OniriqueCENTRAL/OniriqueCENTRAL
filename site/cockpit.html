@@ -1098,7 +1098,7 @@ function renderConnexions() {
     el("p", { className: "meta", textContent: x.level === "ok" && x.at ? "Dernier relevé réussi : " + when(x.at) + "." : x.text })))));
   const body = $("cx-tt-body");
   if (!t) return body.replaceChildren();
-  if (!t.configured) return body.replaceChildren(el("p", { textContent: "Pas encore ouverte : l’application ONIRIQUE attend son accès officiel chez TikTok (Content Posting API)." }),
+  if (!t.configured) return body.replaceChildren(el("p", { textContent: "Pas encore ouverte sur ton compte : l’envoi officiel vers TikTok arrive bientôt." }),
     el("p", { className: "muted small", textContent: "Ni mot de passe, ni robot : tant que TikTok n’a pas donné son accord, « Publier sur TikTok » ouvre TikTok avec la vidéo et copie la description, comme avant." }));
   body.replaceChildren(...[
     t.rules.unaudited ? el("p", { className: "notice", textContent: t.rules.unaudited }) : null,

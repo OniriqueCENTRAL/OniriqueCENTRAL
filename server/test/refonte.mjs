@@ -145,13 +145,15 @@ try {
     const stored = get('SELECT * FROM tiktok_accounts WHERE user_id = ?', nova.id);
     assert.equal(stored.nickname, 'Nova'); assert.notEqual(stored.access_token, 'acc', 'jeton chiffré dans la base');
     assert.ok(calls.some(([u, m]) => u.includes('/user/info/') && m === 'GET'));
-    assert.equal((await call(kara.token, 'GET', '/cockpit/tiktok')).data.accounts.length, 0, 'le compte reste à Nova');
+    const ks = (await call(kara.token, 'GET', '/cockpit/tiktok')).data;
+    assert.equal(ks.accounts.length, 0, 'le compte reste à Nova'); assert.equal(ks.configured, false, 'fermée hors fondateurs');
+    assert.equal((await call(kara.token, 'POST', '/cockpit/tiktok/connect')).status, 403, 'connexion réservée aux fondateurs');
     assert.match((await fetch(`${base}/api/cockpit/tiktok/callback?code=abc&state=faux`, { redirect: 'manual' })).headers.get('location'), /tiktok=erreur/);
 
     assert.equal((await call(nova.token, 'GET', '/cockpit/tiktok/open-nova/profile')).data.nickname, 'Nova');
     const video = await upload(nova.token), body = { videoId: video.id, openId: 'open-nova', title: 'LUNE #rap', consent: true };
     assert.equal((await call(nova.token, 'POST', '/cockpit/tiktok/publish', { ...body, consent: false })).status, 400, 'jamais sans consentement');
-    assert.equal((await call(kara.token, 'POST', '/cockpit/tiktok/publish', body)).status, 404, 'pas la vidéo d’un autre');
+    assert.equal((await call(kara.token, 'POST', '/cockpit/tiktok/publish', body)).status, 403, 'réservée aux fondateurs');
     const sent = await call(nova.token, 'POST', '/cockpit/tiktok/publish', body);
     assert.equal(sent.status, 202); assert.equal(sent.data.status, 'traitement'); assert.equal(sent.data.title, 'LUNE #rap');
     const init = calls.find(([u]) => u.endsWith('/inbox/video/init/'));
