@@ -15,9 +15,11 @@ case "${1:-}" in
   audite) grep -q '^TIKTOK_CLIENT_KEY=' "$ENVFILE" || stop "Pose d'abord les clés : onirique-tiktok"
     sed -i '/^TIKTOK_AUDITED=/d' "$ENVFILE"; echo "TIKTOK_AUDITED='1'" >> "$ENVFILE" ;;
   "") [ -t 0 ] || stop "Il faut un terminal pour saisir les clés sans les afficher : ssh -t root@212.227.165.177 onirique-tiktok"
-    read -rsp "Client key TikTok (rien ne s'affiche) : " KEY; echo
-    read -rsp "Client secret TikTok (rien ne s'affiche) : " SECRET; echo
-    KEY=$(clean "$KEY"); SECRET=$(clean "$SECRET")
+    # Une saisie vide (un Entrée de trop, un collage qui n'est pas passé) redemande, au lieu de tout arrêter.
+    ask() { local v=""; for _ in 1 2 3 4 5; do read -rsp "$1 (rien ne s'affiche) : " v; echo >&2; v=$(clean "$v"); [ -n "$v" ] && break; echo "Rien reçu : colle-le encore (clic droit), puis Entrée." >&2; done; printf '%s' "$v"; }
+    KEY=$(ask "Client key TikTok")
+    SECRET=$(ask "Client secret TikTok")
+    echo "Reçu : ${#KEY} signes pour la clé, ${#SECRET} pour le secret."
     [ ${#KEY} -ge 10 ] && [ ${#SECRET} -ge 10 ] || stop "Reçu ${#KEY} signes pour la clé et ${#SECRET} pour le secret : trop court. Le collage n'est peut-être pas passé (clic droit pour coller dans le terminal). Rien n'est changé."
     # TikTok dit tout de suite si la paire est bonne (un jeton d'application, qui n'ouvre l'accès à aucun compte), avant de l'enregistrer.
     BODY=$(curl -s -X POST https://open.tiktokapis.com/v2/oauth/token/ -H 'Content-Type: application/x-www-form-urlencoded' \
