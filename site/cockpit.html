@@ -435,6 +435,26 @@ dialog.sheet[open] { animation: sheet .35s var(--ease); }
 .wk-body { display: grid; gap: 6px; padding: 12px; align-content: start; }
 .wk-caption { white-space: pre-line; max-height: 5.4em; overflow: hidden; }
 .item.faded { opacity: .55; }
+.pi-step { padding: 14px 0; border-top: 1px solid var(--line); } .pi-step:first-of-type { border-top: 0; }
+.pi-step-hd { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.pi-num { display: inline-grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); font-size: 13px; font-weight: 800; }
+.pi-num.done { border-color: var(--ok); color: var(--ok); }
+.pi textarea, .pi-kw input { width: 100%; box-sizing: border-box; }
+.pi-kw { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.pi-progress { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border: 1px solid var(--line); border-radius: 14px; margin: 8px 0; }
+.pi-jobsteps { margin: 6px 0; padding-left: 18px; font-size: 13.5px; color: var(--haze); }
+.pi-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 10px 0; }
+.pi-card { display: grid; gap: 6px; align-content: start; padding: 12px; border: 1px solid var(--line); border-radius: 14px; }
+.pi-card.on { border-color: rgba(var(--acc-hi), .6); background: rgba(var(--acc), .07); }
+.pi-editor { font-size: 15px; line-height: 1.5; }
+.pi-count { display: block; margin: 4px 0 10px; text-align: right; font-size: 13px; color: var(--haze); } .pi-count.over { color: var(--danger); font-weight: 700; }
+.pi-check { margin-top: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; }
+.pi-picker { margin-top: 10px; display: grid; gap: 10px; }
+.pi-diff ins { text-decoration: underline; color: var(--ok); } .pi-diff del { color: var(--danger); }
+.bi-part { margin-top: 12px; } .bi-part h3 { margin: 0 0 6px; font-size: 15px; }
+.bi-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 14.5px; }
+.bi-table { overflow-x: auto; margin: 10px 0; } .bi-table table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+.bi-table th, .bi-table td { padding: 7px 9px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; } .bi-table th { color: var(--haze); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .mega, .wk-steps li.now::before, .wk-spin { animation: none; } }
 </style>
 <link rel="stylesheet" href="/assets/da.css?v=9">
@@ -493,6 +513,7 @@ dialog.sheet[open] { animation: sheet .35s var(--ease); }
   <section class="view enter" id="v-masemaine" hidden>
     <header class="screen-head"><p class="kicker">Ma semaine</p><h1>Ma semaine</h1><p>Tes TikTok des 7 prochains jours, ce que tu as à faire et la stratégie, au même endroit. Rien n’est publié sans toi.</p></header>
     <div id="ms-root"></div>
+    <div id="ms-bilan"></div><div id="ms-prog"></div>
   </section>
 
   <!-- ——— Contenus : le calendrier de la semaine, les phrases, le journal ——— -->
@@ -583,7 +604,7 @@ dialog.sheet[open] { animation: sheet .35s var(--ease); }
         <p class="muted small lead">Des rappels, pas des cases cochées à ta place : le Cockpit ne voit ni ton pitch Spotify ni tes pré-sauvegardes.</p><ol class="timeline" id="r-plan-steps"></ol></div>
       <details class="card fold" id="r-add"><summary>Ajouter une sortie</summary>
         <form class="form" id="r-form">
-          <p class="muted small">De S-3 à S0, la semaine passe en mode Sortie (3 TikTok par jour) et le plan pousse le titre. Les vidéos comptent quand leur phrase vient de ce titre.</p>
+          <p class="muted small">De S-3 à S0, la semaine passe en mode Sortie (3 TikTok par jour) et le plan pousse le titre. Les vidéos comptent quand leur phrase vient de ce titre. Une fois ajoutée, la sortie s’ouvre avec son pitch éditorial Spotify (le même que dans la fiche du morceau).</p>
           <div class="grid2 stack"><label class="field">Titre (comme dans la banque)<input id="r-title" list="titles" maxlength="100" required></label><label class="field">Date de sortie<input id="r-day" type="date" required></label></div>
           <button class="b main big" type="submit">Ajouter la sortie</button>
         </form></details>
@@ -1918,7 +1939,7 @@ function renderSong() {
         d.total ? kpi("Vues au total", n(d.total), plural(d.measured, "vidéo mesurée", "vidéos mesurées")) : null, d.plays != null ? kpi("Écoutes Spotify", n(d.plays), "depuis la sortie") : null),
       !d.measured && camp && d.age > 0 && !d.morceau?.stats.published ? el("div", { style: "margin-top:16px" }, el("p", { className: "muted small lead", textContent: camp.history.at ? "Aucune vidéo rattachée à ce son : regarde « Vidéos sans son » dans Tous mes sons." : "Ce son est sorti avant ton Cockpit : ses vidéos ne sont pas encore là." }),
         el("button", { className: "b main", type: "button", disabled: camp.history.running, textContent: camp.history.running ? "Lecture de tes anciennes vidéos…" : "Récupérer l’historique", onclick: (event) => getPast(event.currentTarget) })) : null),
-    ...morceauCards(d.morceau), el("div", { id: "cs-root" }), expCard(d.experiments || []),
+    ...morceauCards(d.morceau), el("div", { id: "cs-root" }), el("div", { id: "pi-root" }), expCard(d.experiments || []),
     el("div", { className: "card" }, el("div", { className: "hd" }, el("h2", { textContent: "Les feux de ce son" }), el("span", { className: "kicker", textContent: d.signals.filter((x) => x.ok).length + " sur " + d.signals.length })),
       el("ul", { className: "lights" }, ...d.signals.map((x) => el("li", { className: x.ok ? "ok" : "" }, icon(x.ok ? "check" : "info"), el("div", {}, el("b", { textContent: x.label }), el("span", { className: "meta", textContent: x.text }))))),
       el("p", { className: "status-line", style: "margin-top:18px", textContent: d.spend.asked == null ? "Donne ton budget dans « Mon profil de campagne » pour voir les montants." : (d.spend.used ? "Environ " + n(d.spend.used) + " € à mettre sur ce son, sur " + n(d.spend.asked) + " € ce mois-ci." : "Rien à dépenser sur ce son pour l’instant : garde tes " + n(d.spend.asked) + " €.") + (d.spend.cap != null && d.spend.cap < d.spend.asked ? " À ton stade, pas plus de " + n(d.spend.cap) + " €." : "") })),
@@ -1941,6 +1962,7 @@ function renderSong() {
     }))) : null,
   ].filter(Boolean));
   if (typeof renderSongAdvice === "function") renderSongAdvice(d.key); // les conseils de ce morceau : assets/cockpit-carriere.js
+  if (typeof pitchSlot === "function") pitchSlot("pi-root", d.key); // le pitch éditorial du morceau
   clearTimeout(campTimer);
   if (a.running) campTimer = setTimeout(() => { if (campSong === d.key) loadSong(); }, 20_000);
 }
@@ -2143,7 +2165,7 @@ function renderSorties(s) {
   if (!s.releases.length) $("r-add").open = true;
   if (typeof renderDirector === "function") renderDirector(); // le directeur de sortie : assets/cockpit-carriere.js
 }
-$("r-form").onsubmit = act(async (event) => { event.preventDefault(); await api("POST", "/cockpit/releases", { title: $("r-title").value, day: $("r-day").value }); $("r-form").reset(); }, "Sortie ajoutée");
+$("r-form").onsubmit = act(async (event) => { event.preventDefault(); const r = await api("POST", "/cockpit/releases", { title: $("r-title").value, day: $("r-day").value }); $("r-form").reset(); if (typeof CR === "object") { CR.dirOpen = r.id; crForget("sorties"); } }, "Sortie ajoutée");
 function renderRadar(s) {
   $("f-at").textContent = auto && auto.filmsAt ? "mis à jour le " + new Date(auto.filmsAt).toLocaleDateString("fr-FR") : "";
   $("films").replaceChildren(...(!auto || !auto.filmsReady ? [el("p", { className: "muted", textContent: "Radar automatique pas encore branché : sur le VPS, lancer onirique-tmdb (clé gratuite de themoviedb.org). En attendant, ajoute les sorties à la main plus bas." })]
@@ -2319,6 +2341,6 @@ if (kept && kept.state.today.day === new Date().toLocaleDateString("sv")) { ({ p
 if (!token) gate('<h2>Connecte-toi d’abord</h2><p class="muted" style="margin:8px 0 14px">Le Cockpit suit ta promo : il lui faut ton compte ONIRIQUE.</p><a class="b main big" href="compte?next=cockpit">Se connecter</a>');
 else { load(); loadReminder(); }
 </script>
-<script src="/assets/cockpit-carriere.js?v=3"></script>
+<script src="/assets/cockpit-carriere.js?v=4"></script>
 <script>$("g-week").onclick = () => mountMyWeek();</script>
 </html>

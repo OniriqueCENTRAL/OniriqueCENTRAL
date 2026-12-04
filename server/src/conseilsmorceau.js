@@ -32,6 +32,8 @@ db.exec(`CREATE TABLE IF NOT EXISTS cockpit_song_rules (
   ended_at    INTEGER,
   end_reason  TEXT NOT NULL DEFAULT ''
 )`);
+// Une règle posée par le bilan de la semaine (bilan.js) : sa source, le bilan d'origine et la valeur qu'elle remplace.
+for (const [c, t] of [['source', "TEXT NOT NULL DEFAULT 'conseil'"], ['review_id', 'INTEGER'], ['old_value', 'TEXT']]) if (!all('PRAGMA table_info(cockpit_song_rules)').some((x) => x.name === c)) db.exec(`ALTER TABLE cockpit_song_rules ADD COLUMN ${c} ${t}`);
 db.exec('CREATE INDEX IF NOT EXISTS cockpit_song_rules_user ON cockpit_song_rules (user_id, song, status)');
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_song_rule_uses (
   rule_id       INTEGER NOT NULL REFERENCES cockpit_song_rules(id) ON DELETE CASCADE,
@@ -54,9 +56,9 @@ export const SCOPES = { 1: 'la prochaine génération', 3: 'les 3 prochaines gé
 const EXTRAIT = { début: 'debut', milieu: 'milieu', fin: 'fin' };
 /** Les réglages qu'un conseil peut toucher dans l'atelier ; l'horaire, le jour, le compte et les hashtags se règlent à la publication. */
 export const PARAM_LABELS = { ...Object.fromEntries(Object.entries(GENES).map(([k, g]) => [k, g.label])), format: 'Format', accroche: 'Type d’accroche', passage: 'Passage du morceau' };
-const valueName = (param, v) => GENES[param]?.names?.[v] || PARAMS[param]?.names?.[v] || v;
+export const valueName = (param, v) => GENES[param]?.names?.[v] || PARAMS[param]?.names?.[v] || v;
 /** Un fait des recettes (gène, valeur) → le réglage de l'atelier qu'il commande, ou null s'il ne se règle pas au montage. */
-function paramOf(f) {
+export function paramOf(f) {
   if (GENES[f.gene]) return { param: f.gene, value: String(f.value) };
   if (f.gene === 'format') return MOUNTED.includes(f.value) ? { param: 'format', value: f.value } : null;
   if (f.gene === 'extrait') return EXTRAIT[f.value] ? { param: 'passage', value: EXTRAIT[f.value] } : f.value === 'refrain' ? { param: 'accroche', value: 'phrase du refrain' } : null;
@@ -92,6 +94,14 @@ export function adviceOf(userId, key, tz, at = now()) {
     enough: r.videos >= MIN_RECIPE * 2, note: r.videos < MIN_RECIPE * 2 ? `Seulement ${r.videos} vidéo${r.videos > 1 ? 's' : ''} vérifiée${r.videos > 1 ? 's' : ''} de ce morceau : aucune conclusion sûre pour l’instant.` : '' };
 }
 
+/** Lance (ou propose, en laboratoire manuel) une expérience sur un réglage d'un morceau : une vidéo sur trois la porte. */
+export function startExperiment(userId, key, param, value, why, source) {
+  if (get("SELECT 1 FROM cockpit_experiments WHERE user_id = ? AND song = ? AND status = 'acceptee'", userId, key)) throw new HttpError(409, 'Une expérience tourne déjà pour ce morceau : un seul réglage testé à la fois.');
+  const at = now(), go = get('SELECT lab_mode FROM cockpit_settings WHERE user_id = ?', userId)?.lab_mode !== 'manuel';
+  const id = Number(run('INSERT INTO cockpit_experiments (user_id, song, gene, value, source, why, status, baseline, planned, created_at, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    userId, key, param, value, source, why, go ? 'acceptee' : 'proposee', null, 6, at, go ? at : null).lastInsertRowid);
+  return { id, status: go ? 'acceptee' : 'proposee' };
+}
 /** Les règles actives d'un morceau, la plus récente d'abord (une seule par réglage). */
 export const rulesFor = (userId, song) => all("SELECT * FROM cockpit_song_rules WHERE user_id = ? AND song = ? AND status = 'active' ORDER BY id DESC", userId, song);
 /** Applique les règles d'un morceau aux choix d'un montage. genes est modifié sur place ; rend { format, accroche, passage, applied }.
@@ -144,7 +154,7 @@ export function ruleResult(userId, r, at = now()) {
     text: `Médiane ${Math.round(a)} vues avec ce conseil (${withRule.length} vidéos) contre ${Math.round(b)} sans (${others.length}). ${sure ? (a > b ? 'Écart net en faveur du conseil' : 'Écart net en sa défaveur') : 'Écart pas assez net pour conclure'} : ce qui va avec les vues, pas ce qui les cause.` };
 }
 const ruleView = (userId, r, at) => ({ id: r.id, param: r.param, paramText: `${PARAM_LABELS[r.param] || r.param} : ${r.op === 'eviter' ? 'éviter ' : ''}${valueName(r.param, r.value)}`, op: r.op, value: r.value,
-  text: r.text, basis: r.basis, scope: r.scope, scopeText: SCOPES[r.scope], remaining: r.remaining, used: r.used, status: r.status, createdAt: r.created_at, endedAt: r.ended_at, endReason: r.end_reason,
+  text: r.text, basis: r.basis, scope: r.scope, scopeText: SCOPES[r.scope], remaining: r.remaining, used: r.used, status: r.status, createdAt: r.created_at, endedAt: r.ended_at, endReason: r.end_reason, source: r.source || 'conseil', reviewId: r.review_id ?? null, oldValue: r.old_value ?? null,
   generations: all('SELECT generation_id FROM cockpit_song_rule_uses WHERE rule_id = ? ORDER BY at DESC LIMIT 20', r.id).map((u) => u.generation_id), result: ruleResult(userId, r, at) });
 export const rulesHistory = (userId, song, at = now()) => all('SELECT * FROM cockpit_song_rules WHERE user_id = ? AND song = ? ORDER BY id DESC LIMIT 60', userId, song).map((r) => ruleView(userId, r, at));
 
@@ -196,11 +206,8 @@ export function mountConseilsMorceau(app, { requireUser, wake = () => {} }) {
     const key = songOf(req), x = adviceOf(req.user.id, key, req.query.tz).advice.find((a) => a.id === String(req.body?.id || ''));
     if (!x || !x.testable) throw new HttpError(400, 'Ce conseil ne peut pas devenir une expérience (réglage non testable).');
     if (!activeSongs(req.user.id).has(key)) throw new HttpError(400, 'Mets ce morceau en campagne ou en rotation pour l’essayer.');
-    if (get("SELECT 1 FROM cockpit_experiments WHERE user_id = ? AND song = ? AND status = 'acceptee'", req.user.id, key)) throw new HttpError(409, 'Une expérience tourne déjà pour ce morceau : un seul réglage testé à la fois.');
-    const at = now(), mode = get('SELECT lab_mode FROM cockpit_settings WHERE user_id = ?', req.user.id)?.lab_mode, go = mode !== 'manuel';
-    const id = Number(run('INSERT INTO cockpit_experiments (user_id, song, gene, value, source, why, status, baseline, planned, created_at, decided_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      req.user.id, key, x.param, x.value, 'conseil', `Conseil du morceau : ${x.text} (${x.stats})`, go ? 'acceptee' : 'proposee', null, 6, at, go ? at : null).lastInsertRowid);
-    if (go) wake(req.user.id);
-    res.status(201).json({ id, status: go ? 'acceptee' : 'proposee' });
+    const e = startExperiment(req.user.id, key, x.param, x.value, `Conseil du morceau : ${x.text} (${x.stats})`, 'conseil');
+    if (e.status === 'acceptee') wake(req.user.id);
+    res.status(201).json(e);
   });
 }

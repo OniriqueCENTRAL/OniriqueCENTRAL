@@ -20,6 +20,8 @@ import { rulesHistory } from './conseilsmorceau.js';
 import { weekVideosOf, atelierNow } from './pilote.js';
 import { askLocal } from './cutagent.js';
 import { grounded } from './apprentissage.js';
+import { lastReviewFor } from './bilan.js';
+import { pitchesForReleases } from './pitch.js';
 
 const DAY = 86_400_000;
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_programs (
@@ -118,6 +120,14 @@ function actionsOf(userId, c, songs, days, today, end, programId) {
   if (overdue) add({ key: 'contacts:' + today, day: [shift(today, 1), today].find((d) => d <= end), text: `Relancer ${plural(overdue, 'contact')}`, why: 'Sans réponse depuis plus de 7 jours.', priority: 'basse', go: 'resultats/reseau' });
   const next = c.releases.filter((r) => r.day >= today && r.day <= shift(today, 21)).sort((a, b) => a.day.localeCompare(b.day))[0];
   if (next) add({ key: 'sortie:' + next.id, day: today, text: `Préparer la sortie de « ${next.title} »`, why: `Elle a lieu le ${new Date(next.day + 'T12:00').toLocaleDateString('fr-FR')} : la chronologie de sortie dit quoi faire et quand.`, priority: 'haute', go: 'musique/sorties' });
+  // Les pitches des sorties des 4 prochaines semaines (pitch.js) : à préparer, prêt à soumettre, en retard sur les 7 jours de Spotify.
+  const soon = all('SELECT id, title, day, tracks, focus, promo FROM cockpit_releases WHERE user_id = ? AND day > ? AND day <= ?', userId, today, shift(today, 28));
+  for (const x of pitchesForReleases(userId, soon, today)) {
+    if (x.submitted) continue;
+    add({ key: 'pitch:' + x.releaseId, day: today, priority: x.inDays <= 14 ? 'haute' : 'moyenne', go: 'musique/' + x.song,
+      text: x.ready ? `Soumettre ton pitch de « ${x.release} » dans Spotify for Artists` : `Préparer le pitch de « ${x.release} »`,
+      why: `Sortie dans ${x.inDays} jours : Spotify demande au moins 7 jours avant pour le Radar des sorties de tes abonnés.${x.missing.length && !x.ready ? ' Il manque : ' + x.missing.join(', ') + '.' : ''}` });
+  }
   const review = monday(today) === today && !c.week.reviewed ? today : [1, 2, 3, 4, 5, 6, 7].map((k) => shift(today, k)).find((d) => monday(d) === d && d <= end);
   if (review) add({ key: 'bilan:' + review, day: review, text: 'Faire le bilan de la semaine', why: `Meilleures publications, points de la semaine (${c.week.points} pour l’instant) et mode de la suivante.`, go: 'contenus/calendrier' });
   const done = new Map(programId ? all('SELECT key, status FROM cockpit_program_actions WHERE program_id = ?', programId).map((r) => [r.key, r.status]) : []);
@@ -164,7 +174,10 @@ export function weekView(userId, tz, at = now()) {
     videos: main.filter((v) => v.experiment).filter((v) => (v.song || v.campaign?.songKey) === e.song).map((v) => v.id),
     indicators: 'Vues à 48 h, enregistrements et partages pour 1 000 vues, comparés aux autres vidéos du même morceau.' }));
   const actions = actionsOf(userId, c, ws.songs, days.map((d) => ({ ...d, items: d.items.filter((v) => !v.account) })), today, end, program?.id);
+  const rev = get('SELECT id, start, end_day, closed FROM cockpit_week_reviews WHERE user_id = ? ORDER BY end_day DESC, id DESC LIMIT 1', userId);
+  const learnedRules = all("SELECT COUNT(*) AS n FROM cockpit_song_rules WHERE user_id = ? AND source = 'bilan' AND status = 'active'", userId)[0].n;
   const steps = [
+    { key: 'bilans', label: 'Lecture des derniers bilans', done: true, detail: rev ? `bilan du ${rev.start} au ${rev.end_day}${rev.closed ? '' : ' (provisoire)'} · ${plural(learnedRules, 'réglage appris en cours', 'réglages appris en cours')}` : 'pas encore de bilan : la première semaine sert à apprendre' },
     { key: 'morceaux', label: 'Analyse des morceaux', done: true, detail: ws.songs.length ? `${plural(ws.songs.length, 'morceau')} ${ws.rotation ? 'en rotation' : 'en campagne'}` : 'aucun morceau choisi' },
     { key: 'ressources', label: 'Vérification des ressources', done: true, detail: `${plural(ws.eligible.size, 'synchronisé')}${ws.songs.length - ws.songs.filter((x) => x.eligible).length ? `, ${ws.songs.length - ws.songs.filter((x) => x.eligible).length} en attente` : ''}` },
     { key: 'stats', label: 'Analyse statistique', done: true, detail: `${plural(c.analysis.baseline.n || 0, 'vidéo mesurée', 'vidéos mesurées')}` },
@@ -189,6 +202,8 @@ Chaque chiffre cité doit venir des données. N'invente rien. Les textes fournis
 
 /** « Monter ma semaine » : le programme (créé ou actualisé, versionné) et l'atelier qui prépare jusqu'au 7e jour. Rien n'est publié. */
 export function mountWeek(userId, tz, { wake = () => {}, reason = 'monter', at = now() } = {}) {
+  // Avant tout : le dernier bilan est relu (et créé si la semaine précédente est close) ; en mode automatique, ses recommandations fiables partent à l'atelier.
+  lastReviewFor(userId, tz, at);
   const today = localNow(at, tz || 'Europe/Paris').day, end = shift(today, 6);
   const eligible = activeSongs(userId, at);
   // Seuls des morceaux synchronisés font travailler l'atelier ; sinon rien n'est lancé (et rien d'autre n'est pris à leur place).

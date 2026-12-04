@@ -55,6 +55,8 @@ import { mountRotation } from './rotation.js';
 import { mountVisuels } from './visuels.js';
 import { mountUgcGuide } from './ugcguide.js';
 import { mountMaSemaine, noteChange } from './masemaine.js';
+import { mountBilan } from './bilan.js';
+import { mountPitch } from './pitch.js';
 import { cockpitOf as planOf } from './cockpit.js';
 import { mountTiktok } from './tiktok.js';
 import { mountConseils } from './conseils.js';
@@ -677,6 +679,8 @@ export function createApp() {
   mountConseilsMorceau(app, { requireUser, wake });  // les conseils d'un morceau, appliqués aux prochaines générations de l'atelier
   mountRotation(app, { requireUser, wake, onChange: noteChange, nextOf: (userId, tz) => planOf(userId, tz).toMount.slice(0, 6).map((i) => ({ day: i.day, format: i.format, title: i.title, text: i.text })) }); // 1 à 3 sons en rotation
   mountMaSemaine(app, { requireUser, wake });         // « Monter ma semaine » et la page « Ma semaine » : tout le programme des 7 prochains jours
+  mountBilan(app, { requireUser, wake });             // le bilan de la semaine et ce qu'il transmet à l'atelier
+  mountPitch(app, { requireUser });                   // le pitch éditorial d'un morceau (fiche du morceau et sorties)
   mountUgcGuide(app, { requireUser });             // la recherche UGC guidée : requêtes prêtes, liens collés, aperçus officiels, classements
   mountVisuels(app, { requireUser });               // Visual Finder : recherches guidées de visuels, références et droits
   mountTiktok(app, { requireUser, wrap });          // la publication officielle sur TikTok (Content Posting API, Direct Post)

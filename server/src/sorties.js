@@ -18,6 +18,7 @@ import { activeSongs, json } from './selection.js';
 import { safeUrl } from './linkpage.js';
 import { askLocal } from './cutagent.js';
 import { grounded } from './apprentissage.js';
+import { pitchSubmitted } from './pitch.js';
 
 const DAY = 86_400_000;
 // Le schéma d'origine (cockpit.js), au cas où ce module est chargé le premier : la même table, jamais une seconde.
@@ -112,7 +113,7 @@ export function readinessOf(r, today, at = now()) {
     { key: 'metadata', label: 'Métadonnées vérifiées', ok: !!checks.metadata, declared: true, how: 'Titre, artistes, crédits et date chez ton distributeur. Coche quand c’est vérifié.' },
     { key: 'cover', label: 'Pochette disponible', ok: !!r.cover, how: 'Colle le lien de la pochette dans la fiche.' },
     { key: 'distribution', label: 'Distribution confirmée', ok: r.distribution === 'confirmee', declared: true, how: r.distribution === 'envoyee' ? 'Envoyée : attends la confirmation de ton distributeur avant de la noter.' : 'Envoie la sortie à ton distributeur.' },
-    { key: 'pitch', label: 'Pitch Spotify fait', ok: !!checks.pitch, declared: true, how: 'Au moins 7 jours avant la sortie, dans Spotify for Artists. Le Cockpit ne peut pas l’envoyer ni le vérifier.', link: PITCH_HELP },
+    { key: 'pitch', label: 'Pitch Spotify fait', ok: !!checks.pitch || tracksOf(r).some((k) => pitchSubmitted(r.user_id, k)), declared: true, how: 'Au moins 7 jours avant la sortie, dans Spotify for Artists. Le Cockpit ne peut pas l’envoyer ni le vérifier.', link: PITCH_HELP },
     { key: 'smartlink', label: 'Lien ONIRIQUE vérifié', ok: !!(link && link.url && link.on), how: !sl.page ? 'Crée ta page de liens ONIRIQUE, puis choisis le lien de la sortie ici.' : link ? (link.on ? '' : 'Le lien choisi est masqué sur ta page.') : 'Choisis dans la fiche le lien de ta page qui mène à la sortie.' },
     { key: 'videos', label: 'Vidéos prêtes', ok: ready >= 6, detail: `${ready} / 6`, how: 'Des vidéos montées pas encore publiées pour les morceaux de la sortie.' },
     { key: 'campaigns', label: 'Morceaux en campagne', ok: tracks.some((t) => active.has(t)), how: 'Mets au moins l’extrait prioritaire en campagne : l’atelier prépare alors ses vidéos.' },

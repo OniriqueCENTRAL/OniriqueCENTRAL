@@ -159,6 +159,22 @@
     toujours avec le fichier de l'artiste ; un fond relié à une référence sans droits confirmés est écarté par `backgroundsOf`.
   - Pièges : `get()` de node:sqlite rend `undefined` (pas `null`) quand rien ne correspond : écrire `x ? {…} : null` pour une réponse JSON.
   - Pièges : `crDraw` gardait l'ancien rendu quand le conteneur était recréé vide (fiche du morceau) : il redessine désormais tout conteneur vide.
+  - Bilan de la semaine (`bilan.js`, `cockpit_week_reviews`, `cockpit_review_recos`, réglage `cockpit_settings.learn_mode`) : calculé à la
+    clôture du programme (ou à la main, provisoire), avec les qualités et recettes existantes (aucun second calcul) ; une vidéo générée non
+    publiée n'entre dans aucun classement. Les recommandations passent à l'atelier comme règles de `cockpit_song_rules` (source `bilan`,
+    `review_id`, `old_value`, 5 générations), par morceau seulement ; mode automatique : le « fiable » seul ; désactivé : règles du bilan
+    arrêtées. Le bilan lance aussi `propose()` (les essais de la relecture IA ne restaient plus en attente jusqu'à l'ouverture de l'application).
+  - Pitch éditorial (`pitch.js`, `cockpit_pitches`, `cockpit_pitch_history`) : un seul enregistrement par morceau, montré dans la fiche du
+    morceau et dans la sortie (`releaseId`) ; son et version pris par identifiant dans ONIRIQUE CLOUD (aucune copie), paroles du CLOUD
+    (sans repères de temps) ou collées, à confirmer. L'IA du VPS travaille en tâche de fond (`job`) ; une version qui affirme une
+    production, un instrument, une collaboration ou un chiffre absents des faits est écartée. Sans IA : brouillon par règles.
+    Spotify ne publie pas de limite de caractères : l'artiste la recopie du formulaire. Le guide (aide Spotify relue le 4/12/2026) est
+    statique : le serveur ne fait aucune recherche sur Internet. « Copié » n'est jamais « soumis » ; un pitch validé n'est jamais remplacé
+    sans confirmation ; « soumis » (déclaré par l'artiste) coche le pitch dans la préparation de la sortie.
+  - Pièges : dans `directorCard`, une variable locale `head` masquait l'aide `head()` : la fiche d'une sortie plantait en production dès
+    qu'une sortie existait. Ne pas réutiliser le nom d'une aide commune pour une variable.
+  - Pièges : un commentaire `//` ajouté au milieu d'une ligne de cockpit.html avale la fin de la ligne (et tout le script) : jamais de
+    commentaire de ligne dans une instruction écrite sur une seule ligne.
 - Envoi TikTok officiel (`tiktok.js`) : Login Kit + Content Posting API en mode Upload (brouillon dans la boîte de réception, portée
   `video.upload`), pas de Direct Post (interdit aux comptes publics avant l'audit, et l'artiste ne veut pas de compte privé). Jetons scellés
   côté serveur, accord explicite avant l'envoi, un seul envoi par vidéo et par compte ; états envoi → traitement → boite (SEND_TO_USER_INBOX)
