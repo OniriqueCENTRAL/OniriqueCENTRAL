@@ -144,6 +144,15 @@ try {
   const releasePlan = planWeek({ today: '2026-12-05', perDay: 3, postedToday: 1, phrases: phrasesP, formats: [], releaseTitle: 'enma' });
   assert.equal(releasePlan.items.length, 2 + 3, 'samedi (déjà 1 publié) et dimanche');
   assert.equal(releasePlan.items[0].title, 'ENMA', 'pendant une sortie, son titre d’abord');
+  // La rotation : les créneaux suivent le poids de chaque son, même quand l'autre son a la sortie, les gagnantes et toutes les phrases neuves.
+  {
+    const rot = [...Array(8)].map((_, i) => ({ id: 900 + i, title: 'DEAD', text: 'dead ' + i, uses: 0, lastUsed: null, best: i < 2 ? 50 : null }))
+      .concat([0, 1].map((i) => ({ id: 950 + i, title: 'MGL', text: 'mgl ' + i, uses: 3, lastUsed: 1, best: null })));
+    const items = planWeek({ today: '2026-12-07', perDay: 2, phrases: rot, formats: [], releaseTitle: 'DEAD', end: '2026-12-11', rotation: new Map([['dead', 3], ['mgl', 2]]) }).items;
+    const mgl = items.filter((i) => i.title === 'MGL').length;
+    assert.equal(items.length, 10);
+    assert.equal(mgl, 4, 'priorité haute 3, moyenne 2 : 4 créneaux sur 10 pour MGL');
+  }
   assert.deepEqual(planWeek({ today: '2026-12-06', perDay: 0, phrases: phrasesP, formats: [] }).items, [], 'pause : rien à prévoir');
   // Les vidéos déjà montées : à leur jour, sans dépasser la place, en gardant les règles pour le reste.
   const ready = [{ videoId: 9, day: '2026-12-02', format: 'Réplique → drop', phraseId: 2, title: 'MGL', text: 'b' }, { videoId: 8, day: '2026-11-20', format: 'Perso', phraseId: 4, title: 'ENMA', text: 'd' }];

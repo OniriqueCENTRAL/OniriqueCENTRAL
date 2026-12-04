@@ -232,7 +232,7 @@ export function wearOf(measured) {
  *  Règles du dossier : une gagnante, puis un test ; jamais la même phrase deux jours de suite ; au plus 40 % sur un format
  *  et un tiers d'œuvres empruntées ; pendant une sortie, une publication sur deux sur son titre. Les vidéos déjà montées pour
  *  le plan (ready) passent d'abord, à leur jour ou au premier libre ensuite. */
-export function planWeek({ today, perDay, postedToday = 0, phrases, formats, releaseTitle = null, ready = [], end = shift(monday(today), 6), perDayOf = () => perDay, candidates = CANDIDATES }) {
+export function planWeek({ today, perDay, postedToday = 0, phrases, formats, releaseTitle = null, ready = [], end = shift(monday(today), 6), perDayOf = () => perDay, candidates = CANDIDATES, rotation = null }) {
   const days = [];
   for (let d = today; d <= end; d = shift(d, 1)) days.push({ day: d, slots: Math.max(0, perDayOf(d) - (d === today ? postedToday : 0)) });
   const total = days.reduce((s, d) => s + d.slots, 0);
@@ -274,15 +274,30 @@ export function planWeek({ today, perDay, postedToday = 0, phrases, formats, rel
       d.ready.push({ ...v, day: d.day, why: 'montée dans CUT' });
     }
   }
+  // La rotation (rotation.js) : chaque créneau revient d'abord à un son selon son poids (tour de rôle pondéré lissé), puis à la meilleure phrase de
+  // ce son ; sans ça, la sortie récente, les gagnantes et les phrases jamais testées d'un seul son prenaient toutes les places.
+  const turns = [];
+  if (rotation?.size) {
+    const sum = [...rotation.values()].reduce((s, w) => s + w, 0), credit = new Map([...rotation.keys()].map((key) => [key, 0]));
+    for (let i = 0; i < total; i++) {
+      for (const [key, w] of rotation) credit.set(key, credit.get(key) + w);
+      const key = [...credit.keys()].reduce((a, b) => (credit.get(b) > credit.get(a) ? b : a));
+      credit.set(key, credit.get(key) - sum);
+      turns.push(key);
+    }
+    // Les vidéos déjà prêtes ont pris leur place : seuls les créneaux restants de chaque son sont à remplir (le plan est refait après chaque montage).
+    for (const v of ready) { const i = turns.indexOf(songKey(v.title || '')); if (i >= 0) turns.splice(i, 1); }
+  }
   const items = [];
   let k = 0;
   for (const { day, slots, ready: done } of days) {
     items.push(...done);
     for (let s = done.length; s < slots; s++, k++) {
       let phrase = null, why = '';
-      if (release.length && k % 2 === 0) { phrase = pick(release, day); why = phrase ? 'sortie de ' + releaseTitle : ''; }
-      if (!phrase && k % 2 === 0 && winners.length) { phrase = pick(winners, day); why = phrase ? `gagnante (${Math.round(phrase.best)} pour 1 000)` : ''; }
-      if (!phrase) { phrase = pick(tests, day); why = phrase ? (phrase.uses ? 'la moins utilisée récemment' : 'jamais testée') : ''; }
+      const want = turns[k], mine = (list) => (want && phrases.some((p) => songKey(p.title) === want) ? list.filter((p) => songKey(p.title) === want) : list);
+      if (release.length && k % 2 === 0) { phrase = pick(mine(release), day); why = phrase ? 'sortie de ' + releaseTitle : ''; }
+      if (!phrase && k % 2 === 0 && winners.length) { phrase = pick(mine(winners), day); why = phrase ? `gagnante (${Math.round(phrase.best)} pour 1 000)` : ''; }
+      if (!phrase) { phrase = pick(mine(tests), day); why = phrase ? (phrase.uses ? 'la moins utilisée récemment' : 'jamais testée') : ''; }
       if (phrase) used.add(phrase.id + ' ' + day);
       items.push({ day, format: sequence[k], phraseId: phrase ? phrase.id : null, title: phrase ? phrase.title : null, text: phrase ? phrase.text : null, why: why || 'ajoute des phrases à la banque' });
     }
@@ -400,7 +415,7 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
   const focus = new Set([...songs.values()].filter((s) => s.last_day && s.last_day <= today && s.last_day >= shift(today, -28)).map((s) => s.key)), recent = new Map();
   for (const p of mine) if (p.songKey && p.posted_at >= at - 7 * DAY) recent.set(p.songKey, (recent.get(p.songKey) || 0) + 1);
   const ordered = orderPhrases(phrases.filter((p) => inCampaign(p.title)), { focus, recent, at, keyOf: (p) => songKey(p.title), weights: rotationWeights(userId) }).map((p) => ({ ...p, best: p.best != null && p.best >= 1.3 * (analysis.baseline.rate ?? 0) && !(p.auto && at - p.lastUsed < 21 * DAY) ? p.best : null }));
-  const planning = { today, perDay: MODES[mode].perDay, postedToday: todayEntry.tiktoks, phrases: ordered, formats, candidates: noFilms ? [MOUNTED[1]] : MOUNTED, releaseTitle: releasePlanned ? releasePlanned.title : null, ready };
+  const planning = { rotation: rotationWeights(userId), today, perDay: MODES[mode].perDay, postedToday: todayEntry.tiktoks, phrases: ordered, formats, candidates: noFilms ? [MOUNTED[1]] : MOUNTED, releaseTitle: releasePlanned ? releasePlanned.title : null, ready };
   const plan = planWeek(planning);
   if (!active.size) for (const i of plan.items) if (!i.phraseId && !i.videoId) i.why = 'aucun morceau en campagne';
   // Ce qu'il reste à monter : les 7 prochains jours, semaine suivante comprise.
