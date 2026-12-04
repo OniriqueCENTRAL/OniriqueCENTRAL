@@ -115,8 +115,8 @@ export const config = {
   // Le radar des films du Cockpit (cockpitauto.js) : clé de l'API de TMDB (gratuite), posée par onirique-tmdb. Sans elle,
   // le radar reste à remplir à la main.
   tmdbToken: env.TMDB_TOKEN || '',
-  // Publication officielle sur TikTok (Content Posting API, Direct Post) : posées par onirique-tiktok. TIKTOK_AUDITED=1 une fois l'application
-  // validée par TikTok (avant : publications privées seulement, 5 comptes par jour).
+  // Envoi officiel sur TikTok, en brouillon (Content Posting API, Upload) : posées par onirique-tiktok. TIKTOK_AUDITED=1 une fois l'application
+  // validée par TikTok.
   tiktokClientKey: env.TIKTOK_CLIENT_KEY || '',
   tiktokClientSecret: env.TIKTOK_CLIENT_SECRET || '',
   tiktokAudited: env.TIKTOK_AUDITED === '1',

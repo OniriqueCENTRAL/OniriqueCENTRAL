@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Branche la publication officielle sur TikTok (Content Posting API, Direct Post) du Cockpit. À lancer sur le VPS, en root :
+# Branche l'envoi officiel sur TikTok, en brouillon (Content Posting API, Upload), du Cockpit. À lancer sur le VPS, en root :
 #   onirique-tiktok          demande la Client key et le Client secret de l'application TikTok
-#   onirique-tiktok audite   à lancer quand TikTok a validé l'application (les publications ne sont plus limitées à « Moi seulement »)
+#   onirique-tiktok audite   à lancer quand TikTok a validé l'application
 #   onirique-tiktok off      retire les clés (la publication officielle disparaît, l'historique reste)
 # Les clés : sur developers.tiktok.com, l'application ONIRIQUE → « Credentials ». Saisies ici sans s'afficher, elles ne quittent pas le serveur.
 set -euo pipefail

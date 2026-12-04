@@ -659,27 +659,17 @@ dialog.sheet[open] { animation: sheet .35s var(--ease); }
 <dialog class="sheet" id="tt-dlg" aria-labelledby="tt-h">
   <form id="tt-form" method="dialog">
     <span class="grab" aria-hidden="true"></span>
-    <h2 id="tt-h">Publier sur TikTok</h2>
+    <h2 id="tt-h">Envoyer dans TikTok</h2>
     <div class="tt-head"><video id="tt-prev" controls playsinline preload="metadata" aria-label="La vidéo qui sera envoyée"></video>
       <div class="form"><label class="field">Compte<select id="tt-account"></select></label><div class="tt-who" id="tt-who"></div></div></div>
     <div class="form" id="tt-fields">
-      <label class="field">Description<textarea id="tt-title" rows="3" maxlength="2200"></textarea></label>
-      <label class="field">Qui peut voir la vidéo<select id="tt-privacy" required></select></label>
-      <label class="switch">Autoriser les commentaires<input type="checkbox" id="tt-comment"></label>
-      <label class="switch">Autoriser les duos<input type="checkbox" id="tt-duet"></label>
-      <label class="switch">Autoriser les collages<input type="checkbox" id="tt-stitch"></label>
-      <label class="switch">Contenu commercial (promotion d’une marque, d’un produit, d’un service)<input type="checkbox" id="tt-commercial"></label>
-      <div class="form" id="tt-brands" hidden>
-        <label class="switch">Ta marque (toi, ton projet)<input type="checkbox" id="tt-yourbrand"></label>
-        <label class="switch">Contenu de marque (une marque tierce)<input type="checkbox" id="tt-branded"></label>
-        <p class="muted small" id="tt-brand-note" aria-live="polite"></p></div>
-      <label class="switch">Contenu généré par IA<input type="checkbox" id="tt-aigc"></label>
+      <label class="field">Description (copiée, à coller dans TikTok)<textarea id="tt-title" rows="3" maxlength="2200"></textarea></label>
       <label class="consent switch"><span id="tt-declare"></span><input type="checkbox" id="tt-consent"></label>
       <p class="notice" id="tt-note"></p>
     </div>
     <div id="tt-track" hidden><ol class="track" id="tt-steps"></ol><p class="status-line" id="tt-state" aria-live="polite"></p></div>
     <p class="bad small" id="tt-error" aria-live="polite"></p>
-    <div class="grid2 sheet-actions"><button class="b big" type="button" id="tt-close">Fermer</button><button class="b main big" type="submit" id="tt-send">Publier</button></div>
+    <div class="grid2 sheet-actions"><button class="b big" type="button" id="tt-close">Fermer</button><button class="b main big" type="submit" id="tt-send">Envoyer</button></div>
   </form>
 </dialog>
 <dialog class="sheet" id="ask-dlg" aria-labelledby="ask-title">
@@ -767,15 +757,10 @@ const AIDE = {
   "Plan de sortie": "Les étapes de la prochaine sortie, de quatre semaines avant à quatre semaines après. Des rappels : le Cockpit ne voit ni ton pitch Spotify ni tes pré-sauvegardes, il ne les coche jamais à ta place.",
   "Les expériences": "Un réglage essayé sur une vidéo sur trois d’un morceau (longueur, rythme, cadre…), comparé aux autres vidéos du même morceau. Tu acceptes ou refuses ; tu peux arrêter quand tu veux, la recette du morceau reprend.",
   "Connexions": "Chaque source et son état : connectée, en attente du premier relevé, en erreur, autorisation expirée ou pas branchée. « Relevé partiel » : une source a échoué, les autres sont passées.",
-  "Publication TikTok officielle": "Publier depuis le Cockpit par l’API officielle de TikTok, après avoir relié ton compte chez TikTok. Ni mot de passe ni robot : l’autorisation reste sur le serveur et se retire d’un bouton.",
+  "Publication TikTok officielle": "Envoyer depuis le Cockpit, en brouillon dans ta boîte TikTok, par l’API officielle de TikTok, après avoir relié ton compte chez TikTok. Ni mot de passe ni robot : l’autorisation reste sur le serveur et se retire d’un bouton.",
   "Démarrage": "Les cinq réglages qui font marcher le Cockpit. Chacun se fait une fois ; la carte disparaît d’Aujourd’hui quand tout est fait, ou quand tu la caches.",
-  "Publier sur TikTok": "La vidéo part sur ton compte par l’API officielle de TikTok. Rien n’est coché d’avance : tu choisis qui la voit et ce qui est permis. Elle est notée dans ton journal quand TikTok confirme.",
-  "#tt-account": "Le compte TikTok relié où publier. Son nom vient de TikTok.", "#tt-title": "Le texte sous la vidéo, hashtags compris (2 200 signes au plus).",
-  "#tt-privacy": "Qui pourra voir la vidéo : seulement ce que TikTok permet à ce compte. Aucun choix par défaut.",
-  "#tt-comment": "Grisé : coupé dans les réglages de ton compte TikTok.", "#tt-duet": "Grisé : coupé dans les réglages de ton compte TikTok.", "#tt-stitch": "Grisé : coupé dans les réglages de ton compte TikTok.",
-  "#tt-commercial": "À cocher si la vidéo fait la promotion d’une marque, d’un produit ou d’un service, le tien compris.",
-  "#tt-yourbrand": "Ta marque : la vidéo est marquée « Contenu promotionnel ».", "#tt-branded": "Une marque tierce (partenariat) : la vidéo est marquée « Partenariat rémunéré » et ne peut pas être privée.",
-  "#tt-aigc": "À cocher si la vidéo est générée ou fortement modifiée par une IA : TikTok l’étiquette.",
+  "Envoyer dans TikTok": "La vidéo part en brouillon dans ta boîte de réception TikTok, par l’API officielle. Tu touches la notification de TikTok, tu choisis le texte, la visibilité et la musique, et tu publies. Elle entre dans ton journal quand TikTok confirme la publication.",
+  "#tt-account": "Le compte TikTok relié où envoyer. Son nom vient de TikTok.", "#tt-title": "Copiée au moment de l’envoi : colle-la dans TikTok en finissant la vidéo.",
   // Aujourd'hui
   "Aujourd’hui": "Le point du jour : quatre repères (chacun avec sa date et sa source ; « — » quand la donnée manque, jamais inventée), tes actions du jour, la prochaine vidéo à publier et l’important. Le détail (minimum, plan, vidéos en avance, chiffres à noter) est replié en bas.",
   "La prochaine vidéo": "La vidéo que l’atelier a préparée pour maintenant, son compte, sa description et un seul geste pour la publier. Rien ne part sans toi.",
@@ -1117,6 +1102,7 @@ function renderConnexions() {
     el("p", { className: "muted small", textContent: "Ni mot de passe, ni robot : tant que TikTok n’a pas donné son accord, « Publier sur TikTok » ouvre TikTok avec la vidéo et copie la description, comme avant." }));
   body.replaceChildren(...[
     t.rules.unaudited ? el("p", { className: "notice", textContent: t.rules.unaudited }) : null,
+    el("p", { className: "muted small", textContent: t.rules.inbox }),
     el("p", { className: "muted small", textContent: t.rules.scheduling }),
     ...t.accounts.map((a) => el("div", { className: "item" }, el("div", { className: "item-top" }, el("b", { textContent: "@" + (a.username || a.nickname || "compte") }), el("span", { className: "chip " + (a.state === "connecté" ? "ok" : "bad"), textContent: a.state })),
       el("p", { className: "meta", textContent: "Relié le " + new Date(a.since).toLocaleDateString("fr-FR") + ". L’autorisation reste sur le serveur ONIRIQUE, jamais sur ce téléphone." }),
@@ -1128,7 +1114,7 @@ function renderConnexions() {
     el("div", { className: "actions" }, el("button", { className: "b" + (t.accounts.length ? "" : " main"), type: "button", textContent: t.accounts.length ? "Relier un autre compte" : "Relier mon compte TikTok", onclick: ttConnect })),
     t.publishes.length ? el("h3", { textContent: "Dernières publications" }) : null,
     t.publishes.length ? el("ul", { className: "rows" }, ...t.publishes.slice(0, 5).map((p) => el("li", { className: "item small" }, el("div", { className: "item-top" }, el("b", { textContent: p.title ? p.title.slice(0, 70) : "Vidéo " + p.videoId }),
-      el("span", { className: "chip " + (p.status === "publiee" ? "ok" : p.status === "echec" ? "bad" : "acc"), textContent: p.statusText })), el("p", { className: "meta", textContent: when(p.createdAt) + " · " + p.privacy + (p.error ? " · " + p.error : "") })))) : null,
+      el("span", { className: "chip " + (p.status === "publiee" ? "ok" : p.status === "echec" ? "bad" : "acc"), textContent: p.statusText })), el("p", { className: "meta", textContent: when(p.createdAt) + (p.error ? " · " + p.error : "") })))) : null,
   ].filter(Boolean));
 }
 
@@ -1221,80 +1207,65 @@ function renderExperimentsAll() {
     : [el("p", { className: "muted", textContent: expAll ? "Aucune encore : elles viennent des pistes de chaque morceau en campagne et des idées de l’IA." : "Chargement…" })]));
 }
 
-// ——— La publication TikTok officielle : la feuille suit les règles de TikTok (compte, visibilité sans choix par défaut, options décochées,
-// contenu commercial, déclaration, aperçu) ; la progression ne s'allume que quand le serveur la confirme. ———
-const MUC = "https://www.tiktok.com/legal/page/global/music-usage-confirmation/en", BCP = "https://www.tiktok.com/legal/page/global/bc-policy/en";
-let ttVideo = null, ttCreator = null, ttPub = null, ttTimer = 0;
-const ttLink = (href, text) => el("a", { href, target: "_blank", rel: "noopener", textContent: text });
+// ——— L'envoi TikTok officiel, en brouillon : l'aperçu, le compte, l'accord explicite ; la vidéo arrive dans la boîte de réception TikTok
+// de l'artiste, qui la finit dans l'appli. La progression ne s'allume que quand le serveur la confirme. ———
+let ttVideo = null, ttProfile = null, ttPub = null, ttTimer = 0;
 function openTiktok(v) {
   const accounts = ttAccounts();
   if (!accounts.length) return go("plus", "connexions");
-  ttVideo = v; ttPub = null; ttCreator = null; clearTimeout(ttTimer);
-  $("tt-account").replaceChildren(...accounts.map((a) => el("option", { value: a.openId, textContent: "@" + (a.username || a.nickname) })));
+  ttVideo = v; ttPub = null; clearTimeout(ttTimer);
+  $("tt-account").replaceChildren(...accounts.map((a) => el("option", { value: a.openId, textContent: a.username ? "@" + a.username : a.nickname || "compte" })));
   const handle = accounts.find((a) => a.username === v.handle);
   if (handle) $("tt-account").value = handle.openId;
   $("tt-prev").src = localUrl(v); $("tt-prev").poster = v.poster || "";
   $("tt-title").value = $("now-caption")?.value ?? v.caption ?? "";
-  for (const id of ["tt-comment", "tt-duet", "tt-stitch", "tt-commercial", "tt-yourbrand", "tt-branded", "tt-aigc", "tt-consent"]) $(id).checked = false;
+  $("tt-consent").checked = false;
+  $("tt-declare").textContent = "J’envoie cette vidéo en brouillon dans ma boîte de réception TikTok.";
   $("tt-fields").hidden = false; $("tt-track").hidden = true; $("tt-error").textContent = "";
-  $("tt-note").textContent = "Après l’envoi, TikTok traite la vidéo : elle peut mettre quelques minutes à apparaître sur ton profil. Le Cockpit suit et la note dans ton journal quand TikTok confirme."
-    + (guide.tiktok.rules.unaudited ? " " + guide.tiktok.rules.unaudited : "");
+  $("tt-note").textContent = guide.tiktok.rules.inbox + (guide.tiktok.rules.unaudited ? " " + guide.tiktok.rules.unaudited : "");
   $("tt-dlg").showModal();
-  loadCreator();
+  loadProfile();
 }
-async function loadCreator() {
-  ttCreator = null; ttRules();
-  $("tt-who").replaceChildren(el("span", { className: "muted small", textContent: "Ce que TikTok permet à ce compte…" }));
-  $("tt-privacy").replaceChildren(el("option", { value: "", textContent: "Choisir…" }));
-  try { ttCreator = await api("GET", "/cockpit/tiktok/" + encodeURIComponent($("tt-account").value) + "/creator"); }
+async function loadProfile() {
+  ttProfile = null; ttRules();
+  $("tt-who").replaceChildren(el("span", { className: "muted small", textContent: "Lecture du compte chez TikTok…" }));
+  try { ttProfile = await api("GET", "/cockpit/tiktok/" + encodeURIComponent($("tt-account").value) + "/profile"); }
   catch (error) { $("tt-who").replaceChildren(el("span", { className: "bad small", textContent: error.message })); return; }
-  const c = ttCreator;
-  $("tt-who").replaceChildren(c.avatar ? el("img", { src: c.avatar, alt: "" }) : "", el("span", {}, el("b", { textContent: c.nickname || c.username }), c.username ? el("small", { className: "muted", textContent: " @" + c.username }) : null));
-  $("tt-privacy").replaceChildren(el("option", { value: "", textContent: "Choisir…" }), ...c.privacy.map((p) => el("option", { value: p.value, textContent: p.label })));
-  for (const [id, off] of [["tt-comment", c.commentDisabled], ["tt-duet", c.duetDisabled], ["tt-stitch", c.stitchDisabled]]) { $(id).checked = false; $(id).disabled = off; $(id).closest("label").classList.toggle("off", off); }
+  $("tt-who").replaceChildren(ttProfile.avatar ? el("img", { src: ttProfile.avatar, alt: "" }) : "", el("span", {}, el("b", { textContent: ttProfile.nickname || "Compte TikTok" })));
   ttRules();
 }
-function ttRules() {
-  const on = $("tt-commercial").checked, yours = on && $("tt-yourbrand").checked, branded = on && $("tt-branded").checked;
-  $("tt-brands").hidden = !on;
-  for (const o of $("tt-privacy").options) if (o.value === "SELF_ONLY") { o.disabled = branded; if (branded && o.selected) $("tt-privacy").value = ""; }
-  $("tt-brand-note").textContent = !on ? "" : !yours && !branded ? "Dis si la vidéo fait la promotion de ta marque, d’une marque tierce, ou des deux."
-    : (branded ? "La vidéo sera marquée « Partenariat rémunéré ». Un contenu de marque ne peut pas être privé." : "La vidéo sera marquée « Contenu promotionnel ».");
-  $("tt-declare").replaceChildren(...(branded ? ["En publiant, tu acceptes la ", ttLink(BCP, "politique des contenus de marque"), " et la ", ttLink(MUC, "confirmation d’utilisation de la musique"), " de TikTok."]
-    : ["En publiant, tu acceptes la ", ttLink(MUC, "confirmation d’utilisation de la musique"), " de TikTok."]));
-  $("tt-send").disabled = !ttCreator || !$("tt-privacy").value || !$("tt-consent").checked || (on && !yours && !branded) || !!ttPub;
-}
-for (const id of ["tt-privacy", "tt-commercial", "tt-yourbrand", "tt-branded", "tt-consent"]) $(id).addEventListener("change", ttRules);
-$("tt-account").onchange = loadCreator;
+function ttRules() { $("tt-send").disabled = !ttProfile || !$("tt-consent").checked || !!ttPub; }
+$("tt-consent").addEventListener("change", ttRules);
+$("tt-account").onchange = loadProfile;
 $("tt-close").onclick = () => $("tt-dlg").close();
 $("tt-dlg").addEventListener("close", () => { clearTimeout(ttTimer); if (ttPub && ttPub.status !== "echec") load(); });
 $("tt-form").onsubmit = async (event) => {
   event.preventDefault();
   ttRules();
   if ($("tt-send").disabled) return;
-  const on = $("tt-commercial").checked;
+  const title = $("tt-title").value.trim();
+  if (title) try { await navigator.clipboard.writeText(title); } catch { /* le texte reste visible dans la feuille */ }
   ttPub = { status: "envoi" }; ttTrack();
   try {
-    ttPub = await api("POST", "/cockpit/tiktok/publish", { videoId: ttVideo.id, openId: $("tt-account").value, title: $("tt-title").value, privacy: $("tt-privacy").value,
-      allowComment: $("tt-comment").checked, allowDuet: $("tt-duet").checked, allowStitch: $("tt-stitch").checked,
-      commercial: { on, yourBrand: on && $("tt-yourbrand").checked, branded: on && $("tt-branded").checked }, aigc: $("tt-aigc").checked, consent: $("tt-consent").checked });
+    ttPub = await api("POST", "/cockpit/tiktok/publish", { videoId: ttVideo.id, openId: $("tt-account").value, title, consent: $("tt-consent").checked });
     ttTrack();
   } catch (error) { ttPub = null; $("tt-fields").hidden = false; $("tt-track").hidden = true; $("tt-error").textContent = error.message; ttRules(); }
 };
 function ttTrack() {
-  const p = ttPub, at = { envoi: 0, traitement: 1, publiee: 3, echec: -1 }[p.status];
+  const p = ttPub, at = { envoi: 0, traitement: 1, boite: 2, publiee: 3, echec: -1 }[p.status];
   $("tt-fields").hidden = true; $("tt-track").hidden = false; $("tt-error").textContent = ""; $("tt-send").disabled = true;
-  $("tt-steps").replaceChildren(...["Envoi du fichier à TikTok", "TikTok traite la vidéo", "Publiée sur ton profil"].map((t, i) => {
+  $("tt-steps").replaceChildren(...["Envoi du fichier à TikTok", "TikTok prépare le brouillon", "Dans ta boîte de réception TikTok"].map((t, i) => {
     const cls = p.status === "echec" ? (i === 0 ? "fail" : "") : i < at ? "done" : i === at ? "now" : "";
     return el("li", { className: cls }, el("i", { textContent: cls === "done" ? "✓" : cls === "fail" ? "!" : "" }), el("span", { textContent: t }));
   }));
-  $("tt-state").textContent = p.status === "publiee" ? "C’est en ligne. Elle entre dans ton journal." : p.status === "echec" ? "Rien n’est publié : " + p.error : p.status === "envoi" ? "Envoi en cours, garde cette page ouverte." : "Ça peut prendre quelques minutes. Tu peux fermer : le Cockpit continue de suivre.";
+  $("tt-state").textContent = p.status === "publiee" ? "Publiée : elle entre dans ton journal." : p.status === "boite" ? "C’est arrivé : ouvre TikTok, touche la notification, colle la description et publie."
+    : p.status === "echec" ? "Rien n’est envoyé : " + p.error : p.status === "envoi" ? "Envoi en cours, garde cette page ouverte." : "Ça peut prendre quelques minutes. Tu peux fermer : le Cockpit continue de suivre.";
   clearTimeout(ttTimer);
   if (p.id && p.status === "traitement") ttTimer = setTimeout(async () => { try { ttPub = await api("GET", "/cockpit/tiktok/publish/" + p.id); } catch { /* on réessaie */ } if ($("tt-dlg").open) ttTrack(); }, 8000);
 }
 /** Les gestes en plus sous la vidéo du jour : la publication officielle (si un compte est relié), la garder, la retoucher. */
 function videoTools(v) {
-  return [ttAccounts().length ? el("button", { className: "b", type: "button", onclick: () => openTiktok(v) }, icon("share"), "Publier via TikTok (officiel)") : null,
+  return [ttAccounts().length ? el("button", { className: "b", type: "button", onclick: () => openTiktok(v) }, icon("share"), "Envoyer dans TikTok (officiel)") : null,
     v.made ? el("button", { className: "b" + (v.kept ? " on" : ""), type: "button", title: v.leavesAt ? "Sinon, elle part le " + new Date(v.leavesAt).toLocaleDateString("fr-FR") : "", textContent: v.kept ? "Gardée" : "Garder",
       onclick: act(() => api("POST", "/cockpit/pilot/" + v.id + "/keep", { keep: !v.kept }), v.kept ? "Elle partira au bout de 30 jours si elle n’est pas publiée" : "Gardée : elle ne part plus seule") }) : null,
     el("a", { className: "b", href: "cut#reediter/" + v.id }, icon("edit"), "Ouvrir dans CUT")].filter(Boolean);

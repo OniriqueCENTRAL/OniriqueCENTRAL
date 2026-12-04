@@ -122,16 +122,16 @@ try {
     assert.equal((await call(nova.token, 'POST', '/cockpit/tiktok/connect')).status, 503);
   });
 
-  await step('9. TikTok officiel (réseau simulé) : connexion, règles, consentement, une seule publication, journal à la confirmation', async () => {
+  await step('9. TikTok officiel en brouillon (réseau simulé) : connexion, consentement, un seul envoi, boîte, journal à la publication', async () => {
     Object.assign(config, { tiktokClientKey: 'cle-test', tiktokClientSecret: 'secret-test' });
     const calls = [];
-    let status = 'PROCESSING_UPLOAD', privacy = ['FOLLOWER_OF_CREATOR', 'SELF_ONLY'];
+    let status = 'PROCESSING_UPLOAD';
     T.setHttp(async (url, opt) => {
-      calls.push([url, opt.method, opt.headers?.['Content-Range'] || '']);
+      calls.push([url, opt.method, opt.headers?.['Content-Range'] || '', opt.body]);
       const ok = (data) => new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
-      if (url.endsWith('/oauth/token/')) return ok({ open_id: 'open-nova', access_token: 'acc', refresh_token: 'ref', expires_in: 7200, refresh_expires_in: 15552000, scope: 'user.info.basic,video.publish' });
-      if (url.endsWith('/creator_info/query/')) return ok({ data: { creator_username: 'nova', creator_nickname: 'Nova', privacy_level_options: privacy, comment_disabled: false, duet_disabled: true, stitch_disabled: false, max_video_post_duration_sec: 600 }, error: { code: 'ok' } });
-      if (url.endsWith('/video/init/')) return ok({ data: { publish_id: 'pub-1', upload_url: 'https://upload.test/u' }, error: { code: 'ok' } });
+      if (url.endsWith('/oauth/token/')) return ok({ open_id: 'open-nova', access_token: 'acc', refresh_token: 'ref', expires_in: 7200, refresh_expires_in: 15552000, scope: 'user.info.basic,video.upload' });
+      if (url.includes('/user/info/')) return ok({ data: { user: { open_id: 'open-nova', display_name: 'Nova', avatar_url: 'https://img.test/a.jpg' } }, error: { code: 'ok' } });
+      if (url.endsWith('/inbox/video/init/')) return ok({ data: { publish_id: 'pub-1', upload_url: 'https://upload.test/u' }, error: { code: 'ok' } });
       if (url === 'https://upload.test/u') return new Response('', { status: 201 });
       if (url.endsWith('/status/fetch/')) return ok({ data: { status, publicaly_available_post_id: [] }, error: { code: 'ok' } });
       if (url.endsWith('/oauth/revoke/')) return ok({});
@@ -139,30 +139,30 @@ try {
     });
     const url = new URL((await call(nova.token, 'POST', '/cockpit/tiktok/connect')).data.url);
     assert.equal(url.origin + url.pathname, 'https://www.tiktok.com/v2/auth/authorize/');
-    assert.equal(url.searchParams.get('scope'), 'user.info.basic,video.publish');
+    assert.equal(url.searchParams.get('scope'), 'user.info.basic,video.upload');
     const back = await fetch(`${base}/api/cockpit/tiktok/callback?code=abc&state=${url.searchParams.get('state')}`, { redirect: 'manual' });
     assert.match(back.headers.get('location'), /tiktok=ok/);
     const stored = get('SELECT * FROM tiktok_accounts WHERE user_id = ?', nova.id);
-    assert.equal(stored.username, 'nova'); assert.notEqual(stored.access_token, 'acc', 'jeton chiffré dans la base');
+    assert.equal(stored.nickname, 'Nova'); assert.notEqual(stored.access_token, 'acc', 'jeton chiffré dans la base');
+    assert.ok(calls.some(([u, m]) => u.includes('/user/info/') && m === 'GET'));
     assert.equal((await call(kara.token, 'GET', '/cockpit/tiktok')).data.accounts.length, 0, 'le compte reste à Nova');
     assert.match((await fetch(`${base}/api/cockpit/tiktok/callback?code=abc&state=faux`, { redirect: 'manual' })).headers.get('location'), /tiktok=erreur/);
 
-    const creator = (await call(nova.token, 'GET', '/cockpit/tiktok/open-nova/creator')).data;
-    assert.deepEqual(creator.privacy.map((p) => p.value), ['FOLLOWER_OF_CREATOR', 'SELF_ONLY']); assert.equal(creator.duetDisabled, true);
-    const video = await upload(nova.token), body = { videoId: video.id, openId: 'open-nova', title: 'LUNE #rap', privacy: 'SELF_ONLY', allowComment: true, allowDuet: true, consent: true };
+    assert.equal((await call(nova.token, 'GET', '/cockpit/tiktok/open-nova/profile')).data.nickname, 'Nova');
+    const video = await upload(nova.token), body = { videoId: video.id, openId: 'open-nova', title: 'LUNE #rap', consent: true };
     assert.equal((await call(nova.token, 'POST', '/cockpit/tiktok/publish', { ...body, consent: false })).status, 400, 'jamais sans consentement');
-    assert.equal((await call(nova.token, 'POST', '/cockpit/tiktok/publish', { ...body, privacy: '' })).status, 400, 'pas de confidentialité par défaut');
-    assert.equal((await call(nova.token, 'POST', '/cockpit/tiktok/publish', { ...body, privacy: 'PUBLIC_TO_EVERYONE' })).status, 400, 'pas une confidentialité que TikTok ne permet pas');
-    assert.equal((await call(nova.token, 'POST', '/cockpit/tiktok/publish', { ...body, commercial: { on: true } })).status, 400, 'contenu commercial à préciser');
-    assert.equal((await call(nova.token, 'POST', '/cockpit/tiktok/publish', { ...body, commercial: { on: true, branded: true } })).status, 400, 'contenu de marque jamais privé');
     assert.equal((await call(kara.token, 'POST', '/cockpit/tiktok/publish', body)).status, 404, 'pas la vidéo d’un autre');
     const sent = await call(nova.token, 'POST', '/cockpit/tiktok/publish', body);
-    assert.equal(sent.status, 202); assert.equal(sent.data.status, 'traitement');
-    const init = JSON.parse(get('SELECT options FROM tiktok_publishes WHERE id = ?', sent.data.id).options);
-    assert.equal(init.disable_comment, false); assert.equal(init.disable_duet, true, 'duos coupés quand TikTok les interdit'); assert.equal(init.disable_stitch, true, 'collage non coché : coupé');
+    assert.equal(sent.status, 202); assert.equal(sent.data.status, 'traitement'); assert.equal(sent.data.title, 'LUNE #rap');
+    const init = calls.find(([u]) => u.endsWith('/inbox/video/init/'));
+    assert.deepEqual(Object.keys(JSON.parse(init[3])), ['source_info'], 'en brouillon : seulement le fichier');
     assert.ok(calls.some(([u, m, range]) => u === 'https://upload.test/u' && m === 'PUT' && range === `bytes 0-${MP4.length - 1}/${MP4.length}`));
     assert.equal((await call(nova.token, 'POST', '/cockpit/tiktok/publish', body)).status, 409, 'jamais deux fois');
-    assert.ok(!get("SELECT 1 FROM cockpit_posts WHERE user_id = ? AND cut_video_id = ?", nova.id, video.id), 'pas au journal tant que TikTok n’a pas confirmé');
+    status = 'SEND_TO_USER_INBOX';
+    await T.followUp(get('SELECT * FROM tiktok_publishes WHERE id = ?', sent.data.id));
+    assert.equal((await call(nova.token, 'GET', `/cockpit/tiktok/publish/${sent.data.id}`)).data.status, 'boite');
+    assert.equal((await call(nova.token, 'POST', '/cockpit/tiktok/publish', body)).status, 409, 'dans la boîte : pas renvoyée');
+    assert.ok(!get("SELECT 1 FROM cockpit_posts WHERE user_id = ? AND cut_video_id = ?", nova.id, video.id), 'pas au journal tant que ce n’est pas publié');
     status = 'PUBLISH_COMPLETE';
     await T.followUp(get('SELECT * FROM tiktok_publishes WHERE id = ?', sent.data.id));
     await T.followUp(get('SELECT * FROM tiktok_publishes WHERE id = ?', sent.data.id));
@@ -172,12 +172,11 @@ try {
     const other = await upload(nova.token);
     status = 'PROCESSING_UPLOAD';
     const again = (await call(nova.token, 'POST', '/cockpit/tiktok/publish', { ...body, videoId: other.id })).data;
-    status = 'FAILED';
     T.setHttp(((inner) => async (u, o) => (u.endsWith('/status/fetch/') ? new Response(JSON.stringify({ data: { status: 'FAILED', fail_reason: 'spam_risk_too_many_posts' }, error: { code: 'ok' } }), { status: 200 }) : inner(u, o)))(async (u, o) => new Response(JSON.stringify({ data: { publish_id: 'p2', upload_url: 'https://upload.test/u' }, error: { code: 'ok' } }), { status: u === 'https://upload.test/u' ? 201 : 200 })));
     await T.followUp(get('SELECT * FROM tiktok_publishes WHERE id = ?', again.id));
     const failed = (await call(nova.token, 'GET', `/cockpit/tiktok/publish/${again.id}`)).data;
     assert.equal(failed.status, 'echec'); assert.match(failed.error, /Limite de publications/);
-    // Délier : le compte part, l'historique des publications reste.
+    // Délier : le compte part, l'historique des envois reste.
     assert.equal((await call(nova.token, 'DELETE', '/cockpit/tiktok/open-nova')).status, 200);
     assert.equal(all('SELECT 1 FROM tiktok_publishes WHERE user_id = ?', nova.id).length, 2);
   });

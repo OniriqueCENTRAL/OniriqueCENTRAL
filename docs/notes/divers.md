@@ -121,10 +121,12 @@
 - Expériences (`experiences.js`, `cockpit_experiments`) : proposées depuis les pistes d'un morceau et les idées de l'IA, acceptées ou refusées par
   l'artiste, une seule en cours par morceau ; l'atelier applique le réglage à une génération sur trois (`detail.experiment`), le bilan compare aux
   autres vidéos du même morceau (« net » : 5 vidéos de chaque côté et 15 %). Montage seulement (gènes), pas encore l'accroche ni le format.
-- Publication TikTok officielle (`tiktok.js`) : Login Kit + Content Posting API (Direct Post), jetons scellés côté serveur, `creator_info` relu à
-  chaque feuille, aucun choix par défaut, déclaration obligatoire, une seule publication par vidéo et par compte, suivi par `followDue` chaque minute ;
-  la publication n'entre au journal qu'à PUBLISH_COMPLETE. Pas de publication différée chez TikTok : le Cockpit rappelle à l'heure choisie.
-  Clés posées par `onirique-tiktok` ; `onirique-tiktok audite` quand TikTok a validé l'application (avant : « Moi seulement », compte privé).
+- Envoi TikTok officiel (`tiktok.js`) : Login Kit + Content Posting API en mode Upload (brouillon dans la boîte de réception, portée
+  `video.upload`), pas de Direct Post (interdit aux comptes publics avant l'audit, et l'artiste ne veut pas de compte privé). Jetons scellés
+  côté serveur, accord explicite avant l'envoi, un seul envoi par vidéo et par compte ; états envoi → traitement → boite (SEND_TO_USER_INBOX)
+  → publiee, suivis par `followDue` (boîte : 7 jours, toutes les 10 min) ; la vidéo n'entre au journal qu'à PUBLISH_COMPLETE.
+  Clés posées par `onirique-tiktok` (d'abord celles de la Sandbox « Cockpit » pour filmer la démo de l'audit, puis celles de la Production).
+  Domaine onirique.store vérifié chez TikTok par `site/tiktokFOCG….txt` : ne pas le supprimer.
   Adresse de retour à déclarer chez TikTok : `https://central.onirique.store/api/cockpit/tiktok/callback` (`PUBLIC_URL`).
 - Piège : `cockpit_generations.id` est un TEXT sans valeur par défaut ; une ligne insérée sans id a un id NULL et toutes se confondent.
 - Piège : dans la page, `.view` sert aussi à des listes (`#b-list`, `#r-list`) : viser `section.view` pour l'écran affiché.
