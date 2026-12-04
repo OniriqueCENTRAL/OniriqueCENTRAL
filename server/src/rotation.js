@@ -11,7 +11,7 @@ import { db, get, all, run, now } from './db.js';
 import { HttpError, can, rateLimit } from './auth.js';
 import { config } from './config.js';
 import { songsOf, songKey } from './cockpitsongs.js';
-import { promotable, syncPhrases, linkedTracks } from './accroches.js';
+import { promotable, syncPhrases, linkedTracks, linkSong } from './accroches.js';
 
 export const MAX = 3;
 export const PRIORITIES = { haute: 3, moyenne: 2, basse: 1 };
@@ -97,6 +97,23 @@ function save(userId, { on, mode, songs }, at = now()) {
   } catch (error) { db.exec('ROLLBACK'); throw error; }
 }
 
+const CLOUD_TRACKS = `SELECT t.id, t.title FROM sound_tracks t JOIN sound_projects p ON p.id = t.project_id WHERE p.user_id = ? AND p.trashed_at IS NULL
+  AND t.trashed_at IS NULL AND p.kind NOT IN ('pack', 'covers', 'trash')`;
+/** Ce qu'on peut mettre en rotation : les titres d'ONIRIQUE CLOUD (sortis ou non), un par morceau. La clé est celle de la discographie quand le
+ *  titre y est ; track est le titre du CLOUD qui sera relié s'il ne l'est pas déjà. */
+function cloudChoices(userId, sync, at) {
+  const songs = songsOf(userId), best = promotable(userId, at), out = new Map();
+  for (const t of all(CLOUD_TRACKS + ' ORDER BY t.id DESC', userId)) {
+    const title = songKey(t.title);
+    if (!title) continue;
+    const key = songs.has(title) ? title : [...songs.keys()].find((k) => k.length >= 3 && title.startsWith(k + ' ')) || title;
+    if (out.has(key)) continue;
+    const s = sync.get(key);
+    out.set(key, { key, title: s?.title || t.title, track: best.get(key)?.id || t.id, status: s?.status || 'non-synchronise', statusText: s?.statusText || SYNC['non-synchronise'] });
+  }
+  return [...out.values()].sort((a, b) => a.title.localeCompare(b.title, 'fr'));
+}
+
 export function rotationView(userId, at = now()) {
   const r = rotationOf(userId), sync = syncOf(userId, at);
   const stats = new Map(all(`SELECT song, COUNT(*) AS n, MAX(created_at) AS last FROM cockpit_generations WHERE user_id = ? AND status != 'echec' GROUP BY song`, userId).map((g) => [g.song, g]));
@@ -105,7 +122,7 @@ export function rotationView(userId, at = now()) {
     return { ...s, generated: stats.get(key)?.n || 0, lastGeneration: stats.get(key)?.last || null, published: posted.get(key) || 0, ...extra }; };
   return { on: r.on, saved: rotationOf(userId).songs.length > 0, enabled: !!(ensure() && get('SELECT rotation_on FROM cockpit_settings WHERE user_id = ?', userId)?.rotation_on), mode: r.mode, modes: MODES, priorities: Object.keys(PRIORITIES), max: MAX,
     songs: r.songs.map((x) => card(x.song, { position: x.position, priority: x.priority })),
-    choices: [...sync.values()].map((s) => ({ key: s.key, title: s.title, status: s.status, statusText: s.statusText })),
+    choices: cloudChoices(userId, sync, at),
     waiting: r.songs.filter((x) => !sync.get(x.song)?.ok).length, sync: SYNC };
 }
 
@@ -122,6 +139,14 @@ export function mountRotation(app, { requireUser, wake = () => {}, nextOf = () =
     if (Object.hasOwn(b, 'songs')) {
       const list = Array.isArray(b.songs) ? b.songs : [];
       if (list.length > MAX) throw new HttpError(400, `${MAX} sons au plus en rotation.`);
+      // Un titre du CLOUD pas encore montable (pas sorti, autre nom) est relié à son morceau : l'atelier peut le monter sans attendre la sortie.
+      const ready = promotable(req.user.id);
+      for (const x of list) {
+        if (!x?.track || ready.has(String(x.song || ''))) continue;
+        const t = get(CLOUD_TRACKS + ' AND t.id = ?', req.user.id, Number(x.track) || 0), k = t && songKey(t.title);
+        if (!t || !(k === x.song || k.startsWith(x.song + ' '))) throw new HttpError(400, 'Ce son n’est pas dans ton ONIRIQUE CLOUD.');
+        linkSong(req.user.id, String(x.song), t.id);
+      }
       const sync = syncOf(req.user.id), seen = new Set();
       out.songs = list.map((x) => {
         const song = String(x?.song || ''), priority = PRIORITIES[x?.priority] ? x.priority : 'moyenne', s = sync.get(song);

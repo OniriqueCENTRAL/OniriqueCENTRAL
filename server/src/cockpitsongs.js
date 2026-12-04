@@ -105,6 +105,8 @@ export function songsOf(userId) {
   for (const t of all('SELECT name FROM cockpit_tracks WHERE user_id = ? GROUP BY track_id', userId)) add(t.name);
   for (const r of all('SELECT title, day FROM cockpit_releases WHERE user_id = ? ORDER BY day DESC', userId)) add(r.title, { released: r.day, last_day: r.day, album: r.title });
   for (const p of all('SELECT DISTINCT title FROM cockpit_phrases WHERE user_id = ?', userId)) add(p.title);
+  // Un titre du CLOUD relié à la main (rotation, fiche d'une sortie) compte comme un morceau, même pas encore sorti (accroches.js, linkSong).
+  for (const l of all('SELECT t.title FROM cockpit_song_links l JOIN sound_tracks t ON t.id = l.track_id WHERE l.user_id = ? AND t.trashed_at IS NULL', userId)) add(l.title);
   for (const h of all('SELECT key FROM cockpit_hidden_songs WHERE user_id = ?', userId)) songs.delete(h.key);
   return songs;
 }

@@ -512,8 +512,8 @@ async function renderRotation(force) {
   const move = (i, by) => { const l = [...songs]; [l[i], l[i + by]] = [l[i + by], l[i]]; save({ songs: l }, "Ordre enregistré"); };
   const syncSong = (key) => crDo(async () => { const r = await api("POST", "/cockpit/rotation/synchroniser" + inTz, { song: key }); toast(r.next, !r.ok); }, null, "rotation", "semaine");
   const free = d.choices.filter((s) => !songs.some((x) => x.song === s.key));
-  const pick = sel(songOptions(free.map((s) => ({ key: s.key, title: s.title + " · " + s.statusText })), free.length ? "Choisir un son de ta discographie" : "Aucun autre son"), "");
-  const add = () => { if (!pick.value) return toast("Choisis un son.", true); save({ songs: [...songs, { song: pick.value, priority: "moyenne" }], ...(d.saved ? {} : { on: true }) }, "Son ajouté à la rotation"); };
+  const pick = sel(songOptions(free.map((s) => ({ key: s.key, title: s.title + " · " + s.statusText })), free.length ? "Choisir un son de ton CLOUD" : "Aucun autre son dans ton CLOUD"), "");
+  const add = () => { if (!pick.value) return toast("Choisis un son.", true); save({ songs: [...songs, { song: pick.value, track: free.find((s) => s.key === pick.value)?.track, priority: "moyenne" }], ...(d.saved ? {} : { on: true }) }, "Son ajouté à la rotation"); };
   const when = (t) => (t ? new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "jamais");
   const songCard = (s, i) => {
     const prio = sel(Object.entries(PRIO_NAMES), s.priority, { ariaLabel: "Priorité de " + s.title });
@@ -531,7 +531,7 @@ async function renderRotation(force) {
   const mode = sel(Object.entries(d.modes), d.mode, { ariaLabel: "Répartition" });
   mode.onchange = () => save({ mode: mode.value }, "Répartition enregistrée");
   crDraw("ro-root", [el("div", { className: "card" }, ...head("Mes sons en rotation", d.on ? plural(d.songs.length, "son") + " sur " + d.max + " · en marche" + (d.waiting ? " · " + d.waiting + " en attente" : "") : d.saved ? "en pause" : "aucun"),
-    note(d.on ? "Les vidéos du jour et de la semaine ne prennent que les sons synchronisés de cette liste. Un son non synchronisé attend : rien n’est généré pour lui." : d.saved ? "En pause : les morceaux en campagne reprennent la main. Ta rotation est gardée." : "Choisis de 1 à 3 sons dans toute ta discographie. Seuls les sons synchronisés avec ONIRIQUE CLOUD (son, paroles calées, phrases) donnent des vidéos ; les autres attendent leur synchronisation."),
+    note(d.on ? "Les vidéos du jour et de la semaine ne prennent que les sons synchronisés de cette liste. Un son non synchronisé attend : rien n’est généré pour lui." : d.saved ? "En pause : les morceaux en campagne reprennent la main. Ta rotation est gardée." : "Choisis de 1 à 3 sons dans ton ONIRIQUE CLOUD, sortis ou non. Seuls les sons synchronisés avec ONIRIQUE CLOUD (son, paroles calées, phrases) donnent des vidéos ; les autres attendent leur synchronisation."),
     d.songs.length ? el("div", { className: "rows" }, ...d.songs.map(songCard)) : null,
     songs.length < d.max ? el("div", { className: "tools", style: "align-items:end;margin-top:12px" }, fld("Ajouter un son", pick), btn("Ajouter", add, "main")) : el("p", { className: "meta", style: "margin-top:10px", textContent: "3 sons au plus : retires-en un pour en mettre un autre." }),
     d.songs.length ? el("div", { className: "tools", style: "align-items:end;margin-top:12px" }, fld("Répartition", mode), btn(d.on ? "Mettre en pause" : "Relancer la rotation", () => save({ on: !d.on }, d.on ? "Rotation en pause" : "Rotation relancée"), d.on ? "" : "main"),

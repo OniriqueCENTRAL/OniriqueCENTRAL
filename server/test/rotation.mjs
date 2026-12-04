@@ -63,6 +63,20 @@ try {
     assert.equal((await call(nova.token, 'PUT', '/cockpit/rotation', { songs: [] })).data.on, false);
     assert.equal((await call(nova.token, 'PUT', '/cockpit/rotation', { on: true })).status, 400, 'pas de rotation vide');
   });
+  await step('rotation : un titre du CLOUD pas encore sorti se choisit, il est relié à son morceau', async () => {
+    const t = Number(run('INSERT INTO sound_tracks (project_id, title, lyrics, created_at) VALUES (?, ?, ?, ?)', project, 'MAQUETTE', [sung(1, 'la maquette me parle encore ce soir'), sung(6, 'je reviens toujours vers la maquette')].join('\n'), at).lastInsertRowid);
+    const stored = 'son-maquette.mp3'; fs.writeFileSync(path.join(dataDir, 'sounds', stored), 'x');
+    run('UPDATE sound_tracks SET current_id = ? WHERE id = ?', run("INSERT INTO sound_versions (track_id, filename, stored_as, mime, size, created_at) VALUES (?, ?, ?, 'audio/mpeg', 1, ?)", t, stored, stored, at).lastInsertRowid, t);
+    const c = (await call(nova.token, 'GET', '/cockpit/rotation')).data.choices.find((s) => s.title === 'MAQUETTE');
+    assert.ok(c, 'le titre du CLOUD est proposé');
+    assert.equal((await call(kara.token, 'PUT', '/cockpit/rotation', { songs: [{ song: c.key, track: c.track }] })).status, 400, 'pas le CLOUD d’un autre');
+    const r = await call(nova.token, 'PUT', '/cockpit/rotation', { songs: [{ song: c.key, track: c.track }], on: true });
+    assert.equal(r.status, 200, JSON.stringify(r.data));
+    const s = await call(nova.token, 'POST', '/cockpit/rotation/synchroniser', { song: c.key });
+    assert.equal(s.data.ok, true, JSON.stringify(s.data));
+    assert.ok(activeSongs(nova.id).has(c.key), 'il entre dans les générations');
+    await call(nova.token, 'PUT', '/cockpit/rotation', { songs: [] });
+  });
   await step('rotation : 1, 2 puis 3 sons ; un 4e est refusé ; seuls ces sons sont utilisés', async () => {
     for (const n of [1, 2, 3]) {
       const r = await call(nova.token, 'PUT', '/cockpit/rotation', { songs: SONGS.slice(0, n).map(([song]) => ({ song })), on: true });
