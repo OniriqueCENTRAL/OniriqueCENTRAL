@@ -12,7 +12,7 @@ const DAWS = {
   luna: { name: "LUNA", note: "LUNA se prépare pour l'instant dans l'application ONIRIQUE Session." },
 };
 
-let api = null, settings = {}, stems = [], mix = null, daw = "fl", template = null, analysing = 0, founder = false;
+let api = null, settings = {}, stems = [], mix = null, daw = "fl", template = null, analysing = 0;
 const TOKEN = sessionStorage.getItem("onirique.token") || localStorage.getItem("onirique.token");
 // Dans ONIRIQUE CENTRAL : la page se fond dans l'application (session.css, html.in-central).
 if (window.oniriqueSession) document.documentElement.classList.add("in-central");
@@ -176,7 +176,7 @@ function show() {
   const list = live();
   $("drop").hidden = !!stems.length;
   $("add").hidden = $("table").hidden = !stems.length;
-  $("level").hidden = !founder || !list.some((s) => VOICES.includes(s.kind));
+  $("level").hidden = !list.some((s) => VOICES.includes(s.kind));
   document.querySelectorAll("[data-needs-stems]").forEach((e) => (e.hidden = !list.length));
   document.querySelectorAll("[data-step]").forEach((b) => (b.disabled = b.dataset.step !== "pistes" && !list.length));
   const plan = S.names(list.map((s) => ({ name: s.name, kind: s.kind, s })), { tagFiles: false });
@@ -242,7 +242,7 @@ function row(s, longest) {
 }
 
 //----------------------------------------------------------------------------------------------------------------------
-// Le leveling des voix (assets/session/leveling.js), réservé aux fondateurs pour l'instant : chaque voix est corrigée
+// Le leveling des voix (assets/session/leveling.js) : chaque voix est corrigée
 // mot par mot vers son niveau habituel, rendue à sa fréquence, en WAV 24 bits de la même durée, et le tout part dans un
 // .zip. Le projet garde les pistes d'origine : les levelées se posent à leur place dans le DAW.
 const VOICES = ["Lead", "Backs", "Adlibs"];
@@ -446,7 +446,6 @@ async function gate() {
   const response = await fetch("/api/me", { headers: { Authorization: "Bearer " + TOKEN } }).catch(() => null);
   if (!response || response.status === 401) { lock("Connecte-toi pour ouvrir ONIRIQUE SESSION", "Ta session a expiré.", "", ""); return false; }
   const me = await response.json().catch(() => ({}));
-  founder = me.user?.role === "founder";
   if (!(me.rights || []).includes("sounds")) {
     lock("ONIRIQUE SESSION est réservée aux membres", "Elle est incluse pour les membres ONIRIQUE et avec l'abonnement CLOUD et page de liens (1,99 € par mois ou 19,99 € par an).", "cloud", "Voir l'abonnement");
     return false;
