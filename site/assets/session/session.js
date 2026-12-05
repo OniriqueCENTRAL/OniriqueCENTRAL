@@ -251,7 +251,7 @@ async function levelVoices() {
   if (!list.length || analysing) return;
   $("level").disabled = true;
   $("error").textContent = $("level-note").textContent = "";
-  const { level, zip } = await import("./leveling.js?v=1");
+  const { level, zip } = await import("./leveling.js?v=2");
   Object.assign(batch, { total: list.length, done: 0 });
   const files = [], lines = [];
   try {
@@ -261,7 +261,7 @@ async function levelVoices() {
       const r = level(A.channelsOf(audio), audio.sampleRate);
       const bytes = new Uint8Array(await A.wav(r.channels, audio.sampleRate, 24).arrayBuffer());
       files.push({ name: s.name.replace(/\.[^.]+$/, "") + " (leveling).wav", bytes });
-      lines.push(r.target === null ? `${s.name} : muette, rendue telle quelle` : `${s.name} : ${A.decimal(r.cut)} à +${A.decimal(r.boost)} dB`);
+      lines.push(r.target === null ? `${s.name} : muette, rendue telle quelle` : `${s.name} : ${r.words} mots, ${A.decimal(r.cut)} à +${A.decimal(r.boost)} dB`);
       batch.done++;
       progress();
     }

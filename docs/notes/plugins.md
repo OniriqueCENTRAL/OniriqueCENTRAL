@@ -29,7 +29,9 @@
   `session:*`. LUNA (AAF, pyaaf2) et le Mac restent dans l'application à part.
 - « Leveler les voix » (étape 01 de SESSION dans CENTRAL, pour tous ceux qui ont SESSION) :
   `site/assets/session/leveling.js`, sans changer l'application (tout dans la page, sortie en .zip téléchargé). Clip gain
-  mot par mot vers la médiane de la piste, -12/+9 dB au plus, souffles et silences jamais remontés. Test :
+  par mot ou syllabe (un gain par mot, changé dans les blancs), niveau mesuré sur les trames voisées (100 Hz-5 kHz) vers la
+  médiane de la piste, ±0,5 dB laissés, -12/+9 dB au plus, souffles et silences jamais remontés. Réglé sur 6 voix d'ATARI
+  et de « Briller » (écart-type entre mots 4,0 → 1,25 dB ; forme des mots moins abîmée qu'un leveling continu). Test :
   `server/test/leveling.mjs`. Pas dans l'application ONIRIQUE Session à part (à reporter dans son dépôt si demandé).
 
 ## Licences
