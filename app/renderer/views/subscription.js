@@ -2,43 +2,73 @@ import { h, eyebrow, pill, button, euros, date, attempt, confirm } from '../ui.j
 import { state, call, refresh } from '../app.js';
 import { buy } from './library.js';
 
-/** Abonnement à la carte : on coche les plugins voulus, le prix suit. Le serveur refait le calcul au paiement. */
+/**
+ * Abonnement à la carte : on coche les plugins voulus, le prix suit. Le serveur refait le calcul au paiement.
+ * Un abonné à la carte y retrouve ses plugins cochés et peut en ajouter d'autres à son abonnement en cours.
+ */
 function pickPanel(sub) {
-  const { catalog } = state.data;
+  const { catalog, me } = state.data;
   // Les abonnements ne couvrent que les plugins ONIRIQUE : ceux des créateurs partenaires s'achètent à l'unité.
   const paid = catalog.products.filter((p) => p.priceCents > 0 && p.creator === 'onirique');
   if (!catalog.pick || !paid.length) return null;
   const { baseCents, extraCents } = catalog.pick;
   const priceOf = (count) => baseCents + extraCents * Math.max(0, count - 1);
+  const adding = sub?.kind === 'pick' && Array.isArray(sub.productIds); // ajout à l'abonnement à la carte en cours
+  const included = adding ? sub.productIds : [];
+  // Un plugin acheté (licence définitive) n'a rien à faire dans un abonnement.
+  const owned = (p) => me.entitlements?.[p.id]?.via === 'license' && me.entitlements[p.id].type !== 'trial';
 
   const amount = h('div', { class: 'amount' });
+  const chosen = () => boxes.filter((b) => b.box.checked && !b.box.disabled).map((b) => b.product);
   const subscribe = button('S\'abonner', () => {
-    const chosen = boxes.filter((b) => b.box.checked).map((b) => b.product);
+    const list = chosen();
+    if (adding) {
+      const total = priceOf(included.length + list.length);
+      return confirm('Ajouter à mon abonnement ?',
+        `${list.map((p) => p.name).join(', ')} : votre abonnement passe à ${euros(total)} par mois (+${euros(total - priceOf(included.length))}). `
+        + `La différence jusqu'au ${date(sub.currentPeriodEnd)} est prélevée tout de suite, au prorata.`, 'Ajouter',
+        async () => {
+          await attempt(() => call('api', 'POST', '/api/subscription/add', { productIds: list.map((p) => p.id) }),
+            list.length > 1 ? 'Plugins ajoutés à votre abonnement.' : 'Plugin ajouté à votre abonnement.');
+          await refresh();
+        });
+    }
     buy('pick', {
-      name: `À la carte — ${chosen.map((p) => p.name.replace(/^ONIRIQUE\s+/i, '')).join(', ')}`,
-      interval: 'month', priceCents: priceOf(chosen.length), productIds: chosen.map((p) => p.id),
+      name: `À la carte — ${list.map((p) => p.name.replace(/^ONIRIQUE\s+/i, '')).join(', ')}`,
+      interval: 'month', priceCents: priceOf(list.length), productIds: list.map((p) => p.id),
     });
   }, 'primary');
 
   function update() {
-    const count = boxes.filter((b) => b.box.checked).length;
+    const count = chosen().length;
+    if (adding) {
+      const total = priceOf(included.length + count);
+      amount.replaceChildren(euros(total), h('small', null, ' / MOIS'),
+        count ? h('small', { style: { 'margin-left': '10px' } }, `+${euros(total - priceOf(included.length))} / mois`) : null);
+      subscribe.disabled = !count;
+      subscribe.textContent = 'Ajouter à mon abonnement';
+      return;
+    }
     amount.replaceChildren(count ? euros(priceOf(count)) : `dès ${euros(baseCents)}`, h('small', null, ' / MOIS'));
     subscribe.disabled = !!sub || !count;
     subscribe.textContent = sub ? 'Déjà abonné' : 'S\'abonner';
   }
 
   const boxes = paid.map((product) => {
-    const box = h('input', { type: 'checkbox', disabled: !!sub, onchange: update });
+    const inSub = included.includes(product.id), bought = owned(product);
+    const box = h('input', { type: 'checkbox', checked: inSub, disabled: (!!sub && !adding) || inSub || bought, onchange: update });
     return { box, product, row: h('label', { class: 'check', style: { display: 'flex' } }, box,
-      h('span', null, product.name), h('span', { class: 'muted', style: { 'font-size': '12.5px' } }, product.tagline)) };
+      h('span', null, product.name), h('span', { class: 'muted', style: { 'font-size': '12.5px' } },
+        inSub ? 'Dans votre abonnement' : bought ? 'Déjà acheté' : product.tagline)) };
   });
   update();
 
   return h('div', { class: 'panel plan', style: { 'margin-top': '16px' } },
     eyebrow('À la carte'),
-    h('h2', null, 'Seulement les plugins qu\'il vous faut'),
-    h('p', { class: 'muted', style: { margin: 0 } },
-      `${euros(baseCents)} par mois pour le premier plugin, puis ${euros(extraCents)} par mois pour chaque plugin ajouté. Mises à jour comprises, résiliable à tout moment.`),
+    h('h2', null, adding ? 'Ajouter des plugins à votre abonnement' : 'Seulement les plugins qu\'il vous faut'),
+    h('p', { class: 'muted', style: { margin: 0 } }, adding
+      ? `Cochez les plugins à ajouter : ${euros(extraCents)} de plus par mois pour chacun. La différence jusqu'à votre prochaine échéance est prélevée tout de suite, au prorata.`
+      : `${euros(baseCents)} par mois pour le premier plugin, puis ${euros(extraCents)} par mois pour chaque plugin ajouté. Mises à jour comprises, résiliable à tout moment.`),
     h('div', { class: 'stack', style: { gap: '8px', margin: '6px 0' } }, boxes.map((b) => b.row)),
     amount,
     h('div', null, subscribe));

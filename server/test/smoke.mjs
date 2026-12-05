@@ -358,15 +358,30 @@ try {
     run(`INSERT INTO plans (name, interval, price_cents, kind) VALUES ('À LA CARTE', 'month', 999, 'pick')`);
     const planId = db.prepare(`SELECT id FROM plans WHERE kind = 'pick'`).get().id;
     const end = Math.floor(Date.now() / 1000) + 30 * 86400;
-    const event = (status) => ({ type: 'customer.subscription.updated', data: { object: { id: 'sub_test_1', status, current_period_end: end,
-      cancel_at_period_end: false, metadata: { user_id: String(subId), plan_id: String(planId), product_ids: JSON.stringify([product.id]) } } } });
-    await handleStripeEvent(event('active'), { creator: 'onirique', key: 'sk_test_essai', managed: true });
-    let me = await call('GET', '/api/me', { token: sub });
-    assert.equal(me.entitlements[product.id].type, 'subscription');
-    assert.ok(me.entitlements[product.id].expiresAt > end * 1000, 'la licence court jusqu\'à la fin de la période payée, avec une marge');
-    await handleStripeEvent(event('canceled'), { creator: 'onirique', key: 'sk_test_essai', managed: true });
-    me = await call('GET', '/api/me', { token: sub });
-    assert.equal(me.entitlements[product.id], undefined);
+    const event = (status, ids = [product.id]) => ({ type: 'customer.subscription.updated', data: { object: { id: 'sub_test_1', status, current_period_end: end,
+      cancel_at_period_end: false, metadata: { user_id: String(subId), plan_id: String(planId), product_ids: JSON.stringify(ids) } } } });
+    // À la carte, le serveur relit l'abonnement chez Stripe : ici, Stripe simulé renvoie son état « actuel ».
+    let live = event('active').data.object;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async (url, options) => (String(url) === 'https://api.stripe.com/v1/subscriptions/sub_test_1'
+      ? new Response(JSON.stringify(live), { status: 200, headers: { 'Content-Type': 'application/json' } }) : realFetch(url, options));
+    try {
+      await handleStripeEvent(event('active'), { creator: 'onirique', key: 'sk_test_essai', managed: true });
+      let me = await call('GET', '/api/me', { token: sub });
+      assert.equal(me.entitlements[product.id].type, 'subscription');
+      assert.ok(me.entitlements[product.id].expiresAt > end * 1000, 'la licence court jusqu\'à la fin de la période payée, avec une marge');
+      // Un événement en retard, d'avant un ajout de plugins, ne remet pas l'ancienne liste : c'est l'état actuel qui compte.
+      await handleStripeEvent(event('active', [987654]), { creator: 'onirique', key: 'sk_test_essai', managed: true });
+      me = await call('GET', '/api/me', { token: sub });
+      assert.deepEqual(me.subscription.productIds, [product.id]);
+      assert.equal(me.entitlements[product.id].type, 'subscription');
+      live = event('canceled').data.object;
+      await handleStripeEvent(event('canceled'), { creator: 'onirique', key: 'sk_test_essai', managed: true });
+      me = await call('GET', '/api/me', { token: sub });
+      assert.equal(me.entitlements[product.id], undefined);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
     run('DELETE FROM subscriptions WHERE user_id = ?', subId);
     run(`DELETE FROM plans WHERE kind = 'pick'`);
   });

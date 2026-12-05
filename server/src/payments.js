@@ -4,7 +4,7 @@ import path from 'node:path';
 import { config } from './config.js';
 import { get, run, now, transaction, setting } from './db.js';
 import { HttpError, isStaff } from './auth.js';
-import { createLicense, parseProductIds } from './licensing.js';
+import { createLicense, parseProductIds, pickPriceCents } from './licensing.js';
 import { sendMail } from './mail.js';
 import { afterPurchase, rewardSponsor } from './promos.js';
 
@@ -568,6 +568,10 @@ export async function handleStripeEvent(event, account) {
     const details = object.parent?.subscription_details ?? object.subscription_details;
     const subId = details?.subscription ?? object.subscription;
     if (subId && details?.metadata?.lease_product) await applyStripeLease(await stripe('GET', `/subscriptions/${subId}`, undefined, account.key), account);
+  } else if (event.type.startsWith('customer.subscription.') && platform && object.metadata?.product_ids) {
+    // À la carte : la liste change en deux temps (prix, puis liste) et Stripe n'envoie pas les événements dans l'ordre.
+    // Un événement en retard remettrait l'ancienne liste : on relit l'abonnement tel qu'il est maintenant.
+    applyStripeSubscription(await stripe('GET', `/subscriptions/${object.id}`, undefined, account.key));
   } else if (event.type.startsWith('customer.subscription.') && platform) {
     applyStripeSubscription(object);
   }
@@ -771,6 +775,51 @@ export async function changeSubscription(userId, plan) {
   applyStripeSubscription(await stripe('POST', `/subscriptions/${sub.stripe_subscription}`, {
     cancel_at_period_end: false, metadata: { user_id: userId, plan_id: plan.id, product_ids: '' },
   }, platform.key));
+}
+
+/**
+ * Ajoute des plugins à un abonnement à la carte en cours (products : déjà vérifiés, ONIRIQUE et payants). Le prix passe
+ * à celui de la nouvelle liste ; Stripe facture tout de suite la différence au prorata, et si ce paiement échoue, rien
+ * ne change. Renvoie la nouvelle liste.
+ */
+export async function addToPick(userId, products) {
+  const sub = get(`SELECT s.*, p.kind AS plan_kind, p.name AS plan_name, p.product_ids AS plan_product_ids, p.interval
+    FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.user_id = ?`, userId);
+  if (!sub || sub.status !== 'active' || sub.current_period_end <= now()) throw new HttpError(404, 'Aucun abonnement en cours.');
+  if (sub.plan_kind !== 'pick') {
+    throw new HttpError(409, parseProductIds(sub.plan_product_ids)
+      ? `Votre formule ${sub.plan_name} a sa liste de plugins : passez à ALL ACCESS pour avoir tout le catalogue.`
+      : `Votre formule ${sub.plan_name} couvre déjà tous les plugins ONIRIQUE.`);
+  }
+  const current = parseProductIds(sub.product_ids) ?? [];
+  const added = products.filter((p) => !current.includes(p.id));
+  if (!added.length) throw new HttpError(409, 'Ces plugins sont déjà dans votre abonnement.');
+  const ids = [...current, ...added.map((p) => p.id)];
+  if (ids.length > 50) throw new HttpError(400, 'Un abonnement à la carte compte 50 plugins au plus.');
+  const mode = paymentsMode();
+  if (mode === 'demo' && !sub.stripe_subscription) {
+    setSubscription(userId, sub.plan_id, { status: 'active', periodEnd: sub.current_period_end, cancelAtPeriodEnd: sub.cancel_at_period_end, productIds: ids });
+    return ids;
+  }
+  const platform = stripeAccount('onirique');
+  // Un abonnement offert (sans paiement) ou passé par Lemon Squeezy ne change pas d'ici.
+  if (mode !== 'stripe' || !sub.stripe_subscription || !platform) throw new HttpError(409, "Cet abonnement ne peut pas changer d'ici : écrivez au support.");
+  const names = ids.map((id) => get('SELECT name FROM products WHERE id = ?', id)?.name).filter(Boolean);
+  const stripeSub = await stripe('GET', `/subscriptions/${sub.stripe_subscription}`, undefined, platform.key);
+  const product = await stripe('POST', '/products', {
+    name: `ONIRIQUE à la carte — ${names.map((n) => n.replace(/^ONIRIQUE\s+/i, '')).join(', ')}`.slice(0, 120), tax_code: 'txcd_10103100',
+  }, platform.key);
+  const updated = await stripe('POST', `/subscriptions/${sub.stripe_subscription}`, {
+    items: { 0: { id: stripeSub.items.data[0].id, price_data: { currency: 'eur', unit_amount: pickPriceCents(ids.length), recurring: { interval: sub.interval },
+      tax_behavior: 'inclusive', product: product.id } } },
+    proration_behavior: 'always_invoice', payment_behavior: 'pending_if_incomplete',
+  }, platform.key);
+  if (updated.pending_update) throw new HttpError(402, "Le paiement de la différence n'est pas passé : aucun plugin n'est ajouté. Vérifiez votre carte (Paiement et factures).");
+  // La liste suit, une fois le paiement passé (ce paramètre ne s'envoie pas avec pending_if_incomplete).
+  applyStripeSubscription(await stripe('POST', `/subscriptions/${sub.stripe_subscription}`, {
+    metadata: { user_id: userId, plan_id: sub.plan_id, product_ids: JSON.stringify(ids) },
+  }, platform.key));
+  return ids;
 }
 
 /** La page Stripe du client : carte bancaire, factures. Seulement pour un compte qui a déjà payé chez ONIRIQUE. */

@@ -12,6 +12,10 @@
 - Option Cockpit (2 déc. 2026) : +2 €/mois ou +24 €/an sur l'abonnement CLOUD (`TOOLS.cockpit`, colonne
   `tool_subscriptions.cockpit`, métadonnée Stripe `cockpit: '1'`), à l'achat ou ajoutée ensuite (`addCockpit`, au prorata).
   Elle ouvre le droit `cockpit` (Cockpit et cloud CUT), que les membres ONIRIQUE ont par leur rôle ; ESSENTIAL et ALL ACCESS ne le donnent pas.
+- Ajout à un abonnement à la carte en cours (5 déc. 2026) : `POST /api/subscription/add` (`addToPick`, `payments.js`),
+  depuis l'onglet Abonnement de l'application et la boutique du site. Le prix passe à `pickPriceCents` de la nouvelle
+  liste, la différence est facturée tout de suite au prorata ; la liste (`metadata.product_ids`) ne change qu'une fois
+  ce paiement passé. ESSENTIAL et ALL ACCESS n'en prennent pas (409) : on change de formule.
 - Paiement en 10 fois (`LEASE`, `payments.js`) : prix du plugin (soldé s'il l'est, 30 € au moins) en 10 mensualités,
   licence `lease:<abonnement>` au mois puis définitive à la dixième ; les mensualités sont comptées chez Stripe
   (`invoice.paid`, ajouté aux webhooks au démarrage par `syncStripeHooks`).
@@ -35,6 +39,8 @@
   indisponible fin octobre. Réglages par `onirique-stripe-connect` sur le VPS.
 
 ## Pièges
+- Stripe n'envoie pas les événements d'abonnement dans l'ordre : pour un abonnement à la carte, le webhook relit
+  l'abonnement chez Stripe au lieu d'appliquer l'objet de l'événement, sinon un événement en retard remet l'ancienne liste.
 - Offrir un plugin : exclure `founders_only`, `beta_only` et `onirique_only` (ONIRIQUE, beta-testeurs et fondateurs) ; `entitlement()` refuse ces plugins à tout autre rôle, licence ou pas (roue de l'Avent, 2 déc. 2026).
 - Stripe Connect : une clé restreinte `rk_` est refusée par OAuth ; une clé d'un autre environnement que le `ca_`
   donne « Authorization code provided does not belong to you » ; un collage dans le terminal peut ajouter des

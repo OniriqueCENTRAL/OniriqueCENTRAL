@@ -328,6 +328,25 @@ try {
     check(me.subscription.priceCents === 1999 && me.subscription.productIds.length === 3, 'trois plugins : 19,99 €, un doublon ne comptant pas');
     check([tuner, based, resobox].every((id) => me.entitlements[id]?.via === 'subscription'), 'et les trois sont accordés');
 
+    console.log('ajout de plugins à un abonnement à la carte en cours');
+    check((await api('POST', '/subscription/add', { productIds: [tuner] }, client)).status === 409, 'un plugin déjà dans l\'abonnement ne s\'ajoute pas');
+    check((await api('POST', '/subscription/add', { productIds: [based] }, client)).status === 409, 'ni un plugin déjà acheté');
+    check((await api('POST', '/subscription/add', { productIds: [free] }, client)).status === 400, 'ni un plugin gratuit');
+    check((await api('POST', '/subscription/add', { productIds: [9999] }, client)).status === 404, 'ni un plugin qui n\'existe pas');
+    const added = await api('POST', '/subscription/add', { productIds: [resobox, tuner] }, client);
+    me = (await api('GET', '/me', null, client)).data;
+    check(added.status === 200 && added.data.priceCents === 1499 && me.subscription.priceCents === 1499, 'un plugin ajouté : 14,99 €, le déjà inclus ne comptant pas');
+    check(me.subscription.productIds.length === 2 && [tuner, resobox].every((id) => me.entitlements[id]?.via === 'subscription'), 'et il est accordé, l\'ancien restant');
+    check(me.subscription.kind === 'pick' && me.subscription.status === 'active', 'l\'abonnement reste le même, en cours');
+    const four = (await api('POST', '/auth/register', { email: 'quatre@site.test', password: 'motdepasse' })).data.token;
+    await api('POST', '/auth/verify', { token: linkTo('quatre@site.test') });
+    check((await api('POST', '/subscription/add', { productIds: [resobox] }, four)).status === 404, 'sans abonnement, rien à compléter');
+    const allPlan = catalog.plans[0];
+    if (allPlan) {
+      await api('POST', '/checkout', { kind: 'plan', id: allPlan.id }, four);
+      check((await api('POST', '/subscription/add', { productIds: [resobox] }, four)).status === 409, 'une formule à tout le catalogue ne prend pas d\'ajout');
+    }
+
     check((await api('GET', '/catalog')).data.plans.every((p) => p.kind === 'all'), 'la formule à la carte ne se mêle pas aux formules à tout le catalogue');
     check((await api('POST', '/checkout', { kind: 'plan', id: get(`SELECT id FROM plans WHERE kind = 'pick'`).id }, user)).status === 404,
       'et ne peut pas être prise comme telle');

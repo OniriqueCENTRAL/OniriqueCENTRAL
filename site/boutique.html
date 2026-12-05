@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
-<script src="assets/i18n.js?v=7b23bfd5"></script>
+<script src="assets/i18n.js?v=0fe3cc0c"></script>
 <script src="assets/ui.js?v=4"></script>
 <script src="assets/annonce.js?v=7"></script>
 <script src="/api/announce.js" async></script>
@@ -576,39 +576,84 @@ function setupPacks(catalog) {
 
 // Abonnement à la carte : on coche les plugins voulus, le prix suit. Le premier plugin a son prix, chaque
 // plugin ajouté un supplément. Le calcul affiché ici est refait par le serveur au moment de payer.
-function setupPick(catalog) {
+// Déjà abonné à la carte : tes plugins sont cochés, et ceux que tu coches en plus s’ajoutent à ton abonnement en cours.
+async function setupPick(catalog) {
   // Les abonnements ne couvrent que les plugins ONIRIQUE : ceux des créateurs partenaires s’achètent à l’unité.
   const paid = catalog.products.filter((p) => p.priceCents > 0 && p.creator === "onirique");
   if (!catalog.pick || !paid.length) return;
   const { baseCents, extraCents } = catalog.pick;
   const priceOf = (count) => baseCents + extraCents * Math.max(0, count - 1);
 
-  $("pick-lede").textContent = `Choisis seulement les plugins dont tu as besoin : ${euros(baseCents)} par mois pour le premier, `
-    + `puis ${euros(extraCents)} par mois pour chaque plugin ajouté. Mises à jour comprises, résiliable à tout moment.`;
+  const token = sessionStorage.getItem("onirique.token") || localStorage.getItem("onirique.token");
+  let me = null;
+  if (token) {
+    const r = await fetch("/api/me", { headers: { Authorization: "Bearer " + token } }).catch(() => null);
+    if (r?.ok) me = await r.json().catch(() => null);
+  }
+  const sub = me?.subscription?.status === "active" ? me.subscription : null;
+  const adding = sub?.kind === "pick" && Array.isArray(sub.productIds);
+  const included = adding ? sub.productIds : [];
+  const owned = (p) => me?.entitlements?.[p.id]?.via === "license" && me.entitlements[p.id].type !== "trial";
+
+  $("pick-lede").textContent = adding
+    ? `Coche les plugins à ajouter à ton abonnement : ${euros(extraCents)} de plus par mois pour chacun. La différence jusqu’à ta prochaine échéance est prélevée tout de suite, au prorata.`
+    : `Choisis seulement les plugins dont tu as besoin : ${euros(baseCents)} par mois pour le premier, `
+      + `puis ${euros(extraCents)} par mois pour chaque plugin ajouté. Mises à jour comprises, résiliable à tout moment.`;
 
   const boxes = paid.map((p) => {
-    const box = el("input", { type: "checkbox", value: p.id });
+    const inSub = included.includes(p.id), bought = owned(p);
+    const box = el("input", { type: "checkbox", value: p.id, checked: inSub, disabled: inSub || bought });
     box.onchange = update;
     const item = el("label", { className: "pick-item" }, box,
       p.image ? el("img", { src: sized(p.image, 320), alt: "", loading: "lazy" }) : null,
-      el("div", {}, el("strong", { textContent: p.name }), el("span", { textContent: p.tagline })));
+      el("div", {}, el("strong", { textContent: p.name }), el("span", { textContent: inSub ? "Dans ton abonnement" : bought ? "Déjà acheté" : p.tagline })));
     return { box, item, product: p };
   });
   $("pick-list").replaceChildren(...boxes.map((b) => b.item));
+  const chosen = () => boxes.filter((b) => b.box.checked && !b.box.disabled);
 
   function update() {
-    const chosen = boxes.filter((b) => b.box.checked);
-    $("pick-price").textContent = chosen.length ? euros(priceOf(chosen.length)) : "dès " + euros(baseCents);
-    $("pick-summary").replaceChildren(...(chosen.length
-      ? chosen.map((b, i) => el("li", { textContent: `${b.product.name} · ${euros(i ? extraCents : baseCents)}` }))
+    const list = chosen();
+    if (adding) {
+      const total = priceOf(included.length + list.length), more = total - priceOf(included.length);
+      $("pick-price").textContent = euros(total);
+      $("pick-summary").replaceChildren(...(list.length
+        ? list.map((b) => el("li", { textContent: `${b.product.name} · +${euros(extraCents)}` }))
+        : [el("li", { textContent: "Coche les plugins à ajouter" })]));
+      $("pick-buy").textContent = list.length ? `Ajouter à mon abonnement · +${euros(more)} / mois` : "Ajouter à mon abonnement";
+      $("pick-buy").disabled = !list.length;
+      $("pick-note").textContent = "";
+      return;
+    }
+    $("pick-price").textContent = list.length ? euros(priceOf(list.length)) : "dès " + euros(baseCents);
+    $("pick-summary").replaceChildren(...(list.length
+      ? list.map((b, i) => el("li", { textContent: `${b.product.name} · ${euros(i ? extraCents : baseCents)}` }))
       : [el("li", { textContent: "Coche un ou plusieurs plugins" })]));
-    $("pick-buy").textContent = chosen.length ? `S’abonner · ${euros(priceOf(chosen.length))} / mois` : "S’abonner";
-    $("pick-buy").disabled = !chosen.length;
+    $("pick-buy").textContent = list.length ? `S’abonner · ${euros(priceOf(list.length))} / mois` : "S’abonner";
+    $("pick-buy").disabled = !list.length;
     $("pick-note").textContent = "";
   }
   update();
 
-  $("pick-buy").onclick = () => subscribe(catalog, { kind: "pick", productIds: boxes.filter((b) => b.box.checked).map((b) => b.product.id) }, $("pick-note"), $("pick-buy"));
+  $("pick-buy").onclick = async () => {
+    const productIds = chosen().map((b) => b.product.id);
+    if (!adding) return subscribe(catalog, { kind: "pick", productIds }, $("pick-note"), $("pick-buy"));
+    const total = priceOf(included.length + productIds.length);
+    if (!confirm(`Ton abonnement passe à ${euros(total)} par mois. La différence jusqu’à ta prochaine échéance est prélevée tout de suite, au prorata.`)) return;
+    $("pick-buy").disabled = true;
+    try {
+      const response = await fetch("/api/subscription/add", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify({ productIds }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Ajout impossible.");
+      included.push(...productIds);
+      for (const b of boxes) if (productIds.includes(b.product.id)) { b.box.disabled = true; b.item.querySelector("span").textContent = "Dans ton abonnement"; }
+      update();
+      $("pick-note").textContent = "C’est ajouté à ton abonnement. Installe tes plugins depuis Onirique Central.";
+    } catch (error) {
+      $("pick-note").textContent = error.message;
+      $("pick-buy").disabled = false;
+    }
+  };
   $("pick").hidden = false;
 }
 

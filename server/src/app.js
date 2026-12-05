@@ -22,7 +22,7 @@ import {
   publicKeyPem, publicKeyRaw, userActivations,
 } from './licensing.js';
 import {
-  cancelSubscription, cancelToolsSubscription, addCockpit, cancelMonthly, resumeSubscription, changeSubscription, billingPortal, TOOLS, toolsSubscription, setToolsSubscription, checkout, connectStripe, disconnectStripe, handleLemonEvent, handleStripeEvent, paymentsMode, sellers,
+  cancelSubscription, cancelToolsSubscription, addCockpit, cancelMonthly, resumeSubscription, changeSubscription, addToPick, billingPortal, TOOLS, toolsSubscription, setToolsSubscription, checkout, connectStripe, disconnectStripe, handleLemonEvent, handleStripeEvent, paymentsMode, sellers,
   stripeAccount, stripeAccountView, verifyLemonSignature, verifyStripeSignature, GIFTS, giftOf, LEASE, leaseMonthlyCents,
   seal, unseal,
 } from './payments.js';
@@ -272,6 +272,21 @@ const licenseView = (l) => ({
 
 /** Ce qu'un compte (ou un visiteur : null) ne voit pas : un produit hors ligne, ou réservé aux fondateurs. */
 const hiddenFrom = (product, user) => !product.published || reservedAway(product, user?.role);
+
+/** Les plugins choisis pour un abonnement à la carte (à sa création ou en ajout) : ONIRIQUE, payants, visibles et pas déjà achetés. */
+function pickProducts(user, given) {
+  const ids = [...new Set((Array.isArray(given) ? given : []).map((id) => int(id, 0)))];
+  if (!ids.length || ids.length > 50) throw new HttpError(400, 'Choisissez au moins un plugin.');
+  const products = ids.map((id) => get('SELECT * FROM products WHERE id = ? AND published = 1', id));
+  if (products.some((p) => !p || hiddenFrom(p, user))) throw new HttpError(404, 'Produit introuvable.');
+  const partner = products.find((p) => p.creator !== 'onirique');
+  if (partner) throw new HttpError(400, `${partner.name} ne fait pas partie des abonnements : il s'achète à l'unité.`);
+  const free = products.find((p) => p.price_cents === 0);
+  if (free) throw new HttpError(400, `${free.name} est gratuit : inutile de l'ajouter à un abonnement.`);
+  const owned = products.find((p) => entitlement(user.id, p.id)?.via === 'license' && entitlement(user.id, p.id).type !== 'trial');
+  if (owned) throw new HttpError(409, `Vous possédez déjà ${owned.name}.`);
+  return { ids, products };
+}
 
 function findProduct(id) {
   const product = get('SELECT * FROM products WHERE id = ?', int(id, 0));
@@ -1116,17 +1131,8 @@ export function createApp() {
     }
     // Abonnement à la carte : une liste de plugins, au prix du premier plus un supplément par plugin ajouté.
     if (kind === 'pick') {
-      const ids = [...new Set((Array.isArray(req.body.productIds) ? req.body.productIds : []).map((id) => int(id, 0)))];
-      if (!ids.length || ids.length > 50) throw new HttpError(400, 'Choisissez au moins un plugin.');
-      const products = ids.map((id) => get('SELECT * FROM products WHERE id = ? AND published = 1', id));
-      if (products.some((p) => !p || hiddenFrom(p, req.user))) throw new HttpError(404, 'Produit introuvable.');
-      const partner = products.find((p) => p.creator !== 'onirique');
-      if (partner) throw new HttpError(400, `${partner.name} ne fait pas partie des abonnements : il s'achète à l'unité.`);
-      const free = products.find((p) => p.price_cents === 0);
-      if (free) throw new HttpError(400, `${free.name} est gratuit : inutile de l'ajouter à un abonnement.`);
-      const owned = products.find((p) => entitlement(req.user.id, p.id)?.via === 'license' && entitlement(req.user.id, p.id).type !== 'trial');
-      if (owned) throw new HttpError(409, `Vous possédez déjà ${owned.name}.`);
-      if (activeSubscription(req.user.id)?.valid) throw new HttpError(409, 'Vous avez déjà un abonnement en cours.');
+      const { ids, products } = pickProducts(req.user, req.body.productIds);
+      if (activeSubscription(req.user.id)?.valid) throw new HttpError(409, 'Vous avez déjà un abonnement en cours : ajoutez-y vos plugins.');
       const plan = pickPlan();
       return res.json(await checkout(req.user, 'plan', {
         id: plan.id, interval: plan.interval, productIds: ids, price_cents: pickPriceCents(ids.length),
@@ -1193,6 +1199,12 @@ export function createApp() {
     if (!plan) throw new HttpError(404, 'Formule introuvable.');
     await changeSubscription(req.user.id, plan);
     res.json({ ok: true });
+  }));
+  // Abonnement à la carte en cours : on y ajoute des plugins, la différence du mois est facturée au prorata.
+  app.post('/api/subscription/add', requireVerified, wrap(async (req, res) => {
+    const { products } = pickProducts(req.user, req.body?.productIds);
+    const productIds = await addToPick(req.user.id, products);
+    res.json({ ok: true, productIds, priceCents: pickPriceCents(productIds.length) });
   }));
   app.post('/api/billing-portal', requireUser, wrap(async (req, res) => res.json({ url: await billingPortal(req.user) })));
 
