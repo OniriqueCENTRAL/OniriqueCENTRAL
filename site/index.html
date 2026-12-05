@@ -405,7 +405,9 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
 .mock-scroll { overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding: 10px var(--gutter) 24px; scrollbar-width: thin; }
 .mock { container-type: inline-size; min-width: 760px; max-width: 1180px; margin-inline: auto; }
 /* Interface : l'image de chaque plugin, une à la fois (plus de démo interactive, comme sur les fiches depuis le 22/11) */
-.showcase .demo img { display: block; width: 100%; height: auto; max-height: min(72vh, 760px); object-fit: contain; }   /* une interface en hauteur (RISER) reste entière */
+/* le cadre épouse l'image (pas de bandes noires) : la taille du plugin telle quelle, bornée à la largeur et à 72 % de l'écran */
+.showcase .demo:has(> img) { width: fit-content; max-width: min(1180px, 100%); background: none; }
+.showcase .demo img { display: block; width: auto; height: auto; max-width: 100%; max-height: min(72vh, 760px); }
 .showcase-bar { display: flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 20px; }
 .showcase-name { display: grid; justify-items: center; gap: 7px; min-width: min(56vw, 380px); text-align: center; }
 .showcase-name strong { font: 800 clamp(16px, 2.1vw, 24px)/1.2 var(--f-display); letter-spacing: .06em; }
