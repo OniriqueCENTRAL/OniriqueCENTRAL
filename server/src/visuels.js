@@ -3,15 +3,23 @@
 // (YouTube, Vimeo, Internet Archive, Wikimedia Commons, INA, banques sous licence…). Il ne lit pas les pages de résultats : aucun faux résultat.
 // L'artiste enregistre les adresses qu'il retient dans « Mes références visuelles » (collections, tags, ambiances, morceaux liés).
 // Droits : visible en ligne ne veut pas dire réutilisable. Une référence n'est utilisable dans CUT que si l'artiste a noté une preuve (lien de la
-// licence ou de l'autorisation) et confirmé l'usage commercial et la modification ; alors seulement il peut y joindre SON fichier (jamais téléchargé
-// par le serveur). Un fond de CUT relié à une référence dont les droits ne sont plus confirmés n'est plus pris par l'atelier (pilote.js).
+// licence ou de l'autorisation) et confirmé l'usage commercial et la modification ; alors seulement il peut y joindre son fichier. Une vidéo TikTok
+// peut aussi être téléchargée par le serveur (comme le Downloader) droit dans la banque de fonds : elle y est reliée à sa référence, donc l'atelier ne
+// la monte pas seul tant que les droits ne sont pas confirmés. Un fond de CUT relié à une référence sans droits confirmés reste de côté (pilote.js).
 
-import { db, get, all, run, now } from './db.js';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { config } from './config.js';
+import { db, get, all, run, now, setting } from './db.js';
 import { HttpError, can, rateLimit } from './auth.js';
 import { songsOf } from './cockpitsongs.js';
 import { json } from './selection.js';
 import { safeUrl } from './linkpage.js';
 import { askLocal } from './cutagent.js';
+import { tiktokUrl } from './downloader.js';
+import { ytdlp } from './cutaccount.js';
+import { backgroundType, bankMax, bankUsed } from './cut.js';
 
 const DAY = 86_400_000;
 db.exec(`CREATE TABLE IF NOT EXISTS cockpit_visual_collections (
@@ -266,6 +274,48 @@ export function mountVisuels(app, { requireUser, fetcher = fetch }) {
     let folder = get('SELECT id FROM cut_bg_folders WHERE user_id = ? AND name = ?', req.user.id, name);
     if (!folder) folder = { id: Number(run('INSERT INTO cut_bg_folders (user_id, name, created_at) VALUES (?, ?, ?)', req.user.id, name, now()).lastInsertRowid) };
     res.json({ ok: true, folderId: folder.id, name: (r.title || 'Référence').slice(0, 90), note: 'Envoie ton propre fichier (obtenu légalement) : le serveur ne télécharge rien depuis la source.' });
+  });
+  // La vidéo TikTok de la référence, téléchargée par le serveur et rangée dans la banque de fonds CUT (dossier « Références ONIRIQUE »).
+  let fetching = 0; // deux téléchargements à la fois au plus : le site passe avant
+  app.post('/api/cockpit/visuels/refs/:id/banque', requireUser, member, async (req, res, next) => {
+    let file = null;
+    try {
+      const r = own(req), url = tiktokUrl(r.url);
+      if (!url) throw new HttpError(400, 'Seules les vidéos TikTok vont directement dans la banque : colle le lien d’une vidéo TikTok.');
+      if (r.bg_id && get('SELECT 1 FROM cut_backgrounds WHERE id = ?', r.bg_id)) throw new HttpError(409, 'Cette vidéo est déjà dans ta banque CUT.');
+      rateLimit(`visuels-banque:${req.user.id}`, 60, 3600_000);
+      const max = bankMax(req.user), left = Math.min(1024 ** 3, max == null ? Infinity : max - bankUsed(req.user.id));
+      if (left <= 0) throw new HttpError(413, 'Ta banque de fonds est pleine : retire des fonds dans CUT pour en garder d’autres.');
+      const disk = fs.statfsSync(config.dataDir);
+      if (1 - disk.bavail / disk.blocks > setting('sounds_disk_max', 0.8)) throw new HttpError(507, 'Le disque du serveur est presque plein : la vidéo n’a pas été gardée.');
+      if (fetching >= 2) throw new HttpError(429, 'Le serveur télécharge déjà d’autres vidéos : réessaie dans une minute.');
+      const dir = path.join(config.dataDir, 'cut-backgrounds'), storedAs = crypto.randomBytes(16).toString('hex');
+      fs.mkdirSync(dir, { recursive: true });
+      file = path.join(dir, storedAs);
+      let title = '';
+      fetching++;
+      try {
+        title = String(await ytdlp(['--encoding', 'utf-8', '--no-playlist', '--no-simulate', '-O', '%(title)s', '-f', 'b[vcodec^=h264]/b',
+          '--max-filesize', String(left), '--match-filter', 'duration <= 1200', '-o', file, '--', url], 5 * 60_000)).trim();
+      } catch (error) {
+        const why = String(error.message || '');
+        throw new HttpError(/Private|unavailable|removed/i.test(why) ? 404 : 502, /Private|unavailable|removed/i.test(why) ? 'Vidéo privée, supprimée ou indisponible.' : 'TikTok n’a pas rendu cette vidéo : réessaie dans un moment.');
+      } finally { fetching--; }
+      if (!fs.existsSync(file)) throw new HttpError(422, 'Vidéo trop longue (20 minutes au plus) ou trop lourde pour ta banque.');
+      const head = Buffer.alloc(16), fd = fs.openSync(file, 'r');
+      fs.readSync(fd, head, 0, 16, 0);
+      fs.closeSync(fd);
+      const mime = backgroundType(head);
+      if (!mime?.startsWith('video/')) throw new HttpError(502, 'TikTok n’a pas rendu de vidéo lisible.');
+      const name = (r.title || title || 'Vidéo TikTok').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').trim().slice(0, 100) || 'Vidéo TikTok', folder = 'Références ONIRIQUE';
+      const folderId = get('SELECT id FROM cut_bg_folders WHERE user_id = ? AND name = ?', req.user.id, folder)?.id
+        ?? Number(run('INSERT INTO cut_bg_folders (user_id, name, created_at) VALUES (?, ?, ?)', req.user.id, folder, now()).lastInsertRowid);
+      const bgId = Number(run('INSERT INTO cut_backgrounds (user_id, name, stored_as, mime, size, created_at, folder_id) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        req.user.id, name, storedAs, mime, fs.statSync(file).size, now(), folderId).lastInsertRowid);
+      file = null; // gardé : plus rien à effacer
+      run("UPDATE cockpit_visual_refs SET bg_id = ?, title = CASE WHEN title = '' THEN ? ELSE title END, updated_at = ? WHERE id = ?", bgId, title.slice(0, 200), now(), r.id);
+      res.status(201).json(refView(get('SELECT * FROM cockpit_visual_refs WHERE id = ?', r.id)));
+    } catch (error) { next(error); } finally { if (file) fs.rmSync(file, { force: true }); }
   });
   app.post('/api/cockpit/visuels/refs/:id/apercu', requireUser, member, async (req, res, next) => {
     try {

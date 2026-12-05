@@ -21,6 +21,7 @@ import { platformConfigured, instagramAccess, instagramName } from './social.js'
 import { stockOf, TARGETS } from './cockpit.js';
 import { provenanceOf, noteUpload, endVideo, campaignsOfUser, STATUSES } from './selection.js';
 import { songsOf } from './cockpitsongs.js';
+import { storedManual, SAME_CUTS } from './extraits.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS cut_videos (
   id         INTEGER PRIMARY KEY,
@@ -206,6 +207,9 @@ export function remindTiktok(at = now()) {
   return sent;
 }
 const LIBRARY_MAX = 1024 * 1024 * 1024; // une vidéo gardée : 1 Go au plus
+// La banque de fonds est ouverte aux abonnés CLOUD, limitée à 3 Go ; les membres ONIRIQUE n'ont pas de limite (max null).
+export const bankMax = (user) => (['vip', 'beta', 'betaf', 'admin', 'founder'].includes(user.role) ? null : setting('cut_bank_max', 3 * 1024 ** 3));
+export const bankUsed = (userId) => get('SELECT COALESCE(SUM(size), 0) AS n FROM cut_backgrounds WHERE user_id = ?', userId).n;
 /** Le type d'un fond d'après ses premiers octets (jamais d'après ce qu'annonce le navigateur) ; null si ce n'est ni une vidéo ni une photo. */
 export function backgroundType(head) {
   if (head.toString('latin1', 4, 8) === 'ftyp') return head.toString('latin1', 8, 10) === 'qt' ? 'video/quicktime' : 'video/mp4';
@@ -459,7 +463,10 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
   app.get('/api/cut/library/:id/edit', requireUser, member, onirique, (req, res) => {
     const v = ownVideo(req);
     if (!v.edit) throw new HttpError(404, "Cette vidéo a été faite avant que CUT ne garde ses montages.");
-    res.json(JSON.parse(v.edit));
+    const edit = JSON.parse(v.edit);
+    // Une vidéo de l'atelier d'avant : ses coupes sont retrouvées, pour que CUT rouvre les mêmes extraits.
+    if (edit.cockpit && !edit.manual) { edit.manual = storedManual(v.id, edit); Object.assign(edit.prefs ||= {}, SAME_CUTS); }
+    res.json(edit);
   });
   // Le planning : le jour où la vidéo doit partir (null : pas de jour).
   app.patch('/api/cut/library/:id', requireUser, member, onirique, (req, res) => {
@@ -585,9 +592,6 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
   });
 
   // ——— La banque de fonds des fondateurs : des clips gardés pour les réutiliser d'un son à l'autre ———
-  // La banque est ouverte aux abonnés CLOUD, limitée à 3 Go ; les membres ONIRIQUE n'ont pas de limite (max null).
-  const bankMax = (user) => (['vip', 'beta', 'betaf', 'admin', 'founder'].includes(user.role) ? null : setting('cut_bank_max', 3 * 1024 ** 3));
-  const bankUsed = (userId) => get('SELECT COALESCE(SUM(size), 0) AS n FROM cut_backgrounds WHERE user_id = ?', userId).n;
   const bgDir = path.join(config.dataDir, 'cut-backgrounds');
   fs.mkdirSync(bgDir, { recursive: true });
   const bgKept = new Set(all('SELECT stored_as FROM cut_backgrounds').map((b) => b.stored_as));
