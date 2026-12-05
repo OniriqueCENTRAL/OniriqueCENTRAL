@@ -404,7 +404,8 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
 /* ---------- interfaces des plugins (DA nuit / sang, reprise de UIStyle.h) */
 .mock-scroll { overflow-x: auto; margin-inline: calc(-1 * var(--gutter)); padding: 10px var(--gutter) 24px; scrollbar-width: thin; }
 .mock { container-type: inline-size; min-width: 760px; max-width: 1180px; margin-inline: auto; }
-/* Interface : la démo interactive de chaque plugin (assets/demo-player.js), une à la fois */
+/* Interface : l'image de chaque plugin, une à la fois (plus de démo interactive, comme sur les fiches depuis le 22/11) */
+.showcase .demo img { display: block; width: 100%; height: auto; max-height: min(72vh, 760px); object-fit: contain; }   /* une interface en hauteur (RISER) reste entière */
 .showcase-bar { display: flex; align-items: center; justify-content: center; gap: 18px; margin-bottom: 20px; }
 .showcase-name { display: grid; justify-items: center; gap: 7px; min-width: min(56vw, 380px); text-align: center; }
 .showcase-name strong { font: 800 clamp(16px, 2.1vw, 24px)/1.2 var(--f-display); letter-spacing: .06em; }
@@ -973,7 +974,7 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
           <div class="showcase-name" aria-live="polite"><small id="showCreator"></small><strong id="showName"></strong><small id="showCount"></small></div>
           <button class="arrow" id="showNext" type="button" aria-label="Plugin suivant">→</button>
         </div>
-        <div class="demo" id="showDemo"><div class="demo-wait">Chargement de l’interface…</div></div>
+        <div class="demo" id="showDemo"></div>
         <p class="showcase-link"><a id="showLink" href="boutique">Voir la fiche du plugin →</a></p>
       </div>
       <!-- L’ancienne maquette de VocalBox n’est plus affichée : elle reste le moteur de la démo d’écoute, plus bas. -->
@@ -1304,7 +1305,6 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
   </div>
 </footer>
 
-<script src="assets/demo-player.js?v=4" defer></script>
 <script>
 // Carte Mix · master : les pochettes des titres déjà sortis avec nous, en mosaïque.
 fetch("/api/credits").then((r) => (r.ok ? r.json() : [])).catch(() => []).then((list) => { const box = document.getElementById("mmCovers"); const covers = list.filter((c) => c.cover).slice(0, 6); if (covers.length < 3) return box.remove(); for (const c of covers.slice(0, covers.length >= 6 ? 6 : 3)) box.append(Object.assign(document.createElement("img"), { src: c.cover, alt: "", loading: "lazy" })); });
@@ -2362,14 +2362,14 @@ catalogReady.then(catalog => {
   }
 }).catch(() => { $("#heroShot")?.remove(); });
 
-// Interface : la démo interactive de chaque plugin, la même que dans la boutique et l’application, une à la fois.
+// Interface : l'image de chaque plugin, une à la fois (comme sur les fiches : plus de démo interactive).
 // La section Fonctions suit : elle décrit le plugin affiché.
 function showcase(list) {
-  let at = Math.max(0, list.findIndex(p => p.slug.includes("vocalbox"))), near = false;
+  let at = Math.max(0, list.findIndex(p => p.slug.includes("vocalbox")));
   const original = { title: $("#fnTitle").innerHTML, lede: $("#fnLede").textContent };
-  const loaded = new Map(); // une démo pèse plusieurs Mo : chacune n’est téléchargée qu’une fois
+  const warm = (p) => { if (p) new Image().src = p.image; };   // les voisins d'avance : la flèche affiche tout de suite
 
-  async function show() {
+  function show() {
     const p = list[at], vocalbox = p.slug.includes("vocalbox");
     $("#showName").textContent = p.name;
     $("#showCreator").textContent = p.creator && p.creator !== "onirique" ? "ONIRIQUE × " + p.creator.toUpperCase() : "ONIRIQUE";
@@ -2386,26 +2386,13 @@ function showcase(list) {
     $("#fnDesc").innerHTML = (p.description || p.tagline).split(/\n{2,}/).map(text => `<p>${esc(text)}</p>`).join("");
     if (vocalbox) drawModes();
 
-    if (!near) return; // la démo n’est téléchargée qu’à l’approche de la section
-    const box = $("#showDemo");
-    // Pendant le chargement, la boîte garde sa hauteur : la page en dessous (crédits, FAQ) ne remonte pas
-    // pour redescendre ensuite, sous les yeux du visiteur ou pendant un saut vers une section.
-    box.style.minHeight = box.offsetHeight + "px";
-    box.innerHTML = '<div class="demo-wait">Chargement de l\'interface…</div>';
-    try {
-      const web = await OniriqueDemo.web(p.slug); // une interface web réelle (RAW) passe avant la démo en images
-      if (web) { if (list[at] === p) OniriqueDemo.mountWeb(box, web, p.name); return; }
-      if (!loaded.has(p.id)) {
-        const response = await fetch(p.demo);
-        if (!response.ok) throw new Error();
-        loaded.set(p.id, await response.json());
-      }
-      if (list[at] === p) OniriqueDemo.render(box, loaded.get(p.id)); // un autre plugin a pu être demandé entre-temps
-    } catch {
-      if (list[at] === p) box.firstChild.textContent = "L’interface n’a pas pu être chargée.";
-    } finally {
-      if (list[at] === p) box.style.minHeight = "";
-    }
+    const img = new Image();
+    img.src = p.image;
+    img.alt = "Interface de " + p.name;
+    img.decoding = "async";
+    $("#showDemo").replaceChildren(img);
+    warm(list[(at + 1) % list.length]);
+    warm(list[(at - 1 + list.length) % list.length]);
   }
 
   const step = by => { at = (at + by + list.length) % list.length; show(); };
@@ -2414,20 +2401,11 @@ function showcase(list) {
   $("#showPrev").hidden = $("#showNext").hidden = list.length < 2;
   $("#showcase").hidden = false;
   show();
-  new IntersectionObserver((entries, observer) => {
-    if (!entries.some(e => e.isIntersecting)) return;
-    observer.disconnect();
-    near = true;
-    show();
-  }, { rootMargin: "700px" }).observe($("#showcase"));
 }
-Promise.all([catalogReady, OniriqueDemo.web("")]).then(async ([catalog]) => {
-  const products = catalog?.products || [];
-  const webs = await Promise.all(products.map(p => OniriqueDemo.web(p.slug)));
-  // une interface web réelle compte comme démo ; une image choisie par un admin passe avant la démo automatique
-  const demos = products.filter((p, i) => webs[i] || (p.demo && !p.imageManual));
-  if (demos.length) showcase(demos);
-  else $("#vbMock").parentElement.hidden = false; // aucune démo en ligne : la maquette de VocalBox tient lieu d’aperçu
+catalogReady.then((catalog) => {
+  const shots = (catalog?.products || []).filter(p => p.image);
+  if (shots.length) showcase(shots);
+  else $("#vbMock").parentElement.hidden = false; // aucune image : la maquette de VocalBox tient lieu d'aperçu
 }).catch(() => { $("#vbMock").parentElement.hidden = false; });
 
 /* ================= boutique : prix et lien de paiement (voir SHOP en haut du script) */
