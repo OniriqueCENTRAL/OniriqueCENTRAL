@@ -345,7 +345,7 @@ function setupList(products, categories = []) {
   const shown = { creator: "all", sort, category: "all" };
   function draw() {
     const list = products.filter((p) => (shown.creator === "all" || (p.creator || "onirique") === shown.creator)
-      && (shown.category === "all" || (p.categories || []).includes(shown.category)));
+      && (shown.category === "all" ? !(p.categories || []).includes("prive") : (p.categories || []).includes(shown.category)));
     if (SORTS[shown.sort][1]) list.sort(SORTS[shown.sort][1]);
     const label = shown.creator !== "all" ? CREATORS[shown.creator] : (categories.find((c) => c.id === shown.category) || {}).label;
     $("grid").replaceChildren(...(list.length ? list.map((p) => card(p, categories)) : [el("div", { className: "soon" }, el("p", { className: "eyebrow", textContent: label }), el("h2", {}, "Bientôt ", el("em", { textContent: "disponible" })),

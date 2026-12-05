@@ -240,7 +240,8 @@ export function libraryView() {
   const owned = catalog.products.filter((p) => me.entitlements[p.id]).length;
   const categories = catalog.categories ?? [];
   const products = catalog.products.filter((p) => (shown.creator === 'all' || (p.creator ?? 'onirique') === shown.creator)
-    && (shown.category === 'all' || (p.categories ?? []).includes(shown.category)));
+    // « Tout » laisse de côté les plugins réservés : ils ne sont que sous « Privé ».
+    && (shown.category === 'all' ? !(p.categories ?? []).includes('prive') : (p.categories ?? []).includes(shown.category)));
   if (shown.sort !== 'none') products.sort((a, b) => (shown.sort === 'up' ? a.priceCents - b.priceCents : b.priceCents - a.priceCents));
 
   const filters = h('div', { class: 'row between wrap', style: { 'margin-bottom': '20px' } },
