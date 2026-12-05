@@ -152,34 +152,45 @@ window.OniriqueAudio = (() => {
     const button = Object.assign(document.createElement("button"), { type: "button", className: "go ghost", textContent: label });
     host.append(button);
     host.hidden = false;
+    // Une liste dans la page, pas un <select> : son menu natif ne s'ouvre pas dans le cadre de CLOUD de l'application.
+    let list = null;
+    const toggle = (open) => {
+      for (const other of host.querySelectorAll(".cloud-list")) if (other !== list) other.hidden = true;
+      list.hidden = !open;
+      button.setAttribute("aria-expanded", String(open));
+    };
     button.onclick = async () => {
+      if (list) return toggle(list.hidden);
       button.disabled = true;
       try {
         const response = await fetch("/api/me/sounds", { headers: { Authorization: "Bearer " + token } });
         if (!response.ok) throw new Error("Ton CLOUD n'a pas pu être lu : reconnecte-toi à ton compte.");
-        const select = Object.assign(document.createElement("select"), { className: "cloud-pick", ariaLabel: label });
-        select.append(new Option(label + "…", ""));
+        const ul = Object.assign(document.createElement("ul"), { className: "cloud-list", ariaLabel: label });
         for (const p of (await response.json()).projects) {
-          const options = p.tracks.map((t) => [t, t.versions.find((v) => v.id === t.currentId)]).filter(([, v]) => v && v.url)
-            .map(([t, v]) => Object.assign(new Option(t.title, v.url), { title: v.filename }));
-          if (!options.length) continue;
-          const group = Object.assign(document.createElement("optgroup"), { label: p.title });
-          group.append(...options);
-          select.append(group);
+          const items = p.tracks.map((t) => [t, t.versions.find((v) => v.id === t.currentId)]).filter(([, v]) => v && v.url);
+          if (!items.length) continue;
+          ul.append(Object.assign(document.createElement("li"), { className: "group", textContent: p.title }));
+          for (const [t, v] of items) {
+            const pick = Object.assign(document.createElement("button"), { type: "button", textContent: t.title, title: v.filename });
+            pick.onclick = () => {
+              toggle(false);
+              fetch(v.url)
+                .then((r) => { if (!r.ok) throw new Error("Le son n'a pas pu être lu : recharge la page."); return r.blob(); })
+                .then((blob) => onFile(new File([blob], v.filename || t.title, { type: blob.type })))
+                .catch(onError);
+            };
+            const li = document.createElement("li");
+            li.append(pick);
+            ul.append(li);
+          }
         }
-        if (select.options.length < 2) throw new Error("Ton CLOUD ne contient pas encore de son.");
-        select.onchange = () => {
-          const chosen = select.selectedOptions[0];
-          if (!chosen.value) return;
-          fetch(chosen.value)
-            .then((r) => { if (!r.ok) throw new Error("Le son n'a pas pu être lu : recharge la page."); return r.blob(); })
-            .then((blob) => onFile(new File([blob], chosen.title || chosen.text, { type: blob.type })))
-            .catch(onError);
-          select.value = "";
-        };
-        button.replaceWith(select);
-        select.focus();
-      } catch (error) { onError(error); button.disabled = false; }
+        if (!ul.querySelector("button")) throw new Error("Ton CLOUD ne contient pas encore de son.");
+        list = ul;
+        host.append(list);
+        toggle(true);
+        list.querySelector("button").focus();
+      } catch (error) { onError(error); }
+      button.disabled = false;
     };
   }
 

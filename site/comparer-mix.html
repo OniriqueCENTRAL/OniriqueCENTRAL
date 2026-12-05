@@ -32,7 +32,10 @@ html.embed main { padding-top: 12px !important; padding-bottom: 24px !important;
 html.embed body { background: transparent; }
 .from-cloud { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
 .from-cloud[hidden] { display: none; }
-.cloud-pick { max-width: 100%; height: 46px; padding: 0 16px; border-radius: var(--r-ctl); border: 1px solid var(--line); background: rgba(0,0,0,.42); color: var(--mist); font: 500 15px var(--f-body); }
+.cloud-list { flex: 0 0 100%; max-width: 640px; max-height: 320px; overflow-y: auto; list-style: none; margin: 0; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-card); background: linear-gradient(180deg, var(--deep-2), var(--deep)); text-align: left; }
+.cloud-list .group { padding: 10px 12px 4px; font: 500 11px/1.3 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--haze); }
+.cloud-list button { display: block; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: none; color: var(--mist); font: 500 15px var(--f-body); text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cloud-list button:hover, .cloud-list button:focus-visible { background: rgba(var(--acc),.16); outline: none; }
 </style>
 <style>
 .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-top: 30px; }
@@ -179,7 +182,7 @@ html.embed body { background: transparent; }
   </nav>
 </footer>
 
-<script src="assets/audio-kit.js?v=3"></script>
+<script src="assets/audio-kit.js?v=4"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const A = OniriqueAudio;
