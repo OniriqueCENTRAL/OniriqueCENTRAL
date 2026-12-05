@@ -206,6 +206,9 @@ export function remindTiktok(at = now()) {
   return sent;
 }
 const LIBRARY_MAX = 1024 * 1024 * 1024; // une vidéo gardée : 1 Go au plus
+// La banque de fonds est ouverte aux abonnés CLOUD, limitée à 3 Go ; les membres ONIRIQUE n'ont pas de limite (max null).
+export const bankMax = (user) => (['vip', 'beta', 'betaf', 'admin', 'founder'].includes(user.role) ? null : setting('cut_bank_max', 3 * 1024 ** 3));
+export const bankUsed = (userId) => get('SELECT COALESCE(SUM(size), 0) AS n FROM cut_backgrounds WHERE user_id = ?', userId).n;
 /** Le type d'un fond d'après ses premiers octets (jamais d'après ce qu'annonce le navigateur) ; null si ce n'est ni une vidéo ni une photo. */
 export function backgroundType(head) {
   if (head.toString('latin1', 4, 8) === 'ftyp') return head.toString('latin1', 8, 10) === 'qt' ? 'video/quicktime' : 'video/mp4';
@@ -585,9 +588,6 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
   });
 
   // ——— La banque de fonds des fondateurs : des clips gardés pour les réutiliser d'un son à l'autre ———
-  // La banque est ouverte aux abonnés CLOUD, limitée à 3 Go ; les membres ONIRIQUE n'ont pas de limite (max null).
-  const bankMax = (user) => (['vip', 'beta', 'betaf', 'admin', 'founder'].includes(user.role) ? null : setting('cut_bank_max', 3 * 1024 ** 3));
-  const bankUsed = (userId) => get('SELECT COALESCE(SUM(size), 0) AS n FROM cut_backgrounds WHERE user_id = ?', userId).n;
   const bgDir = path.join(config.dataDir, 'cut-backgrounds');
   fs.mkdirSync(bgDir, { recursive: true });
   const bgKept = new Set(all('SELECT stored_as FROM cut_backgrounds').map((b) => b.stored_as));

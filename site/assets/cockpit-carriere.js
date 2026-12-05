@@ -709,6 +709,13 @@ async function renderVisual(force) {
     if (!resp.ok) throw new Error(bg.error || "Envoi refusé (" + resp.status + ")");
     await api("PATCH", "/cockpit/visuels/refs/" + x.id, { bgId: bg.id });
   }, "Fichier dans ta banque CUT, relié à la référence", "visuels");
+  const isTiktok = (url) => /^https?:\/\/([a-z]+\.)?tiktok\.com\//i.test(url);
+  const toBank = (id) => crDo(async () => { toast("Téléchargement de la vidéo vers ta banque CUT…"); await api("POST", `/cockpit/visuels/refs/${id}/banque`); }, "Vidéo dans ta banque CUT (dossier « Références ONIRIQUE »)", "visuels");
+  const tkUrl = inp({ type: "url", placeholder: "https://www.tiktok.com/@…/video/…", ariaLabel: "Lien de la vidéo TikTok" });
+  const quickTk = el("form", { className: "tools", style: "margin-top:12px;align-items:end" }, fld("Une vidéo TikTok droit dans ta banque CUT", tkUrl), el("button", { className: "b main", type: "submit", textContent: "Mettre dans ma banque CUT" }));
+  quickTk.onsubmit = async (e) => { e.preventDefault();
+    try { const x = await api("POST", "/cockpit/visuels/refs", { url: tkUrl.value.trim(), kind: "video", collectionId: CR.vfCol || null }); crForget("visuels"); await toBank(x.id)(); }
+    catch (error) { toast(error.message, true); } };
   const refCard = (x) => {
     const rights = sel(d.rights, x.rights), proof = inp({ value: x.rightsUrl, placeholder: "Lien de la licence ou de l’autorisation" }), attribution = inp({ value: x.attribution, placeholder: "Auteur, licence (si demandé)" });
     const yes = (v) => el("input", { type: "checkbox", checked: v === 1 }), commercial = yes(x.commercial), modify = yes(x.modify), pick = el("input", { type: "checkbox", checked: CR.vfPick.has(x.id), onchange: (e) => { if (e.target.checked) CR.vfPick.add(x.id); else CR.vfPick.delete(x.id); } });
@@ -719,11 +726,11 @@ async function renderVisual(force) {
       el("span", { className: "meta", textContent: [x.source, x.langText + (x.lang !== "inconnue" && !x.langChecked ? " (non vérifiée)" : ""), x.duration != null && Math.floor(x.duration / 60) + " min " + String(x.duration % 60).padStart(2, "0"), x.orientation, x.montage].filter(Boolean).join(" · ") }),
       x.tags.length || x.moods.length ? el("span", { className: "meta", textContent: [...x.tags, ...x.moods].map((t) => "#" + t).join(" ") }) : null,
       x.songs.length ? el("span", { className: "small", textContent: "Morceaux : " + x.songs.map((k) => songs.find((s) => s.key === k)?.title || k).join(", ") }) : null,
-      el("span", { className: "small", style: x.usable ? "color:var(--ok)" : "", textContent: x.usable ? (x.bgId ? "Fichier autorisé dans ta banque CUT : l’atelier peut le monter." : "Droits confirmés : tu peux envoyer ton fichier vers CUT.") : "Inspiration seulement. " + x.usableWhy }),
+      el("span", { className: "small", style: x.usable ? "color:var(--ok)" : "", textContent: x.usable ? (x.bgId ? "Fichier autorisé dans ta banque CUT : l’atelier peut le monter." : "Droits confirmés : tu peux envoyer ton fichier vers CUT.") : x.bgId ? "Dans ta banque CUT, à placer toi-même : l’atelier ne la monte pas seul tant que les droits ne sont pas confirmés." : "Inspiration seulement. " + x.usableWhy }),
       el("details", { className: "fold" }, el("summary", { textContent: "Droits" }), el("div", { className: "form" }, fld("Statut", rights), fld("Preuve", proof), fld("Attribution", attribution),
         el("label", { className: "small", style: "display:flex;gap:8px" }, commercial, "Usage commercial permis (vidéo de promotion)"), el("label", { className: "small", style: "display:flex;gap:8px" }, modify, "Modification permise (montage, recadrage)"),
         note("Vu en ligne ne veut pas dire réutilisable. Ne note « vérifié » que si tu as lu la licence ou obtenu l’autorisation."), btn("Enregistrer les droits", saveRights, "main"))),
-      el("div", { className: "tools" }, ext(x.url, "Ouvrir"), x.usable && !x.bgId ? btn("Envoyer mon fichier vers CUT", sendToCut(x), "main") : null, x.bgId ? el("a", { className: "b small", href: "cut", textContent: "Ouvrir dans CUT" }) : null,
+      el("div", { className: "tools" }, ext(x.url, "Ouvrir"), !x.bgId && isTiktok(x.url) ? btn("Mettre dans ma banque CUT", toBank(x.id), "main") : x.usable && !x.bgId ? btn("Envoyer mon fichier vers CUT", sendToCut(x), "main") : null, x.bgId ? el("a", { className: "b small", href: "cut", textContent: "Ouvrir dans CUT" }) : null,
         btn("Retirer", crDo(async () => { if (!await ask("Retirer cette référence ?", { text: "Le fichier éventuel reste dans ta banque CUT.", ok: "Retirer" })) return false; CR.vfPick.delete(x.id); await api("DELETE", "/cockpit/visuels/refs/" + x.id); }, "Référence retirée", "visuels"), "danger")));
   };
   const conceptSong = sel(songOptions(songs), songs[0]?.key || "", { ariaLabel: "Morceau" });
@@ -731,7 +738,7 @@ async function renderVisual(force) {
   const C = CR.vfConcepts;
   crDraw("vf-root", [
     el("div", { className: "card glow" }, ...head("Visual Finder", "films, scènes, ambiances, low poly"), form,
-      note("Le Cockpit prépare des recherches en français et en anglais et les ouvre sur les sites publics. Il ne lit pas les pages de résultats : aucun résultat n’est inventé.")),
+      note("Le Cockpit prépare des recherches en français et en anglais et les ouvre sur les sites publics. Il ne lit pas les pages de résultats : aucun résultat n’est inventé."), quickTk),
     results,
     fold("Ajouter une référence", addRef),
     el("div", { className: "card" }, ...head("Mes références visuelles", plural(d.refs.length, "référence")),

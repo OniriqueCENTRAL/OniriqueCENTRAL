@@ -209,6 +209,8 @@ try {
     const film = (await call(nova.token, 'POST', '/cockpit/visuels/refs', { url: 'https://www.youtube.com/watch?v=abc', title: 'Scène de film', kind: 'scene', lang: 'vf', songs: ['lune'], collectionId: lib.collections[0].id })).data;
     assert.equal(film.rights, 'inconnus'); assert.equal(film.usable, false); assert.equal(film.langChecked, false, 'VF non vérifiée');
     assert.equal((await call(nova.token, 'POST', `/cockpit/visuels/refs/${film.id}/cut`)).status, 400);
+    assert.equal((await call(nova.token, 'POST', `/cockpit/visuels/refs/${film.id}/banque`)).status, 400, 'banque directe : TikTok seulement');
+    assert.equal((await call(simple.token, 'POST', `/cockpit/visuels/refs/${film.id}/banque`)).status, 403);
     assert.equal((await call(nova.token, 'PATCH', `/cockpit/visuels/refs/${film.id}`, { rights: 'soumis', commercial: true, modify: true, rightsUrl: 'https://exemple.com' })).data.usable, false, 'soumis à autorisation : jamais utilisable');
     assert.equal((await call(nova.token, 'PATCH', `/cockpit/visuels/refs/${film.id}`, { rights: 'libre' })).status, 400, 'pas de « libre de droits »');
     assert.equal((await call(nova.token, 'PATCH', `/cockpit/visuels/refs/${film.id}`, { songs: ['inconnu'] })).status, 400);
