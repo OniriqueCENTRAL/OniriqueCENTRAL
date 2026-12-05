@@ -19,7 +19,7 @@ import { askLocal } from './cutagent.js';
 import { foundReplicas, affinity, listenNext, canListen, judgeReplicas } from './repliques.js';
 import { syncPhrases, promotable, parseLyrics, plain } from './accroches.js';
 import { MOUNTED, detectFormat, learnedFilmTags, lifts, nextFormat, bestTimes, jitter, orderPhrases, frankOpinion, EMOJIS } from './pilotregles.js';
-import { kindOf, setKind, usesOf, noteUses, freeUses, freshOf, seenIn, filmOrder, manualOf, SAME_CUTS } from './extraits.js';
+import { kindOf, setKind, usesOf, noteUses, freeUses, freshOf, seenIn, filmOrder, manualOf, cutsOnly, SAME_CUTS } from './extraits.js';
 import { recipesOf, publicRecipes, writeCaption } from './descriptions.js';
 import { treeOf, lessonTexts } from './cutbrain.js';
 import { drawGenes, learnedOf, keepGenes, findings, study, lessonsFor, saveLessons, testName, GENES } from './apprentissage.js';
@@ -378,8 +378,8 @@ export function cutEditOf({ track, passage, genes, clips, replica, bpm, title, s
   if (replica) Object.assign(prefs, { introOn: true, introClip: 0, introIn: replica.in, introLen: replica.len, introLyrics: replica.lines.map((l) => `[${stamp(Math.max(0, l.at))}] ${l.text}`).join('\n') });
   else prefs.introOn = false;
   const list = (replica ? [replica.film, ...clips.filter((c) => c.id !== replica.film.id)] : clips).filter((c) => c.id).map((c) => ({ key: null, bg: c.id, name: c.name, zone: c.zone ?? null }));
-  return { v: 1, cockpit: true, title, start: passage.start, bpm: bpm || undefined, prefs, cloudTrack: track.id, sound: null, lyrics: null,
-    clips: list, manual: manualOf(list, shots.map((s) => ({ id: s.clip.id, from: s.in, len: s.len }))), focus: 0 };
+  return cutsOnly({ v: 1, cockpit: true, title, start: passage.start, bpm: bpm || undefined, prefs, cloudTrack: track.id, sound: null, lyrics: null,
+    clips: list, manual: manualOf(list, shots.map((s) => ({ id: s.clip.id, from: s.in, len: s.len }))), focus: 0 });
 }
 
 let making = null, listening = false; // { userId, day, account } pendant un montage ; un film est en train d'être écouté

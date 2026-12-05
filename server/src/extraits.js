@@ -69,6 +69,16 @@ export function storedManual(videoId, edit) {
   if (edit.prefs?.introOn) shots.pop();
   return manualOf(edit.clips || [], shots);
 }
+/** Le montage tel que CUT le rouvre : seulement les fonds de ses coupes (et de la réplique), pas tout le dossier de l'univers. CUT retélécharge
+ *  chaque fond de la liste, et un seul qui manque lui faisait abandonner les coupes. Le moment d'un fond est porté par les coupes. */
+export function cutsOnly(edit) {
+  const p = edit.prefs || {}, clips = edit.clips || [];
+  if (!edit.manual) return { ...edit, clips: clips.map((c) => ({ ...c, zone: Array.isArray(c.zone) ? c.zone : null })) };
+  const used = [...new Set([...(p.introOn ? [p.introClip || 0] : []), ...edit.manual.map((x) => x.clip)])].filter((i) => clips[i]);
+  const at = (i) => used.indexOf(i);
+  return { ...edit, prefs: p.introOn ? { ...p, introClip: at(p.introClip || 0) } : p, clips: used.map((i) => ({ ...clips[i], zone: null })),
+    manual: edit.manual.map((x) => ({ ...x, clip: at(x.clip) })) };
+}
 /** Une vidéo jamais montrée à personne libère ses moments. */
 export const freeUses = (videoId) => run('DELETE FROM cut_bg_uses WHERE video_id = ?', videoId);
 

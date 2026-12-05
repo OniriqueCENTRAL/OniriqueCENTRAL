@@ -2262,11 +2262,13 @@ async function reopenEdit(v) {
   const found = [];
   for (const c of edit.clips) found.push(c.key ? await KEEP.get("files", c.key).catch(() => null) : c.bg ? await fromBank(c) : null);
   await addClips(found.filter(Boolean));
-  // Les zones choisies dans chaque clip, et les coupes retouchées (seulement si tous les clips sont là, dans le même ordre).
-  const all = found.every(Boolean);
-  if (all) edit.clips.forEach((c, i) => { if (c.zone && clips[i]) clips[i].zone = c.zone; });
-  manual = all && edit.manual ? edit.manual.map((x) => ({ ...x })) : null;
-  focus = all ? edit.focus || 0 : 0;
+  // Les zones choisies dans chaque clip, et les coupes retouchées (si leurs clips sont là) : un clip refusé décale les suivants, on suit chaque fichier.
+  const at = found.map((f) => (f ? clips.findIndex((c) => c.file === f) : -1));
+  edit.clips.forEach((c, i) => { if (Array.isArray(c.zone) && at[i] >= 0) clips[at[i]].zone = c.zone; });
+  if (prefs.introOn && at[prefs.introClip] >= 0) prefs.introClip = at[prefs.introClip];
+  const kept = !!edit.manual && edit.manual.every((x) => at[x.clip] >= 0);
+  manual = kept ? edit.manual.map((x) => ({ ...x, clip: at[x.clip] })) : null;
+  focus = kept ? edit.focus || 0 : 0;
   sound.start = clampStart(edit.start); position = 0; refresh();
   const missing = edit.clips.filter((_, i) => !found[i]).map((c) => c.name);
   $("batch-help").textContent = missing.length

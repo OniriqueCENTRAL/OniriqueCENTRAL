@@ -226,16 +226,18 @@ try {
     assert.equal(edit.cloudTrack, 7); assert.equal(edit.prefs.duration, 15.5); assert.equal(edit.prefs.introOn, false);
     assert.deepEqual(edit.clips, [{ key: null, bg: bgId, name: 'Film source', zone: null }]);
     // Les coupes de l'atelier sont gardées : CUT rouvre les mêmes extraits, au même moment de chaque fond.
-    const cuts = P.cutEditOf({ track: { id: 7 }, passage: { start: 12, end: 17 }, genes: {}, clips: [{ id: bgId, name: 'Film source' }], replica: null, title: 'LUNE',
+    const cuts = P.cutEditOf({ track: { id: 7 }, passage: { start: 12, end: 17 }, genes: {}, clips: [{ id: 999999, name: 'Pas dans la vidéo', zone: 12 }, { id: bgId, name: 'Film source', zone: 40 }], replica: null, title: 'LUNE',
       shots: [{ clip: { id: bgId }, in: 40, len: 2 }, { clip: { id: bgId }, in: 8.5, len: 3 }] });
     assert.deepEqual(cuts.manual, [{ t0: 0, t1: 2, clip: 0, from: 40 }, { t0: 2, t1: 5, clip: 0, from: 8.5 }]);
     assert.equal(cuts.prefs.filmContinue, false); assert.equal(cuts.prefs.batch, 'one');
+    assert.deepEqual(cuts.clips, [{ key: null, bg: bgId, name: 'Film source', zone: null }], 'seulement les fonds des coupes, CUT n’en retélécharge pas d’autres');
     // Une vidéo d'avant (sans coupes gardées) : elles sont retrouvées dans les moments notés, la réplique (notée en dernier) écartée.
     const before = Number(run("INSERT INTO cut_videos (user_id, name, stored_as, size, made, origin, edit, created_at) VALUES (?, 'avant', 'avant-1', 1, 1, 'cockpit', ?, ?)", nova.id,
-      JSON.stringify({ ...cuts, manual: null, prefs: { introOn: true } }), at).lastInsertRowid);
+      JSON.stringify({ ...cuts, clips: [{ key: null, bg: 999999, name: 'Pas dans la vidéo', zone: 12 }, ...cuts.clips], manual: null, prefs: { introOn: true, introClip: 1 } }), at).lastInsertRowid);
     X.noteUses(nova.id, before, [{ id: bgId, from: 40, to: 42 }, { id: bgId, from: 8.5, to: 11.5 }, { id: bgId, from: 100, to: 103 }], at);
     const back = (await call(nova.token, 'GET', `/cut/library/${before}/edit`)).data;
     assert.deepEqual(back.manual, [{ t0: 0, t1: 2, clip: 0, from: 40 }, { t0: 2, t1: 5, clip: 0, from: 8.5 }]); assert.equal(back.prefs.filmContinue, false);
+    assert.deepEqual(back.clips.map((c) => c.bg), [bgId]); assert.equal(back.prefs.introClip, 0);
   });
 
   await step('17. pause : plus rien de généré ni proposé, rien d’effacé ; reprise : tout revient', async () => {
