@@ -15,7 +15,7 @@ const fontsDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fonts'
 // d'un mot seul à l'écran (les proportions de CUT).
 const FONTS = { 'Press Start 2P': { line: 1, char: 1, word: 92 }, 'Jersey 10': { line: 1, char: .42, word: 165 }, 'Archivo Narrow': { line: 1.36, char: .42, word: 160 },
   Anton: { line: 1.505, char: .45, word: 165 }, 'Bebas Neue': { line: 1.2, char: .4, word: 165 }, 'Hanken Grotesk': { line: 1.303, char: .56, word: 140 } };
-const fontOf = (name) => (FONTS[name] ? name : 'Archivo Narrow');
+export const fontOf = (name) => (FONTS[name] ? name : 'Archivo Narrow');
 const NARROW = new Set([...'iljtfr\'’.,!:;I1 ']), WIDE = new Set([...'mwMW@—']);
 /** La largeur d'un texte en pixels (estimée : chasse fixe pour Press Start 2P, trois largeurs de lettre sinon). */
 const textWidth = (text, font, size) => [...text].reduce((s, c) => s + (font === 'Press Start 2P' ? 1 : NARROW.has(c) ? .58 : WIDE.has(c) ? 1.65 : /\p{Lu}/u.test(c) ? 1.2 : 1), 0) * FONTS[font].char * size;

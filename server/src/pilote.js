@@ -19,7 +19,7 @@ import { askLocal } from './cutagent.js';
 import { foundReplicas, affinity, listenNext, canListen, judgeReplicas } from './repliques.js';
 import { syncPhrases, promotable, parseLyrics, plain } from './accroches.js';
 import { MOUNTED, detectFormat, learnedFilmTags, lifts, nextFormat, bestTimes, jitter, orderPhrases, frankOpinion, EMOJIS } from './pilotregles.js';
-import { kindOf, setKind, usesOf, noteUses, freeUses, freshOf, seenIn, filmOrder, manualOf, cutsOnly, SAME_CUTS } from './extraits.js';
+import { kindOf, setKind, usesOf, noteUses, freeUses, freshOf, seenIn, filmOrder, manualOf, cutsOnly, atelierPrefs } from './extraits.js';
 import { recipesOf, publicRecipes, writeCaption } from './descriptions.js';
 import { treeOf, lessonTexts } from './cutbrain.js';
 import { drawGenes, learnedOf, keepGenes, findings, study, lessonsFor, saveLessons, testName, GENES } from './apprentissage.js';
@@ -32,7 +32,7 @@ import { rulesFor, applyRules, noteRuleUses, hookFits } from './conseilsmorceau.
 import { rotationOf, rotationWeights } from './rotation.js';
 import { hookType } from './morceaux.js';
 import { consignesFor } from './consignes.js';
-import { passageOf, cutsOf, shotsOf, scanClip, goodStarts, lightOf, sceneStart, probe, quiet, render } from './atelier.js';
+import { passageOf, cutsOf, shotsOf, scanClip, goodStarts, lightOf, sceneStart, probe, quiet, render, fontOf } from './atelier.js';
 
 const addColumn = (table, column, type) => { if (!all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); };
 addColumn('cockpit_posts', 'format_auto', 'INTEGER NOT NULL DEFAULT 0');
@@ -350,7 +350,7 @@ export async function make(userId, need, at = now()) {
     const storedAs = crypto.randomBytes(16).toString('hex'), size = fs.statSync(made.file).size;
     fs.renameSync(made.file, path.join(libDir, storedAs));
     const label = `${track.title} - ${phrase.text}`.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '').slice(0, 100);
-    const edit = cutEditOf({ track, passage, genes, clips, replica, bpm, title: track.title, shots });
+    const edit = cutEditOf({ track, passage, genes, clips, replica, bpm, title: track.title, shots, style, hook: hookBase, tree });
     const videoId = Number(run(`INSERT INTO cut_videos (id, user_id, name, stored_as, size, duration, caption, phrase_id, format, scheduled_day, account, made, origin, song, generation_id, edit, detail, tiktok_at, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'cockpit', ?, ?, ?, ?, ?, ?)`,
       nextVideoId(), userId, label, storedAs, size, made.duration, caption, phrase.id, format, need.day, need.account, songOfPhrase, generation, JSON.stringify(edit), JSON.stringify({ replica: replica?.key, found: replica?.id, folder: topic, mode: style.mode, genes, why: phrase.why, score: phrase.score, note: phrase.note, hq: 1, film: format !== MOUNTED[1] && clips[0].id ? 1 : 0, words, caption, ...(tried ? { experiment: tried.id } : {}), ...(variant ? { variant, keep: 1 } : {}) }), slot > at + 60_000 ? slot : 0, at).lastInsertRowid);
@@ -365,7 +365,7 @@ export async function make(userId, need, at = now()) {
 }
 /** Le montage d'une vidéo de l'atelier, dans la forme que CUT relit (« Rééditer ce montage ») : le son du CLOUD, le passage, les réglages,
  *  et les fonds de la banque (bg) que CUT va chercher dans la banque quand ils ne sont pas sur l'appareil. */
-export function cutEditOf({ track, passage, genes, clips, replica, bpm, title, shots = [] }) {
+export function cutEditOf({ track, passage, genes, clips, replica, bpm, title, shots = [], style = {}, hook = '', tree = {} }) {
   const prefs = {};
   for (const [gene, value] of Object.entries(genes)) {
     const g = GENES[gene];
@@ -373,12 +373,13 @@ export function cutEditOf({ track, passage, genes, clips, replica, bpm, title, s
     prefs[g.leaf] = g.options.includes('oui') ? value === 'oui' : ['size', 'length'].includes(gene) ? Number(value) : String(value);
   }
   prefs.duration = Math.round((passage.end - passage.start) * 10) / 10;
-  Object.assign(prefs, SAME_CUTS);
+  Object.assign(prefs, atelierPrefs({ mode: prefs.lyricsMode, font: prefs.lyricFont, caps: prefs.caps, color: style.color, stack: style.stack, rhymeColor: style.rhymeColor, hook,
+    replica: replica && { font: fontOf(tree.iFont || 'Anton'), size: (Number(tree.iSize) || 80) / 100, color: replica.color || tree.iColor || '#ff2525', volume: replica.volume || 1 } }));
   const stamp = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${(s % 60).toFixed(2).padStart(5, '0')}`;
   if (replica) Object.assign(prefs, { introOn: true, introClip: 0, introIn: replica.in, introLen: replica.len, introLyrics: replica.lines.map((l) => `[${stamp(Math.max(0, l.at))}] ${l.text}`).join('\n') });
   else prefs.introOn = false;
   const list = (replica ? [replica.film, ...clips.filter((c) => c.id !== replica.film.id)] : clips).filter((c) => c.id).map((c) => ({ key: null, bg: c.id, name: c.name, zone: c.zone ?? null }));
-  return cutsOnly({ v: 1, cockpit: true, title, start: passage.start, bpm: bpm || undefined, prefs, cloudTrack: track.id, sound: null, lyrics: null,
+  return cutsOnly({ v: 1, cockpit: true, look: 1, title, start: passage.start, bpm: bpm || undefined, prefs, cloudTrack: track.id, sound: null, lyrics: null,
     clips: list, manual: manualOf(list, shots.map((s) => ({ id: s.clip.id, from: s.in, len: s.len }))), focus: 0 });
 }
 

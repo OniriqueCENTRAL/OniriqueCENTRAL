@@ -69,6 +69,19 @@ export function storedManual(videoId, edit) {
   if (edit.prefs?.introOn) shots.pop();
   return manualOf(edit.clips || [], shots);
 }
+/** Ce que l'atelier dessine (atelier.js : buildAss, renderArgs), dans les réglages de CUT : CUT repart de ses réglages de base puis prend
+ *  ceux-ci, sans quoi le style du texte, l'accroche et les effets restaient ceux du dernier montage fait à la main. */
+export function atelierPrefs({ mode, font, caps, color = '#ffffff', stack = true, rhymeColor = '#ff2525', hook = '', replica = null }) {
+  const word = mode !== 'justify', loud = (f) => f === 'Anton' || f === 'Press Start 2P';
+  return { ...SAME_CUTS, snap: false, textColor: color, caps: !!caps || (word && loud(font)), pixel: false, retro: false, zoom: false, flash: false, place: 'none',
+    stroke: word ? 4 : 2, strokeColor: '#000000', glow: 0, shadowColor: '#000000', shadowBlur: word ? 0 : 3, shadowOffset: word ? 0 : 3,
+    strongSize: 100, strongColor: color, strongGlow: 0, strongFont: '', strongFx: 'none', songVoices: false, hiddenWords: {},
+    wordStack: !word && stack, rhymeColor, hookOn: !!hook, hook, hookSize: 75, // l'accroche : Hanken Grotesk 26 en ASS, 44 × 75 % dans CUT
+    photoMove: true, brightness: 95, contrast: 104, saturation: 100, bw: false, shake: false, rgbSplit: false, fadeEnds: false, vignette: 0, tintAmount: 0,
+    ...(replica ? { introSubMode: 'word', iOwn: true, iFx: '', iFont: replica.font, iSize: Math.round(replica.size * 100), iColor: replica.color, iCaps: !!caps || loud(replica.font),
+      iStroke: 5, iStrokeColor: '#3a0000', iGlow: 0, iShadowBlur: 0, iShadowOffset: 0, iBox: false, iMark: false, iPlace: 'middle', introVoices: false,
+      filmVol: Math.round(replica.volume * 100), filmDialog: false, underPart: 'none', introType: false, introFade: false } : {}) };
+}
 /** Le montage tel que CUT le rouvre : seulement les fonds de ses coupes (et de la réplique), pas tout le dossier de l'univers. CUT retélécharge
  *  chaque fond de la liste, et un seul qui manque lui faisait abandonner les coupes. Le moment d'un fond est porté par les coupes. */
 export function cutsOnly(edit) {

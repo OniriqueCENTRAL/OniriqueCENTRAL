@@ -230,10 +230,16 @@ try {
       shots: [{ clip: { id: bgId }, in: 40, len: 2 }, { clip: { id: bgId }, in: 8.5, len: 3 }] });
     assert.deepEqual(cuts.manual, [{ t0: 0, t1: 2, clip: 0, from: 40 }, { t0: 2, t1: 5, clip: 0, from: 8.5 }]);
     assert.equal(cuts.prefs.filmContinue, false); assert.equal(cuts.prefs.batch, 'one');
+    // Le style de l'atelier part avec : CUT ne garde rien du dernier montage fait à la main.
+    const red = P.cutEditOf({ track: { id: 7 }, passage: { start: 12, end: 17 }, genes: { mode: 'word', font: 'Jersey 10' }, clips: [{ id: bgId, name: 'Film source' }], title: 'LUNE', hook: 'kara - LUNE',
+      style: { color: '#ffffff', rhymeColor: '#ff2525', stack: true }, tree: { iFont: 'Anton', iSize: 80 }, replica: { film: { id: bgId, name: 'Film source' }, in: 3, len: 4, lines: [{ at: .5, text: 'Tu crois quoi ?' }], color: '#ff2525', volume: 1.2 },
+      shots: [{ clip: { id: bgId }, in: 40, len: 5 }] });
+    assert.deepEqual([red.prefs.hookOn, red.prefs.hook, red.prefs.lyricFont, red.prefs.stroke, red.prefs.wordStack, red.prefs.iFont, red.prefs.iSize, red.prefs.filmVol, red.prefs.introClip],
+      [true, 'kara - LUNE', 'Jersey 10', 4, false, 'Anton', 80, 120, 0]);
     assert.deepEqual(cuts.clips, [{ key: null, bg: bgId, name: 'Film source', zone: null }], 'seulement les fonds des coupes, CUT n’en retélécharge pas d’autres');
     // Une vidéo d'avant (sans coupes gardées) : elles sont retrouvées dans les moments notés, la réplique (notée en dernier) écartée.
     const before = Number(run("INSERT INTO cut_videos (user_id, name, stored_as, size, made, origin, edit, created_at) VALUES (?, 'avant', 'avant-1', 1, 1, 'cockpit', ?, ?)", nova.id,
-      JSON.stringify({ ...cuts, clips: [{ key: null, bg: 999999, name: 'Pas dans la vidéo', zone: 12 }, ...cuts.clips], manual: null, prefs: { introOn: true, introClip: 1 } }), at).lastInsertRowid);
+      JSON.stringify({ ...cuts, look: undefined, clips: [{ key: null, bg: 999999, name: 'Pas dans la vidéo', zone: 12 }, ...cuts.clips], manual: null, prefs: { introOn: true, introClip: 1 } }), at).lastInsertRowid);
     X.noteUses(nova.id, before, [{ id: bgId, from: 40, to: 42 }, { id: bgId, from: 8.5, to: 11.5 }, { id: bgId, from: 100, to: 103 }], at);
     const back = (await call(nova.token, 'GET', `/cut/library/${before}/edit`)).data;
     assert.deepEqual(back.manual, [{ t0: 0, t1: 2, clip: 0, from: 40 }, { t0: 2, t1: 5, clip: 0, from: 8.5 }]); assert.equal(back.prefs.filmContinue, false);

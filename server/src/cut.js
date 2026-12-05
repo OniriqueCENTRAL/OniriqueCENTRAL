@@ -21,7 +21,9 @@ import { platformConfigured, instagramAccess, instagramName } from './social.js'
 import { stockOf, TARGETS } from './cockpit.js';
 import { provenanceOf, noteUpload, endVideo, campaignsOfUser, STATUSES } from './selection.js';
 import { songsOf } from './cockpitsongs.js';
-import { storedManual, cutsOnly, SAME_CUTS } from './extraits.js';
+import { storedManual, cutsOnly, atelierPrefs } from './extraits.js';
+import { fontOf } from './atelier.js';
+import { treeOf } from './cutbrain.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS cut_videos (
   id         INTEGER PRIMARY KEY,
@@ -466,7 +468,12 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
     const edit = JSON.parse(v.edit);
     if (!edit.cockpit) return res.json(edit);
     // Une vidéo de l'atelier d'avant : ses coupes sont retrouvées, pour que CUT rouvre les mêmes extraits.
-    if (!edit.manual) { edit.manual = storedManual(v.id, edit); Object.assign(edit.prefs ||= {}, SAME_CUTS); }
+    if (!edit.manual) edit.manual = storedManual(v.id, edit);
+    if (!edit.look) { // le style de l'atelier n'était pas gardé : celui qu'il donnait à ces réglages (accroche « artiste - titre », couleurs de l'arborescence)
+      const p = edit.prefs ||= {}, d = JSON.parse(v.detail || '{}'), tree = treeOf().values;
+      Object.assign(p, atelierPrefs({ mode: p.lyricsMode, font: p.lyricFont, caps: p.caps, rhymeColor: tree.rhymeColor || '#ff2525', hook: d.words?.artist ? `${d.words.artist} - ${edit.title}` : '',
+        replica: p.introOn && { font: fontOf(tree.iFont || 'Anton'), size: (Number(tree.iSize) || 80) / 100, color: tree.iColor || '#ff2525', volume: 1 } }));
+    }
     res.json(cutsOnly(edit));
   });
   // Le planning : le jour où la vidéo doit partir (null : pas de jour).
