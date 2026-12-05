@@ -60,6 +60,7 @@ input, select, textarea { font: inherit; }
 .num i { font-style: normal; color: var(--haze); opacity: .6; }
 h1 { margin: 0; font: 600 30px/1.1 var(--f-display); letter-spacing: -.01em; color: var(--bone); }
 .lede { margin: 10px 0 0; max-width: 64ch; color: var(--haze); }
+.head-actions { display: flex; gap: 10px; }
 .step-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 22px; }
 
 .panel { border: 1px solid var(--line); border-radius: 18px; background: linear-gradient(180deg, var(--panel-2), var(--panel)); }

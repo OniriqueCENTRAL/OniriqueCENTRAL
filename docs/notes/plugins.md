@@ -27,6 +27,10 @@
   `app/main/session/`, le portage en Node de la partie Python (lecture des stems, .flp octet pour octet identique,
   Pro Tools par PTSL en http2). Sa page ne reçoit pas l'habillage de la CENTRAL ; seule elle peut appeler
   `session:*`. LUNA (AAF, pyaaf2) et le Mac restent dans l'application à part.
+- « Leveler les voix » (étape 01 de SESSION dans CENTRAL, fondateurs seulement, `role === 'founder'` dans `/api/me`) :
+  `site/assets/session/leveling.js`, sans changer l'application (tout dans la page, sortie en .zip téléchargé). Clip gain
+  mot par mot vers la médiane de la piste, -12/+9 dB au plus, souffles et silences jamais remontés. Test :
+  `server/test/leveling.mjs`. Pas dans l'application ONIRIQUE Session à part (pas de compte fondateur là-bas).
 
 ## Licences
 - Kit commun : `plugin-license/` (source de vérité, notice dans son README), copié sous `License/` dans chaque
