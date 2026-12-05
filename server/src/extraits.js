@@ -54,6 +54,21 @@ export function usesOf(userId) {
 export function noteUses(userId, videoId, list, at = now()) {
   for (const u of list) if (u.id && u.to > u.from) run('INSERT INTO cut_bg_uses (user_id, bg_id, video_id, start, end, at) VALUES (?, ?, ?, ?, ?, ?)', userId, u.id, videoId, u.from, u.to, at);
 }
+/** Les réglages de CUT qui passeraient devant ces coupes (la suite du film, une vidéo par fond, le ralenti). */
+export const SAME_CUTS = { filmContinue: false, batch: 'one', afterClip: -1, slowmo: '100' };
+/** Les coupes d'un montage de l'atelier dans la forme que CUT relit ([{ t0, t1, clip, from }], temps depuis le drop) : sans elles, CUT
+ *  refaisait son propre découpage et montrait d'autres extraits. shots : [{ id, from, len }] dans l'ordre ; null si un fond manque. */
+export function manualOf(clips, shots) {
+  let t = 0;
+  const out = shots.map((s) => { const x = { t0: t, t1: t + s.len, clip: clips.findIndex((c) => c.bg === s.id), from: s.from }; t += s.len; return x; });
+  return out.length && out.every((x) => x.clip >= 0) ? out : null;
+}
+/** Les coupes d'une vidéo de l'atelier faite avant qu'elles soient gardées, retrouvées dans les moments notés (la réplique est notée en dernier). */
+export function storedManual(videoId, edit) {
+  const shots = all('SELECT bg_id AS id, start AS "from", end - start AS len FROM cut_bg_uses WHERE video_id = ? ORDER BY id', videoId);
+  if (edit.prefs?.introOn) shots.pop();
+  return manualOf(edit.clips || [], shots);
+}
 /** Une vidéo jamais montrée à personne libère ses moments. */
 export const freeUses = (videoId) => run('DELETE FROM cut_bg_uses WHERE video_id = ?', videoId);
 

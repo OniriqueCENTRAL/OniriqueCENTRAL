@@ -21,6 +21,7 @@ import { platformConfigured, instagramAccess, instagramName } from './social.js'
 import { stockOf, TARGETS } from './cockpit.js';
 import { provenanceOf, noteUpload, endVideo, campaignsOfUser, STATUSES } from './selection.js';
 import { songsOf } from './cockpitsongs.js';
+import { storedManual, SAME_CUTS } from './extraits.js';
 
 db.exec(`CREATE TABLE IF NOT EXISTS cut_videos (
   id         INTEGER PRIMARY KEY,
@@ -462,7 +463,10 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
   app.get('/api/cut/library/:id/edit', requireUser, member, onirique, (req, res) => {
     const v = ownVideo(req);
     if (!v.edit) throw new HttpError(404, "Cette vidéo a été faite avant que CUT ne garde ses montages.");
-    res.json(JSON.parse(v.edit));
+    const edit = JSON.parse(v.edit);
+    // Une vidéo de l'atelier d'avant : ses coupes sont retrouvées, pour que CUT rouvre les mêmes extraits.
+    if (edit.cockpit && !edit.manual) { edit.manual = storedManual(v.id, edit); Object.assign(edit.prefs ||= {}, SAME_CUTS); }
+    res.json(edit);
   });
   // Le planning : le jour où la vidéo doit partir (null : pas de jour).
   app.patch('/api/cut/library/:id', requireUser, member, onirique, (req, res) => {
