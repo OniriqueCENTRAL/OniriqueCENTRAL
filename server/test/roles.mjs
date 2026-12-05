@@ -578,6 +578,11 @@ try {
     }
     run(`UPDATE users SET role = 'vip' WHERE id = ?`, vip.id);
     assert.ok((await ids(founder.token)).includes(test.id));
+    // catégorie « Privé » : sur le plugin réservé, et dans la liste seulement pour qui en voit un
+    const seen = await call('GET', '/api/catalog', { token: vip.token });
+    assert.ok(seen.products.find((p) => p.id === test.id).categories.includes('prive'));
+    assert.ok(seen.categories.some((c) => c.id === 'prive' && c.label === 'Privé'));
+    assert.ok(!(await call('GET', '/api/catalog', { token: user.token })).categories.some((c) => c.id === 'prive'));
     await call('PATCH', `/api/admin/products/${test.id}`, { token: admin.token, body: { oniriqueOnly: false }, expect: 404 });
     await call('PATCH', `/api/admin/products/${test.id}`, { token: founder.token, body: { oniriqueOnly: false } });
     assert.ok((await ids()).includes(test.id));

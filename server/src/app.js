@@ -398,13 +398,18 @@ export function createApp() {
   app.get('/api/catalog', (req, res) => {
     const platform = platformOf(req.get('X-Onirique-Platform'));
     const user = optionalUser(req); // l'application envoie le compte connecté : un fondateur voit aussi ses plugins réservés
+    // Les plugins réservés (fondateurs, beta-testeurs, ONIRIQUE) ont en plus la catégorie « Privé », montrée seulement à qui en voit un.
+    const products = all(`SELECT * FROM products WHERE published = 1 ${RECENT_FIRST}`).filter((p) => !hiddenFrom(p, user)).map((p) => {
+      const v = productView(p, platform);
+      return v.foundersOnly || v.betaOnly || v.oniriqueOnly ? { ...v, categories: [...v.categories, 'prive'] } : v;
+    });
     res.json({
-      products: all(`SELECT * FROM products WHERE published = 1 ${RECENT_FIRST}`).filter((p) => !hiddenFrom(p, user)).map((p) => productView(p, platform)),
+      products,
       plans: all(`SELECT * FROM plans WHERE active = 1 AND kind = 'all' ORDER BY price_cents`).map((p) => ({ ...planView(p), sale: planSaleOf(p) })),
       packs: all('SELECT * FROM packs WHERE active = 1 ORDER BY price_cents').map(packView),
       // Abonnement à la carte : le prix du premier plugin et de chaque plugin ajouté, par mois.
       pick: pickPrices(),
-      categories: CATEGORIES.map(([id, label]) => ({ id, label })),
+      categories: [...CATEGORIES, ...(products.some((p) => p.categories.includes('prive')) ? [['prive', 'Privé']] : [])].map(([id, label]) => ({ id, label })),
       // Les phrases des fiches traduites par le serveur (traductions.js) : l'application anglaise les ajoute à son dictionnaire.
       en: fichesEn(),
       // Ce qu'un ami invité gagne : affiché sur la page d'inscription quand il arrive par un lien de parrainage.
