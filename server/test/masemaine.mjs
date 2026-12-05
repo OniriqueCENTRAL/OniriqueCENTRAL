@@ -6,6 +6,9 @@ import path from 'node:path';
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'onirique-central-semaine-'));
 Object.assign(process.env, { DATA_DIR: dataDir, PAYMENTS_MODE: 'demo', PORT: '0', ADMIN_EMAIL: '', ADMIN_PASSWORD: '', SMTP_HOST: 'test', MAIL_FROM: 'support@test.local', SITE_URL: 'https://site.test' });
+// Une corbeille déjà là au démarrage (cut-library/corbeille) : le serveur démarre et la garde.
+fs.mkdirSync(path.join(dataDir, 'cut-library', 'corbeille'), { recursive: true });
+fs.writeFileSync(path.join(dataDir, 'cut-library', 'corbeille', 'deja'), 'x');
 const { createApp } = await import('../src/app.js');
 const { run, get, all, setSetting } = await import('../src/db.js');
 const { outbox } = await import('../src/mail.js');
@@ -14,7 +17,9 @@ const { activeSongs, startGeneration, finishGeneration } = await import('../src/
 const { songKey } = await import('../src/cockpitsongs.js');
 
 setSetting('sounds_disk_max', 1);
-const server = createApp().listen(0), base = `http://127.0.0.1:${server.address().port}`, TZ = '?tz=Europe/Paris';
+const server = createApp().listen(0);
+assert.ok(fs.existsSync(path.join(dataDir, 'cut-library', 'corbeille', 'deja')), 'la corbeille survit au démarrage');
+const base = `http://127.0.0.1:${server.address().port}`, TZ = '?tz=Europe/Paris';
 const call = async (token, method, url, body) => {
   const r = await fetch(base + '/api' + url, { method, body: body && JSON.stringify(body), headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) } });
   return { status: r.status, data: await r.json().catch(() => ({})) };
@@ -84,9 +89,11 @@ try {
     const v = (await call(a.token, 'GET', '/cockpit/semaine' + TZ)).data, mine = made.filter((x) => x.userId === a.id);
     assert.ok(mine.length >= 7);
     assert.ok(mine.every((x) => ['lune', 'soleil', 'nuit'].includes(x.song)), 'jamais PLUIE, hors rotation');
-    assert.ok(new Set(mine.map((x) => x.day)).size === 7, 'les sept jours');
+    // Après 22 h 30, l'atelier ne monte plus rien pour le jour même (needsOf, pilote.js) : six jours dans ce cas.
+    const late = (await import('../src/cut.js')).localNow(Date.now(), 'Europe/Paris').minutes > 22 * 60 + 30;
+    assert.ok(new Set(mine.map((x) => x.day)).size === (late ? 6 : 7), 'les sept jours');
     assert.equal(v.counts.preparing, 0); assert.equal(v.counts.generated, v.counts.toPublish); assert.equal(v.counts.progress, 100);
-    assert.ok(v.days.every((d) => d.items.length >= 1 && d.items.every((i) => i.url && i.caption)), 'chaque jour a ses cartes vidéo');
+    assert.ok(v.days.slice(late ? 1 : 0).every((d) => d.items.length >= 1 && d.items.every((i) => i.url && i.caption)), 'chaque jour a ses cartes vidéo');
     assert.ok(v.actions.some((x) => x.key.startsWith('publier:')) && v.actions.every((x) => x.status === 'a-faire' && x.why && x.priority));
     assert.ok(v.summary.includes('LUNE') && v.songs.every((s) => s.statusText === 'Synchronisé'));
     const lune = mine.filter((x) => x.song === 'lune').length, nuit = mine.filter((x) => x.song === 'nuit').length;
@@ -136,6 +143,15 @@ try {
     await call(a.token, 'POST', '/cockpit/semaine/actions/' + encodeURIComponent(key) + TZ, { status: 'fait' });
     assert.equal((await call(a.token, 'GET', '/cockpit/semaine' + TZ)).data.actions.find((x) => x.key === key).status, 'fait');
     assert.equal((await call(a.token, 'POST', '/cockpit/semaine/actions/x' + TZ, { status: 'peut-etre' })).status, 400);
+    // « Tout revoir » : les vidéos non publiées partent et sont remontées ; la validée reste.
+    const old = all('SELECT id FROM cut_videos WHERE user_id = ? AND made = 1 AND id != ?', a.id, target).map((v) => v.id);
+    const r = (await call(a.token, 'POST', '/cockpit/semaine/regenerer' + TZ)).data;
+    assert.equal(r.removed, old.length);
+    assert.ok(old.length && old.every((id) => !get('SELECT 1 FROM cut_videos WHERE id = ?', id)), 'les anciennes sont supprimées');
+    assert.ok(get('SELECT 1 FROM cut_videos WHERE id = ?', target), 'la validée reste');
+    await runAtelier();
+    assert.equal(all('SELECT id FROM cut_videos WHERE user_id = ?', a.id).length, before, 'toutes remontées, sans doublon');
+    assert.ok(r.program.history.some((h) => h.reason === 'tout revoir'));
   });
 
   await step('points : une vidéo générée ne compte pas comme un montage de l’artiste', async () => {
@@ -151,7 +167,7 @@ try {
     const post = get('SELECT * FROM cockpit_posts WHERE cut_video_id = ?', posted.id);
     await call(a.token, 'PUT', '/cockpit/rotation' + TZ, { songs: [{ song: 'lune' }, { song: 'soleil' }] });
     const p = get('SELECT * FROM cockpit_programs WHERE user_id = ?', a.id);
-    assert.equal(p.version, 3);
+    assert.equal(p.version, 4); // 1 création, 2 actualisation, 3 « Tout revoir », 4 la rotation
     assert.ok(get("SELECT 1 FROM cockpit_program_versions WHERE program_id = ? AND reason = 'rotation modifiée'", p.id));
     assert.ok(P.needsOf(a.id).every((n) => ['lune', 'soleil'].includes(songKey(get('SELECT title FROM cockpit_phrases WHERE id = ?', n.phraseId).title))), 'plus de besoin pour NUIT');
     assert.deepEqual(get('SELECT * FROM cockpit_posts WHERE id = ?', post.id), post, 'la publication ne change pas');

@@ -31,6 +31,7 @@ import { visualPolicy } from './visuels.js';
 import { rulesFor, applyRules, noteRuleUses, hookFits } from './conseilsmorceau.js';
 import { rotationOf, rotationWeights } from './rotation.js';
 import { hookType } from './morceaux.js';
+import { consignesFor } from './consignes.js';
 import { passageOf, cutsOf, shotsOf, scanClip, goodStarts, lightOf, sceneStart, probe, quiet, render } from './atelier.js';
 
 const addColumn = (table, column, type) => { if (!all(`PRAGMA table_info(${table})`).some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`); };
@@ -138,8 +139,10 @@ export function rewrite(userId) {
 
 // ——— L'atelier : les besoins, puis un montage à la fois ———
 /** Ce qu'il reste à monter pour aujourd'hui et les deux jours suivants, le plus pressé d'abord. */
+/** Après cette heure (en minutes), plus rien ne se monte pour le jour même : la vidéo n'aurait plus le temps d'être publiée. */
+export const LATE = 22 * 60 + 30;
 export function needsOf(userId, at = now()) {
-  const x = contextOf(userId, at), c = cockpitOf(userId, x.tz, at), late = localNow(at, x.tz).minutes > 22 * 60 + 30;
+  const x = contextOf(userId, at), c = cockpitOf(userId, x.tz, at), late = localNow(at, x.tz).minutes > LATE;
   const last = [shift(x.today, AHEAD), x.s.mount_until && x.s.mount_until <= shift(x.today, 6) ? x.s.mount_until : ''].sort().at(-1);
   const recent = [...all(`SELECT v.format FROM cut_videos v WHERE v.user_id = ? AND v.account = '' AND v.made = 1 AND NOT ${postedOnTiktok} ORDER BY v.id DESC`, userId), ...x.of('')].map((v) => v.format);
   const busy = new Map(); // jour → formats déjà montés ou publiés
@@ -244,8 +247,15 @@ export async function make(userId, need, at = now()) {
     if (alt) phrase = alt;
   }
   for (const r of phraseRules) phraseOk[r.param] = fitsRule(r, phrase);
+  // Les consignes écrites à l'IA pour ce compte (consignes.js) passent avant la recette : l'accroche citée est prise à chaque vidéo de ce morceau,
+  // leurs réglages suivent. Une variante garde les siens.
+  const told = need.variant ? [] : consignesFor(userId, songOfPhrase, need.account), toldRules = told.flatMap((c) => c.rules);
+  const pinned = told.find((c) => c.phrase_id && c.song === songOfPhrase), pin = pinned && get('SELECT * FROM cockpit_phrases WHERE id = ? AND user_id = ?', pinned.phrase_id, userId);
+  if (pin && !other && spotOf(pin) != null) phrase = pin;
   const formatRules = rules.filter((r) => r.param === 'format');
   if (formatRules.length) need = { ...need, format: applyRules(formatRules, { genes: {}, format: need.format }).format };
+  const toldFormat = toldRules.find((r) => r.param === 'format');
+  if (toldFormat && experiment?.gene !== 'format') need = { ...need, format: applyRules([toldFormat], { genes: {}, format: need.format }).format };
   const spot = spotOf(phrase);
   if (spot == null) throw fail(`« ${phrase.title} » : paroles pas calées sur le son (bouton « Caler » dans ONIRIQUE CLOUD)`);
   const edits = all('SELECT edit FROM cut_videos WHERE user_id = ? AND edit IS NOT NULL ORDER BY created_at DESC LIMIT 30', userId).map((v) => json(v.edit, {}));
@@ -255,6 +265,7 @@ export async function make(userId, need, at = now()) {
   const genes = drawGenes({ tree: treeOf(), learned, tests: experiment && GENES[experiment.gene] ? [experiment] : [], seed });
   if (experiment && GENES[experiment.gene]) genes[experiment.gene] = experiment.value;
   applyRules(rules.filter((r) => GENES[r.param]), { genes, format: need.format });
+  applyRules(toldRules.filter((r) => GENES[r.param] && r.param !== experiment?.gene && toldRules.find((x) => x.param === r.param) === r), { genes, format: need.format });
   if (need.variant?.genes) Object.assign(genes, need.variant.genes);
   const target = Number(genes.length);
   let passage = passageOf(track.lyrics, spot, target, version.duration || Infinity);
@@ -346,7 +357,7 @@ export async function make(userId, need, at = now()) {
     const advised = noteRuleUses(rules, { genes, format, phraseOk }, generation, at); // seulement les conseils que la vidéo respecte vraiment
     noteUses(userId, videoId, [...shots.map((s) => ({ id: s.clip.id, from: s.in, to: s.in + s.len })), ...(replica ? [{ id: replica.film.id, from: replica.in, to: replica.in + replica.len }] : [])], at);
     finishGeneration(generation, { videoId, format, sources: [...shots.map((s) => s.clip.id), replica?.film.id],
-      recipe: recipeFor(learned, genes, { format, accroche: phrase.text, extrait: `${Math.round(passage.start)} s à ${Math.round(passage.end)} s du morceau`, compte: need.account ? '@' + need.account : 'compte principal', ...(tried ? { experiment: tried } : {}), ...(variant ? { variant } : {}),
+      recipe: recipeFor(learned, genes, { format, accroche: phrase.text, extrait: `${Math.round(passage.start)} s à ${Math.round(passage.end)} s du morceau`, compte: need.account ? '@' + need.account : 'compte principal', ...(told.length ? { consignes: told.map((c) => c.text) } : {}), ...(tried ? { experiment: tried } : {}), ...(variant ? { variant } : {}),
         ...(advised.length ? { conseils: advised.map((r) => r.label) } : {}), ...(rotation ? { rotation } : {}) }) }, at);
     if (variant) run('UPDATE cut_videos SET parent_id = ? WHERE id = ?', variant.parent, videoId);
     return videoId;
@@ -427,6 +438,14 @@ function dropVideo(v, free = false, status = 'remplacee') {
   run('DELETE FROM cut_videos WHERE id = ?', v.id);
   if (free) freeUses(v.id);
   for (const f of [v.stored_as, v.stored_as + '.jpg']) fs.rmSync(path.join(libDir, f), { force: true });
+}
+/** « Tout revoir » de Ma semaine : les vidéos de l'atelier prévues de from à to, ni publiées, ni validées, ni gardées, partent ; l'atelier les
+ *  remonte avec la recette, les conseils et les consignes du moment. Leurs phrases ne sont pas mises au repos (elles peuvent revenir). */
+export function redoWeek(userId, from, to) {
+  const list = all(`SELECT v.* FROM cut_videos v WHERE v.user_id = ? AND v.made = 1 AND v.scheduled_day BETWEEN ? AND ? AND json_extract(v.detail, '$.keep') IS NULL
+    AND json_extract(v.detail, '$.validated') IS NULL AND NOT ${postedOnTiktok}`, userId, from, to);
+  for (const v of list) dropVideo(v, true, 'remplacee');
+  return list.length;
 }
 /** Les vidéos de l'atelier jamais publiées, vieilles de 30 jours, et celles publiées depuis 45 jours, quittent le cloud CUT (leur publication et leur
  *  génération restent au journal et dans l'historique du morceau). Une vidéo gardée par l'artiste (« Garder », detail.keep) ne part jamais seule. */

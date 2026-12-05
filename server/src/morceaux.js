@@ -85,7 +85,7 @@ export function contextOf(userId, tz, at) {
   return { userId, tz, at, songs, posts, tiktok, quality: qualitiesOf(tiktok, at), phrases, durations, campaigns: campaignsOfUser(userId, at) };
 }
 /** Les choix d'une publication : ceux du montage (gènes de CUT), le format, l'accroche, l'extrait, l'horaire, le jour, le compte, les hashtags. */
-function genesOf(x, p) {
+export function genesOf(x, p) {
   const g = { ...json(p.genes, {}) }, ph = x.phrases.get(p.phrase_id);
   if (p.format) g.format = p.format;
   if (ph) { g.accroche = hookType(ph); const e = extractOf(x, ph); if (e) g.extrait = e; }

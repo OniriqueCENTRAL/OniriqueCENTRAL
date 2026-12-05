@@ -79,19 +79,21 @@ async function renderDirector(force) {
     if (CR.dirOpen && !data.releases.some((r) => r.id === CR.dirOpen)) CR.dirOpen = null;
     if (!CR.dirOpen) CR.dirOpen = (data.releases.filter((r) => r.inDays >= -28).sort((a, b) => Math.abs(a.inDays) - Math.abs(b.inDays))[0] || data.releases[0])?.id || null;
     if (CR.dirOpen) open = await crGet("sorties/" + CR.dirOpen, force);
+    if (open) open.cloudList = (await crGet("pitch/cloud", force)).tracks;
   } catch (error) { return fail("r-list", error); }
   const list = data.releases.length > 1 ? card("Tes sorties", plural(data.releases.length, "sortie"), el("div", { className: "rows" }, ...data.releases.map((r) => el("div", { className: "item" + (r.id === CR.dirOpen ? " now" : "") },
     el("div", { className: "item-top" }, el("b", { textContent: r.title }), crChip(r.inDays > 0 ? "J-" + r.inDays : r.inDays === 0 ? "Aujourd’hui" : "Sortie il y a " + -r.inDays + " j", r.inDays >= 0 && r.inDays <= 14 ? "acc" : "")),
     el("p", { className: "meta", textContent: `${data.kinds[r.kind] || r.kind} · ${dayText(r.day)} · prête à ${r.readiness.score} %` }),
     r.id === CR.dirOpen ? null : el("div", { className: "tools" }, btn("Ouvrir", () => { CR.dirOpen = r.id; renderDirector(true); })))))) : null;
   crDraw("r-list", [open ? directorCard(open, data) : null, list], { data, open }, force);
+  if (open) pitchSlot("ri-pitch", open.focus, open.id); // le même pitch que dans la fiche du morceau
 }
 function directorCard(r, data) {
   const ready = r.readiness, phases = [...new Set(r.timeline.map((s) => s.phase))];
   const tick = (s) => crDo(() => api("POST", `/cockpit/sorties/${r.id}/etapes/${encodeURIComponent(s.key)}${inTz}`, { done: !s.done }), s.done ? "Étape décochée" : "Étape faite", "sorties", "sorties/" + r.id);
   const move = (s) => crDo(async () => { const a = await ask("Déplacer l’étape", { text: s.title, fields: [["Nouvelle date", s.when, "date"]], ok: "Déplacer" }); if (!a) return false;
     await api("POST", `/cockpit/sorties/${r.id}/etapes/${encodeURIComponent(s.key)}${inTz}`, { day: a[0] }); }, "Étape déplacée", "sorties", "sorties/" + r.id);
-  const head = el("div", { className: "card glow" }, ...head(r.title, r.inDays > 0 ? "Sortie dans " + plural(r.inDays, "jour") : r.inDays === 0 ? "Sort aujourd’hui" : "Sortie le " + short(r.day)),
+  const top = el("div", { className: "card glow" }, ...head(r.title, r.inDays > 0 ? "Sortie dans " + plural(r.inDays, "jour") : r.inDays === 0 ? "Sort aujourd’hui" : "Sortie le " + short(r.day)),
     el("div", { className: "grid2 stack" }, ring(ready.score / 100, ready.score + " %", "prête", ready.score === 100),
       el("div", {}, el("p", { className: "small", textContent: ready.next ? `Prochaine action : ${ready.next.title} (${short(ready.next.when)})` : "Rien d’autre de prévu." }),
         ready.next?.go ? goLink(ready.next.go, "Y aller") : null,
@@ -107,8 +109,41 @@ function directorCard(r, data) {
         el("p", { className: "meta", textContent: s.how }),
         el("div", { className: "tools" }, btn(s.done ? "Pas faite" : "Faite", tick(s), s.done ? "" : "main"), btn("Déplacer", move(s)),
           s.go ? goLink(s.go, "Y aller") : null, s.link ? (s.link.startsWith("/") ? el("a", { className: "b small", href: s.link, textContent: "Ouvrir" }) : ext(s.link, "Aide officielle")) : null)))))));
-  return el("div", { className: "view" }, head, timeline, ficheForm(r, data), smartCard(r, data), r.review ? reviewCard(r) : null,
-    r.contacts.length ? card("Contacts liés à la sortie", plural(r.contacts.length, "contact"), el("div", { className: "chips" }, ...r.contacts.map((c) => el("a", { className: "chip", href: "#resultats/reseau", textContent: c.name, onclick: () => { CR.nwOpen = c.id; } })))) : null);
+  return el("div", { className: "view" }, top, soundCard(r.focus, r.sound, r.cloudList, null, "sorties", "sorties/" + r.id), timeline, el("div", { id: "ri-pitch" }), ficheForm(r, data), smartCard(r, data), r.review ? reviewCard(r) : null,
+    r.contacts.length ? card("Contacts liés à la sortie", plural(r.contacts.length, "contact"), el("div", { className: "chips" }, ...r.contacts.map((c) => el("a", { className: "chip", href: "#resultats/reseau", textContent: c.name, onclick: () => { CR.nwOpen = c.id; } })))) : null,
+    el("div", { className: "tools", style: "justify-content:flex-end" }, btn("Supprimer cette sortie", crDo(async () => {
+      if (!(await ask("Supprimer la sortie « " + r.title + " » ?", { text: "Sa chronologie et sa fiche disparaissent. Le morceau, son son du CLOUD, ses vidéos et son pitch restent.", ok: "Supprimer" }))) return false;
+      await api("DELETE", `/cockpit/releases/${r.id}${inTz}`); CR.dirOpen = null;
+    }, "Sortie supprimée", "sorties", "sorties/" + r.id), "danger")));
+}
+/** Le son d'un morceau dans ONIRIQUE CLOUD (fiche du morceau ou de sa sortie) : relié, l'atelier peut monter des TikTok dessus avant même la sortie. */
+function soundCard(key, sound, list, after, ...forget) {
+  forget.push("rotation", "semaine", "morceaux/" + key + "/son");
+  const act = (fn, done) => async () => { await crDo(fn, done, ...forget)(); if (after) after(); }; // la fiche du morceau ne se redessine pas seule
+  const pick = sel([["", "Aucun son relié"], ...list.map((t) => [t.id, `${t.title} · ${t.project}${t.lyrics.has ? "" : " · sans paroles"}`])], sound.trackId, { ariaLabel: "Son du morceau dans ONIRIQUE CLOUD" });
+  pick.onchange = act(() => api("PUT", `/cockpit/morceaux/${encodeURIComponent(key)}/son${inTz}`, { trackId: pick.value ? Number(pick.value) : null }), pick.value ? "Son relié au morceau" : "Son détaché");
+  const toRotation = act(async () => {
+    const rot = await api("GET", "/cockpit/rotation" + inTz), songs = rot.songs.map((x) => ({ song: x.key, priority: x.priority }));
+    if (!songs.some((x) => x.song === key)) songs.push({ song: key, priority: "haute" });
+    await api("PUT", "/cockpit/rotation" + inTz, { songs, on: true });
+  }, "Ajouté à la rotation : « Monter ma semaine » le prendra");
+  return card("Le son du morceau", "ONIRIQUE CLOUD",
+    note("Relie le son, même s’il n’est pas encore sorti : l’atelier peut monter des TikTok dessus dès maintenant, pour faire monter l’attente avant la sortie."),
+    fld("Son dans ONIRIQUE CLOUD", pick, list.length ? "Même si le titre porte un autre nom (une maquette, par exemple)." : "Aucun son dans ton ONIRIQUE CLOUD : envoie-le d’abord."),
+    sound.trackId ? el("div", { className: "item small", style: "margin-top:10px" }, el("div", { className: "item-top" }, el("b", { textContent: "Pour l’atelier" }), crChip(sound.statusText, sound.ok ? "ok" : "warn")),
+      ...sound.problems.map((t) => el("p", { className: "meta", textContent: "À faire : " + t })),
+      el("div", { className: "tools" }, sound.inRotation && sound.rotationOn ? crChip("Dans la rotation de Ma semaine", "ok") : btn(sound.inRotation ? "Allumer la rotation de Ma semaine" : "Ajouter à la rotation de Ma semaine", toRotation, "main"),
+        goLink("masemaine", "Ouvrir Ma semaine"))) : null);
+}
+/** Dans la fiche du morceau : son du CLOUD, et retirer la fiche du Cockpit. */
+async function soundSlot(rootId, key) {
+  let sound, list;
+  try { [sound, list] = await Promise.all([crGet("morceaux/" + key + "/son"), crGet("pitch/cloud").then((d) => d.tracks)]); } catch (error) { return fail(rootId, error); }
+  const remove = btn("Retirer ce morceau du Cockpit", async () => {
+    if (!(await ask("Retirer « " + sound.title + " » du Cockpit ?", { text: "Il quitte tes morceaux, la rotation et les campagnes ; ses sorties dans le Cockpit sont supprimées. Tes sons du CLOUD, tes vidéos et tes chiffres restent. Une nouvelle sortie à ce titre le fait revenir.", ok: "Retirer" }))) return;
+    try { await api("DELETE", `/cockpit/morceaux/${encodeURIComponent(key)}${inTz}`); crForget(); toast("Morceau retiré du Cockpit"); location.hash = "#musique"; location.reload(); } catch (error) { toast(error.message, true); }
+  }, "danger");
+  crDraw(rootId, [soundCard(key, sound, list, () => soundSlot(rootId, key)), el("div", { className: "tools", style: "justify-content:flex-end" }, remove)], { sound, n: list.length });
 }
 function ficheForm(r, data) {
   const f = {
@@ -477,8 +512,11 @@ async function renderRotation(force) {
   const move = (i, by) => { const l = [...songs]; [l[i], l[i + by]] = [l[i + by], l[i]]; save({ songs: l }, "Ordre enregistré"); };
   const syncSong = (key) => crDo(async () => { const r = await api("POST", "/cockpit/rotation/synchroniser" + inTz, { song: key }); toast(r.next, !r.ok); }, null, "rotation", "semaine");
   const free = d.choices.filter((s) => !songs.some((x) => x.song === s.key));
-  const pick = sel(songOptions(free.map((s) => ({ key: s.key, title: s.title + " · " + s.statusText })), free.length ? "Choisir un son de ta discographie" : "Aucun autre son"), "");
-  const add = () => { if (!pick.value) return toast("Choisis un son.", true); save({ songs: [...songs, { song: pick.value, priority: "moyenne" }], ...(d.saved ? {} : { on: true }) }, "Son ajouté à la rotation"); };
+  // Sortis ou non : les sons aux paroles calées d'abord (ils tournent dès l'ajout), puis ceux qu'il reste à préparer dans le CLOUD.
+  const group = (label, list) => (list.length ? el("optgroup", { label }, ...list.map((s) => el("option", { value: s.key, textContent: s.title + " · " + s.statusText }))) : null);
+  const pick = el("select", { ariaLabel: "Son à ajouter" }, el("option", { value: "", textContent: free.length ? "Choisir un son de ton CLOUD" : "Aucun autre son dans ton CLOUD" }),
+    ...[group("Prêts : paroles calées", free.filter((s) => s.ready)), group("À préparer dans ONIRIQUE CLOUD", free.filter((s) => !s.ready))].filter(Boolean));
+  const add = () => { if (!pick.value) return toast("Choisis un son.", true); save({ songs: [...songs, { song: pick.value, track: free.find((s) => s.key === pick.value)?.track, priority: "moyenne" }], ...(d.saved ? {} : { on: true }) }, "Son ajouté à la rotation"); };
   const when = (t) => (t ? new Date(t).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "jamais");
   const songCard = (s, i) => {
     const prio = sel(Object.entries(PRIO_NAMES), s.priority, { ariaLabel: "Priorité de " + s.title });
@@ -496,7 +534,7 @@ async function renderRotation(force) {
   const mode = sel(Object.entries(d.modes), d.mode, { ariaLabel: "Répartition" });
   mode.onchange = () => save({ mode: mode.value }, "Répartition enregistrée");
   crDraw("ro-root", [el("div", { className: "card" }, ...head("Mes sons en rotation", d.on ? plural(d.songs.length, "son") + " sur " + d.max + " · en marche" + (d.waiting ? " · " + d.waiting + " en attente" : "") : d.saved ? "en pause" : "aucun"),
-    note(d.on ? "Les vidéos du jour et de la semaine ne prennent que les sons synchronisés de cette liste. Un son non synchronisé attend : rien n’est généré pour lui." : d.saved ? "En pause : les morceaux en campagne reprennent la main. Ta rotation est gardée." : "Choisis de 1 à 3 sons dans toute ta discographie. Seuls les sons synchronisés avec ONIRIQUE CLOUD (son, paroles calées, phrases) donnent des vidéos ; les autres attendent leur synchronisation."),
+    note(d.on ? "Les vidéos du jour et de la semaine ne prennent que les sons synchronisés de cette liste. Un son non synchronisé attend : rien n’est généré pour lui." : d.saved ? "En pause : les morceaux en campagne reprennent la main. Ta rotation est gardée." : "Choisis de 1 à 3 sons dans ton ONIRIQUE CLOUD, sortis ou non. Seuls les sons synchronisés avec ONIRIQUE CLOUD (son, paroles calées, phrases) donnent des vidéos ; les autres attendent leur synchronisation."),
     d.songs.length ? el("div", { className: "rows" }, ...d.songs.map(songCard)) : null,
     songs.length < d.max ? el("div", { className: "tools", style: "align-items:end;margin-top:12px" }, fld("Ajouter un son", pick), btn("Ajouter", add, "main")) : el("p", { className: "meta", style: "margin-top:10px", textContent: "3 sons au plus : retires-en un pour en mettre un autre." }),
     d.songs.length ? el("div", { className: "tools", style: "align-items:end;margin-top:12px" }, fld("Répartition", mode), btn(d.on ? "Mettre en pause" : "Relancer la rotation", () => save({ on: !d.on }, d.on ? "Rotation en pause" : "Rotation relancée"), d.on ? "" : "main"),
@@ -755,7 +793,7 @@ async function renderWeek(force) {
     el("p", { className: "small wk-summary", textContent: d.summary }),
     d.program?.aiSummary ? el("p", { className: "small wk-ai" }, crChip("IA", "ia"), " " + d.program.aiSummary) : null,
     d.lastError ? el("p", { className: "small", style: "color:var(--danger)", textContent: "Dernier échec de l’atelier : " + d.lastError + " L’atelier réessaie seul ; « Générer les vidéos manquantes » le relance tout de suite." }) : null,
-    el("div", { className: "tools" }, relaunch, btn("Tout revoir", () => renderWeek(true)), goLink("contenus/calendrier", "Modifier mon planning"),
+    el("div", { className: "tools" }, relaunch, btn("Tout revoir", redoWeek(d)), goLink("contenus/calendrier", "Modifier mon planning"),
       btn("Télécharger les vidéos", downloadWeek(d)), goLink("aujourdhui", "Retour à Cockpit")));
   const steps = card("Préparation", working ? "en cours" : d.program ? "terminée" : "", el("ol", { className: "wk-steps" }, ...d.steps.map((s) => el("li", { className: s.done ? "done" : working && s.key === "generation" ? "now" : "" }, el("b", { textContent: s.label }), el("span", { className: "meta", textContent: s.detail })))));
   const songs = card("Les morceaux de la semaine", d.rotation ? "ta rotation" : "tes campagnes",
@@ -787,7 +825,42 @@ async function renderWeek(force) {
   const history = d.program?.history?.length ? fold("Historique du programme", el("ul", { className: "rows" }, ...d.program.history.map((h) => el("li", { className: "meta", textContent: `Version ${h.version} · ${new Date(h.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })} · ${h.reason}` })))) : null;
   if (!force && [...($("ms-root")?.querySelectorAll("video") || [])].some((v) => !v.paused)) return; // pas de coupure en pleine lecture
   crDraw("ms-root", [hero, steps, songs, days, actions, strategy, exps, history], d, force);
+  renderConsignes(force);
+  renderBilan(force);
 }
+// Les consignes à l'IA, par compte : l'accroche citée entre guillemets est prise tout de suite, l'IA du VPS dit ce qu'elle a compris ensuite.
+const AI_STATE = { attente: ["L’IA la relit…", ""], fait: ["Comprise", "ok"], echec: ["IA indisponible", "bad"] };
+async function renderConsignes(force) {
+  if (view !== "masemaine") return;
+  let d; try { d = await crGet("consignes", force); } catch (error) { return fail("ms-consignes", error); }
+  const who = (a) => (a ? "@" + a : "Compte principal" + (auto?.settings?.tiktokHandle ? " (@" + String(auto.settings.tiktokHandle).replace(/^@/, "") + ")" : ""));
+  const account = sel(d.accounts.map((a) => [a, who(a)]), CR.consAccount || "", { ariaLabel: "Compte" });
+  const text = el("textarea", { rows: 4, value: CR.consDraft || "", placeholder: "Ex. : l’accroche « je suis parti sans rien dire » sur ce son marche très bien sur TikTok, utilise-la un maximum : elle pose une question qu’on veut voir résolue. Garde aussi les paroles en haut." });
+  text.oninput = () => { CR.consDraft = text.value; };
+  account.onchange = () => { CR.consAccount = account.value; renderConsignes(true); };
+  const send = crDo(async () => { const r = await api("POST", "/cockpit/consignes" + inTz, { account: account.value, text: text.value }); CR.consDraft = ""; toast(r.note, !r.phraseFound && !!r.quote); }, null, "consignes");
+  const list = d.consignes.filter((c) => c.account === account.value);
+  crDraw("ms-consignes", [card("Mes consignes à l’IA", "par compte",
+    note("Écris librement ce qui marche et ce que tu veux. Cite une accroche entre guillemets : l’atelier la prend pour chaque vidéo de ce morceau sur ce compte. Explique pourquoi : l’IA le relit, te dit ce qu’elle a compris et en tire des réglages de montage."),
+    fld("Compte", account), fld("Ta consigne", text),
+    el("div", { className: "tools" }, btn("Donner la consigne", send, "main")),
+    list.length ? el("div", { className: "rows" }, ...list.map((c) => el("div", { className: "item" },
+      el("div", { className: "item-top" }, el("b", { textContent: c.songTitle || "Tous mes morceaux" }), crChip(...AI_STATE[c.aiState])),
+      el("p", { className: "small", textContent: c.text }),
+      c.quote ? el("p", { className: "meta", textContent: c.forced ? `Accroche forcée malgré le filtre TikTok : « ${c.quote} » (le son peut être coupé ou la vidéo moins montrée)` : c.phraseFound ? `Accroche utilisée : « ${c.quote} »` : c.risky ? `« ${c.quote} » : contient un mot que TikTok bride, l’atelier ne l’utilise pas (pour ne pas faire couper ou masquer la vidéo)` : `« ${c.quote} » : introuvable dans tes paroles synchronisées` }) : null,
+      c.understood ? el("p", { className: "small wk-ai" }, crChip("IA", "ia"), " Ce que j’ai compris : " + c.understood) : null,
+      c.rules.length ? el("p", { className: "meta", textContent: "Réglages appliqués : " + c.rules.join(" · ") }) : null,
+      el("div", { className: "tools" }, c.quote && !c.phraseFound ? btn("Forcer cette accroche", crDo(async () => { if (!(await ask("Forcer cette accroche ?", { text: c.risky ? "Elle contient un mot que TikTok bride. Les vidéos qui la portent peuvent avoir le son coupé, être moins montrées ou être retirées, et ton compte peut être pénalisé. Elle ne servira qu’aux vidéos de ce morceau sur ce compte." : "Elle a été écartée de ta banque d’accroches (trop longue, trop courte ou répétitive). Elle ne servira qu’aux vidéos de ce morceau sur ce compte.", ok: "Forcer quand même" }))) return false; const r = await api("POST", `/cockpit/consignes/${c.id}/forcer${inTz}`); toast(r.note); }, null, "consignes")) : null, btn("Supprimer", crDo(async () => { if (!(await ask("Supprimer cette consigne ?", { text: "L’atelier ne l’appliquera plus aux prochaines vidéos.", ok: "Supprimer" }))) return false; await api("DELETE", `/cockpit/consignes/${c.id}${inTz}`); }, "Consigne supprimée", "consignes")))))) : empty("Aucune consigne pour ce compte."))], { d, a: account.value }, force);
+  if (list.some((c) => c.aiState === "attente")) setTimeout(() => { if (view === "masemaine") { crForget("consignes"); renderConsignes(false); } }, 30_000);
+}
+/** « Tout revoir » : les vidéos pas encore publiées partent et l'atelier les remonte avec les consignes et ce que l'IA a appris depuis. */
+const redoWeek = (d) => async () => {
+  const list = d.days.flatMap((x) => x.items).filter((v) => v.made && !v.postedAt && !v.validated && !v.kept);
+  const kept = d.days.flatMap((x) => x.items).filter((v) => !v.postedAt && v.validated).length;
+  if (!(await ask("Tout revoir ?", { text: `${plural(list.length, "vidéo pas encore publiée", "vidéos pas encore publiées")} de la semaine ${list.length > 1 ? "sont supprimées" : "est supprimée"} et l’atelier les remonte, une à la fois, avec tes consignes et ce que l’IA a appris depuis.` + (kept ? ` ${plural(kept, "vidéo validée reste", "vidéos validées restent")} telle${kept > 1 ? "s" : ""} quelle${kept > 1 ? "s" : ""}.` : "") + " Les vidéos publiées ne bougent pas.", ok: "Tout revoir" }))) return;
+  try { const r = await api("POST", "/cockpit/semaine/regenerer" + inTz); CR.cache.semaine = { at: Date.now(), data: r }; toast(plural(r.removed, "vidéo supprimée", "vidéos supprimées") + " : l’atelier les remonte"); renderWeek(true); }
+  catch (error) { toast(error.message, true); }
+};
 /** Une vidéo après l'autre : le navigateur refuse plusieurs téléchargements lancés d'un coup. */
 const downloadWeek = (d) => async () => {
   const list = d.days.flatMap((x) => x.items);
@@ -795,3 +868,232 @@ const downloadWeek = (d) => async () => {
   for (const v of list) { el("a", { href: v.downloadUrl, download: nameOfFile(v) }).click(); await new Promise((r) => setTimeout(r, 900)); }
   toast(plural(list.length, "vidéo") + " en téléchargement");
 };
+
+// ——— Le pitch éditorial (pitch.js) : le même composant dans la fiche du morceau et dans une sortie ———
+// Le composant garde son nœud d'un affichage à l'autre : la fiche du morceau se redessine pendant que l'agent travaille, le texte en cours reste.
+CR.pitch = {};
+const PITCH_TONE = { "a-preparer": "", brouillon: "", "a-completer": "warn", valide: "acc", copie: "acc", soumis: "ok" };
+const JOBS = { comprendre: ["Lecture des paroles", "Thèmes et émotions", "Identité du morceau", "Fiche de compréhension"], generer: ["Relecture des faits", "Conseils de Spotify", "Trois formulations", "Vérification : rien d’inventé"], ameliorer: ["Relecture du pitch", "Ce qui manque", "Nouvelle formulation", "Vérification : rien d’inventé"] };
+const mmss = (s) => (s ? Math.floor(s / 60) + ":" + String(Math.round(s % 60)).padStart(2, "0") : "");
+/** Place le pitch d'un morceau dans un conteneur (id) ; releaseId : la sortie d'où on vient. */
+function pitchSlot(rootId, key, releaseId = null) {
+  const root = $(rootId); if (!root || !key) return;
+  const k = key + "|" + (releaseId || ""), s = CR.pitch[k] ||= { key, releaseId, node: el("div"), pick: null, picker: false, q: "", tracks: null, timer: 0, save: 0 };
+  root.replaceChildren(s.node);
+  if (!s.data) pitchLoad(s);
+}
+async function pitchLoad(s) {
+  try { s.data = await api("GET", `/cockpit/morceaux/${encodeURIComponent(s.key)}/pitch${inTz}${s.releaseId ? "&sortie=" + s.releaseId : ""}`); }
+  catch (error) { s.node.replaceChildren(el("div", { className: "card" }, empty("Pitch indisponible : " + error.message))); return; }
+  pitchDraw(s);
+}
+const pitchNow = (s) => s.data.pitches.find((p) => p.id === s.pick) || s.data.pitches[0] || null;
+/** Une action sur le pitch : le serveur rend le pitch à jour, on le remet dans la liste et on redessine. */
+const pitchDo = (s, fn, done) => async (...args) => {
+  try {
+    const p = await fn(...args); if (p === false) return;
+    if (p?.id) { const i = s.data.pitches.findIndex((x) => x.id === p.id); if (i >= 0) s.data.pitches[i] = p; else s.data.pitches.unshift(p); s.pick = p.id; }
+    // L'autre endroit qui montre ce même pitch (fiche du morceau ou sortie) relira le serveur.
+    for (const [k, o] of Object.entries(CR.pitch)) if (o !== s && o.key === s.key) delete o.data;
+    if (done) toast(done); pitchDraw(s);
+  } catch (error) { toast(error.message, true); }
+};
+const patchPitch = (p, body) => api("PATCH", `/cockpit/pitch/${p.id}${inTz}`, body);
+function pitchDraw(s) {
+  clearTimeout(s.timer);
+  const d = s.data, p = pitchNow(s), ctx = p?.context || d.context;
+  const alert = ctx.alert ? el("p", { className: "small", style: `color:var(${ctx.level === "bad" ? "--danger" : "--warn,#e8b04a"});margin-bottom:10px`, textContent: ctx.alert }) : null;
+  if (!p) {
+    s.node.replaceChildren(el("div", { className: "card" }, ...head("Pitch éditorial", "Spotify for Artists"), alert,
+      note("Choisis le son dans ONIRIQUE CLOUD, vérifie les paroles, donne 2 ou 3 mots-clés : l’IA prépare ton pitch. Quelques minutes, rien n’est envoyé à Spotify."),
+      btn("Créer mon pitch avec l’IA", pitchDo(s, () => api("POST", `/cockpit/morceaux/${encodeURIComponent(s.key)}/pitch${inTz}`, { releaseId: s.releaseId })), "main")));
+    return;
+  }
+  if (p.job) s.timer = setTimeout(async () => { try { const x = await api("GET", `/cockpit/pitch/${p.id}${inTz}`); const i = s.data.pitches.findIndex((y) => y.id === x.id); s.data.pitches[i] = x; if (!x.job && x.jobError) toast(x.jobError, true); pitchDraw(s); } catch { /* on réessaie */ } }, 6000);
+  const stepHead = (n, title, done) => el("div", { className: "pi-step-hd" }, el("span", { className: "pi-num" + (done ? " done" : ""), textContent: done ? "✓" : n }), el("b", { textContent: title }));
+  // Étape 1 : le son
+  const sound = el("div", { className: "pi-step" }, stepHead(1, "Le son, depuis ONIRIQUE CLOUD", !!p.track),
+    p.track ? el("div", {}, el("p", { className: "small", textContent: `${p.track.title} · ${p.track.project}${p.version ? " · " + p.version.filename + (p.version.duration ? " (" + mmss(p.version.duration) + ")" : "") : ""}` }),
+      p.version?.url ? el("audio", { src: p.version.url, controls: true, preload: "none", style: "width:100%;margin:8px 0" }) : null,
+      el("p", { className: "meta", textContent: [p.track.credits?.beat && "Production : " + p.track.credits.beat, p.track.credits?.feat && "Feat : " + p.track.credits.feat, p.track.bpm && p.track.bpm + " BPM", p.track.key].filter(Boolean).join(" · ") || "Aucun crédit dans ONIRIQUE CLOUD." }))
+      : el("p", { className: "meta", textContent: "Aucun son relié à ce pitch." }),
+    btn(s.picker ? "Fermer la liste" : p.track ? "Choisir un autre son ou une autre version" : "Identifier le son depuis ONIRIQUE CLOUD", () => { s.picker = !s.picker; if (s.picker && !s.tracks) pitchTracks(s); else pitchDraw(s); }, p.track ? "" : "main"),
+    s.picker ? pitchPicker(s, p) : null);
+  // Étape 2 : les paroles
+  const lyr = el("textarea", { className: "pi-lyrics", rows: 8, value: p.lyrics, placeholder: "Aucune parole trouvée : colle-les ici. Sans paroles, rien ne sera dit sur elles.", ariaLabel: "Paroles du morceau" });
+  const lyrFrom = p.lyricsFrom.startsWith("cloud:") ? "Récupérées automatiquement dans ONIRIQUE CLOUD (sans les repères de temps)." : p.lyricsFrom === "colle" ? "Collées ou corrigées par toi." : p.track ? "Ce titre n’a pas de paroles dans ONIRIQUE CLOUD." : "";
+  const lyrics = el("div", { className: "pi-step" }, stepHead(2, "Les paroles", p.lyricsOk), lyrFrom ? el("p", { className: "meta", textContent: lyrFrom }) : null, lyr,
+    el("div", { className: "tools" }, btn("Enregistrer les paroles", pitchDo(s, () => patchPitch(p, { lyrics: lyr.value }), "Paroles enregistrées")),
+      p.lyrics || lyr.value ? btn(p.lyricsOk ? "Paroles confirmées ✓" : "Ce sont bien les paroles de ce morceau", pitchDo(s, () => patchPitch(p, lyr.value !== p.lyrics ? { lyrics: lyr.value, lyricsOk: true } : { lyricsOk: !p.lyricsOk }), p.lyricsOk ? "" : "Paroles confirmées"), p.lyricsOk ? "" : "main") : null,
+      p.track && !p.lyricsFrom.startsWith("cloud:") ? btn("Reprendre celles du CLOUD", pitchDo(s, () => patchPitch(p, { lyricsFromTrack: p.track.id }))) : null));
+  // Étape 3 : les mots-clés et les informations à confirmer
+  const kws = [0, 1, 2].map((i) => inp({ value: p.keywords[i] || "", maxLength: 30, placeholder: ["Mélancolique", "Nocturne", "Introspectif"][i], ariaLabel: "Mot-clé " + (i + 1) }));
+  const facts = Object.fromEntries(Object.entries(d.facts).map(([k, label]) => [k, el(["creation", "histoire", "promo", "artiste"].includes(k) ? "textarea" : "input", { value: p.facts[k] || "", maxLength: 400, rows: 2, ariaLabel: label })]));
+  const known = [["Production", p.known.production], ["Feat", p.known.feat], ["Mix", p.known.mix], ["Master", p.known.master], ["Tempo", p.known.tempo && p.known.tempo + " BPM"], ["Tonalité", p.known.tonalite], ["Sortie", p.known.sortie], ["Promo de la sortie", p.known.promo_sortie], ["TikTok", p.known.tiktok_en_cours ? "vidéos quotidiennes en cours (rotation ou campagne)" : ""]].filter(([, v]) => v);
+  const words = el("div", { className: "pi-step" }, stepHead(3, "Quels mots représentent le mieux ton morceau ?", p.keywords.length >= 2),
+    el("div", { className: "pi-kw" }, ...kws),
+    known.length ? el("p", { className: "meta", style: "margin-top:10px", textContent: "Récupéré automatiquement : " + known.map(([a, b]) => a + " : " + b).join(" · ") }) : null,
+    el("details", { className: "fold", style: "margin-top:10px" }, el("summary", { textContent: "Ce que toi seul peux confirmer (facultatif)" }),
+      note("Rien de tout ça n’est deviné : l’IA ne l’utilise que si tu l’écris. Vide, il n’apparaît pas dans le pitch."),
+      ...Object.entries(d.facts).map(([k, label]) => fld(label, facts[k]))),
+    btn("Enregistrer", pitchDo(s, () => patchPitch(p, { keywords: kws.map((x) => x.value.trim()).filter(Boolean), facts: Object.fromEntries(Object.entries(facts).map(([k, x]) => [k, x.value])) }), "Enregistré"), "main"));
+  // Étape 4 : l'IA
+  const ai = el("div", { className: "pi-step" }, stepHead(4, "L’IA étudie le morceau, puis écrit", !!p.versions),
+    p.job ? el("div", { className: "pi-progress" }, el("span", { className: "wk-spin", ariaHidden: "true" }), el("div", {}, el("b", { textContent: "L’IA du serveur travaille" }), el("ol", { className: "pi-jobsteps" }, ...(JOBS[p.job] || []).map((t) => el("li", { textContent: t }))),
+      el("p", { className: "meta", textContent: "Elle tourne sur le serveur ONIRIQUE (rien ne part ailleurs) : compte quelques minutes. Tu peux quitter la page." }))) : null,
+    p.jobError ? el("p", { className: "small", style: "color:var(--danger)", textContent: p.jobError }) : null,
+    p.stale.length ? el("p", { className: "small", style: "color:var(--warn,#e8b04a)", textContent: p.stale.join(" ") }) : null,
+    el("div", { className: "tools" }, p.lyricsOk ? btn("Analyser le morceau", pitchDo(s, () => api("POST", `/cockpit/pitch/${p.id}/comprendre${inTz}`)), p.analysis ? "" : "main") : null,
+      btn("Générer mon pitch Spotify", pitchDo(s, () => api("POST", `/cockpit/pitch/${p.id}/generer${inTz}`)), p.analysis || !p.lyricsOk ? "main" : "")),
+    !p.lyricsOk ? note("Sans paroles confirmées, le pitch ne s’appuie que sur tes mots-clés et les informations confirmées.") : null,
+    p.analysis ? pitchAnalysis(p.analysis) : null);
+  // Étape 5 : les versions et l'éditeur
+  const V = { ...d.versions, amelioree: "Version améliorée" }, vs = p.versions ? Object.keys(V).filter((x) => p.versions[x]) : [];
+  const editor = el("textarea", { className: "pi-editor", rows: 7, value: p.text, placeholder: "Ton pitch apparaît ici : modifie-le librement.", ariaLabel: "Texte du pitch" });
+  const limit = inp({ type: "number", min: 50, max: 5000, value: p.limit ?? "", placeholder: "non renseignée", style: "max-width:140px", ariaLabel: "Limite du formulaire Spotify" });
+  const counter = el("span", { className: "pi-count", ariaLive: "polite" });
+  const count = () => { const n = [...editor.value].length, l = Number(limit.value) || 0; counter.textContent = n + (l ? " / " + l : "") + " caractères"; counter.classList.toggle("over", !!l && n > l); };
+  count();
+  editor.oninput = () => { count(); clearTimeout(s.save); s.save = setTimeout(async () => { try { const x = await patchPitch(p, { text: editor.value }); Object.assign(p, { text: x.text, status: x.status, statusText: x.statusText, history: x.history }); counter.title = "Enregistré"; } catch (error) { toast(error.message, true); } }, 1200); };
+  limit.onchange = pitchDo(s, () => patchPitch(p, { limit: limit.value }));
+  const cards = vs.length ? el("div", { className: "pi-cards" }, ...vs.map((x) => el("div", { className: "pi-card" + (p.chosen === x ? " on" : "") }, el("div", { className: "item-top" }, el("b", { textContent: V[x] }), p.chosen === x ? crChip("Choisie", "acc") : null),
+    el("p", { className: "small", textContent: p.versions[x] }), el("span", { className: "meta", textContent: [...p.versions[x]].length + " caractères" }),
+    p.chosen === x ? null : btn("Choisir cette version", pitchDo(s, async () => { const force = p.status === "valide" && await ask("Remplacer ton pitch validé ?", { text: "L’ancien texte reste dans l’historique.", ok: "Remplacer" }); if (p.status === "valide" && !force) return false; return patchPitch(p, { chosen: x, force: !!force }); }))))) : null;
+  const choose = el("div", { className: "pi-step" }, stepHead(5, "Choisis et modifie ton pitch", !!p.text),
+    p.versions ? el("p", { className: "meta", textContent: (p.versions.source === "ia" ? "Écrites par l’IA du serveur" : "Brouillon écrit par règles, avec tes seules informations (IA indisponible)") + (p.versions.dropped?.length ? ` · ${p.versions.dropped.length} version écartée : elle affirmait une information absente de tes données` : "") }) : null,
+    cards, editor, counter, fld("Limite du formulaire Spotify", limit, "Lis-la sur le formulaire : Spotify ne la publie pas."),
+    el("div", { className: "tools" }, btn("Analyser mon pitch", pitchDo(s, () => api("POST", `/cockpit/pitch/${p.id}/relire${inTz}`, {}))), btn("Proposer une version améliorée", pitchDo(s, () => api("POST", `/cockpit/pitch/${p.id}/relire${inTz}`, { ameliorer: true }), "L’IA prépare une version améliorée"))),
+    p.check ? el("div", { className: "pi-check" }, el("p", { className: "small", textContent: p.check.summary }),
+      p.check.good.length ? el("p", { className: "meta ok", textContent: "Présent : " + p.check.good.join(", ") }) : null,
+      p.check.missing.length ? el("p", { className: "meta", style: "color:var(--warn,#e8b04a)", textContent: "Manque : " + p.check.missing.join(", ") }) : null,
+      ...p.check.problems.map((t) => el("p", { className: "meta bad", textContent: t })), el("p", { className: "meta", textContent: p.check.note })) : null);
+  // Étape 6 : garder, copier, soumettre (à la main)
+  const save = el("div", { className: "pi-step" }, stepHead(6, "Sauvegarder et copier", ["valide", "copie", "soumis"].includes(p.status)),
+    el("div", { className: "tools" },
+      btn("Copier mon pitch", pitchDo(s, async () => { await crCopy(editor.value, "Pitch copié"); return patchPitch(p, { text: editor.value, status: "copie" }); }), "main"),
+      p.status === "valide" || p.status === "soumis" ? null : btn("Valider ce pitch", pitchDo(s, () => patchPitch(p, { text: editor.value, status: "valide" }), "Pitch validé")),
+      ext("https://artists.spotify.com/", "Ouvrir Spotify for Artists"),
+      p.status === "soumis" ? null : btn("Je l’ai soumis sur Spotify for Artists", pitchDo(s, async () => { if (!(await ask("Tu l’as vraiment soumis ?", { text: "Le Cockpit ne voit pas Spotify for Artists : c’est toi qui le déclares.", ok: "Oui, soumis" }))) return false; return patchPitch(p, { text: editor.value, status: "soumis" }); }, "Noté comme soumis"))),
+    p.status === "soumis" ? note("Déclaré soumis le " + new Date(p.submittedAt).toLocaleDateString("fr-FR") + ". Aucune place en playlist n’est garantie.") : note("Copier n’est pas soumettre : la soumission se fait dans Spotify for Artists, par toi."));
+  const hist = p.history.length ? el("details", { className: "fold", style: "margin-top:10px" }, el("summary", { textContent: "Historique des versions (" + p.history.length + ")" }),
+    ...p.history.map((h) => { const out = el("div"); return el("div", { className: "item small" }, el("div", { className: "item-top" }, el("b", { textContent: new Date(h.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) + " · " + h.reason }), el("span", { className: "meta", textContent: [...h.text].length + " car." })),
+      el("p", { className: "meta", textContent: h.text }), el("div", { className: "tools" }, btn("Comparer avec le texte actuel", () => out.replaceChildren(wordDiff(h.text, editor.value))), btn("Reprendre ce texte", pitchDo(s, () => patchPitch(p, { text: h.text, snapshot: true }), "Texte repris"))), out); })) : null;
+  const g = d.guide, guide = el("details", { className: "fold", style: "margin-top:10px" }, el("summary", { textContent: "Ce que dit Spotify (relu le " + new Date(g.checkedAt + "T12:00").toLocaleDateString("fr-FR") + ")" }),
+    el("p", { className: "kicker", textContent: "Recommandations officielles" }), el("ul", { className: "bi-list" }, ...g.official.map((t) => el("li", { textContent: t }))),
+    el("p", { className: "kicker", textContent: "Conseils généraux" }), el("ul", { className: "bi-list" }, ...g.general.map((t) => el("li", { textContent: t }))),
+    el("p", { className: "meta", textContent: g.limit }), el("p", { className: "meta", textContent: "Le Cockpit ne fait pas de recherche sur Internet : ces sources ne se mettent pas à jour toutes seules." }),
+    el("div", { className: "tools" }, ...g.sources.map((u, i) => ext(u, i ? "Blog des éditeurs" : "Aide Spotify"))));
+  const dossiers = d.pitches.length > 1 ? sel(d.pitches.map((x) => [x.id, (x.label || "Dossier") + " · " + x.statusText]), p.id, { ariaLabel: "Dossier de pitch" }) : null;
+  if (dossiers) dossiers.onchange = () => { s.pick = Number(dossiers.value); pitchDraw(s); };
+  s.node.replaceChildren(el("div", { className: "card pi" }, ...head("Pitch éditorial", "Spotify for Artists"), alert,
+    el("div", { className: "tools", style: "margin-bottom:6px" }, crChip(p.statusText, PITCH_TONE[p.status]), dossiers,
+      btn("Nouveau dossier", pitchDo(s, async () => { const a = await ask("Un autre dossier de pitch", { text: "Pour une autre présentation (radio, presse…). L’ancien est gardé.", fields: [["Nom", "", "text"]], ok: "Créer" }); if (!a) return false; return api("POST", `/cockpit/morceaux/${encodeURIComponent(s.key)}/pitch${inTz}`, { nouveau: true, label: a[0], releaseId: s.releaseId }); }))),
+    sound, lyrics, words, ai, choose, save, hist, guide));
+}
+async function pitchTracks(s) {
+  try { s.tracks = (await api("GET", `/cockpit/pitch/cloud${inTz}&q=${encodeURIComponent(s.q)}`)).tracks; } catch (error) { toast(error.message, true); s.tracks = []; }
+  pitchDraw(s);
+}
+function pitchPicker(s, p) {
+  const q = inp({ type: "search", value: s.q, placeholder: "Rechercher un titre", ariaLabel: "Rechercher un son" });
+  q.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); s.q = q.value; s.tracks = null; pitchTracks(s); } };
+  const list = s.tracks == null ? [el("p", { className: "meta", textContent: "Chargement de tes sons…" })] : !s.tracks.length ? [empty("Aucun son trouvé dans ton ONIRIQUE CLOUD.")]
+    : s.tracks.map((t) => {
+      const pick = sel(t.versions.map((v) => [v.id, `${v.filename}${v.note ? " · " + v.note : ""}${v.duration ? " · " + mmss(v.duration) : ""}${v.current ? " · version actuelle" : ""}`]), (t.id === p.track?.id && p.version?.id) || t.versions.find((v) => v.current)?.id, { ariaLabel: "Version de " + t.title });
+      const audio = el("audio", { controls: true, preload: "none", style: "width:100%;margin:6px 0", src: (t.versions.find((v) => String(v.id) === pick.value) || t.versions[0])?.url || "" });
+      pick.onchange = () => { audio.src = t.versions.find((v) => String(v.id) === pick.value)?.url || ""; };
+      return el("div", { className: "item" + (t.id === p.track?.id ? " now" : "") },
+        el("div", { className: "item-top" }, el("b", { textContent: t.title }), crChip(t.lyrics.has ? (t.lyrics.timed ? "Paroles calées" : "Paroles") : "Sans paroles", t.lyrics.has ? (t.lyrics.timed ? "ok" : "") : "warn")),
+        el("p", { className: "meta", textContent: [t.project, t.artist, t.songTitle ? "fiche : " + t.songTitle : "pas dans ta discographie Cockpit", t.versions.length > 1 ? t.versions.length + " versions" : "", t.credits.beat && "prod. " + t.credits.beat, t.bpm && t.bpm + " BPM"].filter(Boolean).join(" · ") }),
+        t.versions.length > 1 ? fld("Version", pick) : null, t.versions.length ? audio : el("p", { className: "meta", textContent: "Aucun fichier audio." }),
+        btn("Choisir ce son", pitchDo(s, async () => { if (t.song && t.song !== s.key && !(await ask("Ce son porte un autre titre", { text: `« ${t.title} » est rangé sous « ${t.songTitle} » dans ta discographie. Le relier quand même à ce morceau ?`, ok: "Oui, c’est le bon" }))) return false; s.picker = false; return patchPitch(p, { trackId: t.id, versionId: Number(pick.value) || null }); }, "Son relié au pitch"), "main"));
+    });
+  return el("div", { className: "pi-picker" }, el("div", { className: "tools", style: "align-items:end" }, fld("Tes sons ONIRIQUE CLOUD", q), btn("Chercher", () => { s.q = q.value; s.tracks = null; pitchTracks(s); })), el("div", { className: "rows" }, ...list));
+}
+function pitchAnalysis(a) {
+  const line = (label, v) => (v && (Array.isArray(v) ? v.length : true) ? el("p", { className: "small" }, el("b", { textContent: label + " : " }), Array.isArray(v) ? v.join(", ") : v, " ", crChip("hypothèse", "warn")) : null);
+  return el("details", { className: "fold", style: "margin-top:10px", open: true }, el("summary", { textContent: "Fiche de compréhension du morceau" }), note(a.note),
+    line("Sujet", a.sujet), line("Histoire", a.histoire), line("Messages", a.messages), line("Thèmes secondaires", a.themes), line("Point de vue", a.point_de_vue),
+    line("Ambiance", a.ambiance), line("Émotions", a.emotions), line("Atmosphère", a.atmosphere), line("Intention", a.intention), line("Genre", a.genre), line("Sous-genre", a.sous_genre), line("Langue", a.langue), line("Énergie", a.energie),
+    a.coherence && !a.coherence.ok ? el("p", { className: "small", style: "color:var(--warn,#e8b04a)", textContent: "Tes mots-clés et les paroles ne disent pas tout à fait la même chose : " + (a.coherence.remarque || "à toi de confirmer.") }) : null);
+}
+/** Ce qui a changé entre deux textes, mot à mot (ajouts soulignés, retraits barrés). */
+function wordDiff(a, b) {
+  const x = a.split(/(\s+)/), y = b.split(/(\s+)/), m = x.length, n = y.length, L = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  const out = el("p", { className: "small pi-diff" });
+  let i = 0, j = 0;
+  while (i < m || j < n) {
+    if (i < m && j < n && x[i] === y[j]) { out.append(x[i]); i++; j++; }
+    else if (j < n && (i >= m || L[i][j + 1] >= L[i + 1][j])) out.append(el("ins", { textContent: y[j++] }));
+    else out.append(el("del", { textContent: x[i++] }));
+  }
+  return out;
+}
+
+// ——— Le bilan de la semaine et la progression (bilan.js), sur la page « Ma semaine » ———
+const ACTION_TONE = { renforcer: "ok", conserver: "ok", tester: "", reduire: "warn", abandonner: "bad" };
+const dec = (x) => (x == null ? "—" : String(x).replace(".", ","));
+async function renderBilan(force) {
+  if (view !== "masemaine") return;
+  const path = "bilan" + (CR.bilanId ? "?id=" + CR.bilanId : "");
+  let d; try { d = await crGet(path, force); } catch (error) { return fail("ms-bilan", error); }
+  const r = d.review, open = crDo(async () => { CR.bilanId = null; await api("POST", "/cockpit/bilan/ouvrir" + inTz); }, "Bilan calculé", "bilan", path, "bilan/progression?semaines=4", "bilan/progression?semaines=8");
+  const mode = sel(Object.entries(d.modes), d.mode, { ariaLabel: "Apprentissage" });
+  mode.onchange = crDo(() => api("PUT", "/cockpit/bilan/mode" + inTz, { mode: mode.value }), "Réglage enregistré", "bilan", path, "semaine");
+  if (!r) { crDraw("ms-bilan", [el("div", { className: "card" }, ...head("Ton bilan de la semaine", "pas encore"), note("Le bilan s’ouvre tout seul à la fin de ta semaine. Tu peux aussi le calculer maintenant, sur ce qui est déjà publié (provisoire)."),
+    el("div", { className: "tools", style: "align-items:end" }, btn("Ouvrir le bilan maintenant", open, "main"), fld("Apprentissage", mode)))], d, force); return renderProgress(force); }
+  const c = r.counts, w = r.ai && r.ai.good?.length ? r.ai : r.written, isAI = w === r.ai;
+  const stat = (n, t) => el("div", {}, el("b", { textContent: n == null ? "—" : typeof n === "number" ? fr(n) : n }), el("span", { textContent: t }));
+  const vid = (v, label) => (v ? el("div", { className: "item small" }, el("div", { className: "item-top" }, el("b", { textContent: label + " : " + (v.songTitle || "son à confirmer") + " · " + (v.format || "format inconnu") }), crChip("note " + dec(v.score), label.startsWith("Meilleure") ? "ok" : "")),
+    el("p", { className: "meta", textContent: `${dayText(v.day)}${v.hour != null ? " " + v.hour + " h" : ""} · ${v.account} · ${fr(v.views)} vues · ${v.basis}` }), v.url ? ext(v.url, "Voir sur TikTok") : null) : null);
+  const group = (title, g) => (g.length ? el("div", {}, el("p", { className: "kicker", style: "margin-top:12px", textContent: title }), el("div", { className: "chips" }, ...g.slice(0, 6).map((x) => crChip(`${x.key} · ${dec(x.score)} · ${x.n} vid.${x.enough ? "" : " (provisoire)"}`, x.enough ? "" : "rule")))) : null);
+  const part = (title, list) => el("div", { className: "bi-part" }, el("h3", { textContent: title }), el("ul", { className: "bi-list" }, ...(list.length ? list : ["Rien à signaler."]).map((t) => el("li", { textContent: t }))));
+  const recoBtn = (x, what, label, cls) => btn(label, crDo(() => api("POST", `/cockpit/bilan/${r.id}/recos/${encodeURIComponent(x.id)}${inTz}`, { do: what }), null, "bilan", path, "semaine"), cls);
+  const songs = r.songs.map((s) => el("div", { className: "item" }, el("div", { className: "item-top" }, el("b", { textContent: s.title }), crChip(`${s.published} publiée${s.published > 1 ? "s" : ""} · note ${dec(s.score)}`)),
+    el("p", { className: "meta", textContent: `Recettes tirées de ${s.videos > 1 ? "ses " + s.videos + " vidéos vérifiées" : s.videos ? "sa seule vidéo vérifiée" : "aucune vidéo vérifiée"}, jamais de celles d’un autre morceau.` }),
+    s.recos.length ? el("div", { className: "rows" }, ...s.recos.map((x) => el("div", { className: "item small" + (x.status === "ignoree" ? " faded" : "") },
+      el("div", { className: "item-top" }, el("b", { textContent: x.actionText + " : " + x.text }), crChip(x.status === "appliquee" ? "Transmis à l’atelier" : x.status === "testee" ? "En test" : x.status === "ignoree" ? "Ignorée" : x.level, x.status === "appliquee" ? "ok" : ACTION_TONE[x.action])),
+      el("p", { className: "meta", textContent: x.basis + " · " + x.paramText }),
+      el("div", { className: "tools" }, x.status === "proposee" && x.applicable && d.mode !== "off" ? recoBtn(x, "appliquer", "Appliquer aux prochaines vidéos", "main") : null, x.status === "proposee" && x.testable && d.mode !== "off" ? recoBtn(x, "tester", "Tester (laboratoire)") : null,
+        x.status === "proposee" ? recoBtn(x, "ignorer", "Ignorer") : recoBtn(x, "annuler", x.status === "appliquee" ? "Retirer" : "Remettre"))))) : empty("Pas encore de recette sûre pour ce morceau.")));
+  const pitches = r.pitches?.length ? card("Pitches des sorties proches", plural(r.pitches.length, "sortie"), el("div", { className: "rows" }, ...r.pitches.map((x) => el("div", { className: "item small" },
+    el("div", { className: "item-top" }, el("b", { textContent: `« ${x.release} » · dans ${x.inDays} j` }), crChip(x.statusText, x.submitted ? "ok" : x.late ? "bad" : x.ready ? "acc" : "warn")),
+    x.missing.length && !x.ready ? el("p", { className: "meta", textContent: "Manque : " + x.missing.join(", ") }) : null, goLink("musique/" + x.song, "Ouvrir le pitch"))))) : null;
+  const rules = r.rules.length ? fold("Ce qui a été transmis à l’atelier (" + r.rules.length + ")", el("div", { className: "rows" }, ...r.rules.map((x) => el("div", { className: "item small" },
+    el("b", { textContent: `${x.song} · ${x.paramText}` }), el("p", { className: "meta", textContent: `Avant : ${x.oldText} · ${x.basis} · ${x.status === "active" ? `${x.used} génération${x.used > 1 ? "s" : ""} faite${x.used > 1 ? "s" : ""}, ${x.remaining ?? "∞"} restante${x.remaining > 1 ? "s" : ""}` : "arrêtée"}` }))))) : null;
+  const detail = fold("Le détail vidéo par vidéo (" + r.videos.length + ")", ...r.videos.map((v) => el("div", { className: "item small" },
+    el("div", { className: "item-top" }, el("b", { textContent: `${dayText(v.day)}${v.hour != null ? " " + v.hour + " h" : ""} · ${v.songTitle || "son à confirmer"} · ${v.format || "format inconnu"}` }), crChip(v.score == null ? "pas de note" : "note " + dec(v.score), v.weak ? "warn" : v.engaging ? "ok" : "")),
+    el("p", { className: "meta", textContent: [v.hook && "Accroche « " + v.hook + " »", v.intro && "intro : " + v.intro, v.extrait && "extrait : " + v.extrait, v.length && v.length + " s", ...v.montage].filter(Boolean).join(" · ") }),
+    el("p", { className: "meta", textContent: [v.account, `${fr(v.views)} vues`, v.likes != null && fr(v.likes) + " j’aime", v.comments != null && fr(v.comments) + " comm.", v.shares != null && fr(v.shares) + " partages", v.saves != null && fr(v.saves) + " enreg.",
+      v.checks.h24 != null && "24 h : " + fr(v.checks.h24), v.checks.h72 != null && "72 h : " + fr(v.checks.h72), v.checks.d7 != null && "7 j : " + fr(v.checks.d7), v.weak && "beaucoup de vues, peu d’interactions", v.engaging && "moins de vues, engagement fort", v.basis].filter(Boolean).join(" · ") }),
+    v.recipe.length ? el("p", { className: "meta", textContent: "Recette : " + v.recipe.join(" · ") }) : null, v.hashtags.length ? el("p", { className: "meta", textContent: v.hashtags.join(" ") }) : null)),
+    ...r.unavailable.map((t) => el("p", { className: "meta", textContent: t })));
+  const other = d.list.length > 1 ? sel(d.list.map((x) => [x.id, `${dayText(x.start)} → ${dayText(x.end)}${x.closed ? "" : " (provisoire)"}`]), r.id, { ariaLabel: "Autre bilan" }) : null;
+  if (other) other.onchange = () => { CR.bilanId = Number(other.value); renderBilan(true); };
+  crDraw("ms-bilan", [el("div", { className: "card glow" }, ...head("Ton bilan de la semaine", `du ${dayText(r.start)} au ${dayText(r.end)}${r.closed ? "" : " · provisoire"}`),
+    el("div", { className: "wk-stats" }, stat(c.generated, "générées"), stat(c.published, "publiées"), stat(c.unpublished, "jamais publiées"), stat(c.views, "vues"), stat(c.likes, "j’aime"), stat(c.comments, "commentaires"), stat(c.shares, "partages"), stat(c.saves, "enregistrements"),
+      stat(c.medianViews, "vues médianes"), stat(c.medianLift == null ? null : dec(c.medianLift), "rendement médian")),
+    note(`Une vidéo générée mais jamais publiée n’entre dans aucun classement. ${c.mature} vidéo${c.mature > 1 ? "s" : ""} avec 48 h de recul ; les plus jeunes sont comparées à 24 h, à âge égal.${r.young ? " Le bilan s’actualise quand leurs chiffres mûrissent." : ""} Un « — » : chiffre pas relevé.`),
+    vid(r.best, "Meilleure vidéo"), vid(r.worst, "Moins performante"),
+    group("Par morceau", r.groups.song), group("Formats", r.groups.format), group("Accroches", r.groups.intro), group("Extraits", r.groups.extrait), group("Durées", r.groups.length), group("Comptes", r.groups.account),
+    el("details", { className: "fold", style: "margin-top:12px" }, el("summary", { textContent: "Les réponses aux questions de la semaine" }), ...r.answers.map((x) => el("p", { className: "small" }, el("b", { textContent: x.q + " " }), x.a))),
+    el("div", { className: "tools", style: "margin-top:12px;align-items:end" }, btn("Actualiser le bilan", open), fld("Apprentissage", mode), other)),
+    el("div", { className: "card" }, ...head("L’analyse de ta semaine", isAI ? "écrite par l’IA du serveur" : "écrite par règles"), crChip(isAI ? "IA · chiffres vérifiés" : "règles", isAI ? "ia" : "rule"),
+      r.written.provisional ? note("Tendances provisoires : trop peu de vidéos mesurées pour conclure.") : null,
+      part("Ce qui a le mieux marché", w.good), part("Ce qui a moins bien marché", w.bad), part("Ce que j’ai appris", w.learned), part("Ce que je recommande pour la semaine prochaine", w.next),
+      note("Une corrélation n’est pas une cause : chaque recette reste vérifiée par les vidéos suivantes.")),
+    card("Ce qui change dans tes prochaines vidéos", d.modes[d.mode], d.mode === "off" ? note("Apprentissage désactivé : rien n’est transmis à l’atelier.") : null, ...songs), rules, pitches, detail], d, force);
+  renderProgress(force);
+}
+async function renderProgress(force) {
+  const n = CR.progWeeks || 8;
+  let d; try { d = await crGet("bilan/progression?semaines=" + n, force); } catch (error) { return fail("ms-prog", error); }
+  const span = seg([["4", "4 semaines"], ["8", "8 semaines"]], String(n), (k) => { CR.progWeeks = Number(k); renderProgress(false); });
+  const cell = (x) => el("td", { textContent: x == null ? "—" : typeof x === "number" ? dec(Math.round(x * 100) / 100) : x });
+  crDraw("ms-prog", [el("div", { className: "card" }, ...head("Ta progression semaine après semaine", n + " semaines"), span,
+    el("div", { className: "bi-table" }, el("table", {}, el("thead", {}, el("tr", {}, ...["Semaine", "Publiées", "Vues médianes", "Rendement médian", "Engagement", "Recettes fiables", "Tests finis", "Format gagnant", "En perte de vitesse"].map((t) => el("th", { textContent: t })))),
+      el("tbody", {}, ...d.weeks.map((w) => el("tr", {}, cell(`${short(w.start)} → ${short(w.end)}`), cell(w.published), cell(w.medianViews == null ? null : Math.round(w.medianViews)), cell(w.medianLift), cell(w.engagement), cell(w.reliable), cell(w.tests), cell(w.best && `${w.best.key} (${w.best.n})`), cell(w.worst && w.worst.key !== w.best?.key ? `${w.worst.key} (${w.worst.n})` : null)))))),
+    ...d.weeks.filter((w) => w.songs.length).slice(-1).map((w) => note("Qualité par morceau, dernière semaine mesurée : " + w.songs.map((s) => `${s.title} ${dec(s.score)} (${s.n})`).join(" · "))),
+    note("Rendement : les vues comparées aux vidéos voisines du même compte (1 = ta normale). Engagement : enregistrements, partages, commentaires et j’aime pour 1 000 vues, comparés à ton habitude. « Recettes fiables » : seulement les semaines qui ont un bilan."))], { d, n }, force);
+}

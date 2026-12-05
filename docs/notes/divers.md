@@ -147,6 +147,10 @@
   Programme versionné (`cockpit_programs`, `_program_versions`, `_program_actions`), page `cockpit#masemaine` relue en direct (avancement
   réel, jamais 100 % tant qu'une vidéo est en préparation). Une vidéo « validée » (`detail.validated`) n'est plus jamais remplacée
   automatiquement. Les points « vidéos montées » ne comptent pas les vidéos générées (`stockOf(…, true)`).
+- Consignes à l'IA, par compte (`consignes.js`, `cockpit_consignes`, test `server/test/consignes.mjs`) : texte libre dans « Ma semaine » ;
+  la citation entre guillemets est retrouvée dans `cockpit_phrases` sans IA et `make()` la prend pour chaque vidéo du morceau sur ce compte
+  (avant les conseils, après une expérience d'accroche ou une variante) ; l'IA du VPS rend ensuite « ce que j'ai compris » et des réglages
+  (gènes, format) filtrés par `cleanRules`. IA injoignable : `ai_state = 'echec'`, l'accroche reste appliquée. « Forcer cette accroche » (`forced`) : ligne cherchée dans les paroles de `promotable`, gardée en phrase cachée (`hidden = 1`, `auto = 0`) pour que seule la consigne la prenne ; effacée avec la consigne si aucune vidéo ne s'en sert.
 - « Trier mes vidéos » (Mes vidéos CUT, catégorie Cockpit) : `cut_video_trash`, 7 jours pour restaurer ; ne touche que `origin = 'cockpit'`
   sans `edited_from` créées avant le décompte affiché ; les générations passent à « supprimee » (historique gardé).
   - Conseils par morceau (`conseilsmorceau.js`, `cockpit_song_rules`, `cockpit_song_rule_uses`) : tirés des recettes du seul morceau ; une règle
@@ -157,8 +161,37 @@
   - Visual Finder (`visuels.js`, `cockpit_visual_refs`, `_collections`, `_searches`) : requêtes FR/EN par règles (et IA locale à la demande),
     liens vers les sources publiques ; une référence n'est utilisable dans CUT qu'avec preuve + usage commercial + modification confirmés, et
     toujours avec le fichier de l'artiste ; un fond relié à une référence sans droits confirmés est écarté par `backgroundsOf`.
+  - Pièges : `planWeek` retriait les phrases (sortie, gagnantes, jamais testées) et écrasait l'ordre pondéré de la rotation : un seul son prenait
+    toute la semaine. Les créneaux sont maintenant attribués par son (`rotation`), en déduisant les vidéos prêtes, car le plan est refait à chaque montage.
+  - Pièges : un « aujourd'hui » en UTC (`toISOString().slice(0, 10)`) se trompe d'un jour entre minuit et 1-2 h à Paris : prendre le jour à Paris.
   - Pièges : `get()` de node:sqlite rend `undefined` (pas `null`) quand rien ne correspond : écrire `x ? {…} : null` pour une réponse JSON.
   - Pièges : `crDraw` gardait l'ancien rendu quand le conteneur était recréé vide (fiche du morceau) : il redessine désormais tout conteneur vide.
+  - Bilan de la semaine (`bilan.js`, `cockpit_week_reviews`, `cockpit_review_recos`, réglage `cockpit_settings.learn_mode`) : calculé à la
+    clôture du programme (ou à la main, provisoire), avec les qualités et recettes existantes (aucun second calcul) ; une vidéo générée non
+    publiée n'entre dans aucun classement. Les recommandations passent à l'atelier comme règles de `cockpit_song_rules` (source `bilan`,
+    `review_id`, `old_value`, 5 générations), par morceau seulement ; mode automatique : le « fiable » seul ; désactivé : règles du bilan
+    arrêtées. Le bilan lance aussi `propose()` (les essais de la relecture IA ne restaient plus en attente jusqu'à l'ouverture de l'application).
+  - Pitch éditorial (`pitch.js`, `cockpit_pitches`, `cockpit_pitch_history`) : un seul enregistrement par morceau, montré dans la fiche du
+    morceau et dans la sortie (`releaseId`) ; son et version pris par identifiant dans ONIRIQUE CLOUD (aucune copie), paroles du CLOUD
+    (sans repères de temps) ou collées, à confirmer. L'IA du VPS travaille en tâche de fond (`job`) ; une version qui affirme une
+    production, un instrument, une collaboration ou un chiffre absents des faits est écartée. Sans IA : brouillon par règles.
+    Spotify ne publie pas de limite de caractères : l'artiste la recopie du formulaire. Le guide (aide Spotify relue le 4/12/2026) est
+    statique : le serveur ne fait aucune recherche sur Internet. « Copié » n'est jamais « soumis » ; un pitch validé n'est jamais remplacé
+    sans confirmation ; « soumis » (déclaré par l'artiste) coche le pitch dans la préparation de la sortie.
+  - Son relié (`cockpit_song_links`, `linkedTracks` et `linkSong` dans `accroches.js`) : un titre du CLOUD par morceau, choisi dans la fiche
+    du morceau ou de sa sortie (même lien) ; il remplace celui trouvé par le titre et compte tout de suite pour l'atelier (`promotable`),
+    sans attendre la date (sinon : 21 jours avant). Relier remplit la banque de phrases. L'ancienne colonne `cockpit_releases.cloud_track`
+    est reprise une fois au démarrage puis vidée.
+  - Retirer un morceau (`DELETE /api/cockpit/morceaux/:key`, `cockpit_hidden_songs`) : masqué dans `songsOf`, hors rotation et campagnes,
+    ses sorties supprimées ; CLOUD, vidéos, phrases et chiffres restent. Une nouvelle sortie au même titre le fait revenir.
+  - Pièges : après 22 h 30 (`LATE`, pilote.js), plus rien ne se monte pour le jour même ; « Ma semaine » ne compte plus ces vidéos « en préparation »,
+    et `test/masemaine.mjs` attend six jours à cette heure-là (il échouait le soir et bloquait `deploy.sh`).
+  - Pièges : `crDo` redessine la vue par `career()`, qui ne relance pas la fiche du morceau (`renderSong`) : une carte de cette fiche se
+    redessine elle-même après son action.
+  - Pièges : dans `directorCard`, une variable locale `head` masquait l'aide `head()` : la fiche d'une sortie plantait en production dès
+    qu'une sortie existait. Ne pas réutiliser le nom d'une aide commune pour une variable.
+  - Pièges : un commentaire `//` ajouté au milieu d'une ligne de cockpit.html avale la fin de la ligne (et tout le script) : jamais de
+    commentaire de ligne dans une instruction écrite sur une seule ligne.
 - Envoi TikTok officiel (`tiktok.js`) : Login Kit + Content Posting API en mode Upload (brouillon dans la boîte de réception, portée
   `video.upload`), pas de Direct Post (interdit aux comptes publics avant l'audit, et l'artiste ne veut pas de compte privé). Jetons scellés
   côté serveur, accord explicite avant l'envoi, un seul envoi par vidéo et par compte ; états envoi → traitement → boite (SEND_TO_USER_INBOX)
