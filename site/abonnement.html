@@ -100,9 +100,13 @@ details.detail > summary:hover { border-color: rgba(var(--acc), .6); }
   background: rgba(255,255,255,.04); color: var(--mist); font: 600 14px/1.2 var(--f-body); letter-spacing: 0; text-transform: none; text-align: center; cursor: pointer; text-decoration: none; transition: box-shadow .2s, transform .2s; }
 .offers .cta:hover:not(:disabled) { transform: translateY(-1px); color: var(--mist); }
 .offers .cta:disabled { opacity: .55; cursor: default; }
-.offers .cta.hot { border-color: rgba(var(--acc-hi), .7); background: linear-gradient(180deg, rgba(var(--acc), .9), rgba(var(--acc-lo), .95)); color: #fff;
+/* le bouton rouge reste rouge au survol (la règle générale des boutons le passerait au gris) : plus vif, plus de halo */
+.offers .btn.cta.hot, .offers .cta.hot { border-color: rgba(var(--acc-hi), .7); background: linear-gradient(180deg, rgba(var(--acc), .9), rgba(var(--acc-lo), .95)); color: #fff;
   box-shadow: 0 0 0 1px rgba(var(--acc), .35), 0 0 26px rgba(var(--acc), .55), inset 0 1px 0 rgba(255,255,255,.25); }
-.offers .cta.hot:hover:not(:disabled) { color: #fff; box-shadow: 0 0 0 1px rgba(var(--acc), .5), 0 0 38px rgba(var(--acc), .75), inset 0 1px 0 rgba(255,255,255,.25); }
+.offers .btn.cta.hot:hover:not(:disabled), .offers .cta.hot:hover:not(:disabled) { color: #fff; border-color: rgba(var(--acc-hi), .95);
+  background: linear-gradient(180deg, rgba(var(--acc-hi), .95), rgb(var(--acc)) 55%, rgba(var(--acc-lo), 1));
+  box-shadow: 0 0 0 1px rgba(var(--acc-hi), .55), 0 0 22px rgba(var(--acc), .9), 0 0 60px rgba(var(--acc), .6), 0 14px 40px -10px rgba(var(--acc), .8), inset 0 1px 0 rgba(255,255,255,.4); }
+.offers .btn.cta:not(.hot):hover:not(:disabled) { background: rgba(255,255,255,.07); border-color: rgba(var(--acc), .45); }
 .offers .cta.rose { border-color: rgba(255,179,187,.55); box-shadow: 0 0 22px rgba(255,179,187,.22), inset 0 0 18px rgba(255,179,187,.08); }
 .offers .cta svg { width: 15px; height: 15px; }
 .offers-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin: 34px auto 0; color: var(--haze); font: 500 12px/1.4 var(--f-mono); letter-spacing: .06em; }
