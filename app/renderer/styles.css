@@ -317,6 +317,8 @@ button.key.copy:hover { color: var(--pink); }
 /* Pastilles posées sur l'image : un fond un peu plus dense au lieu d'un flou d'arrière-plan, refait à chaque image du
    défilement pour chaque carte. */
 .cover .pill { position: absolute; top: 10px; left: 10px; background: rgba(9, 8, 10, 0.8); }
+.cover .pill.founder { left: auto; right: 10px; }
+.panel > .pill.founder { margin-top: 10px; }
 .card-body { display: flex; flex-direction: column; gap: 6px; padding: 14px 18px 18px; flex: 1; min-width: 0; }
 .card-body .creator { font: 500 9px/1 var(--mono); letter-spacing: 0.12em; color: var(--haze); text-transform: uppercase; }
 .card-body > .muted { color: var(--text); font-size: 13px; }

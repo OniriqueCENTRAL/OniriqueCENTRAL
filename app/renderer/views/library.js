@@ -17,7 +17,7 @@ function cover(product, badge) {
   const framed = product.imageManual ? 'shot framed' : 'shot'; // une image cadrée par un admin se montre centrée
   // Sans capture d'écran, la couverture est le sigil sur la couleur du plugin.
   const mark = h('img', { class: 'mark', src: 'assets/sigil.png', alt: '' });
-  const el = h('div', { class: 'cover' }, mark, badge);
+  const el = h('div', { class: 'cover' }, mark, badge, founders(product));
   if (product.image) {
     const show = (src) => mark.replaceWith(h('img', { class: framed, src, alt: `Interface de ${product.name}` }));
     if (images.has(product.image)) show(images.get(product.image));
@@ -29,6 +29,9 @@ function cover(product, badge) {
 /** Nombre de jours entiers restants avant l'expiration d'un droit (essai, licence à durée). */
 const daysLeft = (right) => Math.max(0, Math.ceil((right.expiresAt - Date.now()) / 86400_000));
 const trialAvailable = (product) => product.priceCents > 0 && !state.data.me.entitlements[product.id] && !state.data.me.trialsUsed.includes(product.id);
+
+/** Plugin réservé aux fondateurs : badge à part, en plus de l'état (prix, possédé…). */
+const founders = (product) => (product.foundersOnly ? pill('Fondateur', 'hot founder') : null);
 
 function badge(product) {
   const { right, install, update } = status(product);
@@ -337,6 +340,7 @@ export function detailView(id) {
 
   const installBlock = h('div', { class: 'panel', style: { '--accent': product.accent } },
     productName(product.name, true),
+    founders(product),
     h('p', { class: 'muted', style: { margin: '8px 0 18px' } }, product.tagline),
     h('div', { class: 'row between' }, right ? badge(product) : h('div', { class: 'price' }, euros(product.priceCents)),
       mainAction(product)),
