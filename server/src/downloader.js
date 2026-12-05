@@ -3,7 +3,7 @@
 // sans limite. Le fichier est fait dans un dossier jetable, envoyé, puis effacé.
 // Comme l'outil BPM et tonalité, le blanc du début (sous -60 dB) est retiré, et aussi le bruit de fond qui précède la
 // musique (leadIn) : le son démarre sur le premier échantillon.
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
@@ -102,6 +102,44 @@ const run = (bin, args, options = {}) => new Promise((resolve, reject) => execFi
   { timeout: 8 * 60_000, maxBuffer: 64 * 1024 * 1024, ...options },
   (error, stdout, stderr) => (error ? reject(Object.assign(error, { stderr: String(stderr) })) : resolve(stdout))));
 
+/** Comme run, mais la sortie se lit au fil de l'eau, ligne par ligne : onLine(ligne) rend true pour une ligne qu'il
+ *  garde pour lui (la progression), les autres forment la sortie rendue (stdout) et l'erreur (stderr, les 64 derniers ko). */
+const runLines = (bin, args, onLine, options = {}) => new Promise((resolve, reject) => {
+  const child = spawn(bin, args, { env: options.env || process.env, windowsHide: true });
+  let out = '', err = '', killed = false;
+  const rest = { out: '', err: '' };
+  const keep = (which, line) => {
+    if (onLine(line)) return;
+    if (which === 'out') out += line + '\n';
+    else err = (err + line + '\n').slice(-64 * 1024);
+  };
+  const feed = (which, chunk) => {
+    const lines = (rest[which] + chunk.toString('utf8')).split(/\r?\n|\r/);
+    rest[which] = lines.pop();
+    for (const line of lines) keep(which, line);
+  };
+  const timer = setTimeout(() => { killed = true; child.kill('SIGKILL'); }, options.timeout || 8 * 60_000);
+  child.stdout.on('data', (chunk) => feed('out', chunk));
+  child.stderr.on('data', (chunk) => feed('err', chunk));
+  child.on('error', (error) => { clearTimeout(timer); reject(Object.assign(error, { stderr: err })); });
+  child.on('close', (code) => {
+    clearTimeout(timer);
+    for (const which of ['out', 'err']) if (rest[which]) keep(which, rest[which]);
+    if (code === 0 && !killed) resolve(out);
+    else reject(Object.assign(new Error(`${bin} : code ${code}`), { stderr: err, killed }));
+  });
+});
+
+// La progression de chaque téléchargement, pour la barre de la page : un numéro tiré au hasard par la page (rien
+// d'autre ne le relie à quelqu'un), l'étape (download : la vidéo arrive sur le serveur ; convert : le fichier se
+// fabrique ; ready : il part vers la page, qui mesure elle-même la réception) et le pourcentage de l'étape.
+const JOB_ID = /^[A-Za-z0-9_-]{8,64}$/;
+const jobs = new Map();
+const setJob = (id, stage, percent) => {
+  if (id) jobs.set(id, { stage, percent: Math.max(0, Math.min(100, Math.round(percent || 0))), t: Date.now() });
+};
+setInterval(() => { const t = Date.now(); for (const [id, job] of jobs) if (t - job.t > 10 * 60_000) jobs.delete(id); }, 60_000).unref();
+
 // yt-dlp suit les changements de YouTube presque chaque semaine : celui du système (apt) est vite trop vieux. Le serveur
 // garde donc la dernière version officielle (GitHub, en HTTPS) dans ses données, rafraîchie une fois par jour, et retombe
 // sur celui du système si GitHub ne répond pas. Node sert de moteur JavaScript aux défis de YouTube.
@@ -128,7 +166,14 @@ export async function ytdlpCommand() {
 }
 
 export function mountDownloader(app, { optionalUser, wrap }) {
+  // Où en est un téléchargement (la page la demande deux ou trois fois par seconde tant qu'elle attend).
+  app.get('/api/downloader/progress/:job', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(JOB_ID.test(req.params.job) && jobs.get(req.params.job) || { stage: null, percent: 0 });
+  });
+
   app.post('/api/downloader/youtube', wrap(async (req, res) => {
+    const job = JOB_ID.test(String(req.body?.job || '')) ? String(req.body.job) : null;
     const user = optionalUser(req);
     const free = !user || user.role === 'user'; // ONIRIQUE (vip), partenaires, admins, fondateurs : sans limite
     const key = user ? 'u' + user.id : 'ip:' + req.ip;
@@ -144,7 +189,8 @@ export function mountDownloader(app, { optionalUser, wrap }) {
     if (free) lastStart.set(key, Date.now());
     fs.mkdirSync(workDir, { recursive: true });
     const dir = fs.mkdtempSync(path.join(workDir, 'job-'));
-    const clean = () => fs.rm(dir, { recursive: true, force: true }, () => {});
+    const clean = () => { fs.rm(dir, { recursive: true, force: true }, () => {}); if (job) jobs.delete(job); };
+    setJob(job, 'download', 0);
     try {
       // 1. Le flux audio d'origine, sans conversion (un seul encodage, à la fin). En MP4 : la vidéo HD (1080p au plus,
       //    H.264 d'abord, lisible partout) et le son AAC, réunis sans réencodage.
@@ -158,10 +204,29 @@ export function mountDownloader(app, { optionalUser, wrap }) {
           ? ['-f', 'bv*[height<=1080][vcodec^=avc1]+ba[ext=m4a]/bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080][ext=mp4]/bv*[height<=1080]+ba',
             '--merge-output-format', 'mp4', '--max-filesize', '1500M']
           : ['-f', 'bestaudio/best'];
+      // La progression de yt-dlp, une ligne « ONQP octets-reçus taille taille-estimée » par paquet ; en MP4 YouTube, deux
+      // fichiers à la suite (l'image puis le son) : quand les octets repartent de zéro, c'est le second.
+      const parts = source.site === 'youtube' && format === 'mp4' ? 2 : 1;
+      let part = 0, lastBytes = 0, duration = 0;
+      const progress = (line) => {
+        const d = line.match(/^ONQD (\S+)/);
+        if (d) { duration = parseFloat(d[1]) || 0; return true; }
+        const m = line.match(/^ONQP (\S+) (\S+) (\S+)/);
+        if (!m) return false;
+        const done = Number(m[1]), total = Number(m[2]) || Number(m[3]);
+        if (Number.isFinite(done) && total > 0) {
+          if (done < lastBytes * 0.5 && part < parts - 1) part++;
+          lastBytes = done;
+          setJob(job, 'download', (part + Math.min(1, done / total)) / parts * 100);
+        }
+        return true;
+      };
       try {
-        title = String(await run(bin, [...extra, ...cookies, '--encoding', 'utf-8', '--no-playlist', '--no-progress', '--no-warnings', '--no-simulate', '-O', '%(title)s',
+        title = String(await runLines(bin, [...extra, ...cookies, '--encoding', 'utf-8', '--no-playlist', '--progress', '--newline',
+          '--progress-template', 'download:ONQP %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s',
+          '--no-warnings', '--no-simulate', '-O', 'ONQD %(duration)s', '-O', '%(title)s',
           '--match-filter', `duration <= ${MAX_SECONDS}`, ...pick, '-o', path.join(dir, 'source.%(ext)s'),
-          '--', source.url], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } })).trim();
+          '--', source.url], progress, { env: { ...process.env, PYTHONIOENCODING: 'utf-8' } })).trim();
       } catch (error) {
         const why = error.stderr || '';
         if (error.killed) throw new HttpError(504, 'Le téléchargement a pris trop de temps.');
@@ -176,11 +241,13 @@ export function mountDownloader(app, { optionalUser, wrap }) {
       if (!got) throw new HttpError(422, 'Vidéo trop longue (20 minutes au plus) ou sans piste audio.');
       const input = path.join(dir, got);
       if (format === 'mp4') { // l'image et le son restent tels quels : couper le début décalerait la vidéo
+        setJob(job, 'ready', 100);
         res.set({ 'Cache-Control': 'no-store', 'X-Title': encodeURIComponent(title), 'X-Lead-Ms': '0' });
         return res.download(input, `${fileTitle(title)}.mp4`, () => { clean(); running--; });
       }
 
       // 2. Le blanc du début, mesuré à la fréquence du fichier rendu (48 kHz en WAV, 44,1 kHz en MP3).
+      setJob(job, 'convert', 0);
       const rate = format === 'wav' ? 48000 : 44100, channels = 2;
       const head = await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', input, '-t', String(SCAN_SECONDS), '-vn',
         '-ac', String(channels), '-ar', String(rate), '-f', 'f32le', 'pipe:1'], { encoding: 'buffer' });
@@ -189,10 +256,17 @@ export function mountDownloader(app, { optionalUser, wrap }) {
       // 3. Le fichier final, coupé à l'échantillon près. Le MP3 garde l'en-tête LAME qui dit aux logiciels d'ignorer
       //    le court silence que tout encodeur MP3 ajoute : il tombe sur la grille dans un DAW.
       const output = path.join(dir, 'out.' + format);
-      await run('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', input, '-vn', '-ac', String(channels),
+      //    ffmpeg dit où il en est (-progress) : le temps déjà écrit, rapporté à la durée de la vidéo.
+      const length = Math.max(1, duration - lead / rate);
+      await runLines('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1', '-y', '-i', input, '-vn', '-ac', String(channels),
         '-af', `aresample=${rate},atrim=start_sample=${lead},asetpts=PTS-STARTPTS`, '-map_metadata', '-1',
         ...(format === 'mp3' ? ['-c:a', 'libmp3lame', '-b:a', kbps + 'k', '-id3v2_version', '3', '-metadata', `title=${title}`] : ['-c:a', 'pcm_s24le']),
-        output]);
+        output], (line) => {
+        const t = line.match(/^out_time_(?:us|ms)=(\d+)/);
+        if (t && duration > 0) setJob(job, 'convert', Number(t[1]) / 1e6 / length * 100);
+        return /^[a-z_]+=/.test(line);
+      });
+      setJob(job, 'ready', 100);
 
       res.set({ 'Cache-Control': 'no-store', 'X-Title': encodeURIComponent(title), 'X-Lead-Ms': String(Math.round(lead / rate * 1000)) });
       res.download(output, `${fileTitle(title)}.${format}`, () => { clean(); running--; });

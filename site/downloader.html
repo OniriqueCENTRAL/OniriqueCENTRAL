@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
-<script src="assets/i18n.js?v=f53eb953"></script>
+<script src="assets/i18n.js?v=5c012cbb"></script>
 <script src="assets/ui.js?v=4"></script>
 <script src="assets/annonce.js?v=7"></script>
 <script src="/api/announce.js" async></script>
@@ -24,6 +24,14 @@
 .yt iframe { width: 100%; aspect-ratio: 16 / 9; border: 1px solid var(--line); border-radius: var(--r-ctl); background: #000; display: block; }
 .yt h3 { margin: 8px 0 4px; font: 700 18px/1.3 var(--f-display); color: var(--mist); overflow-wrap: anywhere; }
 @media (max-width: 640px) { .yt { grid-template-columns: 1fr; } }
+/* La barre de progression du téléchargement */
+.progress { display: grid; gap: 8px; }
+.progress[hidden] { display: none; }
+.progress .track { height: 8px; border-radius: 999px; background: rgba(255,255,255,.05); border: 1px solid var(--line); overflow: hidden; }
+.progress .track i { display: block; height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, rgba(var(--acc),.55), rgb(var(--acc)));
+  box-shadow: 0 0 14px rgba(var(--acc),.55); transition: width .35s ease; }
+.progress .state { display: flex; justify-content: space-between; gap: 12px; margin: 0; font: 500 13px/1.4 var(--f-body); color: var(--haze); }
+.progress .state b { font: 600 13px/1.4 var(--f-mono); color: var(--mist); }
 </style>
 <link rel="stylesheet" href="/assets/da.css?v=9">
 <script src="/assets/accent.js?v=1"></script>
@@ -54,6 +62,10 @@
       <div class="row">
         <select id="yt-format" aria-label="Format du téléchargement" style="flex:1 1 200px"><option value="mp3:320">MP3 320 kbit/s</option><option value="mp3:192">MP3 192 kbit/s</option><option value="mp3:128">MP3 128 kbit/s</option><option value="wav:0">WAV 24 bits, 48 kHz</option><option value="mp4:0">MP4 HD (vidéo jusqu’à 1080p)</option></select>
         <button class="go" id="yt-download" type="button">Télécharger</button>
+      </div>
+      <div class="progress" id="dl-progress" hidden>
+        <div class="track" id="dl-track" role="progressbar" aria-label="Progression du téléchargement" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="dl-fill"></i></div>
+        <p class="state"><span id="dl-state">Préparation…</span><b id="dl-percent">0 %</b></p>
       </div>
       <label class="tick"><input id="prod" type="checkbox"> PROD <small>— ajoute le BPM et la tonalité au nom : « Titre - 140 BPM - F minor »</small></label>
       <p class="hint">Uniquement pour des vidéos dont tu as les droits (les tiennes, celles de tes collabs, celles sous licence libre). En téléchargeant, tu acceptes les <a href="cgv#downloader">conditions du Downloader</a>. L’aperçu d’un lien YouTube charge le lecteur de YouTube, qui peut alors déposer des cookies (<a href="cookies#youtube">en savoir plus</a>).</p>
@@ -156,6 +168,25 @@ async function prodTag(blob) {
   return [r.tempo && bpmText(r.tempo.bpm) + " BPM", r.key && keyName(r.key)].filter(Boolean).join(" - ");
 }
 
+// ——— La barre de progression : le serveur dit où il en est (la vidéo qui arrive chez lui, puis la fabrication du
+// fichier), la page mesure ensuite elle-même la réception. Elle n'avance jamais à reculons. ———
+const bar = {
+  at: 0,
+  show() { this.at = 0; $("dl-progress").hidden = false; this.set(0, "Préparation…"); },
+  set(percent, text) {
+    this.at = Math.max(this.at, Math.min(100, percent));
+    $("dl-fill").style.width = this.at.toFixed(1) + "%";
+    $("dl-track").setAttribute("aria-valuenow", Math.round(this.at));
+    $("dl-percent").textContent = Math.round(this.at) + " %";
+    if (text) $("dl-state").textContent = text;
+  },
+  // sans nouvelle du serveur (YouTube qui prépare la vidéo, un gros fichier) : la barre avance doucement vers la fin
+  // de l'étape en cours, sans jamais la dépasser, pour ne pas paraître bloquée
+  creep(ceiling) { if (this.at < ceiling) this.set(this.at + (ceiling - this.at) * 0.06); },
+  hide() { $("dl-progress").hidden = true; },
+};
+const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
+
 // ——— Télécharger : le serveur extrait l’audio avec yt-dlp, retire le blanc du début (server/src/downloader.js) ———
 $("yt-download").onclick = async () => {
   $("url-error").textContent = $("done").textContent = "";
@@ -163,14 +194,46 @@ $("yt-download").onclick = async () => {
   const [format, kbps] = $("yt-format").value.split(":");
   const button = $("yt-download"), label = button.textContent;
   button.disabled = true;
-  button.textContent = "Téléchargement… (jusqu’à une minute)";
+  button.textContent = "Téléchargement…";
+  // Les parts de la barre : la vidéo qui arrive sur le serveur, la fabrication du MP3 ou du WAV, puis la réception.
+  const video = format === "mp4", toServer = video ? 85 : 65, made = video ? 85 : 88;
+  const job = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36)).replace(/-/g, "");
+  let waiting = true;
+  bar.show();
+  (async () => {
+    while (waiting) {
+      try {
+        const step = await (await fetch("/api/downloader/progress/" + job, { cache: "no-store" })).json();
+        if (!waiting) break;
+        if (step.stage === "download" && step.percent > 0) { bar.set(step.percent * toServer / 100, "Récupération de la vidéo…"); bar.creep(toServer * 0.98); }
+        else if (step.stage === "download") { bar.set(0, "Recherche de la vidéo…"); bar.creep(toServer * 0.15); }
+        else if (step.stage === "convert") { bar.set(toServer + step.percent * (made - toServer) / 100, "Conversion du son…"); bar.creep(made * 0.98); }
+        else if (step.stage === "ready") bar.set(made, "Réception du fichier…");
+        else bar.creep(toServer * 0.1);
+      } catch { /* une question perdue : la suivante répondra */ }
+      await sleep(400);
+    }
+  })();
   try {
     const response = await fetch("/api/downloader/youtube", {
       method: "POST", headers: { "Content-Type": "application/json", ...(TOKEN ? { Authorization: "Bearer " + TOKEN } : {}) },
-      body: JSON.stringify({ url: $("url").value.trim(), format, kbps }),
+      body: JSON.stringify({ url: $("url").value.trim(), format, kbps, job }),
     });
+    waiting = false;
     if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "Le téléchargement a échoué.");
-    const blob = await response.blob();
+    // La réception, octet par octet (sans taille annoncée, la barre avance par paquets jusqu'au bout).
+    const size = +response.headers.get("Content-Length") || 0;
+    bar.set(made, "Réception du fichier…");
+    const reader = response.body.getReader(), chunks = [];
+    for (let got = 0; ;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      got += value.length;
+      bar.set(made + (size ? got / size : 1 - 1 / (1 + got / 4e6)) * (100 - made));
+    }
+    bar.set(100);
+    const blob = new Blob(chunks, { type: response.headers.get("Content-Type") || "" });
     // Le nom choisi par le serveur (titre nettoyé) : filename*= (le vrai titre) quand il a des accents ou des emojis,
     // sinon filename="" ; ce dernier, toujours écrit avant, n’en a qu’une copie en « ? ».
     const disposition = response.headers.get("Content-Disposition") || "";
@@ -191,6 +254,9 @@ $("yt-download").onclick = async () => {
   } catch (error) {
     $("url-error").textContent = error instanceof TypeError ? "Connexion perdue pendant le téléchargement." : error.message;
   }
+  waiting = false;
+  if (!$("url-error").textContent) await sleep(700);   // la barre pleine, un instant : c'est fini
+  bar.hide();
   button.textContent = label;
   button.disabled = false;
 };

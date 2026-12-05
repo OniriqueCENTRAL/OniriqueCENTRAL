@@ -86,5 +86,12 @@
  "L'aperçu YouTube du Downloader": "The Downloader's YouTube preview",
  "Les polices de caractères, les images et les scripts sont servis par le site lui-même. Votre navigateur ne contacte aucun autre service en affichant une page ; seuls le lecteur Spotify et l'aperçu YouTube, décrits ci-dessus, le font, et uniquement après votre clic.": "Fonts, images and scripts are served by the site itself. Your browser contacts no other service when displaying a page; only the Spotify player and the YouTube preview described above do so, and only after you click.",
  "Pour un lien TikTok, il n'y a pas d'aperçu : votre navigateur ne contacte jamais TikTok, c'est le serveur d'Onirique qui récupère la vidéo.": "For a TikTok link, there is no preview: your browser never contacts TikTok; Onirique's server fetches the video.",
- "Vidéo": "Video"
+ "Vidéo": "Video",
+ "Préparation…": "Getting ready…",
+ "Récupération de la vidéo…": "Fetching the video…",
+ "Conversion du son…": "Converting the audio…",
+ "Réception du fichier…": "Receiving the file…",
+ "Téléchargement…": "Downloading…",
+ "Progression du téléchargement": "Download progress",
+ "Recherche de la vidéo…": "Finding the video…"
 }
