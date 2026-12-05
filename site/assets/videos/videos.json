@@ -829,13 +829,13 @@
   "replace": true,
   "items": [
    {
-    "src": "eq-bandes.mp4",
+    "src": "eq-bandes-60.mp4",
     "fr": {
      "kicker": "Huit bandes",
      "title": "Directement sur l'analyseur",
      "text": [
       "Huit bandes à tirer directement sur l'analyseur : cloche, shelf grave et aigu, notch, coupe-bas et coupe-haut de 12 à 48 dB par octave.",
-      "La molette sur un point règle sa largeur, et le casque fait écouter une bande seule tant que tu tiens son point."
+      "La molette sur un point règle sa largeur, le casque fait écouter une bande seule tant que tu tiens son point, et un double-clic dans le vide pose une nouvelle bande à cet endroit."
      ]
     },
     "en": {
@@ -843,12 +843,12 @@
      "title": "Right on the analyser",
      "text": [
       "Eight bands you drag right on the analyser: bell, low and high shelf, notch, low-cut and high-cut from 12 to 48 dB per octave.",
-      "The wheel on a point sets its width, and the headphones let you hear one band alone while you hold its point."
+      "The wheel on a point sets its width, the headphones let you hear one band alone while you hold its point, and a double-click on an empty spot drops a new band right there."
      ]
     }
    },
    {
-    "src": "eq-dyn.mp4",
+    "src": "eq-dyn-60.mp4",
     "fr": {
      "kicker": "Dynamique",
      "title": "GAIN et RANGE, séparés",
@@ -867,7 +867,45 @@
     }
    },
    {
-    "src": "eq-instances.mp4",
+    "src": "eq-follow-60.mp4",
+    "fr": {
+     "kicker": "FOLLOW",
+     "title": "La bande suit la voix",
+     "text": [
+      "Chaque bande peut suivre la note chantée au lieu de rester sur sa fréquence : ×1 suit la note, ×2 une octave au-dessus, ×3 à ×8 ses harmoniques, et ×½ reste une octave en dessous, une coupe qui ne passe jamais sous la voix.",
+      "Avec DYN, elle ne creuse la note que quand elle ressort ; avec le SIDECHAIN sur EXT, elle suit la voix qui arrive en sidechain pour creuser la prod pendant qu'elle chante. Dans les trois traitements, sans latence ajoutée."
+     ]
+    },
+    "en": {
+     "kicker": "FOLLOW",
+     "title": "The band follows the voice",
+     "text": [
+      "Any band can follow the sung note instead of staying on its frequency: ×1 follows the note, ×2 an octave above, ×3 to ×8 its harmonics, and ×½ stays an octave below, a cut that never goes under the voice.",
+      "With DYN it only digs into the note when it pokes out; with the SIDECHAIN on EXT it follows the voice coming in on the sidechain, to carve the beat while the vocal sings. In all three processing modes, with no added latency."
+     ]
+    }
+   },
+   {
+    "src": "eq-selection-60.mp4",
+    "fr": {
+     "kicker": "Plusieurs bandes",
+     "title": "Sélection, annuler, valeurs au clavier",
+     "text": [
+      "Un cadre tiré dans le vide de l'analyseur sélectionne plusieurs bandes (Maj + clic pour en ajouter ou en retirer une) : elles bougent ensemble, un clic droit les règle d'un coup, et Suppr les retire.",
+      "Les boutons annuler et rétablir ramènent chaque réglage d'un clic. Un double-clic sur une valeur permet de la taper au clavier : « 1.2k », « 1200 » ou « -2.7 »."
+     ]
+    },
+    "en": {
+     "kicker": "Several bands",
+     "title": "Selection, undo, typed values",
+     "text": [
+      "Drag a box on an empty part of the analyser to select several bands (Shift + click to add or remove one): they move together, a right-click sets them all at once, and Delete removes them.",
+      "The undo and redo buttons bring back any change in one click. Double-click a value to type it in: \"1.2k\", \"1200\" or \"-2.7\"."
+     ]
+    }
+   },
+   {
+    "src": "eq-instances-60.mp4",
     "fr": {
      "kicker": "INSTANCES",
      "title": "Toute ta session, une fenêtre",
