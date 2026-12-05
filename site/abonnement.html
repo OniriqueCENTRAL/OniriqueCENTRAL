@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <meta charset="utf-8">
-<script src="assets/i18n.js?v=5c012cbb"></script>
+<script src="assets/i18n.js?v=7b23bfd5"></script>
 <script src="assets/ui.js?v=4"></script>
 <script src="assets/annonce.js?v=7"></script>
 <script src="/api/announce.js" async></script>
@@ -52,6 +52,65 @@ details.detail > summary::after { content: "+"; margin-left: 8px; }
 details.detail[open] > summary::after { content: "−"; }
 details.detail > summary:hover { border-color: rgba(var(--acc), .6); }
 [hidden] { display: none !important; }
+
+/* Les formules : trois cartes de verre, la populaire au centre (plus large que la colonne de texte) */
+.offers-wrap { width: min(1120px, 100vw - 32px); margin: 48px 0 0 calc((100% - min(1120px, 100vw - 32px)) / 2); }
+.offers-head { text-align: center; margin: 0 auto 26px; max-width: 760px; }
+.offers-head h2 { margin: 14px 0 8px; font: 800 clamp(26px, 4.6vw, 40px)/1.15 var(--f-display); letter-spacing: -.01em; text-wrap: balance; }
+.offers-head h2 em { font-style: normal; color: var(--ember); }
+.offers-head > p:not(.eyebrow) { margin: 0; color: var(--haze); font-size: 16px; }
+.period { display: inline-flex; gap: 4px; margin: 22px auto 0; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.03); }
+.period button { padding: 10px 18px; border: 0; border-radius: 999px; background: transparent; color: var(--haze); font: 600 13px/1 var(--f-body); cursor: pointer; }
+.period button.on { background: var(--lit); color: #fff; box-shadow: 0 0 18px rgba(var(--acc), .35), inset 0 1px 0 rgba(255,255,255,.18); }
+.period small { margin-left: 6px; font: 600 10px/1 var(--f-mono); letter-spacing: .08em; color: var(--ember-text); }
+.period button.on small { color: #fff; }
+.offers { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr)); gap: 18px; align-items: stretch; max-width: 1080px; margin: 0 auto; }
+.offer { position: relative; display: flex; flex-direction: column; padding: 22px; border: 1px solid var(--line); border-radius: 22px;
+  background: var(--glass), rgba(14,10,12,.72); box-shadow: 0 24px 60px -30px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06); }
+.offer.pop { margin: -14px 0; border-color: rgba(var(--acc), .55);
+  background: radial-gradient(120% 70% at 50% 0%, rgba(var(--acc), .22), transparent 62%), var(--glass), rgba(18,10,13,.8);
+  box-shadow: 0 0 0 1px rgba(var(--acc), .25), 0 30px 80px -28px rgba(var(--acc), .55), inset 0 1px 0 rgba(255,255,255,.08); }
+.offer.cloud { background: radial-gradient(120% 70% at 50% 0%, rgba(255,179,187,.09), transparent 60%), var(--glass), rgba(14,10,12,.72); }
+.offer.mine { border-color: rgba(var(--acc), .45); }
+.o-top { padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.035); }
+.o-name { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.o-name h3 { margin: 0; font: 800 clamp(18px, 2.2vw, 22px)/1.15 var(--f-display); letter-spacing: -.01em; }
+.offer.pop .o-name h3 { background: linear-gradient(180deg, #fff, var(--rose)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.o-lead { margin: 8px 0 0; color: var(--haze); font-size: 14px; line-height: 1.5; }
+.tag { flex: none; padding: 5px 9px; border-radius: 7px; font: 700 10px/1 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; }
+.tag.hot { color: #fff; background: linear-gradient(180deg, rgb(var(--acc)), rgb(var(--acc-lo))); box-shadow: 0 0 14px rgba(var(--acc), .6), inset 0 1px 0 rgba(255,255,255,.3); }
+.tag.soft { color: var(--label); background: rgba(255,255,255,.08); border: 1px solid var(--line); }
+.tag.rose { color: #2a0f13; background: linear-gradient(180deg, #ffd2d7, var(--rose)); }
+.o-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.o-price b { font: 800 34px/1 var(--f-display); letter-spacing: -.02em; white-space: nowrap; }
+.o-price span { color: var(--haze); font: 500 12px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.o-price s { color: var(--haze); font: 500 14px/1 var(--f-body); }
+.o-note { min-height: 18px; margin: 6px 0 0; color: var(--ember-text); font: 500 12px/1.4 var(--f-mono); }
+.offer h4 { margin: 20px 4px 10px; font: 600 12px/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--label); }
+.offer ul { display: grid; gap: 9px; margin: 0; padding: 0 4px; list-style: none; }
+.offer li { display: flex; gap: 10px; align-items: flex-start; color: var(--soft); font-size: 14px; line-height: 1.4; }
+.offer li::before { content: ""; flex: none; width: 16px; height: 16px; margin-top: 1px; border-radius: 5px; border: 1px solid rgba(255,255,255,.16);
+  background: rgba(255,255,255,.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.3l2.4 2.4L12 5' fill='none' stroke='%23F4ECEC' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px no-repeat; }
+.offer.pop li::before { border-color: rgba(var(--acc), .6); background-color: rgba(var(--acc), .28); }
+.offer li.plus::before { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 4.5v7M4.5 8h7' fill='none' stroke='%23F4ECEC' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.offer li b { color: var(--mist); font-weight: 600; }
+.o-foot { margin-top: auto; padding-top: 20px; }
+.o-foot > div { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 16px; background: rgba(255,255,255,.03); }
+.offers .cta { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 14px 18px; border-radius: 12px; border: 1px solid var(--line);
+  background: rgba(255,255,255,.04); color: var(--mist); font: 600 14px/1.2 var(--f-body); letter-spacing: 0; text-transform: none; text-align: center; cursor: pointer; text-decoration: none; transition: box-shadow .2s, transform .2s; }
+.offers .cta:hover:not(:disabled) { transform: translateY(-1px); color: var(--mist); }
+.offers .cta:disabled { opacity: .55; cursor: default; }
+.offers .cta.hot { border-color: rgba(var(--acc-hi), .7); background: linear-gradient(180deg, rgba(var(--acc), .9), rgba(var(--acc-lo), .95)); color: #fff;
+  box-shadow: 0 0 0 1px rgba(var(--acc), .35), 0 0 26px rgba(var(--acc), .55), inset 0 1px 0 rgba(255,255,255,.25); }
+.offers .cta.hot:hover:not(:disabled) { color: #fff; box-shadow: 0 0 0 1px rgba(var(--acc), .5), 0 0 38px rgba(var(--acc), .75), inset 0 1px 0 rgba(255,255,255,.25); }
+.offers .cta.rose { border-color: rgba(255,179,187,.55); box-shadow: 0 0 22px rgba(255,179,187,.22), inset 0 0 18px rgba(255,179,187,.08); }
+.offers .cta svg { width: 15px; height: 15px; }
+.offers-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin: 34px auto 0; color: var(--haze); font: 500 12px/1.4 var(--f-mono); letter-spacing: .06em; }
+.offers-foot span::before { content: "✦ "; color: var(--ember); }
+@media (max-width: 900px) {
+  .offers { grid-template-columns: 1fr; max-width: 460px; }
+  .offer.pop { margin: 0; order: -1; }
+}
 </style>
 <link rel="stylesheet" href="/assets/da.css?v=9">
 <script src="/assets/accent.js?v=1"></script>
@@ -87,8 +146,19 @@ details.detail > summary:hover { border-color: rgba(var(--acc), .6); }
       <div id="plugins"></div>
       <div class="actions"><button class="btn" type="button" id="portal">Paiement et factures</button></div>
     </div>
-    <h2 id="plans-title">Formules</h2>
-    <div class="plans" id="plans"></div>
+    <section class="offers-wrap" id="offers-wrap" aria-labelledby="offers-title">
+      <div class="offers-head">
+        <p class="eyebrow" id="plans-title">Formules</p>
+        <h2 id="offers-title">Toute ta chaîne vocale. <em>Un seul abonnement.</em></h2>
+        <p>Les plugins ONIRIQUE, leurs mises à jour et tes outils de sortie, sans engagement.</p>
+        <div class="period" role="group" aria-label="Paiement">
+          <button type="button" data-period="month">Mensuel</button>
+          <button type="button" data-period="year">Annuel <small id="period-save"></small></button>
+        </div>
+      </div>
+      <div class="offers" id="plans"></div>
+      <p class="offers-foot"><span>Sans engagement</span><span>Paiement sécurisé</span><span>Accès jusqu’à la fin de la période payée</span></p>
+    </section>
     <div id="monthly-box" hidden><h2>Plugins au mois et en plusieurs fois</h2><div id="monthly"></div></div>
   </section>
 </main>
@@ -178,44 +248,10 @@ async function load() {
             "Résilier l’abonnement ? Tu gardes l’accès jusqu’au " + date(sub.currentPeriodEnd) + ". Ensuite, seuls les plugins achetés à l’unité restent utilisables.")])
     : card("Aucun abonnement", "Inactif", false, ["Choisis une formule ci-dessous : tous les plugins ONIRIQUE, résiliable à tout moment. Les plugins achetés à l’unité te restent acquis."], []));
 
-  // Les formules : s'abonner, ou passer de la sienne à une autre.
-  $("plans-title").textContent = sub ? "Changer de formule" : "Formules";
-  $("plans").replaceChildren(...catalog.plans.map((p) => {
-    const mine = sub && sub.planId === p.id;
-    const box = el("div", "card" + (mine ? " current" : ""));
-    const price = el("div", "price", euros(p.sale && !sub ? p.sale.priceCents : p.priceCents));
-    price.append(el("small", "", " / " + per(p.interval).toUpperCase()));
-    if (p.sale && !sub) price.append(el("s", "", euros(p.priceCents)));
-    box.append(el("p", "eyebrow", p.interval === "year" ? "Annuel" : "Mensuel"), el("h3", "", p.name), price);
-    if (p.sale && !sub) box.append(el("p", "muted", p.sale.label + " " + p.sale.periodText + " (" + p.sale.name + ", " + p.sale.until + "), puis " + euros(p.priceCents) + " par " + per(p.interval) + "."));
-    if (p.description) box.append(el("p", "muted", p.description));
-    // Le détail : les plugins compris (tous les plugins ONIRIQUE quand la formule n'en choisit pas), et ce qui va avec.
-    const ids = p.productIds?.length ? p.productIds : catalog.products.filter((x) => x.creator === "onirique" && x.priceCents > 0).map((x) => x.id);
-    box.append(detail([
-      "Plugins compris : " + (names(ids) || "les plugins ONIRIQUE") + ".",
-      p.productIds?.length ? "" : "Les nouveaux plugins ONIRIQUE s’ajoutent d’eux-mêmes à la formule.",
-      "Mises à jour comprises, tant que l’abonnement est actif.",
-      "ONIRIQUE CLOUD, ta page de liens et ONIRIQUE CUT inclus.",
-      p.interval === "year" ? "Payé une fois par an, soit " + euros(Math.round(p.priceCents / 12)) + " par mois." : "Payé chaque mois.",
-      "Sans engagement : résiliable à tout moment, l’accès reste jusqu’à la fin de la période payée.",
-      "Les plugins des créateurs partenaires s’achètent à l’unité.",
-    ]));
-    const row = el("div", "actions");
-    if (mine) { const b = el("button", "btn", "Ta formule"); b.disabled = true; row.append(b); }
-    else if (sub) {
-      row.append(action("Passer à cette formule", "main", async () => { await api("POST", "/api/subscription/change", { id: p.id }); return "C’est fait : ta formule est maintenant " + p.name + "."; },
-        "Passer à " + p.name + " (" + euros(p.priceCents) + " par " + per(p.interval) + ") ? La différence est facturée tout de suite, au prorata du temps qui reste, au prix normal (sans la remise des soldes)."));
-    } else {
-      row.append(action("S’abonner", "main", async () => {
-        const data = await api("POST", "/api/checkout", { kind: "plan", id: p.id });
-        if (data.url) { location.href = data.url; return; }
-        return "Ton abonnement " + p.name + " est actif.";
-      }));
-    }
-    box.append(row);
-    return box;
-  }));
-  $("plans-title").hidden = !catalog.plans.length;
+  // Les formules, en cartes : l'offre CLOUD y figure tant qu'on ne l'a pas (sinon elle se gère plus haut).
+  const showCloud = !tools.included && !tools.subscription?.active;
+  offersArgs = { catalog, sub, tools, cp: tools.cockpitPrices || { month: 200, year: 2400 }, showCloud };
+  renderOffers();
 
   // Les plugins pris au mois, chacun à part.
   const monthly = (me?.licenses || []).filter((l) => /^(sub|lease):/.test(l.bundle || "") && l.type === "timed" && l.status === "active" && l.expiresAt > Date.now());
@@ -256,7 +292,8 @@ async function load() {
             t.cockpit ? cockpitOpen : !t.cancelAtPeriodEnd && action("Ajouter le Cockpit (+" + euros(cp[t.interval]) + " / " + per(t.interval) + ")", "main",
               async () => { await api("POST", "/api/tools/cockpit"); return "Le Cockpit est ajouté à ton abonnement."; },
               "Ajouter le Cockpit ? " + euros(cp[t.interval]) + " de plus par " + per(t.interval) + " ; la différence jusqu’au " + date(t.periodEnd) + " est facturée tout de suite.")])
-      : offer(tools, cp));
+      : "");
+  $("tools-title").hidden = $("tools").hidden = !$("tools").childElementCount;
 
   // Un fondateur sans aucun abonnement voit en plus la carte d'un abonné, pour juger la page. Rien n'est appelé.
   const preview = me?.user.role === "founder" && !sub && !t?.active && !monthly.length;
@@ -270,33 +307,136 @@ async function load() {
   }
 }
 
-// L'offre CLOUD mise en avant, pour un compte qui ne l'a pas (ou un visiteur).
-function offer(tools, cp) {
-  const box = el("div", "card star");
-  const top = el("div", "top");
-  top.append(el("p", "eyebrow", "Abonnement outils"), el("span", "pill on", "Sans engagement"));
-  const price = el("div", "price", euros(tools.prices?.month ?? 199));
-  price.append(el("small", "", " / MOIS"));
+// ——— LES FORMULES EN CARTES ———
+// Mensuel ou annuel au choix (annuel d'office pour un abonné à l'année) ; la formule sans liste de plugins (tous les
+// plugins ONIRIQUE) est la populaire, au centre ; l'offre CLOUD à droite tant qu'on ne l'a pas.
+let period = null, offersArgs = null;
+document.querySelectorAll(".period button").forEach((b) => b.onclick = () => { period = b.dataset.period; renderOffers(); });
+
+/** Une ligne de la liste : « <b>gras</b> : suite », ou un texte simple ; plus = l'icône + (ce qui s'ajoute). */
+function item(bold, rest, plus) {
+  const li = el("li", plus ? "plus" : "");
+  const span = el("span");
+  if (bold) span.append(el("b", "", bold));
+  if (rest) span.append(rest);
+  li.append(span);
+  return li;
+}
+
+function offerCard({ name, tag, tagClass, lead, price, was, unit, note, lines, buttons, className }) {
+  const box = el("article", "offer " + (className || ""));
+  const top = el("div", "o-top");
+  const head = el("div", "o-name");
+  head.append(el("h3", "", name));
+  if (tag) head.append(el("span", "tag " + tagClass, tag));
+  const cost = el("div", "o-price");
+  cost.append(el("b", "", price), el("span", "", unit));
+  if (was) cost.append(el("s", "", was));
+  top.append(head, el("p", "o-lead", lead), cost, el("p", "o-note", note || ""));
   const list = el("ul");
-  const item = (name, text) => { const li = el("li"); li.append(el("b", "", name), " : " + text); return li; };
-  list.append(item("ONIRIQUE CLOUD", "tes projets, tes versions et tes collabs, à faire écouter par un lien."),
-    item("Mes liens", "ta page de liens, tout ce que tu fais derrière une seule adresse."),
-    item("ONIRIQUE CUT", "tes clips montés sur le beat de ton son, en 9:16 pour TikTok."),
-    item("Cockpit, en option", "+" + euros(cp.month) + " par mois : ta promo planifiée, tes vidéos montées d’avance et tes chiffres."));
-  const row = el("div", "actions");
-  row.append((() => { const a = el("a", "btn main", "S’abonner"); a.href = "cloud#abonnement"; return a; })(),
-    (() => { const a = el("a", "btn", "Avec le Cockpit : " + euros((tools.prices?.month ?? 199) + cp.month) + " / mois"); a.href = "cloud?cockpit=1#abonnement"; return a; })());
-  box.append(top, el("h3", "", "ONIRIQUE CLOUD + Mes liens + CUT"), price,
-    el("p", "muted", "ou " + euros(tools.prices?.year ?? 1999) + " par an. " + (tools.subscription && !tools.subscription.active ? "Ton abonnement s’est terminé le " + date(tools.subscription.periodEnd) + " : tes sons t’attendent." : "")),
-    list,
-    detail(["Sans abonnement, le CLOUD gratuit garde jusqu’à 30 sons, avec leurs versions et leurs commentaires.",
-      "L’abonnement ouvre plus de place, la page de liens et ONIRIQUE CUT.",
-      "À l’année : " + euros(tools.prices?.year ?? 1999) + ", soit " + euros(Math.round((tools.prices?.year ?? 1999) / 12)) + " par mois.",
-      "Le Cockpit : " + euros(cp.month) + " de plus par mois, ou " + euros(cp.year) + " de plus par an. Il range aussi tes vidéos dans le cloud CUT.",
-      "Les plugins ne sont pas compris : ils ont leurs propres formules, plus bas.",
-      "Sans engagement : résiliable à tout moment, l’accès reste jusqu’à la fin de la période payée."]),
-    row);
+  list.append(...lines.filter(Boolean));
+  const foot = el("div", "o-foot");
+  const inner = el("div");
+  inner.append(...buttons.filter(Boolean));
+  foot.append(inner);
+  box.append(top, el("h4", "", "Inclus"), list, foot);
   return box;
+}
+
+// un prix rond sans centimes (« 129 € »), les autres tels quels (« 14,99 € »)
+const price = (cents) => (cents % 100 ? euros(cents) : (cents / 100).toLocaleString("fr-FR") + " €");
+const saving = (year, month) => (month > 0 ? Math.round((1 - year / (month * 12)) * 100) : 0);
+const spark = () => {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 16 16");
+  svg.innerHTML = '<path d="M8 1.5l1.6 4.4 4.4 1.6-4.4 1.6L8 13.5l-1.6-4.4L2 7.5l4.4-1.6z" fill="currentColor"/>';
+  return svg;
+};
+
+function renderOffers() {
+  if (!offersArgs) return;
+  const { catalog, sub, tools, cp, showCloud } = offersArgs;
+  period ||= sub?.interval === "year" ? "year" : "month";
+  document.querySelectorAll(".period button").forEach((b) => b.classList.toggle("on", b.dataset.period === period));
+  $("plans-title").textContent = sub ? "Changer de formule" : "Formules";
+
+  // Les formules par famille (« ESSENTIAL — mensuel » et « — annuel » ne font qu'une carte).
+  const families = new Map();
+  for (const p of catalog.plans) {
+    const name = p.name.split(" — ")[0].replace(/\s+ONIRIQUE$/, "").trim();
+    if (!families.has(name)) families.set(name, {});
+    families.get(name)[p.interval] = p;
+  }
+  const onirique = catalog.products.filter((x) => x.creator === "onirique" && x.priceCents > 0);
+  const short = (id) => (catalog.products.find((x) => x.id === id)?.name || "").replace(/^ONIRIQUE\s+/, "");
+  const smaller = [...families.keys()].filter((n) => Object.values(families.get(n))[0].productIds?.length);
+  const order = [...families.keys()].sort((x, y) => (smaller.includes(y) ? 1 : 0) - (smaller.includes(x) ? 1 : 0));
+  const savings = [];
+
+  const cards = order.map((name) => {
+    const byPeriod = families.get(name);
+    const p = byPeriod[period] || byPeriod.month || byPeriod.year;
+    const all = !p.productIds?.length;
+    const mine = sub && sub.planId === p.id;
+    const onSale = p.sale && !sub;
+    const cents = onSale ? p.sale.priceCents : p.priceCents;
+    const off = byPeriod.year && byPeriod.month ? saving(byPeriod.year.priceCents, byPeriod.month.priceCents) : 0;
+    if (off > 0) savings.push(off);
+    const note = onSale ? p.sale.label + " " + p.sale.periodText + ", puis " + euros(p.priceCents) + " par " + per(p.interval)
+      : p.interval === "year" ? "soit " + euros(Math.round(p.priceCents / 12)) + " par mois" + (off > 0 ? " · −" + off + " %" : "") : "";
+    const ids = all ? onirique.map((x) => x.id) : p.productIds;
+    const lines = all
+      ? [item("Les " + ids.length + " plugins ONIRIQUE", onirique.some((x) => /VOCALBOX/.test(x.name)) ? ", VOCALBOX compris" : ""),
+        item("", "Les nouveaux plugins, ajoutés d’eux-mêmes"), item("", "Toutes les mises à jour"),
+        item("", "ONIRIQUE CLOUD et ta page de liens"), item("", "ONIRIQUE CUT, tes clips sur le beat"),
+        ...smaller.map((n) => item("", "Tout " + n, true))]
+      : [item(ids.length + " plugins", " : " + ids.map(short).filter(Boolean).join(", ")), item("", "Toutes les mises à jour"),
+        item("", "ONIRIQUE CLOUD et ta page de liens"), item("", "ONIRIQUE CUT, tes clips sur le beat"), item("", "Résiliable à tout moment")];
+    let button;
+    if (mine) { button = el("button", "cta", "Ta formule"); button.type = "button"; button.disabled = true; }
+    else if (sub) {
+      button = action("Passer à cette formule", "cta" + (all ? " hot" : ""), async () => { await api("POST", "/api/subscription/change", { id: p.id }); return "C’est fait : ta formule est maintenant " + p.name + "."; },
+        "Passer à " + p.name + " (" + euros(p.priceCents) + " par " + per(p.interval) + ") ? La différence est facturée tout de suite, au prorata du temps qui reste, au prix normal (sans la remise des soldes).");
+    } else {
+      button = action((all ? "Passer à " : "Choisir ") + name, "cta" + (all ? " hot" : ""), async () => {
+        const data = await api("POST", "/api/checkout", { kind: "plan", id: p.id });
+        if (data.url) { location.href = data.url; return; }
+        return "Ton abonnement " + p.name + " est actif.";
+      });
+      if (all) button.prepend(spark());
+    }
+    return offerCard({
+      name, className: (all ? "pop" : "") + (mine ? " mine" : ""),
+      tag: mine ? "Actuelle" : all ? "Populaire" : /^ESSENTIAL/i.test(name) ? "L’essentiel" : "",
+      tagClass: mine ? "soft" : all ? "hot" : "soft",
+      lead: all ? "Tous les plugins ONIRIQUE, et ceux qui sortent, sans jamais rien racheter."
+        : ids.length + " plugins pour une voix propre, du préampli au compresseur.",
+      price: price(cents), was: onSale ? price(p.priceCents) : "", unit: "/ " + per(p.interval), note, lines, buttons: [button],
+    });
+  });
+
+  if (showCloud) {
+    const prices = tools.prices || { month: 199, year: 1999 };
+    const off = saving(prices.year, prices.month);
+    if (off > 0) savings.push(off);
+    const ended = tools.subscription && !tools.subscription.active;
+    const link = (label, href, className) => { const a = el("a", "cta " + className, label); a.href = href; return a; };
+    cards.push(offerCard({
+      name: "CLOUD", className: "cloud", tag: "Outils", tagClass: "rose",
+      lead: ended ? "Ton abonnement s’est terminé le " + date(tools.subscription.periodEnd) + " : tes sons t’attendent."
+        : "Tes projets, ta page de liens et tes clips, pour sortir ta musique.",
+      price: price(prices[period]), unit: "/ " + per(period),
+      note: period === "year" ? "soit " + euros(Math.round(prices.year / 12)) + " par mois" + (off > 0 ? " · −" + off + " %" : "") : "",
+      lines: [item("ONIRIQUE CLOUD", " : tes versions, tes collabs, un lien d’écoute"), item("Mes liens", " : tout derrière une seule adresse"),
+        item("ONIRIQUE CUT", " : tes clips en 9:16 pour TikTok"),
+        item("Cockpit", " en option, +" + price(cp[period]) + " par " + per(period) + " : ta promo planifiée", true)],
+      buttons: [link("Prendre le CLOUD", "cloud#abonnement", "rose"), link("Avec le Cockpit", "cloud?cockpit=1#abonnement", "")],
+    }));
+  }
+  $("period-save").textContent = savings.length ? "jusqu’à −" + Math.max(...savings) + " %" : "";
+  $("plans").style.setProperty("--cols", String(Math.max(1, cards.length)));
+  $("plans").replaceChildren(...cards);
+  $("offers-wrap").hidden = !cards.length;
 }
 
 $("portal").onclick = async () => {
