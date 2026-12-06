@@ -127,6 +127,12 @@ dialog.dlg::backdrop { background: rgba(0,0,0,.6); backdrop-filter: blur(3px); }
 .dlg-body { padding: 18px 20px 22px; overflow: auto; }
 /* Connexion du plugin depuis le navigateur */
 dialog.dlg.link { width: min(460px, 94vw); text-align: center; }
+/* Essai sans abonnement : tout se touche, rien ne s’enregistre ni ne sort. */
+.demo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 0 0 14px; padding: 12px 16px; border-radius: 14px; border: 1px solid rgba(var(--acc),.45); background: linear-gradient(120deg, rgba(var(--acc),.14), rgba(255,255,255,.02)); }
+.demo[hidden] { display: none; }
+.demo p { margin: 0; flex: 1 1 320px; font-size: 14px; }
+.demo b { color: var(--mist); }
+.locked::after { content: ""; display: inline-block; width: 10px; height: 12px; margin-left: 7px; vertical-align: -1px; background: currentColor; opacity: .75; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M3 6V4a3 3 0 0 1 6 0v2h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zm1.5 0h3V4a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M3 6V4a3 3 0 0 1 6 0v2h1a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1zm1.5 0h3V4a1.5 1.5 0 0 0-3 0z'/%3E%3C/svg%3E") center / contain no-repeat; }
 .link .code { margin: 14px 0 6px; font: 700 34px/1 var(--f-mono, ui-monospace, monospace); letter-spacing: .12em; color: rgb(var(--acc-hi)); }
 .link .act { display: flex; gap: 10px; justify-content: center; margin-top: 18px; }
 .link .msg { min-height: 1.2em; margin: 12px 0 0; opacity: .85; }
@@ -262,13 +268,17 @@ dialog.dlg.link { width: min(460px, 94vw); text-align: center; }
 <main class="bd" id="contenu">
   <section class="bd-hero">
     <div>
-      <p class="eyebrow">Réservé aux ONIRIQUE, beta-testeurs et fondateurs</p>
+      <p class="eyebrow">Abonnement Builder</p>
       <h1>ONIRIQUE <em>BUILDER</em></h1>
       <p>Dessine ton plugin, pose tes commandes, branche-les sur les moteurs audio ONIRIQUE, écoute, puis envoie-le dans ta Centrale.</p>
     </div>
   </section>
   <p class="status" id="status" role="status"></p>
 
+  <div class="demo" id="demo" hidden>
+    <p><b>Mode essai.</b> Touche à tout : façade, potards, routing, écoute. Pour enregistrer, utiliser l’IA et envoyer ton plugin dans ta Centrale, il faut l’abonnement Builder.</p>
+    <a class="btn btn-primary" href="abonnement" data-sub>S’abonner</a>
+  </div>
   <div id="app" hidden>
     <div class="bar">
       <select id="designs" aria-label="Mes créations"></select>
@@ -334,7 +344,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const SNAP = 8, snap = (v) => Math.round(v / SNAP) * SNAP;
 
 //------------------------------------------------------------------ Création : { id, name, data: { face, controls, modules } }
-let D = null, list = [], sel = { type: "face" }, mode = "edit", undo = [], saveTimer = 0, dirtySince = 0;
+let demo = false, D = null, list = [], sel = { type: "face" }, mode = "edit", undo = [], saveTimer = 0, dirtySince = 0;
 
 const KINDS = {
   knob: { label: "Potard", size: 72, icon: '<circle cx="13" cy="13" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13 L13 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' },
@@ -439,9 +449,10 @@ function change(fn, { structural = false, rerender = true } = {}) {
   if (rerender) render();
   queueSave();
 }
-function queueSave() { $("saved").textContent = "…"; clearTimeout(saveTimer); saveTimer = setTimeout(save, 1000); }
+function queueSave() { if (demo) return; $("saved").textContent = "…"; clearTimeout(saveTimer); saveTimer = setTimeout(save, 1000); }
 async function save() {
   clearTimeout(saveTimer);
+  if (demo) return;
   const body = { name: D.name, data: D.data };
   try {
     const r = D.id ? await Outils.api("PUT", `/builder/designs/${D.id}`, body) : await Outils.api("POST", "/builder/designs", body);
@@ -981,8 +992,9 @@ async function makeLoop(sr) {
 //------------------------------------------------------------------ Créations
 function renderList() {
   const opts = list.map((d) => [d.id, d.name + (d.version ? ` · v${d.version}` : "")]);
-  if (D && !D.id) opts.unshift(["", D.name + " (non enregistrée)"]);
+  if (D && !D.id) opts.unshift(["", D.name + (demo ? " (essai)" : " (non enregistrée)")]);
   $("designs").innerHTML = opts.map(([v, t]) => `<option value="${v}"${D && String(D.id ?? "") === String(v) ? " selected" : ""}>${esc(t)}</option>`).join("");
+  if (demo) return;
   $("push").textContent = D && D.version && !D.changed ? `v${D.version} dans ta Centrale` : "Envoyer dans ma Centrale";
 }
 function render() { $("name").value = D.name; renderFace(); renderChain(); renderInspector(); renderList(); if (view === "routing") BuilderPlus.routing(); }
@@ -1006,11 +1018,12 @@ const setView = (v) => {
 $("viewFace").onclick = () => setView("face");
 $("viewRouting").onclick = () => setView("routing");
 $("looks").onclick = () => BuilderPlus.looks();
-$("ia").onclick = () => BuilderPlus.ia();
+$("ia").onclick = () => (demo ? locked("L’IA du Builder") : BuilderPlus.ia());
 const setMode = (m) => { mode = m; $("modeEdit").setAttribute("aria-pressed", String(m === "edit")); $("modePlay").setAttribute("aria-pressed", String(m === "play")); if (m === "play") sel = { type: "face" }; render(); };
 $("modeEdit").onclick = () => setMode("edit");
 $("modePlay").onclick = () => setMode("play");
 $("push").onclick = async () => {
+  if (demo) return locked("Envoyer ton plugin dans ta Centrale");
   try {
     await save();
     if (!D.changed && D.version) { say(`La version ${D.version} est déjà dans ta Centrale.`); return; }
@@ -1021,6 +1034,26 @@ $("push").onclick = async () => {
 };
 addEventListener("resize", () => D && renderFace());
 addEventListener("beforeunload", (e) => { if ($("saved").textContent === "…") { save(); e.preventDefault(); } });
+
+// Sans abonnement : ce qui enregistre ou fait sortir le plugin ouvre cette fenêtre au lieu d'agir.
+function locked(what) {
+  const dlg = $("dlg"), in_ = !!Outils.token();
+  dlg.className = "dlg link";
+  dlg.innerHTML = `<div class="dlg-in"><div class="dlg-head"><h2>Réservé à l’abonnement Builder</h2></div><div class="dlg-body">
+    <p><b></b> demande l’abonnement Builder. Tu peux continuer à tout essayer ici, rien n’est enregistré.</p>
+    <div class="act"><button type="button" class="btn" data-no>Continuer l’essai</button><a class="btn btn-primary" href="${in_ ? "abonnement" : "compte?next=builder"}">${in_ ? "S’abonner" : "Se connecter"}</a></div></div></div>`;
+  dlg.querySelector("b").textContent = what;
+  dlg.querySelector("[data-no]").onclick = () => dlg.close();
+  dlg.onclose = () => { dlg.className = "dlg"; dlg.onclose = null; };
+  dlg.showModal();
+}
+function startDemo() {
+  demo = true; $("demo").hidden = false; $("app").hidden = false;
+  if (!Outils.token()) { const a = document.querySelector("#demo [data-sub]"); a.textContent = "Se connecter"; a.href = "compte?next=builder"; }
+  for (const id of ["push", "ia"]) $(id).classList.add("locked");
+  fresh("sat");
+  if (location.hash === "#routing") setView("routing");
+}
 
 // Le plugin dans le DAW demande l'accès (« Se connecter depuis le navigateur ») : il ouvre /builder?connexion=CODE.
 const LINK_KEY = "onirique.builder.connexion";
@@ -1057,11 +1090,13 @@ async function linkPlugin(code) {
   const linkCode = new URLSearchParams(location.search).get("connexion") || sessionStorage.getItem(LINK_KEY);
   if (!Outils.token()) {
     if (linkCode) { sessionStorage.setItem(LINK_KEY, linkCode); location.href = "/compte?next=builder"; return; }
-    say("Connecte-toi avec ton compte ONIRIQUE pour ouvrir le Builder."); return;
+    return startDemo();
   }
   if (linkCode) linkPlugin(linkCode);
-  // Le serveur décide (ONIRIQUE, beta-testeurs, fondateurs, ou abonnement Builder) : son refus s’affiche tel quel.
-  try { await loadList(); } catch (e) { say(e.message); return; }
+  // Le serveur décide (ONIRIQUE, beta-testeurs, fondateurs, ou abonnement Builder) : refusé, le Builder s'ouvre en essai.
+  const r = await fetch("/api/builder/designs", { headers: { Authorization: "Bearer " + Outils.token() } }).catch(() => null);
+  if (r && (r.status === 401 || r.status === 403)) return startDemo();
+  try { if (r?.ok) list = (await r.json()).designs; else await loadList(); } catch (e) { say(e.message); return; }
   $("app").hidden = false;
   if (list.length) await open(list[0].id); else fresh("sat");
   if (location.hash === "#routing") setView("routing");
