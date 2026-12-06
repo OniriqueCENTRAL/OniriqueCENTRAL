@@ -9,6 +9,8 @@
 const { execFileSync } = require('node:child_process');
 
 exports.default = async function vmpSign(context) {
+  // ONIRIQUE_SANS_VMP=1 : sortie volontaire sans castlabs (Spotify et Apple Music en extraits de 30 s jusqu'à la suivante)
+  if (process.env.ONIRIQUE_SANS_VMP) { console.error('  • signature VMP de castlabs sautée (ONIRIQUE_SANS_VMP)'); return; }
   try {
     execFileSync('python', ['-m', 'castlabs_evs.vmp', '-n', 'sign-pkg', context.appOutDir], { stdio: ['ignore', 'inherit', 'inherit'] });
   } catch {
