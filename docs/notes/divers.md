@@ -11,6 +11,10 @@
 - Rendu par `app/node_modules/electron/dist/electron.exe trailer/render.js` (sans ffmpeg). Ne pas commiter le MP4.
 - Pièges : une fenêtre Electron plus grande que l'écran est réduite (`setBounds` après création) ; l'encodeur AAC
   n'accepte que 96, 128, 160 ou 192 kbit/s. Les données plugins et outils y sont écrites en dur.
+- Tuto Builder (`trailer/tuto-builder.js`) : filmé sur la vraie page Builder, servie par un serveur local jetable
+  (`trailer/tuto-builder-serveur.mjs`, compte ONIRIQUE de test), jamais la production ; `--still` pour des images fixes.
+  Pièges : avec `zoomFactor`, `sendInputEvent` compte en pixels de fenêtre (CSS × zoom) ; un `<select>` natif ne se
+  dessine pas hors écran ; la capture prend ~70 ms par image, la page vit donc deux fois plus vite que la vidéo.
 
 ## Scan des prods volées (ACRCloud)
 - 4 extraits de 12 s par prod ; un titre n'est retenu que s'il est reconnu sur au moins 2 extraits au même

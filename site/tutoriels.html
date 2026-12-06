@@ -7,13 +7,13 @@
 <script src="/api/announce.js" async></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tutoriels — ONIRIQUE</title>
-<meta name="description" content="Les tutoriels ONIRIQUE pas à pas : installer une appweb sur l’écran d’accueil de ton téléphone ou de ton ordinateur, et bientôt d’autres.">
+<meta name="description" content="Les tutoriels ONIRIQUE pas à pas : installer une appweb sur l’écran d’accueil de ton téléphone ou de ton ordinateur, créer ton propre plugin avec ONIRIQUE BUILDER.">
 <link rel="canonical" href="https://onirique.store/tutoriels">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="ONIRIQUE">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="Tutoriels — ONIRIQUE">
-<meta property="og:description" content="Les tutoriels ONIRIQUE pas à pas : installer une appweb sur l’écran d’accueil de ton téléphone ou de ton ordinateur, et bientôt d’autres.">
+<meta property="og:description" content="Les tutoriels ONIRIQUE pas à pas : installer une appweb sur l’écran d’accueil de ton téléphone ou de ton ordinateur, créer ton propre plugin avec ONIRIQUE BUILDER.">
 <meta property="og:url" content="https://onirique.store/tutoriels">
 <meta property="og:image" content="https://onirique.store/assets/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -118,6 +118,7 @@
     <!-- Un tutoriel = une carte ici + un <article class="tuto"> plus bas, avec le même id. -->
     <nav class="grid" aria-label="Sommaire des tutoriels">
       <a class="tuto-card" href="#appweb"><strong>Installer une appweb</strong><small>Vidéo · 45 s</small><span>Mettre ONIRIQUE CLOUD ou ONIRIQUE CUT sur l’écran d’accueil de ton téléphone ou de ton ordinateur, comme une vraie appli.</span><em>Voir le tuto →</em></a>
+      <a class="tuto-card" href="#builder"><strong>Créer ton plugin avec le Builder</strong><small>Vidéo · 1 min 11</small><span>Dessiner la façade, brancher les moteurs ONIRIQUE, écouter, puis jouer ton plugin dans ton DAW avec ONIRIQUE BUILDER.</span><em>Voir le tuto →</em></a>
     </nav>
   </section>
 
@@ -171,6 +172,30 @@
     <details><summary>Je ne vois pas « Sur l’écran d’accueil » sur iPhone</summary><p>La page doit être ouverte dans Safari : depuis Instagram, TikTok ou un autre navigateur, ouvre d’abord le lien dans Safari. Dans le menu Partager, l’option est plus bas dans la liste, sous les applications.</p></details>
     <details><summary>Je dois me reconnecter dans l’appweb</summary><p>Sur iPhone, l’appweb a sa propre mémoire, séparée de Safari : il faut se connecter une fois à la première ouverture. Ensuite elle reste connectée.</p></details>
     <details><summary>Comment l’enlever ?</summary><p>Comme une appli : sur téléphone, appui long sur l’icône puis « Supprimer » ; sur ordinateur, dans la fenêtre de l’appweb, menu ⋮ puis « Désinstaller ». Ton compte et tes fichiers ne bougent pas.</p></details>
+  </article>
+
+  <article class="tuto" id="builder">
+    <p class="eyebrow">Tutoriel</p>
+    <h2>Créer ton propre plugin avec ONIRIQUE BUILDER</h2>
+    <p class="lede">Le Builder dessine ton plugin dans le navigateur : la façade, les commandes, et la chaîne des vrais moteurs audio ONIRIQUE. Tu l’écoutes sur place, puis tu le joues dans ton DAW avec le plugin ONIRIQUE BUILDER. Il est compris dans l’abonnement Builder.</p>
+    <div class="video">
+      <video src="assets/tutoriels/builder.mp4?v=1" poster="assets/tutoriels/builder.jpg?v=1" controls playsinline preload="metadata" data-chapters='{"Façade":4.3,"Moteurs":24.5,"Écoute":36.7,"DAW":60.1}' aria-label="Vidéo : créer un plugin avec ONIRIQUE BUILDER, de la façade au DAW">
+    </div>
+    <h3>Pas à pas</h3>
+    <ol class="steps" style="margin-top:14px">
+      <li><span>Ouvre <a href="builder">onirique.store/builder</a> et connecte-toi. Sans abonnement Builder, tu peux tout essayer, mais rien n’est enregistré.</span></li>
+      <li><span><b>« + Nouvelle création… »</b> : pars d’une saturation, d’une reverb, d’un delay, d’une chaîne voix ou de zéro. Donne un nom au plugin, puis touche le titre sur la façade pour le réécrire à droite.</span></li>
+      <li><span><b>« Habillages »</b> pose une façade toute prête (forme, couleurs, potards). Tout se règle aussi à la main dans la colonne de droite, image de fond comprise.</span></li>
+      <li><span>Ajoute des <b>moteurs ONIRIQUE</b> avec le <b>+</b> de la colonne de gauche, dans l’ordre du son.</span></li>
+      <li><span>Pose une <b>commande</b> (potard, fader, interrupteur…) : elle se branche toute seule sur un réglage du dernier moteur. Glisse-la sur la façade ; à droite, <b>« Ce qu’elle pilote »</b> change sa cible ou en ajoute d’autres.</span></li>
+      <li><span><b>« Écouter »</b> lance la boucle ONIRIQUE ou ton fichier. En mode <b>« Jouer »</b>, tourne les potards ; <b>« Son d’origine »</b> compare avec le son sans effet.</span></li>
+      <li><span><b>« Routing »</b> : voies parallèles, mix global et volume de sortie.</span></li>
+      <li><span><b>« Envoyer dans ma Centrale »</b> fige une version, sur ton compte seulement. Tes créations s’enregistrent toutes seules pendant que tu travailles.</span></li>
+      <li><span>Dans ton DAW, ouvre le plugin <b>ONIRIQUE BUILDER</b>, puis <b>« Se connecter depuis le navigateur »</b>. Vérifie que le code est le même et touche <b>« Autoriser »</b> : toutes tes créations s’affichent dans le plugin.</span></li>
+    </ol>
+    <h3>Questions fréquentes</h3>
+    <details><summary>Je n’ai pas l’abonnement Builder</summary><p>La page s’ouvre en mode essai : façade, potards, routing et écoute marchent, mais l’enregistrement, l’IA et l’envoi dans la Centrale demandent l’abonnement Builder, sur la page <a href="abonnement">Abonnement</a>.</p></details>
+    <details><summary>Mon plugin ne voit pas mes créations</summary><p>Clique sur le bouton du compte dans la barre du plugin, puis « Actualiser ». Sans connexion au navigateur, le plugin lit aussi les créations envoyées dans la Centrale de ce PC.</p></details>
   </article>
 </main>
 
@@ -291,7 +316,8 @@ function player(video, show) {
     video.webkitEnterFullscreen?.(); // iPhone : seule la vidéo peut passer en plein écran
   };
   box.querySelectorAll("[data-chap]").forEach((b) => {
-    b.onclick = () => { video.currentTime = chapters.find(([key]) => key === b.dataset.chap)[1]; show(b.dataset.chap); play(); };
+    // Seuls les chapitres d'appareil (iPhone, Android) changent les étapes affichées ; les autres sont des noms de passage.
+    b.onclick = () => { video.currentTime = chapters.find(([key]) => key === b.dataset.chap)[1]; if (LABELS[b.dataset.chap]) show(b.dataset.chap); play(); };
   });
   track.addEventListener("pointerdown", (event) => {
     track.setPointerCapture(event.pointerId);
