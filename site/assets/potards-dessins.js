@@ -177,9 +177,11 @@ const DRAW = {
     for (const k of [1.14, 1.21]) { g.beginPath(); g.arc(c, c, R * k, 0, 2 * PI); g.strokeStyle = "rgba(255,236,238,.07)"; g.lineWidth = 1; g.stroke(); }
     arc(g, c, R, 0, 1, "rgba(255,236,238,.07)", 9);
     if (t > .005) {
-      // Dégradé le long de la course : 1,5 π sur un tour complet, soit les trois quarts du cercle.
-      const fade = g.createConicGradient(ang(0), c, c);
-      fade.addColorStop(0, `rgba(${ER},0)`); fade.addColorStop(t * .4, EMBER); fade.addColorStop(t * .75, "#ffd2d7"); fade.addColorStop(1, "#ffd2d7");
+      // Dégradé le long de la course (1,5 π sur un tour). Il commence un peu avant le départ : sinon le bout arrondi de
+      // l'arc, qui déborde en arrière, reprend le blanc de la fin du tour et laisse une tache claire au départ.
+      const back = .3, pos = (u) => (back + 1.5 * PI * u) / (2 * PI), fade = g.createConicGradient(ang(0) - back, c, c);
+      fade.addColorStop(0, `rgba(${ER},0)`); fade.addColorStop(pos(0), `rgba(${ER},0)`); fade.addColorStop(pos(t * .55), EMBER);
+      fade.addColorStop(pos(t), "#ffd2d7"); fade.addColorStop(1, "#ffd2d7");
       glow(g, EMBER, 18); arc(g, c, R, 0, t, fade, 9);
     }
     body(g, c, R * .7);
