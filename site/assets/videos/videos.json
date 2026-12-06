@@ -243,7 +243,7 @@
   "replace": true,
   "items": [
    {
-    "src": "vb-automix-60.mp4",
+    "src": "vb-automix-60s.mp4",
     "fr": {
      "kicker": "AUTO MIX",
      "title": "Dis-lui ce que tu veux entendre",
@@ -262,7 +262,7 @@
     }
    },
    {
-    "src": "vb-roles-60.mp4",
+    "src": "vb-roles-60s.mp4",
     "fr": {
      "kicker": "Chaque voix à sa place",
      "title": "LEAD, BACKS, ADLIBS, DOUBLES",
@@ -281,7 +281,7 @@
     }
    },
    {
-    "src": "vb-simple-60.mp4",
+    "src": "vb-simple-60s.mp4",
     "fr": {
      "kicker": "Affiner",
      "title": "Comme tu parlerais à ton ingé",
@@ -300,7 +300,7 @@
     }
    },
    {
-    "src": "vb-chaine-60.mp4",
+    "src": "vb-chaine-60s.mp4",
     "fr": {
      "kicker": "Toute la chaîne",
      "title": "Module par module, à l'oreille",
@@ -319,7 +319,7 @@
     }
    },
    {
-    "src": "vb-deesser-60.mp4",
+    "src": "vb-deesser-60s.mp4",
     "fr": {
      "kicker": "DE-ESSER",
      "title": "La lettre de chaque son",
@@ -338,13 +338,13 @@
     }
    },
    {
-    "src": "vb-tuner-60.mp4",
+    "src": "vb-tuner-60s.mp4",
     "fr": {
      "kicker": "ONIRIQUE TUNER",
      "title": "Instantané quand tu le veux",
      "text": [
       "À RETUNE SPEED 0, ta voix est sur la note en quelques millisecondes : même un flow rapide tombe juste. Plus bas, de -1 à -3, l'effet robot le plus serré, qui saute de note en note sans lissage.",
-      "HARD TUNE pour l'effet assumé, et les réglages plus doux gardent l'autotune naturel. Ton vibrato reste le tien, tes formants aussi."
+      "Les réglages plus doux gardent l'autotune naturel, et ton vibrato reste le tien. Même quand ta voix s'éraille ou part sur un souffle, la correction reste sur la bonne note, sans grognement."
      ]
     },
     "en": {
@@ -352,12 +352,12 @@
      "title": "Instant when you want it",
      "text": [
       "At RETUNE SPEED 0 your vocal lands on the note within milliseconds: even a fast flow stays in tune. Below that, from -1 to -3, the tightest robot effect, jumping from note to note with no smoothing.",
-      "HARD TUNE for the bold effect, while the gentler settings keep a natural autotune. Your vibrato stays yours, and so do your formants."
+      "The gentler settings keep a natural autotune, and your vibrato stays yours. Even when your voice cracks or starts on a breath, the correction stays on the right note, with no growl."
      ]
     }
    },
    {
-    "src": "vb-modules-60.mp4",
+    "src": "vb-modules-60s.mp4",
     "fr": {
      "kicker": "Les modules",
      "title": "Tout ce qu'il faut pour une voix",
