@@ -34,7 +34,11 @@ if ! git push -q origin HEAD:main; then
   stop "Un collaborateur vient de pousser : git pull, puis relancez."
 fi
 echo "Construction de la version $VERSION…"
-ONIRIQUE_RELEASE=1 npm run dist > /dev/null
+# Le détail de la construction va dans un journal ; en cas d'échec, sa fin s'affiche (sinon on ne voit rien).
+if ! ONIRIQUE_RELEASE=1 npm run dist > dist-build.log 2>&1; then
+  tail -n 40 dist-build.log >&2
+  stop "La construction a échoué (journal complet : app/dist-build.log)."
+fi
 
 EXE="ONIRIQUE-CENTRAL-Setup-$VERSION.exe"
 [ -f "dist/$EXE" ] && [ -f dist/latest.yml ] || { echo "Construction incomplète : dist/$EXE ou dist/latest.yml manquant."; exit 1; }
