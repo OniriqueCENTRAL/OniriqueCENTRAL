@@ -101,7 +101,8 @@ try {
     const [tuner, based, resobox, free] = ids;
 
     console.log('ordre de la boutique');
-    const adminOrder = async () => (await api('GET', '/admin/products', null, admin)).data.map((p) => p.id);
+    // Le produit du Builder, créé par le serveur au démarrage, n'est pas un des plugins de l'essai.
+    const adminOrder = async () => (await api('GET', '/admin/products', null, admin)).data.filter((p) => p.slug !== 'onirique-builder').map((p) => p.id);
     const shopOrder = async () => (await api('GET', '/catalog')).data.products.map((p) => p.id).filter((id) => ids.includes(id));
     check(JSON.stringify(await adminOrder()) === JSON.stringify(ids), "au départ, l'ordre d'ajout");
     const chosen = [free, resobox, tuner, based];
