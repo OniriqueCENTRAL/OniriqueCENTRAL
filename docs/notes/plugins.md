@@ -46,8 +46,17 @@
 - Réservé aux ONIRIQUE (vip), beta-testeurs et fondateurs (menu du compte, `server/src/builder.js`) : on dessine un plugin dans le navigateur, on
   relie ses commandes aux moteurs ONIRIQUE (`site/assets/builder-engines.js`), puis « Envoyer dans ma Centrale »
   fige une version, lue par la Centrale sur `/api/builder/centrale` (les créations de ce compte seulement).
-- L'écoute du site est une version Web Audio des moteurs. Reste à faire : le plugin ONIRIQUE BUILDER (C++) qui lit
-  une création, son installation par la Centrale, la licence par abonnement Builder.
+- Accès : ces rôles, ou un droit sur le produit `onirique-builder` (créé par le serveur, « ONIRIQUE seulement ») :
+  l'abonnement Builder est ce plugin pris au mois (prix au mois dans le panel admin, puis décocher « ONIRIQUE
+  seulement » pour l'ouvrir). Abonnement arrêté : page, envoi et `/api/builder/centrale` répondent 403.
+- L'écoute du site est une version Web Audio des moteurs ; les 8 « moteurs d'origine » (`real: true`) portent les
+  réglages des vrais plugins, joués en C++ par le plugin ONIRIQUE BUILDER (dépôt privé
+  `OniriqueCENTRAL/OniriqueBUILDER`, moteurs copiés dans `Engines/`). Identifiants et bornes des réglages :
+  les mêmes des deux côtés ; banc d'essai du plugin nourri par `node tools/builder-catalog.mjs`.
+- La Centrale écrit les créations envoyées dans `ProgramData/Onirique/Builder/<id>.json` (`app/main/builder.js`)
+  et les efface quand elles ne sont plus sur le serveur. Une cible de commande porte `log`, `step`, `choice`,
+  `labels` : le plugin s'en sert tel quel, la page les remet à jour à l'ouverture d'une création.
+- Le plugin ne dessine que les potards Usiné, Viseur et Nova ; les autres styles s'y affichent en Usiné.
 - Les potards ONIRIQUE (onglet KNOB de l'admin et styles du Builder) sont dessinés dans un seul fichier,
   `site/assets/potards-dessins.js` : un nouveau potard s'ajoute là (dessin + ligne de `MODELES`), pas dans les pages.
 

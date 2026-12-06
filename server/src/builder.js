@@ -1,8 +1,10 @@
 // ONIRIQUE BUILDER (page builder) : chacun dessine son plugin dans le navigateur (façade, commandes, chaîne de moteurs
-// ONIRIQUE) et l'envoie dans sa propre Centrale. Réservé aux fondateurs tant que l'abonnement Builder n'existe pas.
+// ONIRIQUE) et l'envoie dans sa propre Centrale. Ouvert aux ONIRIQUE, beta-testeurs et fondateurs, et à qui a le droit au produit onirique-builder
+// (l'abonnement Builder : le plugin pris au mois). Ce droit perdu, la page, l'envoi et la Centrale se ferment.
 // Une création ne se voit que de son auteur ; « envoyer dans ma Centrale » la fige en une version numérotée.
 import { db, get, all, run, now } from './db.js';
 import { HttpError, BETA } from './auth.js';
+import { entitlement } from './licensing.js';
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS builder_designs (
@@ -18,6 +20,22 @@ CREATE TABLE IF NOT EXISTS builder_designs (
 );
 CREATE INDEX IF NOT EXISTS builder_designs_user ON builder_designs(user_id);
 `);
+
+// Le plugin ONIRIQUE BUILDER, qui joue les créations : réservé aux ONIRIQUE (avec beta-testeurs et fondateurs) à sa création. Son prix au mois
+// (l'abonnement Builder) se règle dans le panel admin, comme celui des autres plugins.
+export const BUILDER_SLUG = 'onirique-builder';
+if (!get('SELECT 1 FROM products WHERE slug = ?', BUILDER_SLUG)) {
+  run(`INSERT INTO products (slug, name, tagline, description, published, onirique_only, creator, created_at)
+       VALUES (?, 'ONIRIQUE BUILDER', 'Le plugin que tu dessines', ?, 1, 1, 'onirique', ?)`, BUILDER_SLUG,
+  'Dessine ton plugin sur onirique.store/builder, avec les moteurs des plugins ONIRIQUE, et retrouve-le dans ton DAW.', now());
+}
+
+/** Le droit au Builder : ONIRIQUE, beta-testeur, fondateur, ou un droit (licence, abonnement) sur le produit onirique-builder. */
+export function builderAccess(user) {
+  if (['vip', ...BETA, 'founder'].includes(user.role)) return true;
+  const product = get('SELECT id FROM products WHERE slug = ?', BUILDER_SLUG);
+  return !!product && !!entitlement(user.id, product.id);
+}
 
 export const BUILDER_LIMITS = { designs: 50, controls: 64, modules: 16, bytes: 200_000 };
 
@@ -44,8 +62,7 @@ const view = (d, full) => ({
 });
 
 export function mountBuilder(app, { requireUser }) {
-  // Ouvert au rôle ONIRIQUE (vip), aux beta-testeurs et aux fondateurs.
-  const team = (req, res, next) => (['vip', ...BETA, 'founder'].includes(req.user.role) ? next() : next(new HttpError(403, 'Le Builder est réservé aux ONIRIQUE, aux beta-testeurs et aux fondateurs.')));
+  const team = (req, res, next) => (builderAccess(req.user) ? next() : next(new HttpError(403, 'Le Builder est réservé aux ONIRIQUE, aux beta-testeurs et aux fondateurs, ou demande l’abonnement Builder.')));
   const mine = (req) => {
     const d = get('SELECT * FROM builder_designs WHERE id = ? AND user_id = ?', Number(req.params.id) || 0, req.user.id);
     if (!d) throw new HttpError(404, 'Création introuvable.');

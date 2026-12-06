@@ -85,6 +85,19 @@ try {
     assert.equal((await call('GET', '/api/builder/centrale', { token: paul.token })).plugins.length, 0);
   });
 
+  await step('abonnement Builder : le produit existe, réservé aux ONIRIQUE ; ouvert, une licence au mois donne l’accès, échue le retire', async () => {
+    const product = get("SELECT * FROM products WHERE slug = 'onirique-builder'");
+    assert.equal(product.onirique_only, 1);
+    const { createLicense } = await import('../src/licensing.js');
+    const license = createLicense({ productId: product.id, userId: bob.id, type: 'subscription', expiresAt: Date.now() + 86400_000, source: 'test' });
+    await call('GET', '/api/builder/designs', { token: bob.token, expect: 403 }); // réservé aux ONIRIQUE : la licence ne suffit pas
+    run('UPDATE products SET onirique_only = 0 WHERE id = ?', product.id);
+    await call('GET', '/api/builder/designs', { token: bob.token });
+    await call('GET', '/api/builder/centrale', { token: bob.token });
+    run('UPDATE licenses SET expires_at = ? WHERE id = ?', Date.now() - 1000, license.id);
+    await call('GET', '/api/builder/centrale', { token: bob.token, expect: 403 });
+  });
+
   await step('supprimer', async () => {
     await call('DELETE', `/api/builder/designs/${id}`, { token: anne.token });
     assert.equal((await call('GET', '/api/builder/designs', { token: anne.token })).designs.length, 0);

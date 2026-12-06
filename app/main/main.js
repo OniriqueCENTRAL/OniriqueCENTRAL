@@ -10,6 +10,7 @@ const api = require('./api');
 const installer = require('./installer');
 const store = require('./store');
 const clips = require('./clips');
+const { syncBuilder } = require('./builder');
 
 let win = null;
 
@@ -777,6 +778,13 @@ async function load() {
     }
     // Les activations qui viennent d'être faites doivent se voir tout de suite dans l'interface.
     if (activated) me = await api.request('GET', '/api/me');
+    // Les créations d'ONIRIQUE BUILDER envoyées dans cette Centrale ; sans droit au Builder (403), elles s'effacent.
+    try {
+      syncBuilder((await api.request('GET', '/api/builder/centrale')).plugins);
+    } catch (error) {
+      try { if (error.status === 403) syncBuilder([]); } catch { /* un fichier qui résiste n'empêche pas l'ouverture */ }
+      if (error.status !== 403) console.error('Builder :', error.message);
+    }
   }
   // La fenêtre « nouveauté » réglée dans le panel (nouveau plugin, mise à jour…), la même que sur le site.
   let popup = null;

@@ -172,7 +172,7 @@ header nav { display: flex; align-items: center; gap: 10px; }
 
 <script src="assets/tools-menu.js?v=22"></script>
 <script src="assets/outils-doc.js?v=2"></script>
-<script src="assets/builder-engines.js?v=1"></script>
+<script src="assets/builder-engines.js?v=2"></script>
 <script src="assets/potards-dessins.js?v=1"></script>
 <script>
 const E = window.BuilderEngines, esc = Outils.esc;
@@ -196,9 +196,24 @@ const KINDS = {
 const FONTS = { display: "var(--f-display)", body: "var(--f-body)", mono: "var(--f-mono)", gothique: '"Grenze Gotisch", var(--f-display)' };
 
 function blankFace() { return { w: 720, h: 380, c1: "#1b1517", c2: "#0c0a0b", angle: 160, texture: "brosse", accent: "#e5384a", ink: "#f4ecec", screws: true, image: "" }; }
-const mod = (engine, values = {}) => ({ id: uid("m"), engine, on: true, values });
+const defaults = (engine) => Object.fromEntries(E.get(engine).params.map((p) => [p.id, p.def]));
+const mod = (engine, values = {}) => ({ id: uid("m"), engine, on: true, values: { ...defaults(engine), ...values } });
 const ctl = (kind, x, y, extra = {}) => ({ id: uid("c"), kind, x, y, size: KINDS[kind].size, label: "", style: "usine", color: "", value: 0.5, links: [], ...extra });
-const link = (m, p) => { const e = E.get(m.engine), prm = e.params.find((q) => q.id === p); return { m: m.id, p, lo: prm.choices ? 0 : prm.min, hi: prm.choices ? prm.choices.length - 1 : prm.max }; };
+// Le plugin (ONIRIQUE BUILDER) lit ces cibles telles quelles : la courbe, les crans et les noms des choix voyagent avec.
+const meta = (prm) => prm.choices ? { choice: true, labels: prm.choices } : { log: !!prm.log, step: prm.step || 0 };
+const link = (m, p) => { const e = E.get(m.engine), prm = e.params.find((q) => q.id === p); return { m: m.id, p, lo: prm.choices ? 0 : prm.min, hi: prm.choices ? prm.choices.length - 1 : prm.max, ...meta(prm) }; };
+// Une création d'avant : réglages complétés, réglages et cibles disparus retirés, cibles remises à jour.
+function normalize(data) {
+  data.modules = data.modules.filter((m) => E.get(m.engine));
+  for (const m of data.modules) { const d = defaults(m.engine); m.values = Object.fromEntries(Object.keys(d).map((k) => [k, m.values?.[k] ?? d[k]])); }
+  for (const c of data.controls) c.links = (c.links || []).flatMap((l) => {
+    const m = data.modules.find((x) => x.id === l.m); if (!m) return [];
+    if (l.p === "on") return [{ m: l.m, p: "on", lo: l.lo, hi: l.hi }];
+    const prm = E.get(m.engine).params.find((q) => q.id === l.p); if (!prm) return [];
+    const { log, step, choice, labels, ...rest } = l; return [{ ...rest, ...meta(prm) }];
+  });
+  return data;
+}
 const at = (m, p) => { const prm = E.get(m.engine).params.find((q) => q.id === p); const v = m.values[p] ?? prm.def; return prm.choices ? (prm.choices.length > 1 ? v / (prm.choices.length - 1) : 0) : (prm.log ? Math.log(v / prm.min) / Math.log(prm.max / prm.min) : (v - prm.min) / (prm.max - prm.min)); };
 const title = (text, x = 32, y = 24) => ctl("text", x, y, { label: text, size: 34, font: "display", value: 0 });
 const knobFor = (m, p, x, y, label) => ({ ...ctl("knob", x, y), label, links: [link(m, p)], value: at(m, p) });
@@ -209,19 +224,19 @@ function template(kind) {
   const power = (m, x, y) => ({ ...ctl("switch", x, y), label: "ON", value: 1, links: [{ m: m.id, p: "on", lo: 0, hi: 1 }] });
   if (kind === "sat") {
     const v = mod("vision"); modules.push(v);
-    controls.push(knobFor(v, "drive", 48, 120, "Drive"), knobFor(v, "couleur", 176, 120, "Couleur"), { ...ctl("selector", 300, 140), label: "Saturation", links: [link(v, "mode")], value: 0 },
-      knobFor(v, "mix", 456, 120, "Mix"), knobFor(v, "sortie", 568, 120, "Sortie"), power(v, 48, 270), { ...ctl("meter", 664, 96), size: 64 });
+    controls.push(knobFor(v, "drive", 48, 120, "Drive"), { ...ctl("selector", 176, 140), label: "Couleur", links: [link(v, "color")], value: 0 }, { ...ctl("selector", 300, 140), label: "Saturation", links: [link(v, "type")], value: 0 },
+      knobFor(v, "mix", 456, 120, "Mix"), knobFor(v, "output", 568, 120, "Sortie"), power(v, 48, 270), { ...ctl("meter", 664, 96), size: 64 });
   } else if (kind === "verb") {
     const r = mod("reverb"), e = mod("eq", { hpf: 180 }); modules.push(e, r);
-    controls.push({ ...ctl("selector", 48, 136), label: "Espace", links: [link(r, "espace")], value: 0.2, size: 80 }, knobFor(r, "duree", 232, 120, "Durée"), knobFor(r, "predelai", 352, 120, "Pré-délai"),
-      knobFor(r, "couleur", 472, 120, "Couleur"), { ...knobFor(r, "mix", 592, 112, "Mix"), size: 88 }, power(r, 48, 272));
+    controls.push({ ...ctl("selector", 48, 136), label: "Espace", links: [link(r, "mode")], value: 0.2, size: 80 }, knobFor(r, "decay", 232, 120, "Durée"), knobFor(r, "predelay", 352, 120, "Pré-délai"),
+      knobFor(r, "highcut", 472, 120, "Clarté"), { ...knobFor(r, "mix", 592, 112, "Mix"), size: 88 }, power(r, 48, 272));
   } else if (kind === "delay") {
     const d = mod("echobox"), m = mod("modbox", { mix: 20 }); modules.push(d, m);
-    controls.push({ ...knobFor(d, "temps", 48, 112, "Temps"), size: 88 }, knobFor(d, "retour", 176, 120, "Retour"), { ...knobFor(d, "caractere", 296, 120, "Bande"), style: "viseur" },
-      { ...ctl("switch", 424, 140), label: "Ping-pong", value: 1, links: [link(d, "pingpong")] }, knobFor(m, "profondeur", 520, 120, "Flou"), knobFor(d, "mix", 616, 120, "Mix"));
+    controls.push({ ...knobFor(d, "time", 48, 112, "Temps"), size: 88 }, knobFor(d, "feedback", 176, 120, "Retour"), { ...knobFor(d, "character", 296, 120, "Bande"), style: "viseur" },
+      { ...ctl("switch", 424, 140), label: "Ping-pong", value: 1, links: [link(d, "pingpong")] }, knobFor(m, "depth", 520, 120, "Flou"), knobFor(d, "mix", 616, 120, "Mix"));
   } else if (kind === "voice") {
-    const n = mod("n73", { hpf: 2, gain: 35 }), c = mod("onecomp"), s = mod("deesser"), r = mod("reverb", { mix: 15 }); modules.push(n, c, s, r);
-    controls.push(knobFor(n, "gain", 48, 120, "Chaleur"), knobFor(n, "aigus", 160, 120, "Air"), { ...knobFor(c, "seuil", 272, 112, "Compression"), size: 88 }, knobFor(s, "seuil", 408, 120, "Sifflantes"),
+    const n = mod("n73", { hpf: 2, gain: 9 }), c = mod("onecomp"), s = mod("deesser"), r = mod("reverb", { mix: 15 }); modules.push(n, c, s, r);
+    controls.push(knobFor(n, "gain", 48, 120, "Chaleur"), knobFor(n, "high", 160, 120, "Air"), { ...knobFor(c, "seuil", 272, 112, "Compression"), size: 88 }, knobFor(s, "seuil", 408, 120, "Sifflantes"),
       knobFor(r, "mix", 520, 120, "Espace"), { ...ctl("meter", 640, 96), size: 64 });
   }
   return { name, data: { face, controls, modules, from: kind } };
@@ -442,7 +457,7 @@ function renderInspector() {
   if (sel.type === "module") {
     const m = it, e = E.get(m.engine), i = D.data.modules.indexOf(m);
     h(`${esc(e.name)} · ${esc(e.kind)}`);
-    box.insertAdjacentHTML("beforeend", `<p class="hint" style="margin:-4px 0 12px">Moteur de ${esc(e.from)}.</p>`);
+    box.insertAdjacentHTML("beforeend", `<p class="hint" style="margin:-4px 0 12px">${e.real ? `Le vrai moteur de ${esc(e.from)}, celui du plugin.` : "Moteur du Builder."}</p>`);
     const on = inp("checkbox", "", () => change(() => { m.on = on.checked; })); on.checked = m.on;
     box.append(field("En marche", on));
     for (const prm of e.params) {
@@ -559,7 +574,7 @@ function remove(c) { change(() => { D.data.controls.splice(D.data.controls.index
 
 $("adds").innerHTML = Object.entries(KINDS).map(([k, v]) => `<button type="button" class="add" data-k="${k}"><svg viewBox="0 0 26 26">${v.icon}</svg>${v.label}</button>`).join("");
 $("adds").onclick = (e) => { const b = e.target.closest("[data-k]"); if (b && D) addControl(b.dataset.k); };
-$("engines").innerHTML = E.list.map((e) => `<button type="button" class="eng" data-e="${e.id}"><span><b>${esc(e.name)}</b><small>${esc(e.kind)}</small></span><i>+</i></button>`).join("");
+$("engines").innerHTML = E.list.map((e) => `<button type="button" class="eng" data-e="${e.id}"><span><b>${esc(e.name)}</b><small>${esc(e.kind)}${e.real ? " · moteur d'origine" : ""}</small></span><i>+</i></button>`).join("");
 $("engines").onclick = (e) => { const b = e.target.closest("[data-e]"); if (b && D) addModule(b.dataset.e); };
 
 //------------------------------------------------------------------ Souris : déplacer, redimensionner, jouer
@@ -733,7 +748,7 @@ function render() { $("name").value = D.name; renderFace(); renderChain(); rende
 async function loadList() { list = (await Outils.api("GET", "/builder/designs")).designs; }
 async function open(id) {
   const d = await Outils.api("GET", `/builder/designs/${id}`);
-  D = { id: d.id, name: d.name, data: d.data, version: d.version, changed: d.changed }; undo = []; sel = { type: "face" }; say("");
+  D = { id: d.id, name: d.name, data: normalize(d.data), version: d.version, changed: d.changed }; undo = []; sel = { type: "face" }; say("");
   audio.rebuild(); render(); $("saved").textContent = "";
 }
 function fresh(kind) { const t = template(kind); say(""); D = { id: null, name: t.name, data: t.data, version: 0 }; undo = []; sel = { type: "face" }; audio.rebuild(); render(); save(); }
@@ -758,11 +773,8 @@ addEventListener("beforeunload", (e) => { if ($("saved").textContent === "…") 
 
 (async () => {
   if (!Outils.token()) { say("Connecte-toi avec ton compte ONIRIQUE pour ouvrir le Builder."); return; }
-  try {
-    const me = await Outils.api("GET", "/me");
-    if (!["vip", "beta", "betaf", "founder"].includes(me.user?.role)) { say("ONIRIQUE BUILDER est réservé aux ONIRIQUE, aux beta-testeurs et aux fondateurs."); return; }
-    await loadList();
-  } catch (e) { say(e.message); return; }
+  // Le serveur décide (ONIRIQUE, beta-testeurs, fondateurs, ou abonnement Builder) : son refus s’affiche tel quel.
+  try { await loadList(); } catch (e) { say(e.message); return; }
   $("app").hidden = false;
   if (list.length) await open(list[0].id); else fresh("sat");
 })();
