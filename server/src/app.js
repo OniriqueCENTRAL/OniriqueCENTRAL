@@ -66,7 +66,7 @@ import { ownsGoogleState, googleMailerCallback } from './packsend.js';
 import { mountPush } from './push.js';
 import { mountDocs } from './docs.js';
 import { mountTierList } from './tierlist.js';
-import { mountBuilder } from './builder.js';
+import { mountBuilder, BUILDER_SLUG, builderAccess } from './builder.js';
 import { mountHm } from './hm.js';
 import { mountWatchparty } from './watchparty.js';
 import { mountPlatforms } from './platforms.js';
@@ -400,7 +400,9 @@ export function createApp() {
     const platform = platformOf(req.get('X-Onirique-Platform'));
     const user = optionalUser(req); // l'application envoie le compte connecté : un fondateur voit aussi ses plugins réservés
     // Les plugins réservés (fondateurs, beta-testeurs, ONIRIQUE) ont en plus la catégorie « Privé », montrée seulement à qui en voit un.
-    const products = all(`SELECT * FROM products WHERE published = 1 ${RECENT_FIRST}`).filter((p) => !hiddenFrom(p, user)).map((p) => {
+    // ONIRIQUE BUILDER (0 € à l'achat, pris au mois) passerait pour gratuit : seuls ceux qui y ont droit le voient (la Centrale l'installe).
+    const products = all(`SELECT * FROM products WHERE published = 1 ${RECENT_FIRST}`).filter((p) => !hiddenFrom(p, user))
+      .filter((p) => p.slug !== BUILDER_SLUG || (user && builderAccess(user))).map((p) => {
       const v = productView(p, platform);
       return v.foundersOnly || v.betaOnly || v.oniriqueOnly ? { ...v, categories: [...v.categories, 'prive'] } : v;
     });
@@ -410,6 +412,8 @@ export function createApp() {
       packs: all('SELECT * FROM packs WHERE active = 1 ORDER BY price_cents').map(packView),
       // Abonnement à la carte : le prix du premier plugin et de chaque plugin ajouté, par mois.
       pick: pickPrices(),
+      // L'abonnement Builder, pour la page Abonnement
+      builder: ((b) => (b?.published && b.monthly_cents > 0 ? { id: b.id, monthlyCents: b.monthly_cents } : null))(get('SELECT id, published, monthly_cents FROM products WHERE slug = ?', BUILDER_SLUG)),
       categories: [...CATEGORIES, ...(products.some((p) => p.categories.includes('prive')) ? [['prive', 'Privé']] : [])].map(([id, label]) => ({ id, label })),
       // Les phrases des fiches traduites par le serveur (traductions.js) : l'application anglaise les ajoute à son dictionnaire.
       en: fichesEn(),
@@ -1104,6 +1108,7 @@ export function createApp() {
     if (kind === 'product') {
       const product = findProduct(req.body.id);
       if (hiddenFrom(product, req.user)) throw new HttpError(404, 'Produit introuvable.');
+      if (product.slug === BUILDER_SLUG) throw new HttpError(400, 'ONIRIQUE BUILDER se prend au mois, sur onirique.store/abonnement.');
       const right = entitlement(req.user.id, product.id);
       // Un plugin pris au mois peut s'acheter à vie (l'abonnement se résilie à part, depuis le compte).
       const monthly = right?.licenseId && get(`SELECT 1 FROM licenses WHERE id = ? AND bundle LIKE 'sub:%'`, right.licenseId);
@@ -1883,10 +1888,10 @@ export function createApp() {
 
   admin.post('/licenses', (req, res) => {
     // "all" : ALL LICENCE, une seule clé qui donne une licence pour chaque plugin existant à cet instant
-    // (pour un partenaire : chacun de ses plugins).
+    // (pour un partenaire : chacun de ses plugins). Pas le Builder : il se prend au mois.
     const everything = req.body.productId === 'all';
     const products = everything
-      ? all('SELECT * FROM products WHERE (? IS NULL OR creator = ?) AND founders_only = 0 AND beta_only = 0 AND onirique_only = 0 ORDER BY created_at', req.creator, req.creator)
+      ? all('SELECT * FROM products WHERE (? IS NULL OR creator = ?) AND founders_only = 0 AND beta_only = 0 AND onirique_only = 0 AND slug != ? ORDER BY created_at', req.creator, req.creator, BUILDER_SLUG)
       : [ownProduct(req, req.body.productId)];
     if (!products.length) throw new HttpError(400, 'Aucun plugin à mettre dans la licence.');
     const type = LICENSE_TYPES.includes(req.body.type) ? req.body.type : 'perpetual';

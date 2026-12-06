@@ -56,11 +56,20 @@ if (!get('SELECT 1 FROM products WHERE slug = ?', BUILDER_SLUG)) {
   'Dessine ton plugin sur onirique.store/builder, avec les moteurs des plugins ONIRIQUE, et retrouve-le dans ton DAW.', now());
 }
 
-/** Le droit au Builder : ONIRIQUE, beta-testeur, fondateur, ou un droit (licence, abonnement) sur le produit onirique-builder. */
+// Une fois : le Builder se vend au mois (l'abonnement Builder, 15,99 €), à tous. Le prix se change ensuite dans le panel admin.
+if (!get(`SELECT 1 FROM settings WHERE key = 'builder_abonnement'`)) {
+  run('UPDATE products SET monthly_cents = 1599, onirique_only = 0 WHERE slug = ?', BUILDER_SLUG);
+  run(`INSERT INTO settings (key, value) VALUES ('builder_abonnement', 'true')`);
+}
+
+/** Le droit au Builder : ONIRIQUE, beta-testeur, fondateur, ou une licence du produit onirique-builder (l'abonnement
+ *  Builder la prolonge chaque mois payé ; résilié ou impayé, elle s'éteint et le Builder se ferme). Ni l'abonnement
+ *  aux plugins (ALL ACCESS, à la carte), ni un essai, ni les licences d'équipe ne l'ouvrent : il se prend à part. */
 export function builderAccess(user) {
   if (['vip', ...BETA, 'founder'].includes(user.role)) return true;
   const product = get('SELECT id FROM products WHERE slug = ?', BUILDER_SLUG);
-  return !!product && !!entitlement(user.id, product.id);
+  const right = product && entitlement(user.id, product.id);
+  return !!right && right.via === 'license' && right.type !== 'trial';
 }
 
 export const BUILDER_LIMITS = { designs: 50, controls: 64, modules: 16, bytes: 200_000 };
@@ -120,7 +129,7 @@ const aiJobs = new Map();
 const AI_TTL = 30 * 60_000;
 
 export function mountBuilder(app, { requireUser }) {
-  const team = (req, res, next) => (builderAccess(req.user) ? next() : next(new HttpError(403, 'Le Builder est réservé aux ONIRIQUE, aux beta-testeurs et aux fondateurs, ou demande l’abonnement Builder.')));
+  const team = (req, res, next) => (builderAccess(req.user) ? next() : next(new HttpError(403, 'Le Builder demande l’abonnement Builder (onirique.store/abonnement).')));
   const mine = (req) => {
     const d = get('SELECT * FROM builder_designs WHERE id = ? AND user_id = ?', Number(req.params.id) || 0, req.user.id);
     if (!d) throw new HttpError(404, 'Création introuvable.');

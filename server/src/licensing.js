@@ -139,7 +139,9 @@ export function entitlement(userId, productId) {
   // s'achètent à l'unité, sur le compte de ce créateur.
   const sub = activeSubscription(userId);
   if (sub?.valid && (!sub.productIds || sub.productIds.includes(Number(productId)))
-      && get('SELECT creator FROM products WHERE id = ?', productId)?.creator === 'onirique') {
+      && get('SELECT creator FROM products WHERE id = ?', productId)?.creator === 'onirique'
+      // ONIRIQUE BUILDER a son propre abonnement (builder.js) : un abonnement aux plugins ne le couvre pas
+      && get('SELECT slug FROM products WHERE id = ?', productId)?.slug !== 'onirique-builder') {
     return {
       via: 'subscription', type: 'subscription', licenseId: null,
       expiresAt: sub.current_period_end + config.subscriptionGraceDays * 86400_000,

@@ -80,7 +80,7 @@ try {
     tunerVersion = await upload(admin.token, tuner.id, '1.0.0');
     rawVersion = await upload(admin.token, raw.id, '1.0.0');
     const catalog = (await call('GET', '/api/catalog')).products;
-    assert.deepEqual(catalog.map((p) => [p.name, p.creator]), [['ONIRIQUE TUNER', 'onirique'], ['ONIRIQUE RAW', 'abrasion']]);
+    assert.deepEqual(catalog.filter((p) => p.slug !== 'onirique-builder').map((p) => [p.name, p.creator]), [['ONIRIQUE TUNER', 'onirique'], ['ONIRIQUE RAW', 'abrasion']]);
   });
 
   await step('un admin donne les rôles VIP et partenaire, pas le rôle admin ni fondateur', async () => {

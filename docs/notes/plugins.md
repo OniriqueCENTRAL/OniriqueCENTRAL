@@ -46,9 +46,13 @@
 - Réservé aux ONIRIQUE (vip), beta-testeurs et fondateurs (menu du compte, `server/src/builder.js`) : on dessine un plugin dans le navigateur, on
   relie ses commandes aux moteurs ONIRIQUE (`site/assets/builder-engines.js`), puis « Envoyer dans ma Centrale »
   fige une version, lue par la Centrale sur `/api/builder/centrale` (les créations de ce compte seulement).
-- Accès : ces rôles, ou un droit sur le produit `onirique-builder` (créé par le serveur, « ONIRIQUE seulement ») :
-  l'abonnement Builder est ce plugin pris au mois (prix au mois dans le panel admin, puis décocher « ONIRIQUE
-  seulement » pour l'ouvrir). Abonnement arrêté : page, envoi et `/api/builder/centrale` répondent 403.
+- Accès : ces rôles, ou une licence du produit `onirique-builder` : l'abonnement Builder (15,99 €/mois, posé une
+  fois au démarrage, réglage `builder_abonnement` ; le prix se change ensuite dans le panel admin), pris sur la page
+  Abonnement (`catalog.builder`). Chaque mois payé prolonge la licence ; résilié ou impayé, elle s'éteint : page,
+  envoi, IA, `/api/builder/centrale` et le plugin connecté répondent 403, la Centrale retire licence et créations.
+  Ni ALL ACCESS / à la carte, ni ALL LICENCE, ni un essai, ni les licences d'équipe (admin) ne l'ouvrent.
+- 0 € à l'achat : le catalogue ne le montre qu'à qui y a droit (sinon « gratuit » sur l'accueil et la boutique) et
+  `/api/checkout` refuse de le « prendre » gratuitement.
 - L'écoute du site est une version Web Audio des moteurs ; les 8 « moteurs d'origine » (`real: true`) portent les
   réglages des vrais plugins, joués en C++ par le plugin ONIRIQUE BUILDER (dépôt privé
   `OniriqueCENTRAL/OniriqueBUILDER`, moteurs copiés dans `Engines/`). Identifiants et bornes des réglages :
@@ -94,6 +98,7 @@
 - Liens du sommaire en `#ancre` : la fiche a un `<base href="/">`, c'est `setupDoc` qui les fait défiler.
 
 ## Pièges
+- Un produit vendu seulement au mois a `price_cents` à 0 : partout (accueil, boutique, paiement) il passe pour gratuit ; le cacher du catalogue public et refuser `kind: 'product'` (fait pour le Builder).
 - Un plugin neuf sans licence affiche « Activation requise » et `tools/probe` ne trouve qu'une partie des
   boutons : faire la démo sur la version d'essai.
 - `publish-plugin.mjs` incrémente la version : pour publier le Mac d'une version existante, `add-version.mjs … mac`.

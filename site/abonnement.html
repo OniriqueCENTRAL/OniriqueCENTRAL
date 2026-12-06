@@ -86,6 +86,8 @@ details.detail > summary:hover { border-color: rgba(var(--acc), .6); }
     </div>
     <h2 id="tools-title">ONIRIQUE CLOUD, Mes liens, CUT et Cockpit</h2>
     <div id="tools"></div>
+    <h2 id="builder-title" hidden>ONIRIQUE BUILDER</h2>
+    <div id="builder"></div>
     <div id="mine">
       <h2>Plugins</h2>
       <div id="plugins"></div>
@@ -219,6 +221,27 @@ async function load() {
       [!cancelled && action("Résilier", "danger", async () => { await api("POST", "/api/licenses/" + l.id + "/cancel"); return l.productName + " est résilié."; },
         "Résilier l’abonnement à " + l.productName + " ? Plus de prélèvement ; le plugin reste utilisable jusqu’à la fin du mois payé.")]);
   }));
+
+  // L'abonnement Builder : dessiner ses plugins sur le site et les jouer dans son DAW. Pris, il se résilie plus haut avec les plugins au mois.
+  const bp = catalog.builder;
+  const team = ["vip", "beta", "betaf", "founder"].includes(me?.user.role);
+  const builderSub = bp && monthly.find((l) => l.productId === bp.id);
+  const openBuilder = () => { const a = el("a", "btn main", "Ouvrir le Builder"); a.href = "builder"; return a; };
+  $("builder").replaceChildren(!bp || !(bp.monthlyCents > 0) ? "" : team
+    ? card("ONIRIQUE BUILDER", "Inclus", true, ["Inclus avec ton rôle : dessine tes plugins et joue-les dans ton DAW, rien à payer."], [openBuilder()])
+    : builderSub
+      ? card("ONIRIQUE BUILDER", builderSub.note.includes("résilié") ? "Se termine" : "Actif", true,
+          [builderSub.note.includes("résilié") ? "Résilié : le Builder reste ouvert jusqu’au " + date(builderSub.expiresAt) + ", puis il se ferme (site et plugin)." : "Abonnement Builder actif : " + euros(bp.monthlyCents) + " par mois. Il se résilie dans « Plugins au mois » ci-dessous."],
+          [openBuilder()])
+      : card("ONIRIQUE BUILDER", euros(bp.monthlyCents) + " / mois", false,
+          ["Dessine tes propres plugins sur onirique.store/builder, avec les moteurs des plugins ONIRIQUE, et joue-les dans ton DAW avec le plugin ONIRIQUE BUILDER.",
+            "Sans engagement : résilié ou impayé, le Builder se ferme à la fin du mois payé (site et plugin). Tes créations restent sur ton compte."],
+          [token ? action("S’abonner · " + euros(bp.monthlyCents) + " / mois", "main", async () => {
+              const data = await api("POST", "/api/checkout", { kind: "monthly", id: bp.id });
+              if (data.url) { location.href = data.url; return; }
+              return "Ton abonnement Builder est actif.";
+            }) : (() => { const a = el("a", "btn main", "Se connecter pour s’abonner"); a.href = "compte"; return a; })()]));
+  $("builder-title").hidden = !$("builder").childElementCount;
 
   // L'abonnement aux outils, mis en avant : ONIRIQUE CLOUD, la page de liens et CUT, le Cockpit en option.
   const t = tools.subscription, cp = tools.cockpitPrices || { month: 200, year: 2400 };
