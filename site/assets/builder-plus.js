@@ -165,94 +165,130 @@ window.BuilderPlus = (() => {
   function slider(label, value, min, max, step, fmt, on) {
     const row = document.createDocumentFragment(), s = document.createElement("input"), v = document.createElement("span");
     s.type = "range"; Object.assign(s, { min, max, step }); s.value = value; v.className = "val"; v.textContent = fmt(value);
-    const l = document.createElement("span"); l.textContent = label;
+    const l = document.createElement("span"); l.textContent = label; s.setAttribute("aria-label", label);
     let first = true;
     s.oninput = () => { if (first) { undo.push(snapshot()); first = false; } on(Number(s.value)); v.textContent = fmt(Number(s.value)); audio.applyAll(); queueSave(); };
     s.onchange = () => { first = true; };
     row.append(l, s, v); return row;
   }
-  function laneCard(i) {
-    const r = routing(), post = i === -1, lane = post ? null : r.lanes[i], card = document.createElement("div");
-    card.className = "lane" + (post ? " post" : "");
-    const mods = D.data.modules.filter((m) => (post ? m.lane === -1 : (m.lane ?? 0) === i));
-    card.innerHTML = `<h3>${post ? "Sortie" : "Voie " + LANES[i]}<small>${post ? "Après le mélange des voies" : r.lanes.length > 1 ? "En parallèle des autres voies" : "Ajoute une voie pour traiter en parallèle"} · ${mods.length || "aucun"} moteur${mods.length > 1 ? "s" : ""}</small></h3>`;
-    const row = document.createElement("div"); row.className = "mods";
-    if (!mods.length) row.insertAdjacentHTML("beforeend", `<span class="hint" style="margin:0">${post ? "Rien après le mélange." : "Son direct (voie sèche)."}</span>`);
-    mods.forEach((m, k) => {
-      const e = E.get(m.engine), b = document.createElement("span"); b.className = "mod";
-      b.innerHTML = `<i class="led${m.on ? " on" : ""}"></i><b>${esc(e.name)}</b>`;
-      const mv = document.createElement("span"); mv.className = "mv";
-      const swap = (d) => change(() => { const other = mods[k + d]; if (!other) return; const a = D.data.modules.indexOf(m), z = D.data.modules.indexOf(other); [D.data.modules[a], D.data.modules[z]] = [D.data.modules[z], D.data.modules[a]]; }, { structural: true });
-      mv.append(button("←", () => swap(-1), ""), button("→", () => swap(1), ""), button("⏻", () => change(() => { m.on = !m.on; }), ""), button("×", () => change(() => {
-        D.data.modules.splice(D.data.modules.indexOf(m), 1); for (const c of D.data.controls) c.links = c.links.filter((l) => l.m !== m.id);
-      }, { structural: true }), ""));
-      const to = selectEl([...r.lanes.map((_, q) => [q, "→ Voie " + LANES[q]]), [-1, "→ Sortie"]], m.lane ?? 0, (v) => change(() => { m.lane = Number(v); }, { structural: true }));
-      to.title = "Changer de voie";
-      b.append(mv); row.append(b, to);
-    });
-    const add = selectEl([["", "+ moteur"], ...E.list.map((e) => [e.id, e.name])], "", (v) => { if (v) change(() => { const m = mod(v); m.lane = post ? -1 : i; D.data.modules.push(m); }, { structural: true }); });
-    row.append(add);
-    const mix = document.createElement("div"); mix.className = "mix";
-    if (post) {
-      mix.append(slider("Mix global", r.mix, 0, 100, 1, (v) => Math.round(v) + " %", (v) => { r.mix = v; }),
-        slider("Volume", r.out, -24, 12, 0.1, dB, (v) => { r.out = v; }));
-    } else {
-      mix.append(slider("Volume", lane.gain, -36, 12, 0.1, dB, (v) => { lane.gain = v; }),
-        slider("Pano", lane.pan, -100, 100, 1, (v) => (Math.abs(v) < 1 ? "centre" : (v < 0 ? "G " : "D ") + Math.round(Math.abs(v))), (v) => { lane.pan = v; }));
-      const on = document.createElement("input"); on.type = "checkbox"; on.checked = lane.on !== false;
-      on.onchange = () => change(() => { lane.on = on.checked; });
-      const l = document.createElement("span"); l.textContent = "Marche";
-      mix.append(l, on, document.createElement("span"));
-      if (r.lanes.length > 1) {
-        const del = button("Retirer la voie", () => change(() => {
-          r.lanes.splice(i, 1);
-          for (const m of D.data.modules) if ((m.lane ?? 0) === i) m.lane = 0; else if (m.lane > i) m.lane--;
-          for (const c of D.data.controls) c.links = c.links.flatMap((l) => {
-            const k = l.m === "routing" && /^lane(\d)\.(.+)$/.exec(l.p); if (!k) return [l];
-            const n = Number(k[1]); return n === i ? [] : [n > i ? { ...l, p: `lane${n - 1}.${k[2]}` } : l];
-          });
-        }, { structural: true }), "btn danger");
-        del.style.cssText = "grid-column:1/-1;justify-self:start;padding:6px 10px;font-size:12px"; mix.append(del);
-      }
-    }
-    card.append(row, mix);
-    return card;
+  const panFmt = (v) => (Math.abs(v) < 1 ? "centre" : (v < 0 ? "G " : "D ") + Math.round(Math.abs(v)));
+  const pct = (v) => Math.round(v) + " %";
+  let drag = null; // le moteur qu'on glisse vers une autre voie
+  let selC = null; // la commande choisie dans les branchements
+
+  // Un moteur en pavé : on le glisse vers une autre voie ; ses boutons apparaissent au survol (ou au clavier).
+  function tile(m, k, mods) {
+    const e = E.get(m.engine), t = document.createElement("div"), r = routing();
+    t.className = "tile" + (m.on ? "" : " off"); t.draggable = true; t.title = "Glisse-moi vers une autre voie";
+    t.innerHTML = `<i class="led${m.on ? " on" : ""}"></i><b>${esc(e.name)}</b>`;
+    t.ondragstart = (ev) => { drag = m; ev.dataTransfer.effectAllowed = "move"; ev.dataTransfer.setData("text/plain", m.id); };
+    t.ondragend = () => { drag = null; };
+    const swap = (d) => change(() => { const other = mods[k + d]; if (!other) return; const a = D.data.modules.indexOf(m), z = D.data.modules.indexOf(other); [D.data.modules[a], D.data.modules[z]] = [D.data.modules[z], D.data.modules[a]]; }, { structural: true });
+    const acts = document.createElement("span"); acts.className = "acts";
+    const bs = [["←", "Avancer dans la chaîne", () => swap(-1)], ["→", "Reculer dans la chaîne", () => swap(1)], ["⏻", "Allumer / éteindre", () => change(() => { m.on = !m.on; })],
+      ["×", "Retirer le moteur", () => change(() => { D.data.modules.splice(D.data.modules.indexOf(m), 1); for (const c of D.data.controls) c.links = c.links.filter((l) => l.m !== m.id); }, { structural: true })]];
+    for (const [txt, tip, fn] of bs) { const b = button(txt, fn, ""); b.title = tip; b.setAttribute("aria-label", `${e.name} : ${tip}`); acts.append(b); }
+    const to = selectEl([...r.lanes.map((_, q) => [q, "Voie " + LANES[q]]), [-1, "Après le mélange"]], m.lane ?? 0, (v) => change(() => { m.lane = Number(v); }, { structural: true }));
+    to.title = "Changer de voie"; to.setAttribute("aria-label", `${e.name} : changer de voie`);
+    acts.append(to); t.append(acts);
+    return t;
   }
-  function matrix() {
-    const ctls = D.data.controls.filter((c) => !["text", "meter"].includes(c.kind));
-    const groups = [...D.data.modules.map((m, i) => ({ id: m.id, name: `${i + 1}. ${E.get(m.engine).name}`, cols: targetsOf(m.id) })), { id: "routing", name: "Routing", cols: targetsOf("routing") }];
-    const wrap = document.createElement("div"); wrap.className = "matrix-wrap";
-    wrap.innerHTML = `<h2 style="margin:0 0 4px;font:600 11px/1 var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--haze)">Matrice : commandes → réglages</h2>
-      <p class="hint" style="margin:0 0 10px">Une case : la commande de la ligne pilote le réglage de la colonne. Clic sur une case vide : relier ; sur une case reliée : la régler (bornes, sens) ; un second clic : la retirer. Hachurée : sens inversé.</p>`;
-    if (!ctls.length) { wrap.insertAdjacentHTML("beforeend", '<p class="hint">Pose d\'abord des commandes sur la façade.</p>'); return wrap; }
-    const t = document.createElement("table"); t.className = "matrix";
-    t.innerHTML = `<thead><tr><th></th>${groups.map((g) => `<th class="mod-h" colspan="${g.cols.length}">${esc(g.name)}</th>`).join("")}</tr>
-      <tr><th></th>${groups.map((g) => g.cols.map(([, name]) => `<th class="p">${esc(name)}</th>`).join("")).join("")}</tr></thead>`;
-    const body = document.createElement("tbody");
-    for (const c of ctls) {
-      const tr = document.createElement("tr");
-      tr.innerHTML = `<th>${esc(c.label || KINDS[c.kind].label)} <small style="color:var(--muted)">${esc(KINDS[c.kind].label)}</small></th>`;
-      for (const g of groups) for (const [p] of g.cols) {
-        const td = document.createElement("td"), b = document.createElement("button"); b.type = "button";
-        const l = c.links.find((x) => x.m === g.id && x.p === p);
-        const isCur = cur && cur.c === c.id && cur.m === g.id && cur.p === p;
-        b.className = (l ? (l.lo > l.hi ? "inv" : "on") : "") + (isCur ? " cur" : "");
-        b.title = `${c.label || KINDS[c.kind].label} → ${g.name} · ${g.cols.find(([id]) => id === p)[1]}`;
-        b.onclick = () => {
-          if (!l) { change(() => { c.links.push(targetLink(g.id, p)); }); cur = { c: c.id, m: g.id, p }; render(); }
-          else if (isCur) { change(() => { c.links.splice(c.links.indexOf(l), 1); }); cur = null; render(); }
-          else { cur = { c: c.id, m: g.id, p }; render(); }
-        };
-        td.append(b); tr.append(td);
-      }
-      body.append(tr);
+  // Une chaîne de moteurs, posée sur son fil ; « + » ajoute un moteur au bout ; on y lâche un moteur glissé.
+  function chain(lane) {
+    const mods = D.data.modules.filter((m) => (lane === -1 ? m.lane === -1 : (m.lane ?? 0) === lane));
+    const c = document.createElement("div"); c.className = "chain";
+    c.ondragover = (ev) => { if (drag) { ev.preventDefault(); c.classList.add("drop"); } };
+    c.ondragleave = (ev) => { if (!c.contains(ev.relatedTarget)) c.classList.remove("drop"); };
+    c.ondrop = (ev) => { ev.preventDefault(); c.classList.remove("drop"); const m = drag; drag = null; if (m && (m.lane ?? 0) !== lane) change(() => { m.lane = lane; }, { structural: true }); };
+    if (!mods.length && lane !== -1) c.insertAdjacentHTML("beforeend", '<span class="dry">son direct</span>');
+    mods.forEach((m, k) => c.append(tile(m, k, mods)));
+    const add = document.createElement("label"); add.className = "tile add"; add.title = "Ajouter un moteur ici";
+    add.innerHTML = "<b>+</b>";
+    const s = selectEl([["", "Ajouter un moteur…"], ...E.list.map((e) => [e.id, e.name])], "", (v) => { if (v) change(() => { const m = mod(v); m.lane = lane; D.data.modules.push(m); }, { structural: true }); });
+    s.setAttribute("aria-label", "Ajouter un moteur"); add.append(s); c.append(add);
+    return c;
+  }
+  function laneRow(i) {
+    const r = routing(), lane = r.lanes[i], row = document.createElement("div");
+    row.className = "rlane" + (lane.on === false ? " off" : "");
+    const badge = button(LANES[i], () => change(() => { lane.on = lane.on === false; }), "badge");
+    badge.title = `Voie ${LANES[i]} : allumer / éteindre`; badge.setAttribute("aria-pressed", String(lane.on !== false));
+    const set = document.createElement("div"); set.className = "lset";
+    set.append(slider("Volume", lane.gain, -36, 12, 0.1, dB, (v) => { lane.gain = v; }), slider("Pano", lane.pan, -100, 100, 1, panFmt, (v) => { lane.pan = v; }));
+    row.append(badge, chain(i), set);
+    if (r.lanes.length > 1) {
+      const del = button("×", () => change(() => {
+        r.lanes.splice(i, 1);
+        for (const m of D.data.modules) if ((m.lane ?? 0) === i) m.lane = 0; else if (m.lane > i) m.lane--;
+        for (const c of D.data.controls) c.links = c.links.flatMap((l) => {
+          const k = l.m === "routing" && /^lane(\d)\.(.+)$/.exec(l.p); if (!k) return [l];
+          const n = Number(k[1]); return n === i ? [] : [n > i ? { ...l, p: `lane${n - 1}.${k[2]}` } : l];
+        });
+      }, { structural: true }), "lx");
+      del.title = `Retirer la voie ${LANES[i]} (ses moteurs passent dans la voie A)`; del.setAttribute("aria-label", del.title); row.append(del);
     }
-    t.append(body); wrap.append(t);
-    const c = cur && D.data.controls.find((x) => x.id === cur.c), l = c && c.links.find((x) => x.m === cur.m && x.p === cur.p);
+    return row;
+  }
+  const ioNode = (label, cls = "") => `<div class="node io ${cls}"><svg viewBox="0 0 40 20" width="34" height="17" aria-hidden="true"><path d="M1 10h6l3-8 5 16 5-14 4 10 3-4h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><small>${label}</small></div>`;
+  function flow() {
+    const r = routing(), f = document.createElement("div"); f.className = "flow";
+    f.insertAdjacentHTML("beforeend", ioNode("Entrée"));
+    const bus = document.createElement("div"); bus.className = "bus";
+    r.lanes.forEach((_, i) => bus.append(laneRow(i)));
+    const post = document.createElement("div"); post.className = "post";
+    post.insertAdjacentHTML("beforeend", `<div class="node sum" title="Les voies se mélangent ici">Σ<small>mélange</small></div>`);
+    post.append(chain(-1));
+    const mix = document.createElement("div"); mix.className = "mixbox";
+    mix.insertAdjacentHTML("beforeend", '<div class="dw"><span>Sec</span><span>Traité</span></div>');
+    const s = document.createElement("div"); s.className = "lset";
+    s.append(slider("Mix", r.mix, 0, 100, 1, pct, (v) => { r.mix = v; }), slider("Volume", r.out, -24, 12, 0.1, dB, (v) => { r.out = v; }));
+    mix.append(s); post.append(mix);
+    f.append(bus, post);
+    f.insertAdjacentHTML("beforeend", ioNode("Sortie", "out"));
+    return f;
+  }
+
+  // Branchements : une commande à gauche, les réglages à droite, un câble pour chaque lien.
+  function wires() {
+    const ctls = D.data.controls.filter((c) => !["text", "meter"].includes(c.kind));
+    const groups = [...D.data.modules.map((m, i) => ({ id: m.id, name: `${i + 1}. ${E.get(m.engine).name}`, cols: targetsOf(m.id) })), { id: "routing", name: "Voies et sortie", cols: targetsOf("routing") }];
+    const w = document.createElement("section"); w.className = "wires";
+    w.innerHTML = `<h2>Branchements</h2><p class="steps"><span><b>1</b> Choisis une commande</span><span><b>2</b> Touche le réglage qu'elle doit piloter</span><span><b>3</b> Touche un réglage branché pour le régler ou le débrancher</span></p>`;
+    if (!ctls.length) { w.insertAdjacentHTML("beforeend", '<p class="hint">Pose d\'abord des commandes sur la façade.</p>'); return w; }
+    if (!ctls.some((c) => c.id === selC)) { selC = ctls[0].id; cur = null; }
+    const sc = ctls.find((c) => c.id === selC), name = (c) => c.label || KINDS[c.kind].label;
+    const grid = document.createElement("div"); grid.className = "wgrid";
+    grid.innerHTML = '<svg class="cables" aria-hidden="true"></svg>';
+    const src = document.createElement("div"); src.className = "wsrc";
+    for (const c of ctls) {
+      const b = button("", () => { selC = c.id; cur = null; render(); }, "src" + (c.id === selC ? " on" : ""));
+      b.dataset.c = c.id; b.setAttribute("aria-pressed", String(c.id === selC));
+      b.innerHTML = `<span><b>${esc(name(c))}</b><small>${esc(KINDS[c.kind].label)}</small></span><i>${c.links.length}</i>`;
+      src.append(b);
+    }
+    const dst = document.createElement("div"); dst.className = "wdst";
+    for (const g of groups) {
+      const card = document.createElement("div"); card.className = "dcard";
+      card.innerHTML = `<h3>${esc(g.name)}</h3>`;
+      const chips = document.createElement("div"); chips.className = "chips";
+      for (const [p, label] of g.cols) {
+        const l = sc.links.find((x) => x.m === g.id && x.p === p), others = ctls.filter((c) => c !== sc && c.links.some((x) => x.m === g.id && x.p === p));
+        const isCur = cur && cur.c === sc.id && cur.m === g.id && cur.p === p;
+        const b = button(label, () => {
+          if (!l) change(() => { sc.links.push(targetLink(g.id, p)); });
+          cur = { c: sc.id, m: g.id, p }; render();
+        }, "dst" + (l ? (l.lo > l.hi ? " mine inv" : " mine") : "") + (others.length ? " used" : "") + (isCur ? " cur" : ""));
+        b.dataset.k = g.id + "|" + p;
+        b.title = l ? `${name(sc)} pilote ce réglage : touche pour le régler` : `Brancher ${name(sc)} ici` + (others.length ? ` (déjà piloté par ${others.map(name).join(", ")})` : "");
+        chips.append(b);
+      }
+      card.append(chips); dst.append(card);
+    }
+    grid.append(src, dst); w.append(grid);
+    const l = cur && sc.links.find((x) => x.m === cur.m && x.p === cur.p);
     if (l) {
-      const ed = document.createElement("div"), prm = paramOf(l); ed.className = "cell-edit";
-      const g = groups.find((x) => x.id === l.m);
-      ed.insertAdjacentHTML("beforeend", `<b>${esc(c.label || KINDS[c.kind].label)} → ${esc(g ? g.name : "")} · ${esc((g?.cols.find(([id]) => id === l.p) || ["", ""])[1])}</b>`);
+      const ed = document.createElement("div"), prm = paramOf(l), g = groups.find((x) => x.id === l.m); ed.className = "cell-edit";
+      ed.insertAdjacentHTML("beforeend", `<b>${esc(name(sc))} → ${esc(g ? g.name : "")} · ${esc((g?.cols.find(([id]) => id === l.p) || ["", ""])[1])}</b>`);
       if (prm && prm.choices) {
         const opts = prm.choices.map((x, i) => [i, x]);
         const a = document.createElement("label"); a.append("Au minimum", selectEl(opts, l.lo, (v) => change(() => { l.lo = Number(v); })));
@@ -264,12 +300,36 @@ window.BuilderPlus = (() => {
         ed.insertAdjacentHTML("beforeend", `<span class="hint" style="margin:0">De ${esc(E.format(prm, l.lo))} à ${esc(E.format(prm, l.hi))}</span>`);
       } else ed.insertAdjacentHTML("beforeend", '<span class="hint" style="margin:0">Marche / arrêt : allumé quand la commande dépasse la moitié.</span>');
       if (prm) ed.append(button("Inverser le sens", () => change(() => { [l.lo, l.hi] = [l.hi, l.lo]; })));
-      const pos = document.createElement("label"); pos.append("Position de la commande", inp("range", c.value, (v) => { c.value = v; audio.apply(c); renderFace(); queueSave(); }, { min: 0, max: 1, step: 0.001 }));
-      ed.append(pos, button("Retirer", () => { change(() => { c.links.splice(c.links.indexOf(l), 1); }); cur = null; render(); }, "btn danger"));
-      wrap.append(ed);
+      const pos = document.createElement("label"); pos.append("Position de la commande", inp("range", sc.value, (v) => { sc.value = v; audio.apply(sc); renderFace(); queueSave(); }, { min: 0, max: 1, step: 0.001 }));
+      ed.append(pos, button("Débrancher", () => { change(() => { sc.links.splice(sc.links.indexOf(l), 1); }); cur = null; render(); }, "btn danger"));
+      w.append(ed);
     }
-    return wrap;
+    return w;
   }
+  // Les fils dessinés d'après la mise en page : barres des voies et câbles des branchements.
+  function draw() {
+    const box = document.getElementById("routing"); if (!box || box.hidden) return;
+    const bus = box.querySelector(".bus"), ls = bus ? bus.querySelectorAll(".rlane") : [];
+    if (ls.length) {
+      const B = bus.getBoundingClientRect(), mid = (el) => { const q = el.getBoundingClientRect(); return q.top + q.height / 2 - B.top; };
+      bus.style.setProperty("--t", mid(ls[0]) + "px"); bus.style.setProperty("--b", B.height - mid(ls[ls.length - 1]) + "px");
+    }
+    const grid = box.querySelector(".wgrid"); if (!grid) return;
+    const svg = grid.querySelector("svg"), R = grid.getBoundingClientRect(), out = [];
+    for (const c of D.data.controls) {
+      const s = grid.querySelector(`[data-c="${c.id}"]`); if (!s) continue;
+      const S = s.getBoundingClientRect(), x1 = S.right - R.left, y1 = S.top + S.height / 2 - R.top;
+      for (const l of c.links) {
+        const d = grid.querySelector(`[data-k="${CSS.escape(l.m + "|" + l.p)}"]`); if (!d) continue;
+        const T = d.getBoundingClientRect(), x2 = d.closest(".dcard").getBoundingClientRect().left - R.left, y2 = T.top + T.height / 2 - R.top, mx = (x1 + x2) / 2;
+        const cls = (c.id === selC ? "mine" : "other") + (l.lo > l.hi ? " inv" : "");
+        out.push(`<path class="${cls}" d="M${x1} ${y1}C${mx} ${y1} ${mx} ${y2} ${x2} ${y2}"/><circle class="${cls}" cx="${x2}" cy="${y2}" r="4"/>`);
+      }
+    }
+    svg.setAttribute("viewBox", `0 0 ${R.width} ${R.height}`);
+    svg.innerHTML = out.filter((x) => !x.includes('"mine')).join("") + out.filter((x) => x.includes('"mine')).join(""); // les câbles de la commande choisie par-dessus
+  }
+  addEventListener("resize", draw);
   function routingView() {
     const box = document.getElementById("routing"), r = routing();
     box.innerHTML = "";
@@ -277,13 +337,9 @@ window.BuilderPlus = (() => {
     const add = button("+ Voie parallèle", () => change(() => { r.lanes.push({ gain: 0, pan: 0, on: true }); }, { structural: true }));
     add.disabled = r.lanes.length >= 4;
     tools.append(add);
-    tools.insertAdjacentHTML("beforeend", '<span class="hint" style="margin:0">L\'entrée part dans chaque voie en même temps ; les voies se mélangent, passent dans la Sortie, puis le Mix global dose le son traité contre le son d\'origine. Le plugin compense la latence de chaque voie.</span>');
-    const lanes = document.createElement("div"); lanes.className = "lanes";
-    const list = document.createElement("div"); list.className = "lane-list";
-    r.lanes.forEach((_, i) => list.append(laneCard(i)));
-    list.append(laneCard(-1));
-    lanes.insertAdjacentHTML("beforeend", '<div class="io">ENTRÉE</div>'); lanes.append(list); lanes.insertAdjacentHTML("beforeend", '<div class="io">SORTIE</div>');
-    box.append(tools, lanes, matrix());
+    tools.insertAdjacentHTML("beforeend", '<span class="hint" style="margin:0">Le son entre à gauche, passe dans chaque voie en même temps, se mélange, puis sort à droite. Glisse un moteur pour le changer de voie ; touche une lettre pour couper sa voie.</span>');
+    box.append(tools, flow(), wires());
+    requestAnimationFrame(draw);
   }
 
   return { knobs, looks, ia, routing: routingView, applyBrief, LOOKS };

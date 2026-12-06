@@ -59,7 +59,9 @@
 - Le plugin ne dessine que les potards Usiné, Viseur et Nova ; les autres styles s'y affichent en Usiné.
 - Vue Routing (`#routing`, `site/assets/builder-plus.js`) : jusqu'à 4 voies parallèles (`module.lane` 0 à 3), la Sortie
   après leur mélange (`lane` -1), `data.routing` = { lanes: [{ gain, pan, on }], mix, out } ; une commande pilote aussi le
-  routing (cible `{ m: "routing", p: "mix" | "out" | "laneN.gain" | "laneN.pan" | "laneN.on" }`). Matrice commandes → réglages.
+  routing (cible `{ m: "routing", p: "mix" | "out" | "laneN.gain" | "laneN.pan" | "laneN.on" }`). La vue est un schéma
+  Entrée → voies → mélange → Sortie (moteurs en pavés qu'on glisse d'une voie à l'autre), puis « Branchements » :
+  une commande à gauche, les réglages à droite, un câble par lien (dessiné par `draw()` d'après la mise en page).
 - Façade : `face.shape` (rect, arrondi, capsule, biseau, rack, pedale, hublot), `face.shadow` et `control.shadow` (aucune,
   douce, forte, contour, lueur) ; « Habillages » = formes et couleurs toutes prêtes ; « Voir plus » = galerie des potards à tourner.
 - IA (bouton « ✦ IA ») : `POST /api/builder/ai` lance un job sur l'IA du VPS (`askLocal` de `cutagent.js`, file d'attente
