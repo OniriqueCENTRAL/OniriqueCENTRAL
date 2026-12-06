@@ -34,7 +34,7 @@ if ! git push -q origin HEAD:main; then
   stop "Un collaborateur vient de pousser : git pull, puis relancez."
 fi
 echo "Construction de la version $VERSION…"
-npm run dist > /dev/null
+ONIRIQUE_RELEASE=1 npm run dist > /dev/null
 
 EXE="ONIRIQUE-CENTRAL-Setup-$VERSION.exe"
 [ -f "dist/$EXE" ] && [ -f dist/latest.yml ] || { echo "Construction incomplète : dist/$EXE ou dist/latest.yml manquant."; exit 1; }
