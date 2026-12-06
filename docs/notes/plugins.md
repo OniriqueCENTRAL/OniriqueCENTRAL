@@ -51,8 +51,9 @@
   Abonnement (`catalog.builder`). Chaque mois payé prolonge la licence ; résilié ou impayé, elle s'éteint : page,
   envoi, IA, `/api/builder/centrale` et le plugin connecté répondent 403, la Centrale retire licence et créations.
   Ni ALL ACCESS / à la carte, ni ALL LICENCE, ni un essai, ni les licences d'équipe (admin) ne l'ouvrent.
-- 0 € à l'achat : le catalogue ne le montre qu'à qui y a droit (sinon « gratuit » sur l'accueil et la boutique) et
-  `/api/checkout` refuse de le « prendre » gratuitement.
+- Le produit reste « ONIRIQUE seulement » (0 € à l'achat : boutique, pages, soldes, calendrier le montreraient
+  gratuit) ; `hiddenFrom` (app.js) et `entitlement` (licensing.js) l'ouvrent à qui a l'abonnement, et
+  `kind: 'monthly'` se prend sans y avoir déjà droit.
 - L'écoute du site est une version Web Audio des moteurs ; les 8 « moteurs d'origine » (`real: true`) portent les
   réglages des vrais plugins, joués en C++ par le plugin ONIRIQUE BUILDER (dépôt privé
   `OniriqueCENTRAL/OniriqueBUILDER`, moteurs copiés dans `Engines/`). Identifiants et bornes des réglages :
@@ -98,7 +99,7 @@
 - Liens du sommaire en `#ancre` : la fiche a un `<base href="/">`, c'est `setupDoc` qui les fait défiler.
 
 ## Pièges
-- Un produit vendu seulement au mois a `price_cents` à 0 : partout (accueil, boutique, paiement) il passe pour gratuit ; le cacher du catalogue public et refuser `kind: 'product'` (fait pour le Builder).
+- Un produit vendu seulement au mois a `price_cents` à 0 : rendu public (`onirique_only = 0`), il passe pour gratuit partout (accueil, boutique, sitemap, soldes, calendrier de l'Avent, newsletter). Le garder réservé et ouvrir l'accès au cas par cas (fait pour le Builder).
 - Un plugin neuf sans licence affiche « Activation requise » et `tools/probe` ne trouve qu'une partie des
   boutons : faire la démo sur la version d'essai.
 - `publish-plugin.mjs` incrémente la version : pour publier le Mac d'une version existante, `add-version.mjs … mac`.

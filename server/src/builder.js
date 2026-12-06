@@ -56,9 +56,10 @@ if (!get('SELECT 1 FROM products WHERE slug = ?', BUILDER_SLUG)) {
   'Dessine ton plugin sur onirique.store/builder, avec les moteurs des plugins ONIRIQUE, et retrouve-le dans ton DAW.', now());
 }
 
-// Une fois : le Builder se vend au mois (l'abonnement Builder, 15,99 €), à tous. Le prix se change ensuite dans le panel admin.
+// Une fois : le Builder se vend au mois (l'abonnement Builder, 15,99 €), à tous, depuis la page Abonnement. Le produit reste
+// « ONIRIQUE seulement » (sinon boutique, soldes et calendrier le montreraient gratuit) ; le prix se change dans le panel admin.
 if (!get(`SELECT 1 FROM settings WHERE key = 'builder_abonnement'`)) {
-  run('UPDATE products SET monthly_cents = 1599, onirique_only = 0 WHERE slug = ?', BUILDER_SLUG);
+  run('UPDATE products SET monthly_cents = 1599 WHERE slug = ?', BUILDER_SLUG);
   run(`INSERT INTO settings (key, value) VALUES ('builder_abonnement', 'true')`);
 }
 

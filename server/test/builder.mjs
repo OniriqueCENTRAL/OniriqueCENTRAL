@@ -88,7 +88,7 @@ try {
 
   await step('abonnement Builder à 15,99 €/mois : pas « gratuit », pris au mois il ouvre le Builder, échu il le ferme ; ni l’équipe admin ni un essai ne l’ouvrent', async () => {
     const product = get("SELECT * FROM products WHERE slug = 'onirique-builder'");
-    assert.equal(product.onirique_only, 0);
+    assert.equal(product.onirique_only, 1);
     assert.equal(product.monthly_cents, 1599);
     // le catalogue public ne le montre pas (il passerait pour gratuit) mais annonce l'abonnement ; un fondateur le voit
     const pub = await call('GET', '/api/catalog');
@@ -96,7 +96,7 @@ try {
     assert.deepEqual(pub.builder, { id: product.id, monthlyCents: 1599 });
     assert.ok((await call('GET', '/api/catalog', { token: anne.token })).products.some((p) => p.slug === 'onirique-builder'));
     await call('GET', '/api/builder/designs', { token: bob.token, expect: 403 });   // admin : ses licences d'équipe ne comptent pas
-    await call('POST', '/api/checkout', { token: bob.token, body: { kind: 'product', id: product.id }, expect: 400 });
+    await call('POST', '/api/checkout', { token: bob.token, body: { kind: 'product', id: product.id }, expect: 404 });   // réservé : pas de fiche à prendre
     const { createLicense } = await import('../src/licensing.js');
     const trial = createLicense({ productId: product.id, userId: bob.id, type: 'trial', expiresAt: Date.now() + 86400_000, source: 'test' });
     await call('GET', '/api/builder/designs', { token: bob.token, expect: 403 });
@@ -105,8 +105,10 @@ try {
     assert.equal(sub.granted, true);
     await call('GET', '/api/builder/designs', { token: bob.token });
     await call('GET', '/api/builder/centrale', { token: bob.token });
+    assert.ok((await call('GET', '/api/catalog', { token: bob.token })).products.some((p) => p.slug === 'onirique-builder'), 'l’abonné le voit dans sa Centrale');
     run("UPDATE licenses SET expires_at = ? WHERE user_id = ? AND product_id = ?", Date.now() - 1000, bob.id, product.id);
     await call('GET', '/api/builder/centrale', { token: bob.token, expect: 403 });
+    assert.ok(!(await call('GET', '/api/catalog', { token: bob.token })).products.some((p) => p.slug === 'onirique-builder'));
   });
 
   await step('IA : demande vide refusée ; une demande devient un job à soi, qui finit par une erreur claire sans IA', async () => {

@@ -272,7 +272,10 @@ const licenseView = (l) => ({
 });
 
 /** Ce qu'un compte (ou un visiteur : null) ne voit pas : un produit hors ligne, ou réservé aux fondateurs. */
-const hiddenFrom = (product, user) => !product.published || reservedAway(product, user?.role);
+// ONIRIQUE BUILDER reste réservé aux ONIRIQUE partout (boutique, pages, soldes, calendrier : il y passerait pour gratuit) ;
+// qui a l'abonnement Builder le voit et le télécharge dans sa Centrale.
+const hiddenFrom = (product, user) => !product.published
+  || (reservedAway(product, user?.role) && !(product.slug === BUILDER_SLUG && user?.id && builderAccess(user)));
 
 /** Les plugins choisis pour un abonnement à la carte (à sa création ou en ajout) : ONIRIQUE, payants, visibles et pas déjà achetés. */
 function pickProducts(user, given) {
@@ -400,9 +403,7 @@ export function createApp() {
     const platform = platformOf(req.get('X-Onirique-Platform'));
     const user = optionalUser(req); // l'application envoie le compte connecté : un fondateur voit aussi ses plugins réservés
     // Les plugins réservés (fondateurs, beta-testeurs, ONIRIQUE) ont en plus la catégorie « Privé », montrée seulement à qui en voit un.
-    // ONIRIQUE BUILDER (0 € à l'achat, pris au mois) passerait pour gratuit : seuls ceux qui y ont droit le voient (la Centrale l'installe).
-    const products = all(`SELECT * FROM products WHERE published = 1 ${RECENT_FIRST}`).filter((p) => !hiddenFrom(p, user))
-      .filter((p) => p.slug !== BUILDER_SLUG || (user && builderAccess(user))).map((p) => {
+    const products = all(`SELECT * FROM products WHERE published = 1 ${RECENT_FIRST}`).filter((p) => !hiddenFrom(p, user)).map((p) => {
       const v = productView(p, platform);
       return v.foundersOnly || v.betaOnly || v.oniriqueOnly ? { ...v, categories: [...v.categories, 'prive'] } : v;
     });
@@ -1124,7 +1125,8 @@ export function createApp() {
     // Un plugin au mois : une licence qui se prolonge à chaque mois payé, sur le compte de son créateur.
     if (kind === 'monthly') {
       const product = findProduct(req.body.id);
-      if (hiddenFrom(product, req.user) || !(product.monthly_cents > 0)) throw new HttpError(404, "Ce plugin ne se prend pas au mois.");
+      // l'abonnement Builder se prend sans y avoir déjà droit (son produit reste réservé ailleurs)
+      if ((product.slug === BUILDER_SLUG ? !product.published : hiddenFrom(product, req.user)) || !(product.monthly_cents > 0)) throw new HttpError(404, "Ce plugin ne se prend pas au mois.");
       const right = entitlement(req.user.id, product.id);
       if (right?.via === 'license' && right.type !== 'trial') throw new HttpError(409, 'Vous avez déjà ce plugin.');
       return res.json(await checkout(req.user, 'monthly', { ...product, price_cents: product.monthly_cents, interval: 'month', name: `${product.name} — abonnement mensuel` }));
@@ -1888,10 +1890,10 @@ export function createApp() {
 
   admin.post('/licenses', (req, res) => {
     // "all" : ALL LICENCE, une seule clé qui donne une licence pour chaque plugin existant à cet instant
-    // (pour un partenaire : chacun de ses plugins). Pas le Builder : il se prend au mois.
+    // (pour un partenaire : chacun de ses plugins).
     const everything = req.body.productId === 'all';
     const products = everything
-      ? all('SELECT * FROM products WHERE (? IS NULL OR creator = ?) AND founders_only = 0 AND beta_only = 0 AND onirique_only = 0 AND slug != ? ORDER BY created_at', req.creator, req.creator, BUILDER_SLUG)
+      ? all('SELECT * FROM products WHERE (? IS NULL OR creator = ?) AND founders_only = 0 AND beta_only = 0 AND onirique_only = 0 ORDER BY created_at', req.creator, req.creator)
       : [ownProduct(req, req.body.productId)];
     if (!products.length) throw new HttpError(400, 'Aucun plugin à mettre dans la licence.');
     const type = LICENSE_TYPES.includes(req.body.type) ? req.body.type : 'perpetual';
