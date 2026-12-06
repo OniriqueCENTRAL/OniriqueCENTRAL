@@ -81,3 +81,4 @@
 - Un plugin neuf sans licence affiche « Activation requise » et `tools/probe` ne trouve qu'une partie des
   boutons : faire la démo sur la version d'essai.
 - `publish-plugin.mjs` incrémente la version : pour publier le Mac d'une version existante, `add-version.mjs … mac`.
+- Le serveur crée le produit `onirique-builder` au démarrage : un test qui compte les droits d’un ONIRIQUE (vip) doit l’écarter.

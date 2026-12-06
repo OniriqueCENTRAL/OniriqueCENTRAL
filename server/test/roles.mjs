@@ -134,7 +134,8 @@ try {
   await step('VIP : tous les plugins sans licence, activation et téléchargement compris ; plus rien une fois le rôle retiré', async () => {
     await call('GET', `/api/download/${tunerVersion.id}`, { token: user.token, expect: 403 });
     const me = await call('GET', '/api/me', { token: vip.token });
-    assert.deepEqual(Object.keys(me.entitlements).map(Number).sort(), [tuner.id, raw.id].sort());
+    const builderId = get("SELECT id FROM products WHERE slug = 'onirique-builder'").id; // le plugin du Builder, offert aux ONIRIQUE
+    assert.deepEqual(Object.keys(me.entitlements).map(Number).filter((id) => id !== builderId).sort(), [tuner.id, raw.id].sort());
     assert.equal(me.entitlements[tuner.id].via, 'vip');
     assert.equal(me.licenses.length, 0);
     assert.deepEqual(await call('GET', `/api/download/${tunerVersion.id}`, { token: vip.token }), binary);
