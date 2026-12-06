@@ -1,0 +1,92 @@
+// ONIRIQUE BUILDER réservé aux fondateurs, sur une base jetable : node test/builder.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'onirique-central-builder-'));
+Object.assign(process.env, { DATA_DIR: dataDir, PAYMENTS_MODE: 'demo', PORT: '0', ADMIN_EMAIL: '', ADMIN_PASSWORD: '',
+  SMTP_HOST: 'test', MAIL_FROM: 'support@test.local', SITE_URL: 'https://site.test', PUBLIC_URL: 'https://site.test' });
+
+const { createApp } = await import('../src/app.js');
+const { run, get } = await import('../src/db.js');
+const { outbox } = await import('../src/mail.js');
+
+const server = createApp().listen(0);
+const base = `http://127.0.0.1:${server.address().port}`;
+
+async function call(method, route, { token, body, expect = 200 } = {}) {
+  const response = await fetch(base + route, {
+    method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = response.headers.get('content-type')?.includes('json') ? await response.json() : {};
+  assert.equal(response.status, expect, `${method} ${route} → ${response.status} ${JSON.stringify(data)}`);
+  return data;
+}
+let passed = 0;
+async function step(name, fn) { await fn(); passed++; console.log(`  ok  ${name}`); }
+async function account(name) {
+  const email = `${name}@test.local`;
+  const { token } = await call('POST', '/api/auth/register', { body: { email, password: 'motdepasse1', name }, expect: 201 });
+  const link = outbox.filter((m) => m.to === email).at(-1).text.match(/\?verify=([\w-]+)/)[1];
+  await call('POST', '/api/auth/verify', { body: { token: link } });
+  return { token, id: get('SELECT id FROM users WHERE email = ?', email).id };
+}
+
+const sample = (n = 1) => ({ name: 'MON SATURATEUR', data: { face: { w: 640, h: 360 }, controls: Array.from({ length: n }, (_, i) => ({ id: `c${i}`, kind: 'knob' })), modules: [{ id: 'm1', engine: 'vision' }] } });
+
+try {
+  const anne = await account('anne'), paul = await account('paul'), bob = await account('bob');
+  run("UPDATE users SET role = 'founder' WHERE id IN (?, ?)", anne.id, paul.id);
+  run("UPDATE users SET role = 'admin' WHERE id = ?", bob.id);
+
+  await step('sans compte 401, un compte qui n’est pas fondateur (même admin) 403', async () => {
+    await call('GET', '/api/builder/designs', { expect: 401 });
+    await call('GET', '/api/builder/designs', { token: bob.token, expect: 403 });
+    await call('POST', '/api/builder/designs', { token: bob.token, body: sample(), expect: 403 });
+  });
+
+  let id;
+  await step('un fondateur crée, relit et modifie sa création ; les bornes sont tenues', async () => {
+    await call('POST', '/api/builder/designs', { token: anne.token, body: { ...sample(), name: '  ' }, expect: 400 });
+    await call('POST', '/api/builder/designs', { token: anne.token, body: sample(65), expect: 400 });
+    await call('POST', '/api/builder/designs', { token: anne.token, body: { name: 'X', data: { controls: [], modules: [], big: 'a'.repeat(200_001) } }, expect: 413 });
+    id = (await call('POST', '/api/builder/designs', { token: anne.token, body: sample(), expect: 201 })).id;
+    const d = await call('GET', `/api/builder/designs/${id}`, { token: anne.token });
+    assert.equal(d.name, 'MON SATURATEUR');
+    assert.equal(d.data.modules[0].engine, 'vision');
+    await call('PUT', `/api/builder/designs/${id}`, { token: anne.token, body: sample(3) });
+    assert.equal((await call('GET', '/api/builder/designs', { token: anne.token })).designs.length, 1);
+  });
+
+  await step('un autre fondateur ne voit ni ne touche la création d’anne', async () => {
+    assert.equal((await call('GET', '/api/builder/designs', { token: paul.token })).designs.length, 0);
+    await call('GET', `/api/builder/designs/${id}`, { token: paul.token, expect: 404 });
+    await call('PUT', `/api/builder/designs/${id}`, { token: paul.token, body: sample(), expect: 404 });
+    await call('POST', `/api/builder/designs/${id}/push`, { token: paul.token, expect: 404 });
+    await call('DELETE', `/api/builder/designs/${id}`, { token: paul.token, expect: 404 });
+  });
+
+  await step('envoyer dans sa Centrale fige une version ; la Centrale ne liste que les siennes', async () => {
+    assert.equal((await call('GET', '/api/builder/centrale', { token: anne.token })).plugins.length, 0);
+    const p = await call('POST', `/api/builder/designs/${id}/push`, { token: anne.token });
+    assert.equal(p.version, 1);
+    await call('POST', `/api/builder/designs/${id}/push`, { token: anne.token, expect: 400 }); // rien de neuf
+    await call('PUT', `/api/builder/designs/${id}`, { token: anne.token, body: sample(5) });
+    const c = await call('GET', '/api/builder/centrale', { token: anne.token });
+    assert.equal(c.plugins[0].data.controls.length, 3, 'la Centrale garde la version envoyée, pas le brouillon');
+    assert.equal((await call('GET', '/api/builder/designs', { token: anne.token })).designs[0].changed, true);
+    assert.equal((await call('POST', `/api/builder/designs/${id}/push`, { token: anne.token })).version, 2);
+    assert.equal((await call('GET', '/api/builder/centrale', { token: paul.token })).plugins.length, 0);
+  });
+
+  await step('supprimer', async () => {
+    await call('DELETE', `/api/builder/designs/${id}`, { token: anne.token });
+    assert.equal((await call('GET', '/api/builder/designs', { token: anne.token })).designs.length, 0);
+  });
+
+  console.log(`builder : ${passed} étapes ok`);
+} finally {
+  server.close();
+}

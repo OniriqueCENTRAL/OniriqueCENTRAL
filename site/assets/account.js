@@ -136,7 +136,8 @@ ${spark(1)}${spark(2)}${spark(3)}
             ["vip", "beta", "betaf", "admin", "founder"].includes(user.role) ? item("WATCHPARTY", "watchparty") : null]),
           ...group("Outils", [item(rights.includes("sounds") ? "ONIRIQUE CLOUD" : "ONIRIQUE CLOUD · gratuit", "mes-sons"), // CLOUD gratuit pour tout compte (30 sons)
             rights.includes("links") && item("Mes liens", "mes-liens"),
-            rights.includes("youtube") && item("Shorts YouTube", "compte#youtube")]),
+            rights.includes("youtube") && item("Shorts YouTube", "compte#youtube"),
+            user.role === "founder" && item("ONIRIQUE BUILDER", "builder")]), // réservé aux fondateurs (server/src/builder.js)
           ...group("ONIRIQUE", [item("Boutique", "boutique"), download, item("Support", "support"),
             ["vip", "beta", "betaf", "admin", "founder"].includes(user.role) ? item("Boîte mail", "boite-mail") : null]), // sa propre boîte mail (server/src/app.js, /api/mailbox)
           ...(ROLES[user.role] && !["vip", "beta", "betaf"].includes(user.role) ? [el("hr"), item("Administration", "admin")] : []),

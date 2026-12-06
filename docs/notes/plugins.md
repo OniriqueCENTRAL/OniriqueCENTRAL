@@ -42,6 +42,13 @@
 - Le serveur refuse un plugin payant sans clé publique dans le binaire (`server/src/plugincheck.js`).
 - Démos de la boutique : `tools/probe` sur le vrai `.vst3` (Windows), puis `deploy/attach-demo.mjs`.
 
+## ONIRIQUE BUILDER (onirique.store/builder)
+- Réservé aux fondateurs (menu du compte, `server/src/builder.js`) : on dessine un plugin dans le navigateur, on
+  relie ses commandes aux moteurs ONIRIQUE (`site/assets/builder-engines.js`), puis « Envoyer dans ma Centrale »
+  fige une version, lue par la Centrale sur `/api/builder/centrale` (les créations de ce compte seulement).
+- L'écoute du site est une version Web Audio des moteurs. Reste à faire : le plugin ONIRIQUE BUILDER (C++) qui lit
+  une création, son installation par la Centrale, la licence par abonnement Builder.
+
 ## Notes de version
 - N'écrire que ce qui est nouveau par rapport à la version précédente du même plugin (la relire avant).
 - Une note propre à un système ne va pas sur la version de l'autre. `publish-plugin.mjs` met la même note

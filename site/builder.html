@@ -1,0 +1,695 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<script src="assets/i18n.js?v=0fe3cc0c"></script>
+<script src="assets/ui.js?v=4"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ONIRIQUE BUILDER — ONIRIQUE</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="assets/favicon.png?v=2">
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/pages.css?v=3">
+<style>
+main.bd { max-width: none; padding: 18px clamp(12px, 2vw, 28px) 60px; }
+.bd-hero { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; margin: 6px 0 16px; }
+.bd-hero h1 { margin: 0; font-size: clamp(26px, 3vw, 40px); }
+.bd-hero p { margin: 6px 0 0; color: var(--haze); max-width: 70ch; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
+.bar .grow { flex: 1; }
+.bar input[type=text], .bar select { min-height: 40px; }
+.btn[aria-pressed=true] { color: #fff; box-shadow: 0 0 0 1px rgba(var(--acc-hi),.6) inset; background: rgba(var(--acc),.18); }
+.seg { display: inline-flex; border-radius: 999px; box-shadow: 0 0 0 1px rgba(255,255,255,.1) inset; padding: 3px; gap: 2px; }
+.seg button { border: 0; background: none; color: var(--label); padding: 8px 14px; border-radius: 999px; font: 600 13px/1 var(--f-body); cursor: pointer; }
+.seg button[aria-pressed=true] { background: rgba(var(--acc),.28); color: #fff; }
+.saved { color: var(--haze); font: 500 12px/1 var(--f-mono); }
+
+.bd-grid { display: grid; grid-template-columns: 230px minmax(0, 1fr) 310px; gap: 14px; align-items: start; }
+@media (max-width: 1180px) { .bd-grid { grid-template-columns: 1fr; } }
+.pane { border-radius: var(--r-card); background: var(--glass); box-shadow: var(--glass-shadow); padding: 14px; }
+.pane h2 { margin: 2px 0 10px; font: 600 11px/1 var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--haze); }
+.pane h2 + p { margin: -4px 0 10px; color: var(--muted); font-size: 12px; }
+.pane + .pane { margin-top: 12px; }
+.adds { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.add { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; border: 0; border-radius: var(--r-ctl); background: rgba(255,255,255,.04); color: var(--label); font: 500 12px/1.1 var(--f-body); cursor: pointer; box-shadow: 0 0 0 1px rgba(255,255,255,.07) inset; }
+.add:hover { color: #fff; background: rgba(255,255,255,.08); }
+.add svg { width: 26px; height: 26px; }
+.engines { display: flex; flex-direction: column; gap: 4px; max-height: 420px; overflow: auto; }
+.eng { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; padding: 8px 10px; border: 0; border-radius: var(--r-seg); background: none; color: var(--mist); text-align: left; cursor: pointer; }
+.eng:hover { background: rgba(255,255,255,.06); }
+.eng b { font: 700 12px/1.2 var(--f-display); letter-spacing: .02em; }
+.eng small { display: block; color: var(--haze); font-size: 11px; }
+.eng i { font-style: normal; color: rgb(var(--acc-hi)); font-size: 18px; }
+
+.stage { position: relative; border-radius: var(--r-card); background: repeating-conic-gradient(rgba(255,255,255,.025) 0 25%, transparent 0 50%) 0 0 / 24px 24px, #0b090b; box-shadow: 0 0 0 1px var(--line) inset; padding: 28px; overflow: hidden; min-height: 420px; display: grid; place-items: center; }
+.facebox { position: relative; }
+.face { position: absolute; left: 0; top: 0; transform-origin: 0 0; border-radius: 14px; overflow: hidden; box-shadow: 0 30px 70px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08) inset; user-select: none; -webkit-user-select: none; touch-action: none; }
+.face.edit .ctl { cursor: grab; }
+.face.edit::after { content: ""; position: absolute; inset: 0; pointer-events: none; background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px); background-size: 16px 16px; }
+.face.sel-face { outline: 2px dashed rgba(var(--acc-hi),.6); outline-offset: 4px; }
+.screw { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #d7d2ce, #6b6461 70%); box-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.screw::after { content: ""; position: absolute; left: 2px; right: 2px; top: 5px; height: 2px; background: rgba(0,0,0,.55); transform: rotate(35deg); }
+.ctl { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 1; }
+.face:not(.edit) .ctl.turn { cursor: ns-resize; }
+.face:not(.edit) .ctl.click { cursor: pointer; }
+.ctl svg { display: block; overflow: visible; }
+.ctl .lb { font: 600 10px/1.1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; }
+.ctl.sel { outline: 1px solid rgba(var(--acc-hi),.9); outline-offset: 4px; border-radius: 4px; }
+.ctl .rs { position: absolute; right: -9px; bottom: -9px; width: 14px; height: 14px; border-radius: 4px; background: rgb(var(--acc-hi)); cursor: nwse-resize; }
+.ctl .tx { white-space: pre; line-height: 1.05; }
+.unlinked { position: absolute; top: -8px; right: -8px; width: 10px; height: 10px; border-radius: 50%; background: #e0a43a; box-shadow: 0 0 0 2px #0b090b; }
+
+.chain { display: flex; align-items: center; gap: 8px; margin-top: 14px; overflow-x: auto; padding: 4px 2px 8px; }
+.chain .io { font: 600 11px/1 var(--f-mono); letter-spacing: .1em; color: var(--muted); }
+.chain .arrow { color: var(--muted); }
+.mod { position: relative; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 0; border-radius: var(--r-ctl); background: rgba(255,255,255,.05); color: var(--mist); cursor: pointer; box-shadow: 0 0 0 1px rgba(255,255,255,.08) inset; white-space: nowrap; }
+.mod.sel { box-shadow: 0 0 0 1px rgba(var(--acc-hi),.8) inset; background: rgba(var(--acc),.14); }
+.mod b { font: 700 12px/1 var(--f-display); }
+.mod small { color: var(--haze); font-size: 11px; }
+.led { width: 8px; height: 8px; border-radius: 50%; background: #3a2f31; }
+.led.on { background: rgb(var(--acc-hi)); box-shadow: 0 0 8px rgba(var(--acc),.8); }
+.empty-chain { color: var(--muted); font-size: 13px; }
+
+.insp label, .insp .row { display: grid; grid-template-columns: 104px 1fr; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 12.5px; color: var(--label); }
+.insp label > span:last-child, .insp .val { font: 500 11px/1 var(--f-mono); color: var(--haze); }
+.insp .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.insp input[type=range] { width: 100%; accent-color: rgb(var(--acc)); }
+.insp input[type=number], .insp input[type=text], .insp select { width: 100%; min-height: 34px; padding: 6px 8px; font-size: 13px; }
+.insp input[type=file] { width: 100%; min-width: 0; font-size: 11px; color: var(--haze); }
+.insp input[type=color] { width: 100%; height: 34px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: none; }
+.insp .param { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin-bottom: 10px; font-size: 12.5px; color: var(--label); }
+.insp .param input, .insp .param select { grid-column: 1 / -1; }
+.insp .param .val { text-align: right; }
+.insp .driven { grid-column: 1 / -1; color: rgb(var(--acc-hi)); font-size: 11px; }
+.link { border-radius: var(--r-ctl); background: rgba(0,0,0,.25); padding: 8px; margin-bottom: 8px; box-shadow: 0 0 0 1px rgba(255,255,255,.06) inset; }
+.link .two { margin-top: 6px; }
+.link .x { float: right; border: 0; background: none; color: var(--haze); cursor: pointer; font-size: 16px; line-height: 1; }
+.insp .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.insp .acts .btn { padding: 8px 12px; font-size: 12.5px; }
+.hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+.keys { color: var(--muted); font-size: 11.5px; line-height: 1.6; margin-top: 10px; }
+.keys kbd { font: 500 10.5px var(--f-mono); padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,.07); }
+</style>
+<link rel="stylesheet" href="/assets/da.css?v=9">
+<script src="/assets/accent.js?v=1"></script>
+
+<a class="skip" href="#contenu">Aller au contenu</a>
+<header>
+  <div class="wrap">
+    <a class="brand" href="/"><img src="assets/logo-small.png" alt="Logo Onirique" width="160" height="145">ONIRIQUE</a>
+    <nav aria-label="Navigation"><a class="btn" href="boutique">Boutique</a><a class="btn" href="outils" data-tools>Outils</a><a class="btn" href="compte" data-account>Compte</a></nav>
+  </div>
+</header>
+
+<main class="bd" id="contenu">
+  <section class="bd-hero">
+    <div>
+      <p class="eyebrow">Réservé aux fondateurs</p>
+      <h1>ONIRIQUE <em>BUILDER</em></h1>
+      <p>Dessine ton plugin, pose tes commandes, branche-les sur les moteurs audio ONIRIQUE, écoute, puis envoie-le dans ta Centrale.</p>
+    </div>
+  </section>
+  <p class="status" id="status" role="status"></p>
+
+  <div id="app" hidden>
+    <div class="bar">
+      <select id="designs" aria-label="Mes créations"></select>
+      <select id="newFrom" aria-label="Nouvelle création">
+        <option value="">+ Nouvelle création…</option>
+        <option value="sat">Partir d'une saturation</option>
+        <option value="verb">Partir d'une reverb</option>
+        <option value="delay">Partir d'un delay</option>
+        <option value="voice">Partir d'une chaîne voix</option>
+        <option value="blank">Partir de zéro</option>
+      </select>
+      <input type="text" id="name" maxlength="40" aria-label="Nom du plugin" style="width:200px">
+      <span class="seg" role="group" aria-label="Mode"><button type="button" id="modeEdit" aria-pressed="true">Dessiner</button><button type="button" id="modePlay" aria-pressed="false">Jouer</button></span>
+      <button type="button" class="btn" id="undo" title="Annuler (Ctrl+Z)">Annuler</button>
+      <span class="grow"></span>
+      <select id="source" aria-label="Son à écouter"><option value="loop">Boucle ONIRIQUE</option><option value="file">Mon fichier…</option></select>
+      <input type="file" id="file" accept="audio/*" hidden>
+      <button type="button" class="btn" id="play" aria-pressed="false">▶ Écouter</button>
+      <button type="button" class="btn" id="bypass" aria-pressed="false" title="Comparer avec le son d'origine">Son d'origine</button>
+      <span class="saved" id="saved"></span>
+      <button type="button" class="btn btn-primary" id="push">Envoyer dans ma Centrale</button>
+    </div>
+
+    <div class="bd-grid">
+      <aside>
+        <div class="pane">
+          <h2>Commandes</h2>
+          <div class="adds" id="adds"></div>
+        </div>
+        <div class="pane">
+          <h2>Moteurs ONIRIQUE</h2>
+          <p>Ajoute-les à la chaîne, dans l'ordre du son.</p>
+          <div class="engines" id="engines"></div>
+        </div>
+      </aside>
+
+      <section>
+        <div class="stage" id="stage"><div class="facebox" id="facebox"><div class="face edit" id="face"></div></div></div>
+        <div class="chain" id="chain"></div>
+      </section>
+
+      <aside class="pane insp" id="insp"></aside>
+    </div>
+  </div>
+</main>
+
+<script src="assets/tools-menu.js?v=22"></script>
+<script src="assets/outils-doc.js?v=2"></script>
+<script src="assets/builder-engines.js?v=1"></script>
+<script>
+const E = window.BuilderEngines, esc = Outils.esc;
+const $ = (id) => document.getElementById(id);
+const say = (t) => { $("status").textContent = t; };
+const uid = (p) => p + Math.random().toString(36).slice(2, 8);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const SNAP = 8, snap = (v) => Math.round(v / SNAP) * SNAP;
+
+//------------------------------------------------------------------ Création : { id, name, data: { face, controls, modules } }
+let D = null, list = [], sel = { type: "face" }, mode = "edit", undo = [], saveTimer = 0, dirtySince = 0;
+
+const KINDS = {
+  knob: { label: "Potard", size: 72, icon: '<circle cx="13" cy="13" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M13 13 L13 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>' },
+  fader: { label: "Fader", size: 70, icon: '<path d="M13 3v20" stroke="currentColor" stroke-width="1.6"/><rect x="8" y="11" width="10" height="5" rx="1.5" fill="currentColor"/>' },
+  switch: { label: "Interrupteur", size: 56, icon: '<rect x="3" y="8" width="20" height="10" rx="5" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="17" cy="13" r="3" fill="currentColor"/>' },
+  selector: { label: "Sélecteur", size: 64, icon: '<rect x="3" y="7" width="20" height="12" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 13h10M15 10l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.6"/>' },
+  meter: { label: "Vumètre", size: 60, icon: '<rect x="9" y="3" width="8" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="11" y="12" width="4" height="9" fill="currentColor"/>' },
+  text: { label: "Texte", size: 40, icon: '<path d="M5 6h16M13 6v15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>' },
+};
+const FONTS = { display: "var(--f-display)", body: "var(--f-body)", mono: "var(--f-mono)", gothique: '"Grenze Gotisch", var(--f-display)' };
+
+function blankFace() { return { w: 720, h: 380, c1: "#1b1517", c2: "#0c0a0b", angle: 160, texture: "brosse", accent: "#e5384a", ink: "#f4ecec", screws: true, image: "" }; }
+const mod = (engine, values = {}) => ({ id: uid("m"), engine, on: true, values });
+const ctl = (kind, x, y, extra = {}) => ({ id: uid("c"), kind, x, y, size: KINDS[kind].size, label: "", style: "usine", color: "", value: 0.5, links: [], ...extra });
+const link = (m, p) => { const e = E.get(m.engine), prm = e.params.find((q) => q.id === p); return { m: m.id, p, lo: prm.choices ? 0 : prm.min, hi: prm.choices ? prm.choices.length - 1 : prm.max }; };
+const at = (m, p) => { const prm = E.get(m.engine).params.find((q) => q.id === p); const v = m.values[p] ?? prm.def; return prm.choices ? (prm.choices.length > 1 ? v / (prm.choices.length - 1) : 0) : (prm.log ? Math.log(v / prm.min) / Math.log(prm.max / prm.min) : (v - prm.min) / (prm.max - prm.min)); };
+const title = (text, x = 32, y = 24) => ctl("text", x, y, { label: text, size: 34, font: "display", value: 0 });
+const knobFor = (m, p, x, y, label) => ({ ...ctl("knob", x, y), label, links: [link(m, p)], value: at(m, p) });
+
+function template(kind) {
+  const face = blankFace(), name = { sat: "MA SATURATION", verb: "MA REVERB", delay: "MON DELAY", voice: "MA VOIX", blank: "MON PLUGIN" }[kind];
+  const controls = [title(name)], modules = [];
+  const power = (m, x, y) => ({ ...ctl("switch", x, y), label: "ON", value: 1, links: [{ m: m.id, p: "on", lo: 0, hi: 1 }] });
+  if (kind === "sat") {
+    const v = mod("vision"); modules.push(v);
+    controls.push(knobFor(v, "drive", 48, 120, "Drive"), knobFor(v, "couleur", 176, 120, "Couleur"), { ...ctl("selector", 300, 140), label: "Saturation", links: [link(v, "mode")], value: 0 },
+      knobFor(v, "mix", 456, 120, "Mix"), knobFor(v, "sortie", 568, 120, "Sortie"), power(v, 48, 270), { ...ctl("meter", 664, 96), size: 64 });
+  } else if (kind === "verb") {
+    const r = mod("reverb"), e = mod("eq", { hpf: 180 }); modules.push(e, r);
+    controls.push({ ...ctl("selector", 48, 136), label: "Espace", links: [link(r, "espace")], value: 0.2, size: 80 }, knobFor(r, "duree", 232, 120, "Durée"), knobFor(r, "predelai", 352, 120, "Pré-délai"),
+      knobFor(r, "couleur", 472, 120, "Couleur"), { ...knobFor(r, "mix", 592, 112, "Mix"), size: 88 }, power(r, 48, 272));
+  } else if (kind === "delay") {
+    const d = mod("echobox"), m = mod("modbox", { mix: 20 }); modules.push(d, m);
+    controls.push({ ...knobFor(d, "temps", 48, 112, "Temps"), size: 88 }, knobFor(d, "retour", 176, 120, "Retour"), { ...knobFor(d, "caractere", 296, 120, "Bande"), style: "viseur" },
+      { ...ctl("switch", 424, 140), label: "Ping-pong", value: 1, links: [link(d, "pingpong")] }, knobFor(m, "profondeur", 520, 120, "Flou"), knobFor(d, "mix", 616, 120, "Mix"));
+  } else if (kind === "voice") {
+    const n = mod("n73", { hpf: 2, gain: 35 }), c = mod("onecomp"), s = mod("deesser"), r = mod("reverb", { mix: 15 }); modules.push(n, c, s, r);
+    controls.push(knobFor(n, "gain", 48, 120, "Chaleur"), knobFor(n, "aigus", 160, 120, "Air"), { ...knobFor(c, "seuil", 272, 112, "Compression"), size: 88 }, knobFor(s, "seuil", 408, 120, "Sifflantes"),
+      knobFor(r, "mix", 520, 120, "Espace"), { ...ctl("meter", 640, 96), size: 64 });
+  }
+  return { name, data: { face, controls, modules } };
+}
+
+//------------------------------------------------------------------ Modifications, annulation, enregistrement
+const snapshot = () => JSON.stringify({ name: D.name, data: D.data });
+function change(fn, { structural = false, rerender = true } = {}) {
+  undo.push(snapshot()); if (undo.length > 60) undo.shift();
+  fn();
+  if (structural) audio.rebuild(); else audio.applyAll();
+  if (rerender) render();
+  queueSave();
+}
+function queueSave() { $("saved").textContent = "…"; clearTimeout(saveTimer); saveTimer = setTimeout(save, 1000); }
+async function save() {
+  clearTimeout(saveTimer);
+  const body = { name: D.name, data: D.data };
+  try {
+    const r = D.id ? await Outils.api("PUT", `/builder/designs/${D.id}`, body) : await Outils.api("POST", "/builder/designs", body);
+    if (!D.id) { D.id = r.id; await loadList(); }
+    D.version = r.version; D.changed = r.changed;
+    $("saved").textContent = "Enregistré"; renderList();
+  } catch (e) { $("saved").textContent = ""; say(e.message); }
+}
+$("undo").onclick = () => {
+  const s = undo.pop(); if (!s) return;
+  const o = JSON.parse(s); D.name = o.name; D.data = o.data; if (sel.type !== "face" && !findSel()) sel = { type: "face" };
+  audio.rebuild(); render(); queueSave();
+};
+
+//------------------------------------------------------------------ Rendu des commandes
+const accentOf = (c) => c.color || D.data.face.accent;
+const polar = (cx, cy, r, a) => [cx + r * Math.sin(a * Math.PI / 180), cy - r * Math.cos(a * Math.PI / 180)];
+const arc = (cx, cy, r, a0, a1) => { if (a1 - a0 < 0.5) return ""; const [x0, y0] = polar(cx, cy, r, a0), [x1, y1] = polar(cx, cy, r, a1); return `M${x0} ${y0}A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1} ${y1}`; };
+
+function knobSvg(c) {
+  const s = c.size, r = s / 2, a = -135 + 270 * c.value, acc = accentOf(c), g = "g" + c.id;
+  const [px, py] = polar(r, r, r * 0.52, a), [qx, qy] = polar(r, r, r * 0.18, a);
+  if (c.style === "viseur") {
+    const [dx, dy] = polar(r, r, r * 0.62, a);
+    return `<svg width="${s}" height="${s}"><path d="${arc(r, r, r - 3, -135, 135)}" stroke="rgba(255,255,255,.12)" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="${arc(r, r, r - 3, -135, a)}" stroke="${acc}" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="${r}" cy="${r}" r="${r * 0.74}" fill="#141012" stroke="rgba(255,255,255,.1)"/>
+      <circle cx="${dx}" cy="${dy}" r="${Math.max(2, s * 0.04)}" fill="${acc}"/>
+      <path d="M${r - 4} ${r}h8M${r} ${r - 4}v8" stroke="rgba(255,255,255,.25)"/></svg>`;
+  }
+  if (c.style === "nova") {
+    return `<svg width="${s}" height="${s}"><path d="${arc(r, r, r - 1.5, -135, a)}" stroke="${acc}" stroke-width="1.5" fill="none"/>
+      <circle cx="${r}" cy="${r}" r="${r * 0.8}" fill="#1c1719" stroke="rgba(255,255,255,.14)"/>
+      <line x1="${qx}" y1="${qy}" x2="${polar(r, r, r * 0.68, a)[0]}" y2="${polar(r, r, r * 0.68, a)[1]}" stroke="${acc}" stroke-width="2.4" stroke-linecap="round"/></svg>`;
+  }
+  const ticks = Array.from({ length: 11 }, (_, i) => { const t = -135 + 27 * i, [x0, y0] = polar(r, r, r - 1, t), [x1, y1] = polar(r, r, r - 5, t); return `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="rgba(255,255,255,.28)" stroke-width="1"/>`; }).join("");
+  return `<svg width="${s}" height="${s}"><defs><radialGradient id="${g}" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#e4dfdb"/><stop offset=".55" stop-color="#8d8682"/><stop offset="1" stop-color="#3e3836"/></radialGradient></defs>
+    ${ticks}<path d="${arc(r, r, r - 8, -135, a)}" stroke="${acc}" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <circle cx="${r}" cy="${r + 1.5}" r="${r * 0.66}" fill="rgba(0,0,0,.5)"/><circle cx="${r}" cy="${r}" r="${r * 0.66}" fill="url(#${g})" stroke="#2a2526"/>
+    <circle cx="${r}" cy="${r}" r="${r * 0.5}" fill="none" stroke="rgba(255,255,255,.18)"/>
+    <line x1="${qx}" y1="${qy}" x2="${px}" y2="${py}" stroke="#1a1617" stroke-width="${Math.max(2, s * 0.045)}" stroke-linecap="round"/></svg>`;
+}
+function faderSvg(c) {
+  const w = Math.max(30, c.size * 0.5), h = c.size * 2, acc = accentOf(c), y = 8 + (1 - c.value) * (h - 16);
+  return `<svg width="${w}" height="${h}"><rect x="${w / 2 - 2}" y="4" width="4" height="${h - 8}" rx="2" fill="rgba(0,0,0,.55)"/>
+    <rect x="${w / 2 - 2}" y="${y}" width="4" height="${h - 4 - y}" rx="2" fill="${acc}"/>
+    <rect x="${w / 2 - w * 0.4}" y="${y - 7}" width="${w * 0.8}" height="14" rx="3" fill="#cfc9c5" stroke="#2a2526"/><line x1="${w / 2 - w * 0.3}" y1="${y}" x2="${w / 2 + w * 0.3}" y2="${y}" stroke="#2a2526" stroke-width="1.5"/></svg>`;
+}
+function switchSvg(c) {
+  const w = c.size, h = c.size * 0.5, on = c.value >= 0.5, acc = accentOf(c);
+  return `<svg width="${w}" height="${h}"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="${h / 2 - 1}" fill="${on ? acc : "#221c1e"}" stroke="rgba(255,255,255,.14)"/>
+    <circle cx="${on ? w - h / 2 : h / 2}" cy="${h / 2}" r="${h / 2 - 4}" fill="#efe9e6"/></svg>`;
+}
+function selectorText(c) {
+  const l = c.links[0], m = l && D.data.modules.find((x) => x.id === l.m), prm = m && E.get(m.engine).params.find((q) => q.id === l.p);
+  if (!prm) return "—";
+  return E.format(prm, E.valueAt(prm, l.lo, l.hi, c.value));
+}
+function selectorSvg(c) {
+  const w = c.size * 1.7, h = 32, acc = accentOf(c);
+  return `<svg width="${w}" height="${h}"><rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="7" fill="#0b090a" stroke="rgba(255,255,255,.14)"/>
+    <text x="${w / 2}" y="${h / 2 + 4}" text-anchor="middle" fill="${acc}" style="font:600 12px var(--f-mono)">${esc(selectorText(c))}</text>
+    <path d="M10 ${h / 2 - 4}l-4 4 4 4M${w - 10} ${h / 2 - 4}l4 4-4 4" stroke="rgba(255,255,255,.35)" fill="none"/></svg>`;
+}
+function meterSvg(c) {
+  const w = Math.max(14, c.size * 0.28), h = c.size * 2;
+  return `<svg width="${w}" height="${h}"><rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="3" fill="#0b090a" stroke="rgba(255,255,255,.12)"/>
+    <rect class="mfill" x="3" y="${h - 3}" width="${w - 6}" height="0" rx="1.5" fill="${accentOf(c)}" data-h="${h - 6}"/></svg>`;
+}
+const DRAW = { knob: knobSvg, fader: faderSvg, switch: switchSvg, selector: selectorSvg, meter: meterSvg };
+
+function ctlEl(c) {
+  const el = document.createElement("div");
+  el.className = "ctl" + (sel.type === "control" && sel.id === c.id ? " sel" : "") + (["knob", "fader"].includes(c.kind) ? " turn" : ["switch", "selector"].includes(c.kind) ? " click" : "");
+  el.style.left = c.x + "px"; el.style.top = c.y + "px"; el.dataset.id = c.id;
+  const ink = c.color && c.kind === "text" ? c.color : D.data.face.ink;
+  if (c.kind === "text") el.innerHTML = `<div class="tx" style="font:${c.font === "body" ? 600 : 800} ${c.size}px/1 ${FONTS[c.font || "display"]};color:${ink};letter-spacing:${c.font === "mono" ? ".12em" : ".02em"}">${esc(c.label || "Texte")}</div>`;
+  else el.innerHTML = DRAW[c.kind](c) + (c.label ? `<span class="lb" style="color:${ink}">${esc(c.label)}</span>` : "");
+  if (mode === "edit" && !["text", "meter"].includes(c.kind) && !c.links.length) el.insertAdjacentHTML("beforeend", '<i class="unlinked" title="Reliée à aucun réglage"></i>');
+  if (mode === "edit" && sel.type === "control" && sel.id === c.id) el.insertAdjacentHTML("beforeend", '<i class="rs" title="Taille"></i>');
+  return el;
+}
+
+function faceBg(f) {
+  const tex = { brosse: "repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px), ",
+    carbone: "repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 2px, transparent 2px 6px), repeating-linear-gradient(-45deg, rgba(0,0,0,.25) 0 2px, transparent 2px 6px), ",
+    grain: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.13'/%3E%3C/svg%3E"), `, aucune: "" }[f.texture] || "";
+  const img = f.image ? `url("${f.image}") center / cover no-repeat, ` : "";
+  return tex + img + `linear-gradient(${f.angle}deg, ${f.c1}, ${f.c2})`;
+}
+
+let scale = 1;
+function renderFace() {
+  const f = D.data.face, face = $("face"), box = $("facebox");
+  const avail = $("stage").clientWidth - 56;
+  scale = Math.min(1, avail / f.w);
+  face.style.width = f.w + "px"; face.style.height = f.h + "px"; face.style.background = faceBg(f); face.style.transform = `scale(${scale})`;
+  box.style.width = f.w * scale + "px"; box.style.height = f.h * scale + "px";
+  face.className = "face" + (mode === "edit" ? " edit" : "") + (mode === "edit" && sel.type === "face" ? " sel-face" : "");
+  face.innerHTML = f.screws ? [[8, 8], [f.w - 20, 8], [8, f.h - 20], [f.w - 20, f.h - 20]].map(([x, y]) => `<i class="screw" style="left:${x}px;top:${y}px"></i>`).join("") : "";
+  for (const c of D.data.controls) face.append(ctlEl(c));
+}
+
+//------------------------------------------------------------------ Chaîne de moteurs
+function renderChain() {
+  const ch = $("chain"); ch.innerHTML = "";
+  ch.insertAdjacentHTML("beforeend", '<span class="io">ENTRÉE</span>');
+  if (!D.data.modules.length) ch.insertAdjacentHTML("beforeend", '<span class="arrow">→</span><span class="empty-chain">Ajoute un moteur à gauche.</span>');
+  D.data.modules.forEach((m, i) => {
+    const e = E.get(m.engine), b = document.createElement("button");
+    b.type = "button"; b.className = "mod" + (sel.type === "module" && sel.id === m.id ? " sel" : "");
+    b.innerHTML = `<i class="led${m.on ? " on" : ""}"></i><span><b>${esc(e.name)}</b> <small>${i + 1}</small></span>`;
+    b.onclick = () => { sel = { type: "module", id: m.id }; render(); };
+    ch.insertAdjacentHTML("beforeend", '<span class="arrow">→</span>'); ch.append(b);
+  });
+  ch.insertAdjacentHTML("beforeend", '<span class="arrow">→</span><span class="io">SORTIE</span>');
+}
+
+//------------------------------------------------------------------ Inspecteur
+const findSel = () => sel.type === "control" ? D.data.controls.find((c) => c.id === sel.id) : sel.type === "module" ? D.data.modules.find((m) => m.id === sel.id) : D.data.face;
+function field(label, input, after = "") { const l = document.createElement("label"); l.innerHTML = `<span>${label}</span>`; l.append(input); if (after) l.insertAdjacentHTML("beforeend", after); return l; }
+function inp(type, value, on, attrs = {}) { const i = document.createElement("input"); i.type = type; Object.assign(i, attrs); i.value = value; i.addEventListener(type === "range" || type === "color" ? "input" : "change", () => on(type === "range" || type === "number" ? Number(i.value) : i.value, i)); return i; }
+function selectEl(options, value, on) { const s = document.createElement("select"); s.innerHTML = options.map(([v, t]) => `<option value="${esc(v)}"${String(v) === String(value) ? " selected" : ""}>${esc(t)}</option>`).join(""); s.onchange = () => on(s.value); return s; }
+function button(text, on, cls = "btn") { const b = document.createElement("button"); b.type = "button"; b.className = cls; b.textContent = text; b.onclick = on; return b; }
+const live = (fn) => (v) => { fn(v); audio.applyAll(); renderFace(); queueSave(); }; // en direct, sans rerendre l'inspecteur
+const once = (fn) => { let first = true; return (v) => { if (first) { undo.push(snapshot()); first = false; } fn(v); }; };
+
+function renderInspector() {
+  const box = $("insp"); box.innerHTML = "";
+  const h = (t) => box.insertAdjacentHTML("beforeend", `<h2>${t}</h2>`);
+  const it = findSel();
+  if (!it) { sel = { type: "face" }; return renderInspector(); }
+
+  if (sel.type === "face") {
+    const f = it;
+    h("Façade");
+    box.append(field("Largeur", inp("range", f.w, once(live((v) => { f.w = v; })), { min: 320, max: 1200, step: 8 }), `<span class="val">${f.w}</span>`));
+    box.append(field("Hauteur", inp("range", f.h, once(live((v) => { f.h = v; })), { min: 180, max: 800, step: 8 }), `<span class="val">${f.h}</span>`));
+    box.append(field("Couleur haut", inp("color", f.c1, once(live((v) => { f.c1 = v; })))));
+    box.append(field("Couleur bas", inp("color", f.c2, once(live((v) => { f.c2 = v; })))));
+    box.append(field("Angle", inp("range", f.angle, once(live((v) => { f.angle = v; })), { min: 0, max: 360 })));
+    box.append(field("Matière", selectEl([["aucune", "Aucune"], ["brosse", "Métal brossé"], ["carbone", "Carbone"], ["grain", "Grain"]], f.texture, (v) => change(() => { f.texture = v; }))));
+    box.append(field("Accent", inp("color", f.accent, once(live((v) => { f.accent = v; })))));
+    box.append(field("Texte", inp("color", f.ink, once(live((v) => { f.ink = v; })))));
+    const vis = inp("checkbox", "", () => change(() => { f.screws = vis.checked; })); vis.checked = !!f.screws;
+    box.append(field("Vis aux coins", vis));
+    const file = inp("file", "", async (_, i) => { const url = await shrink(i.files[0]); if (url) change(() => { f.image = url; }); }, { accept: "image/png,image/jpeg,image/webp" });
+    box.append(field("Image de fond", file));
+    if (f.image) box.append(button("Retirer l'image", () => change(() => { f.image = ""; })));
+    box.insertAdjacentHTML("beforeend", `<p class="keys">Touche une commande pour la régler. <kbd>Suppr</kbd> l'enlève, <kbd>Ctrl</kbd>+<kbd>D</kbd> la double, les flèches la déplacent (<kbd>Maj</kbd> : 8 px), <kbd>Ctrl</kbd>+<kbd>Z</kbd> annule. En mode <b>Jouer</b>, tourne les potards à la souris.</p>`);
+    return;
+  }
+
+  if (sel.type === "module") {
+    const m = it, e = E.get(m.engine), i = D.data.modules.indexOf(m);
+    h(`${esc(e.name)} · ${esc(e.kind)}`);
+    box.insertAdjacentHTML("beforeend", `<p class="hint" style="margin:-4px 0 12px">Moteur de ${esc(e.from)}.</p>`);
+    const on = inp("checkbox", "", () => change(() => { m.on = on.checked; })); on.checked = m.on;
+    box.append(field("En marche", on));
+    for (const prm of e.params) {
+      const div = document.createElement("div"); div.className = "param";
+      const v = m.values[prm.id] ?? prm.def, by = D.data.controls.find((c) => c.links.some((l) => l.m === m.id && l.p === prm.id));
+      div.innerHTML = `<span>${esc(prm.label)}</span><span class="val">${esc(E.format(prm, v))}</span>`;
+      const out = div.querySelector(".val");
+      if (prm.choices) div.append(selectEl(prm.choices.map((t, k) => [k, t]), v, (x) => change(() => { m.values[prm.id] = Number(x); })));
+      else {
+        const t = prm.log ? Math.log(v / prm.min) / Math.log(prm.max / prm.min) : (v - prm.min) / (prm.max - prm.min);
+        div.append(inp("range", t, once((x) => { m.values[prm.id] = E.valueAt(prm, prm.min, prm.max, x); out.textContent = E.format(prm, m.values[prm.id]); audio.applyAll(); queueSave(); }), { min: 0, max: 1, step: 0.001 }));
+      }
+      if (by) div.insertAdjacentHTML("beforeend", `<span class="driven">Piloté par « ${esc(by.label || KINDS[by.kind].label)} » sur la façade.</span>`);
+      box.append(div);
+    }
+    const acts = document.createElement("div"); acts.className = "acts";
+    acts.append(button("← Avant", () => change(() => { if (i > 0) D.data.modules.splice(i - 1, 0, ...D.data.modules.splice(i, 1)); }, { structural: true })),
+      button("Après →", () => change(() => { if (i < D.data.modules.length - 1) D.data.modules.splice(i + 1, 0, ...D.data.modules.splice(i, 1)); }, { structural: true })),
+      button("Retirer", () => change(() => { D.data.modules.splice(i, 1); for (const c of D.data.controls) c.links = c.links.filter((l) => l.m !== m.id); sel = { type: "face" }; }, { structural: true }), "btn danger"));
+    box.append(acts);
+    return;
+  }
+
+  const c = it;
+  h(KINDS[c.kind].label);
+  box.append(field(c.kind === "text" ? "Texte" : "Nom", inp("text", c.label, (v) => change(() => { c.label = v.slice(0, 40); }), { maxLength: 40 })));
+  box.append(field("Taille", inp("range", c.size, once(live((v) => { c.size = v; })), { min: c.kind === "text" ? 10 : 28, max: c.kind === "text" ? 120 : 200 })));
+  if (c.kind === "knob") box.append(field("Style", selectEl([["usine", "Usiné (métal)"], ["viseur", "Viseur"], ["nova", "Nova"]], c.style, (v) => change(() => { c.style = v; }))));
+  if (c.kind === "text") box.append(field("Police", selectEl([["display", "Unbounded"], ["body", "Hanken Grotesk"], ["mono", "JetBrains Mono"], ["gothique", "Grenze Gotisch"]], c.font || "display", (v) => change(() => { c.font = v; }))));
+  const color = inp("color", c.color || (c.kind === "text" ? D.data.face.ink : D.data.face.accent), once(live((v) => { c.color = v; })));
+  box.append(field("Couleur", color));
+  const pos = document.createElement("div"); pos.className = "two";
+  pos.append(inp("number", c.x, (v) => change(() => { c.x = v; })), inp("number", c.y, (v) => change(() => { c.y = v; })));
+  box.append(field("Position x / y", pos));
+  if (!["text", "meter"].includes(c.kind)) {
+    box.append(field("Position de départ", inp("range", c.value, once(live((v) => { c.value = v; })), { min: 0, max: 1, step: 0.001 })));
+    h("Ce qu'elle pilote");
+    if (!D.data.modules.length) box.insertAdjacentHTML("beforeend", '<p class="hint">Ajoute d\'abord un moteur à la chaîne.</p>');
+    c.links.forEach((l, k) => box.append(linkEditor(c, l, k)));
+    if (D.data.modules.length) box.append(button("+ Ajouter une cible", () => change(() => { const m = D.data.modules[D.data.modules.length - 1]; c.links.push(link(m, E.get(m.engine).params[0].id)); })));
+    box.insertAdjacentHTML("beforeend", '<p class="hint">Plusieurs cibles : une seule commande pilote plusieurs réglages à la fois (une « macro »).</p>');
+  }
+  if (c.kind === "meter") box.insertAdjacentHTML("beforeend", '<p class="hint">Le vumètre montre le niveau de sortie du plugin.</p>');
+  const acts = document.createElement("div"); acts.className = "acts";
+  acts.append(button("Dupliquer", () => duplicate(c)), button("Devant", () => change(() => { D.data.controls.push(...D.data.controls.splice(D.data.controls.indexOf(c), 1)); })), button("Supprimer", () => remove(c), "btn danger"));
+  box.append(acts);
+}
+
+function linkEditor(c, l, k) {
+  const div = document.createElement("div"); div.className = "link";
+  const x = button("×", () => change(() => { c.links.splice(k, 1); }), "x"); x.title = "Retirer cette cible"; div.append(x);
+  const m = D.data.modules.find((q) => q.id === l.m);
+  div.append(selectEl(D.data.modules.map((q, i) => [q.id, `${i + 1}. ${E.get(q.engine).name}`]), l.m, (v) => change(() => { const n = D.data.modules.find((q) => q.id === v); Object.assign(l, link(n, E.get(n.engine).params[0].id)); })));
+  if (!m) return div;
+  const e = E.get(m.engine), prms = [["on", "Marche / arrêt"], ...e.params.map((p) => [p.id, p.label])];
+  const ps = selectEl(prms, l.p, (v) => change(() => { Object.assign(l, v === "on" ? { m: m.id, p: "on", lo: 0, hi: 1 } : link(m, v)); if (!c.label) c.label = v === "on" ? "ON" : e.params.find((p) => p.id === v).label; }));
+  ps.style.marginTop = "6px"; div.append(ps);
+  const prm = e.params.find((p) => p.id === l.p);
+  if (prm) {
+    const two = document.createElement("div"); two.className = "two";
+    if (prm.choices) {
+      const opts = prm.choices.map((t, i) => [i, t]);
+      two.append(selectEl(opts, l.lo, (v) => change(() => { l.lo = Number(v); })), selectEl(opts, l.hi, (v) => change(() => { l.hi = Number(v); })));
+    } else {
+      const bound = (key) => inp("number", Math.round(l[key] * 100) / 100, (v) => change(() => { l[key] = clamp(v, prm.min, prm.max); }), { min: prm.min, max: prm.max, step: "any", title: key === "lo" ? "Au minimum de la commande" : "Au maximum de la commande" });
+      two.append(bound("lo"), bound("hi"));
+    }
+    div.append(two);
+    div.insertAdjacentHTML("beforeend", `<p class="hint" style="margin-top:4px">De ${esc(E.format(prm, l.lo))} à ${esc(E.format(prm, l.hi))}</p>`);
+  }
+  return div;
+}
+
+// Image de fond : ramenée à 1200 px et ~140 Ko au plus, pour tenir dans la création.
+async function shrink(file) {
+  if (!file) return "";
+  const img = await createImageBitmap(file).catch(() => null);
+  if (!img) { say("Image illisible."); return ""; }
+  const k = Math.min(1, 1200 / Math.max(img.width, img.height)), cv = document.createElement("canvas");
+  cv.width = Math.round(img.width * k); cv.height = Math.round(img.height * k); cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+  for (const q of [0.8, 0.65, 0.5, 0.35]) { const url = cv.toDataURL("image/jpeg", q); if (url.length < 140000) return url; }
+  say("Image trop lourde, même compressée : prends-en une plus simple."); return "";
+}
+
+//------------------------------------------------------------------ Ajouts
+function addControl(kind) {
+  change(() => {
+    const f = D.data.face, c = ctl(kind, ...freeSpot(kind));
+    // Une nouvelle commande se relie d'office au premier réglage encore libre du dernier moteur.
+    const m = D.data.modules[D.data.modules.length - 1];
+    if (m && !["text", "meter"].includes(kind)) {
+      const used = new Set(D.data.controls.flatMap((x) => x.links.map((l) => l.m + "." + l.p)));
+      const e = E.get(m.engine);
+      const prm = kind === "switch" ? null : e.params.find((p) => !used.has(m.id + "." + p.id) && (kind === "selector" ? p.choices : !p.choices)) || null;
+      if (prm) { c.links.push(link(m, prm.id)); c.label = prm.label; c.value = at(m, prm.id); }
+      else if (kind === "switch") { c.links.push({ m: m.id, p: "on", lo: 0, hi: 1 }); c.label = "ON"; c.value = m.on ? 1 : 0; }
+    }
+    if (kind === "text") c.label = "TEXTE";
+    D.data.controls.push(c); sel = { type: "control", id: c.id };
+  });
+}
+// Première place libre de la façade (de haut en bas, de gauche à droite), d'après la taille des commandes déjà posées.
+function freeSpot(kind) {
+  const f = D.data.face, s = KINDS[kind].size, w = kind === "selector" ? s * 1.7 : s, h = ["fader", "meter"].includes(kind) ? s * 2 : s + 22;
+  const boxes = [...$("face").querySelectorAll(".ctl")].map((el) => [el.offsetLeft - 8, el.offsetTop - 8, el.offsetLeft + el.offsetWidth + 8, el.offsetTop + el.offsetHeight + 8]);
+  for (let y = 24; y + h < f.h - 16; y += 16) for (let x = 24; x + w < f.w - 16; x += 16) {
+    if (!boxes.some(([a, b, c, d]) => x < c && x + w > a && y < d && y + h > b)) return [x, y];
+  }
+  return [snap(f.w / 2 - w / 2), snap(f.h / 2 - h / 2)];
+}
+function addModule(id) { change(() => { const m = mod(id); D.data.modules.push(m); sel = { type: "module", id: m.id }; }, { structural: true }); }
+function duplicate(c) { change(() => { const d = { ...structuredClone(c), id: uid("c"), x: c.x + 16, y: c.y + 16 }; D.data.controls.push(d); sel = { type: "control", id: d.id }; }); }
+function remove(c) { change(() => { D.data.controls.splice(D.data.controls.indexOf(c), 1); sel = { type: "face" }; }); }
+
+$("adds").innerHTML = Object.entries(KINDS).map(([k, v]) => `<button type="button" class="add" data-k="${k}"><svg viewBox="0 0 26 26">${v.icon}</svg>${v.label}</button>`).join("");
+$("adds").onclick = (e) => { const b = e.target.closest("[data-k]"); if (b && D) addControl(b.dataset.k); };
+$("engines").innerHTML = E.list.map((e) => `<button type="button" class="eng" data-e="${e.id}"><span><b>${esc(e.name)}</b><small>${esc(e.kind)}</small></span><i>+</i></button>`).join("");
+$("engines").onclick = (e) => { const b = e.target.closest("[data-e]"); if (b && D) addModule(b.dataset.e); };
+
+//------------------------------------------------------------------ Souris : déplacer, redimensionner, jouer
+$("face").addEventListener("pointerdown", (ev) => {
+  const el = ev.target.closest(".ctl"), c = el && D.data.controls.find((x) => x.id === el.dataset.id);
+  if (mode === "edit") {
+    if (!c) { sel = { type: "face" }; render(); return; }
+    const resizing = ev.target.classList.contains("rs");
+    if (sel.id !== c.id) { sel = { type: "control", id: c.id }; render(); }
+    const start = { x: ev.clientX, y: ev.clientY, cx: c.x, cy: c.y, size: c.size }; let moved = false;
+    const move = (e) => {
+      const dx = (e.clientX - start.x) / scale, dy = (e.clientY - start.y) / scale;
+      if (!moved) { if (Math.abs(dx) + Math.abs(dy) < 3) return; undo.push(snapshot()); moved = true; }
+      if (resizing) c.size = clamp(Math.round(start.size + Math.max(dx, dy)), c.kind === "text" ? 10 : 28, c.kind === "text" ? 120 : 200);
+      else { c.x = clamp(snap(start.cx + dx), 0, D.data.face.w - 16); c.y = clamp(snap(start.cy + dy), 0, D.data.face.h - 16); }
+      renderFace();
+    };
+    const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); if (moved) { renderInspector(); queueSave(); } };
+    addEventListener("pointermove", move); addEventListener("pointerup", up);
+    return;
+  }
+  if (!c) return;
+  if (c.kind === "switch") { c.value = c.value >= 0.5 ? 0 : 1; audio.apply(c); renderFace(); return; }
+  if (c.kind === "selector") { const n = steps(c); c.value = n > 1 ? ((Math.round(c.value * (n - 1)) + 1) % n) / (n - 1) : 0; audio.apply(c); renderFace(); return; }
+  if (!["knob", "fader"].includes(c.kind)) return;
+  ev.preventDefault();
+  let y = ev.clientY;
+  const lb = () => $("face").querySelector(`[data-id="${c.id}"] .lb`);
+  const move = (e) => {
+    c.value = clamp(c.value - (e.clientY - y) / (e.shiftKey ? 800 : 200), 0, 1); y = e.clientY;
+    audio.apply(c); renderFace();
+    const l = lb(), first = c.links[0], m = first && D.data.modules.find((x) => x.id === first.m), prm = m && E.get(m.engine).params.find((p) => p.id === first.p);
+    if (l && prm) l.textContent = E.format(prm, E.valueAt(prm, first.lo, first.hi, c.value));
+  };
+  const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); renderFace(); };
+  addEventListener("pointermove", move); addEventListener("pointerup", up);
+});
+const steps = (c) => { const l = c.links[0], m = l && D.data.modules.find((x) => x.id === l.m), prm = m && E.get(m.engine).params.find((p) => p.id === l.p); return prm && prm.choices ? Math.abs(l.hi - l.lo) + 1 : 2; };
+
+addEventListener("keydown", (e) => {
+  if (!D || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); $("undo").click(); return; }
+  const c = sel.type === "control" && findSel();
+  if (!c || mode !== "edit") return;
+  if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); remove(c); }
+  else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d") { e.preventDefault(); duplicate(c); }
+  else if (e.key.startsWith("Arrow")) {
+    e.preventDefault(); const d = e.shiftKey ? 8 : 1;
+    change(() => { if (e.key === "ArrowLeft") c.x -= d; if (e.key === "ArrowRight") c.x += d; if (e.key === "ArrowUp") c.y -= d; if (e.key === "ArrowDown") c.y += d; });
+  }
+});
+
+//------------------------------------------------------------------ Écoute
+const audio = {
+  ctx: null, src: null, input: null, master: null, dry: null, wet: null, analyser: null, mods: {}, buffers: {}, playing: false,
+  ensure() {
+    if (this.ctx) return;
+    const ctx = this.ctx = new AudioContext();
+    this.input = ctx.createGain(); this.master = ctx.createGain(); this.dry = ctx.createGain(); this.wet = ctx.createGain(); this.analyser = ctx.createAnalyser();
+    this.dry.gain.value = 0; this.analyser.fftSize = 1024;
+    this.input.connect(this.dry).connect(this.master); this.wet.connect(this.master); this.master.connect(this.analyser).connect(ctx.destination);
+    this.rebuild(); meterLoop();
+  },
+  rebuild() {
+    if (!this.ctx) return;
+    this.input.disconnect(); this.input.connect(this.dry);
+    for (const m of Object.values(this.mods)) m.output.disconnect();
+    this.mods = {};
+    let prev = this.input;
+    for (const m of D.data.modules) { const node = E.create(this.ctx, m.engine); this.mods[m.id] = node; prev.connect(node.input); prev = node.output; }
+    prev.connect(this.wet);
+    this.applyAll();
+  },
+  applyAll() {
+    if (!this.ctx) return;
+    for (const m of D.data.modules) {
+      const node = this.mods[m.id]; if (!node) continue;
+      for (const p of E.get(m.engine).params) node.set(p.id, m.values[p.id] ?? p.def);
+      node.power(m.on);
+    }
+    for (const c of D.data.controls) this.apply(c);
+  },
+  apply(c) {
+    if (!this.ctx) return;
+    for (const l of c.links) {
+      const node = this.mods[l.m], m = D.data.modules.find((x) => x.id === l.m); if (!node || !m) continue;
+      if (l.p === "on") { node.power(m.on && c.value >= 0.5); continue; }
+      const prm = E.get(m.engine).params.find((p) => p.id === l.p);
+      if (prm) node.set(l.p, E.valueAt(prm, l.lo, l.hi, c.value));
+    }
+  },
+  async play() {
+    this.ensure(); await this.ctx.resume();
+    const buf = $("source").value === "file" ? this.buffers.file : (this.buffers.loop ||= await makeLoop(this.ctx.sampleRate));
+    if (!buf) { $("file").click(); return; }
+    this.stop();
+    this.src = this.ctx.createBufferSource(); this.src.buffer = buf; this.src.loop = true; this.src.connect(this.input); this.src.start();
+    this.playing = true; $("play").textContent = "■ Arrêter"; $("play").setAttribute("aria-pressed", "true");
+  },
+  stop() {
+    if (this.src) { try { this.src.stop(); } catch {} this.src.disconnect(); this.src = null; }
+    this.playing = false; $("play").textContent = "▶ Écouter"; $("play").setAttribute("aria-pressed", "false");
+  },
+  bypass(on) { if (!this.ctx) return; this.dry.gain.value = on ? 1 : 0; this.wet.gain.value = on ? 0 : 1; },
+};
+$("play").onclick = () => (audio.playing ? audio.stop() : audio.play());
+$("bypass").onclick = () => { const on = $("bypass").getAttribute("aria-pressed") !== "true"; $("bypass").setAttribute("aria-pressed", String(on)); audio.bypass(on); };
+$("source").onchange = () => { if ($("source").value === "file" && !audio.buffers.file) $("file").click(); else if (audio.playing) audio.play(); };
+$("file").onchange = async () => {
+  const f = $("file").files[0]; if (!f) return;
+  audio.ensure();
+  try { audio.buffers.file = await audio.ctx.decodeAudioData(await f.arrayBuffer()); $("source").value = "file"; audio.play(); }
+  catch { say("Ce fichier audio ne se lit pas dans le navigateur."); }
+};
+
+const level = new Float32Array(1024);
+let shown = 0;
+function meterLoop() {
+  audio.analyser.getFloatTimeDomainData(level);
+  let peak = 0; for (const v of level) peak = Math.max(peak, Math.abs(v));
+  const target = clamp((20 * Math.log10(peak || 1e-6) + 48) / 48, 0, 1);
+  shown = target > shown ? target : shown * 0.92 + target * 0.08;
+  for (const r of document.querySelectorAll(".mfill")) { const h = Number(r.dataset.h) * shown; r.setAttribute("height", h); r.setAttribute("y", 3 + Number(r.dataset.h) - h); }
+  requestAnimationFrame(meterLoop);
+}
+
+// La boucle d'écoute : deux mesures à 90 BPM (kick, caisse claire, charley, basse, accords), fabriquées sur place.
+async function makeLoop(sr) {
+  const beat = 60 / 90, len = beat * 8, ctx = new OfflineAudioContext(2, Math.ceil(sr * len), sr);
+  const noise = ctx.createBuffer(1, sr, sr); const nd = noise.getChannelData(0); for (let i = 0; i < sr; i++) nd[i] = Math.random() * 2 - 1;
+  const env = (node, t, a, d, peak) => { node.gain.setValueAtTime(0, t); node.gain.linearRampToValueAtTime(peak, t + a); node.gain.exponentialRampToValueAtTime(0.0001, t + a + d); };
+  const out = ctx.createGain(); out.gain.value = 0.7; out.connect(ctx.destination);
+  for (let b = 0; b < 8; b++) {
+    const t = b * beat;
+    if (b % 4 === 0 || b === 2.5 || b === 6) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(42, t + 0.14); env(g, t, 0.003, 0.4, 1); o.connect(g).connect(out); o.start(t); o.stop(t + 0.5); }
+    if (b % 2 === 1) { const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noise; f.type = "bandpass"; f.frequency.value = 1900; f.Q.value = 0.8; env(g, t, 0.002, 0.18, 0.9); n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + 0.3); }
+    for (const h of [0, 0.5]) { const n = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner(); n.buffer = noise; f.type = "highpass"; f.frequency.value = 7500; p.pan.value = 0.3; env(g, t + h * beat, 0.001, 0.05, h ? 0.2 : 0.32); n.connect(f).connect(g).connect(p).connect(out); n.start(t + h * beat); n.stop(t + h * beat + 0.1); }
+  }
+  for (const [bar, root, chord] of [[0, 55, [220, 261.6, 329.6]], [1, 43.65, [174.6, 220, 261.6]]]) {
+    const t = bar * 4 * beat, d = 4 * beat;
+    const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = "sawtooth"; o.frequency.value = root; f.type = "lowpass"; f.frequency.value = 380;
+    g.gain.setValueAtTime(0.35, t); g.gain.setTargetAtTime(0.0001, t + d - 0.1, 0.03); o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + d);
+    chord.forEach((fr, i) => { for (const det of [-6, 6]) { const s = ctx.createOscillator(), lp = ctx.createBiquadFilter(), sg = ctx.createGain(), pn = ctx.createStereoPanner(); s.type = "sawtooth"; s.frequency.value = fr; s.detune.value = det; lp.type = "lowpass"; lp.frequency.value = 1700; pn.pan.value = det < 0 ? -0.5 : 0.5; sg.gain.setValueAtTime(0, t); sg.gain.linearRampToValueAtTime(0.035, t + 0.25); sg.gain.setTargetAtTime(0.0001, t + d - 0.2, 0.06); s.connect(lp).connect(sg).connect(pn).connect(out); s.start(t); s.stop(t + d); } });
+  }
+  return ctx.startRendering();
+}
+
+//------------------------------------------------------------------ Créations
+function renderList() {
+  const opts = list.map((d) => [d.id, d.name + (d.version ? ` · v${d.version}` : "")]);
+  if (D && !D.id) opts.unshift(["", D.name + " (non enregistrée)"]);
+  $("designs").innerHTML = opts.map(([v, t]) => `<option value="${v}"${D && String(D.id ?? "") === String(v) ? " selected" : ""}>${esc(t)}</option>`).join("");
+  $("push").textContent = D && D.version && !D.changed ? `v${D.version} dans ta Centrale` : "Envoyer dans ma Centrale";
+}
+function render() { $("name").value = D.name; renderFace(); renderChain(); renderInspector(); renderList(); }
+async function loadList() { list = (await Outils.api("GET", "/builder/designs")).designs; }
+async function open(id) {
+  const d = await Outils.api("GET", `/builder/designs/${id}`);
+  D = { id: d.id, name: d.name, data: d.data, version: d.version, changed: d.changed }; undo = []; sel = { type: "face" }; say("");
+  audio.rebuild(); render(); $("saved").textContent = "";
+}
+function fresh(kind) { const t = template(kind); say(""); D = { id: null, name: t.name, data: t.data, version: 0 }; undo = []; sel = { type: "face" }; audio.rebuild(); render(); save(); }
+
+$("designs").onchange = () => { if ($("designs").value) open($("designs").value).catch((e) => say(e.message)); };
+$("newFrom").onchange = () => { const k = $("newFrom").value; $("newFrom").value = ""; if (k) fresh(k); };
+$("name").onchange = () => change(() => { D.name = $("name").value.trim().slice(0, 40) || "MON PLUGIN"; });
+const setMode = (m) => { mode = m; $("modeEdit").setAttribute("aria-pressed", String(m === "edit")); $("modePlay").setAttribute("aria-pressed", String(m === "play")); if (m === "play") sel = { type: "face" }; render(); };
+$("modeEdit").onclick = () => setMode("edit");
+$("modePlay").onclick = () => setMode("play");
+$("push").onclick = async () => {
+  try {
+    await save();
+    if (!D.changed && D.version) { say(`La version ${D.version} est déjà dans ta Centrale.`); return; }
+    const r = await Outils.api("POST", `/builder/designs/${D.id}/push`);
+    D.version = r.version; D.changed = false; await loadList(); renderList();
+    say(`« ${D.name} » version ${r.version} est dans ta Centrale, sur ton compte seulement.`);
+  } catch (e) { say(e.message); }
+};
+addEventListener("resize", () => D && renderFace());
+addEventListener("beforeunload", (e) => { if ($("saved").textContent === "…") { save(); e.preventDefault(); } });
+
+(async () => {
+  if (!Outils.token()) { say("Connecte-toi avec ton compte ONIRIQUE fondateur pour ouvrir le Builder."); return; }
+  try {
+    const me = await Outils.api("GET", "/me");
+    if (me.user?.role !== "founder") { say("ONIRIQUE BUILDER est réservé aux fondateurs pour le moment."); return; }
+    await loadList();
+  } catch (e) { say(e.message); return; }
+  $("app").hidden = false;
+  if (list.length) await open(list[0].id); else fresh("sat");
+})();
+</script>
+<script src="assets/account.js?v=22"></script>
+<script src="assets/site-nav.js?v=25"></script>
+</html>
