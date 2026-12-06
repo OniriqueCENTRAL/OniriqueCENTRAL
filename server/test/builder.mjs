@@ -110,6 +110,45 @@ try {
     assert.match(r.error, /IA/);
   });
 
+  await step('plugin : « se connecter depuis le navigateur », validé sur le site, voit toutes ses créations ; refus, expiration, déconnexion', async () => {
+    const plugin = async (method, token, expect) => {
+      const r = await fetch(base + '/api/builder/plugin', { method, headers: token ? { 'X-Builder-Token': token } : {} });
+      assert.equal(r.status, expect, `${method} plugin → ${r.status}`);
+      return r.json();
+    };
+    const l = await call('POST', '/api/builder/link', { body: { machine: 'Studio de Anne' }, expect: 201 });
+    assert.match(l.code, /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+    assert.equal(l.url, `https://site.test/builder?connexion=${l.code}`);
+    assert.equal((await call('POST', '/api/builder/link/poll', { body: { poll: l.poll } })).status, 'wait');
+    await call('POST', '/api/builder/link/poll', { body: { poll: 'faux' }, expect: 404 });
+    await call('GET', `/api/builder/link/${l.code}`, { expect: 401 });
+    assert.equal((await call('GET', `/api/builder/link/${l.code.toLowerCase()}`, { token: anne.token })).machine, 'Studio de Anne');
+    await call('POST', `/api/builder/link/${l.code}/approve`, { token: bob.token, expect: 403 });
+    await call('POST', `/api/builder/link/${l.code}/approve`, { token: anne.token });
+    await call('POST', `/api/builder/link/${l.code}/approve`, { token: anne.token, expect: 400 });
+    const ok = await call('POST', '/api/builder/link/poll', { body: { poll: l.poll } });
+    assert.equal(ok.status, 'ok'); assert.equal(ok.name, 'anne');
+    await call('POST', '/api/builder/link/poll', { body: { poll: l.poll }, expect: 404 });   // une seule fois
+    await plugin('GET', '', 401);
+    await plugin('GET', 'faux', 401);
+    const list = await plugin('GET', ok.token, 200);
+    assert.equal(list.name, 'anne');
+    assert.ok(list.plugins.some((p) => p.id === id && p.data.modules[0].engine === 'vision'));
+    // refusé : le plugin l'apprend ; expiré : introuvable
+    const r = await call('POST', '/api/builder/link', { body: {}, expect: 201 });
+    await call('DELETE', `/api/builder/link/${r.code}`, { token: anne.token });
+    await call('POST', '/api/builder/link/poll', { body: { poll: r.poll }, expect: 404 });
+    const e = await call('POST', '/api/builder/link', { body: {}, expect: 201 });
+    run('UPDATE builder_links SET expires_at = 1 WHERE code = ?', e.code);
+    await call('GET', `/api/builder/link/${e.code}`, { token: anne.token, expect: 404 });
+    // l'accès perdu ferme le plugin ; la déconnexion efface le jeton
+    run("UPDATE users SET role = 'user' WHERE id = ?", anne.id);
+    await plugin('GET', ok.token, 403);
+    run("UPDATE users SET role = 'founder' WHERE id = ?", anne.id);
+    await plugin('DELETE', ok.token, 200);
+    await plugin('GET', ok.token, 401);
+  });
+
   await step('supprimer', async () => {
     await call('DELETE', `/api/builder/designs/${id}`, { token: anne.token });
     assert.equal((await call('GET', '/api/builder/designs', { token: anne.token })).designs.length, 0);

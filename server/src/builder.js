@@ -2,8 +2,10 @@
 // ONIRIQUE) et l'envoie dans sa propre Centrale. Ouvert aux ONIRIQUE, beta-testeurs et fondateurs, et à qui a le droit au produit onirique-builder
 // (l'abonnement Builder : le plugin pris au mois). Ce droit perdu, la page, l'envoi et la Centrale se ferment.
 // Une création ne se voit que de son auteur ; « envoyer dans ma Centrale » la fige en une version numérotée.
+import crypto from 'node:crypto';
 import { db, get, all, run, now } from './db.js';
-import { HttpError, BETA } from './auth.js';
+import { HttpError, BETA, rateLimit } from './auth.js';
+import { config } from './config.js';
 import { entitlement } from './licensing.js';
 import { askLocal, NoAI } from './cutagent.js';
 
@@ -20,7 +22,30 @@ CREATE TABLE IF NOT EXISTS builder_designs (
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS builder_designs_user ON builder_designs(user_id);
+-- « Se connecter depuis le navigateur » dans le plugin : un code court à valider sur le site, puis un jeton propre au plugin
+CREATE TABLE IF NOT EXISTS builder_links (
+  code       TEXT PRIMARY KEY,
+  poll_hash  TEXT NOT NULL UNIQUE,
+  machine    TEXT NOT NULL,
+  user_id    INTEGER REFERENCES users(id) ON DELETE CASCADE,
+  token      TEXT,
+  expires_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS builder_tokens (
+  id         INTEGER PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  machine    TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  last_used  INTEGER NOT NULL
+);
 `);
+
+const LINK_TTL = 10 * 60_000;
+const sha = (v) => crypto.createHash('sha256').update(String(v ?? '')).digest('hex');
+// sans 0/O ni 1/I : le code se recopie à l'œil depuis le plugin
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const newCode = () => { const s = [...crypto.randomBytes(8)].map((b) => CODE_CHARS[b % 32]).join(''); return `${s.slice(0, 4)}-${s.slice(4)}`; };
 
 // Le plugin ONIRIQUE BUILDER, qui joue les créations : réservé aux ONIRIQUE (avec beta-testeurs et fondateurs) à sa création. Son prix au mois
 // (l'abonnement Builder) se règle dans le panel admin, comme celui des autres plugins.
@@ -154,6 +179,67 @@ export function mountBuilder(app, { requireUser }) {
     const job = aiJobs.get(req.params.id);
     if (!job || job.user !== req.user.id) throw new HttpError(404, 'Demande introuvable.');
     res.set('Cache-Control', 'no-store').json({ status: job.status, brief: job.brief, error: job.error });
+  });
+
+  // Connexion du plugin : il demande un code, la personne le valide sur le site (connectée), le plugin reçoit son jeton.
+  const link = (code) => {
+    run('DELETE FROM builder_links WHERE expires_at < ?', now());
+    const l = get('SELECT * FROM builder_links WHERE code = ?', String(code || '').toUpperCase());
+    if (!l) throw new HttpError(404, 'Code inconnu ou expiré : relance la connexion depuis le plugin.');
+    return l;
+  };
+  app.post('/api/builder/link', (req, res) => {
+    rateLimit(`builder-link:${req.ip}`, 20);
+    run('DELETE FROM builder_links WHERE expires_at < ?', now());
+    const code = newCode(), poll = crypto.randomBytes(24).toString('base64url');
+    run('INSERT INTO builder_links (code, poll_hash, machine, expires_at) VALUES (?, ?, ?, ?)', code, sha(poll), clean(req.body?.machine, 60) || 'Un ordinateur', now() + LINK_TTL);
+    res.status(201).json({ code, poll, url: `${config.siteUrl}/builder?connexion=${code}`, expiresIn: LINK_TTL / 1000 });
+  });
+  app.get('/api/builder/link/:code', requireUser, (req, res) => {
+    const l = link(req.params.code);
+    res.set('Cache-Control', 'no-store').json({ code: l.code, machine: l.machine, approved: !!l.user_id, access: builderAccess(req.user) });
+  });
+  app.post('/api/builder/link/:code/approve', ...guard, (req, res) => {
+    const l = link(req.params.code);
+    if (l.user_id) throw new HttpError(400, 'Cette connexion est déjà validée.');
+    const token = crypto.randomBytes(32).toString('base64url');
+    run('INSERT INTO builder_tokens (user_id, token_hash, machine, created_at, last_used) VALUES (?, ?, ?, ?, ?)', req.user.id, sha(token), l.machine, now(), now());
+    run('UPDATE builder_links SET user_id = ?, token = ? WHERE code = ?', req.user.id, token, l.code);
+    res.json({ ok: true });
+  });
+  app.delete('/api/builder/link/:code', requireUser, (req, res) => {
+    run('DELETE FROM builder_links WHERE code = ? AND user_id IS NULL', link(req.params.code).code);
+    res.json({ ok: true });
+  });
+  app.post('/api/builder/link/poll', (req, res) => {
+    rateLimit(`builder-poll:${req.ip}`, 400);
+    const l = get('SELECT * FROM builder_links WHERE poll_hash = ? AND expires_at >= ?', sha(req.body?.poll), now());
+    if (!l) throw new HttpError(404, 'Connexion expirée ou refusée : relance-la depuis le plugin.');
+    if (!l.user_id) return res.set('Cache-Control', 'no-store').json({ status: 'wait' });
+    run('DELETE FROM builder_links WHERE code = ?', l.code);   // le jeton ne se donne qu'une fois
+    res.set('Cache-Control', 'no-store').json({ status: 'ok', token: l.token, name: get('SELECT name FROM users WHERE id = ?', l.user_id)?.name || '' });
+  });
+
+  // Le plugin connecté : toutes les créations du compte, dans leur dernier état enregistré.
+  const pluginToken = (req) => {
+    const t = get('SELECT * FROM builder_tokens WHERE token_hash = ?', sha(req.get('x-builder-token')));
+    if (!t) throw new HttpError(401, 'Connexion du plugin expirée : reconnecte-toi depuis le navigateur.');
+    return t;
+  };
+  app.get('/api/builder/plugin', (req, res) => {
+    const t = pluginToken(req);
+    const user = get('SELECT * FROM users WHERE id = ?', t.user_id);
+    run('UPDATE builder_tokens SET last_used = ? WHERE id = ?', now(), t.id);
+    if (!builderAccess(user)) throw new HttpError(403, 'Ton accès au Builder est terminé : reprends l’abonnement Builder sur onirique.store.');
+    res.set('Cache-Control', 'no-store').json({
+      name: user.name,
+      plugins: all('SELECT id, name, version, data, updated_at FROM builder_designs WHERE user_id = ? ORDER BY name', user.id)
+        .map((d) => ({ id: d.id, name: d.name, version: d.version, updatedAt: d.updated_at, data: JSON.parse(d.data) })),
+    });
+  });
+  app.delete('/api/builder/plugin', (req, res) => {
+    run('DELETE FROM builder_tokens WHERE id = ?', pluginToken(req).id);
+    res.json({ ok: true });
   });
 
   // Ce que la Centrale de ce compte installe : les versions envoyées, et seulement les siennes.

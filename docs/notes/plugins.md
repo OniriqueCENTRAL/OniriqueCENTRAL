@@ -56,6 +56,12 @@
 - La Centrale écrit les créations envoyées dans `ProgramData/Onirique/Builder/<id>.json` (`app/main/builder.js`)
   et les efface quand elles ne sont plus sur le serveur. Une cible de commande porte `log`, `step`, `choice`,
   `labels` : le plugin s'en sert tel quel, la page les remet à jour à l'ouverture d'une création.
+- « Se connecter depuis le navigateur » dans le plugin : `POST /api/builder/link` donne un code (10 min), le plugin
+  ouvre `/builder?connexion=CODE` (sans session, la page passe par `/compte?next=builder`), « Autoriser » crée un
+  jeton à part (`builder_tokens`, en-tête `X-Builder-Token`), que le plugin reçoit une fois par `/api/builder/link/poll`.
+  `/api/builder/plugin` rend alors toutes les créations du compte (dernier état enregistré, pas seulement les
+  envoyées) ; accès perdu : 403. Le plugin garde jeton et liste dans `%APPDATA%/Onirique/Builder/` pour rouvrir hors
+  ligne ; la licence, elle, vient toujours de la Centrale.
 - Le plugin ne dessine que les potards Usiné, Viseur et Nova ; les autres styles s'y affichent en Usiné.
 - Vue Routing (`#routing`, `site/assets/builder-plus.js`) : jusqu'à 4 voies parallèles (`module.lane` 0 à 3), la Sortie
   après leur mélange (`lane` -1), `data.routing` = { lanes: [{ gain, pan, on }], mix, out } ; une commande pilote aussi le

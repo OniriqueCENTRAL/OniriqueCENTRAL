@@ -125,6 +125,11 @@ dialog.dlg::backdrop { background: rgba(0,0,0,.6); backdrop-filter: blur(3px); }
 .dlg-head { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
 .dlg-head h2 { margin: 0; font: 700 18px/1.1 var(--f-display); flex: 1; }
 .dlg-body { padding: 18px 20px 22px; overflow: auto; }
+/* Connexion du plugin depuis le navigateur */
+dialog.dlg.link { width: min(460px, 94vw); text-align: center; }
+.link .code { margin: 14px 0 6px; font: 700 34px/1 var(--f-mono, ui-monospace, monospace); letter-spacing: .12em; color: rgb(var(--acc-hi)); }
+.link .act { display: flex; gap: 10px; justify-content: center; margin-top: 18px; }
+.link .msg { min-height: 1.2em; margin: 12px 0 0; opacity: .85; }
 .gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .gal .cell { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 10px; border-radius: 14px; background: rgba(255,255,255,.04); box-shadow: 0 0 0 1px rgba(255,255,255,.07) inset; }
 .gal .cell.cur { box-shadow: 0 0 0 2px rgba(var(--acc-hi),.8) inset; }
@@ -1017,8 +1022,44 @@ $("push").onclick = async () => {
 addEventListener("resize", () => D && renderFace());
 addEventListener("beforeunload", (e) => { if ($("saved").textContent === "…") { save(); e.preventDefault(); } });
 
+// Le plugin dans le DAW demande l'accès (« Se connecter depuis le navigateur ») : il ouvre /builder?connexion=CODE.
+const LINK_KEY = "onirique.builder.connexion";
+async function linkPlugin(code) {
+  sessionStorage.removeItem(LINK_KEY);
+  history.replaceState(null, "", location.pathname + location.hash);
+  let l;
+  try { l = await Outils.api("GET", `/builder/link/${encodeURIComponent(code)}`); } catch (e) { say(e.message); return; }
+  if (l.approved) return;
+  const dlg = $("dlg");
+  dlg.className = "dlg link";
+  dlg.innerHTML = `<div class="dlg-in"><div class="dlg-head"><h2>Connecter le plugin ONIRIQUE BUILDER</h2></div><div class="dlg-body">
+    <p>Le plugin ouvert sur <b class="who"></b> demande l’accès à toutes tes créations.</p><div class="code"></div>
+    <p>Vérifie que c’est le même code que dans ton DAW.</p>
+    <div class="act"><button type="button" class="btn" data-no>Refuser</button><button type="button" class="btn btn-primary" data-ok>Autoriser</button></div>
+    <p class="msg"></p></div></div>`;
+  dlg.querySelector(".who").textContent = l.machine;
+  dlg.querySelector(".code").textContent = l.code;
+  const msg = dlg.querySelector(".msg"), ok = dlg.querySelector("[data-ok]"), no = dlg.querySelector("[data-no]");
+  if (!l.access) { ok.disabled = true; msg.textContent = "Ton compte n’a pas accès au Builder : abonnement Builder, ou ONIRIQUE, beta-testeur, fondateur."; }
+  const done = (t) => { msg.textContent = t; ok.remove(); no.textContent = "Fermer"; no.onclick = () => dlg.close(); };
+  ok.onclick = async () => {
+    ok.disabled = no.disabled = true;
+    try { await Outils.api("POST", `/builder/link/${l.code}/approve`); done("C’est bon : retourne dans ton DAW, tes créations s’y affichent."); }
+    catch (e) { msg.textContent = e.message; no.disabled = false; }
+    no.disabled = false;
+  };
+  no.onclick = async () => { try { await Outils.api("DELETE", `/builder/link/${l.code}`); } catch {} dlg.close(); };
+  dlg.onclose = () => { dlg.className = "dlg"; dlg.onclose = null; };
+  dlg.showModal();
+}
+
 (async () => {
-  if (!Outils.token()) { say("Connecte-toi avec ton compte ONIRIQUE pour ouvrir le Builder."); return; }
+  const linkCode = new URLSearchParams(location.search).get("connexion") || sessionStorage.getItem(LINK_KEY);
+  if (!Outils.token()) {
+    if (linkCode) { sessionStorage.setItem(LINK_KEY, linkCode); location.href = "/compte?next=builder"; return; }
+    say("Connecte-toi avec ton compte ONIRIQUE pour ouvrir le Builder."); return;
+  }
+  if (linkCode) linkPlugin(linkCode);
   // Le serveur décide (ONIRIQUE, beta-testeurs, fondateurs, ou abonnement Builder) : son refus s’affiche tel quel.
   try { await loadList(); } catch (e) { say(e.message); return; }
   $("app").hidden = false;
