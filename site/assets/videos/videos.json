@@ -243,7 +243,7 @@
   "replace": true,
   "items": [
    {
-    "src": "vb-automix.mp4",
+    "src": "vb-automix-60.mp4",
     "fr": {
      "kicker": "AUTO MIX",
      "title": "Dis-lui ce que tu veux entendre",
@@ -262,7 +262,7 @@
     }
    },
    {
-    "src": "vb-roles.mp4",
+    "src": "vb-roles-60.mp4",
     "fr": {
      "kicker": "Chaque voix à sa place",
      "title": "LEAD, BACKS, ADLIBS, DOUBLES",
@@ -281,7 +281,7 @@
     }
    },
    {
-    "src": "vb-simple.mp4",
+    "src": "vb-simple-60.mp4",
     "fr": {
      "kicker": "Affiner",
      "title": "Comme tu parlerais à ton ingé",
@@ -295,18 +295,18 @@
      "title": "Like talking to your engineer",
      "text": [
       "Then fine-tune it the way you'd talk to your engineer: “a bit less reverb”, “more up front”, “darker”.",
-      "Or grab the four big knobs: PRÉSENCE, CHALEUR, TENUE, ESPACE (presence, warmth, hold, space)."
+      "Or grab the four big knobs: PRESENCE, WARMTH, HOLD, SPACE."
      ]
     }
    },
    {
-    "src": "vocalbox-chaine.mp4",
+    "src": "vb-chaine-60.mp4",
     "fr": {
      "kicker": "Toute la chaîne",
      "title": "Module par module, à l'oreille",
      "text": [
       "Et si tu veux mettre les mains dedans, tout est là, dans l'ordre que tu veux. Un clic sur un module et sa façade s'ouvre : tu pousses l'INPUT du F76, le VU plonge.",
-      "Tu passes au DE-ESS, tu montes AMOUNT : ce qui est retiré apparaît en braise. Un clic de bouche, une respiration trop forte, une chambre qui résonne ? Il l'entend et le corrige, sans toucher au reste."
+      "Tu passes au DE-ESS, tu montes AMOUNT : au-dessus de chaque son baissé, sa lettre apparaît. Un clic de bouche, une respiration trop forte, une chambre qui résonne ? Il l'entend et le corrige, sans toucher au reste."
      ]
     },
     "en": {
@@ -314,12 +314,50 @@
      "title": "Module by module, by ear",
      "text": [
       "And if you want to get your hands in, everything is there, in any order you like. Click a module and its front opens: push the F76 INPUT, the VU dives.",
-      "Move to DE-ESS, turn AMOUNT up: what's removed shows in ember. A mouth click, a loud breath, a ringing room? It hears it and fixes it, without touching the rest."
+      "Move to DE-ESS, turn AMOUNT up: above every sound it lowers, its letter appears. A mouth click, a loud breath, a ringing room? It hears it and fixes it, without touching the rest."
      ]
     }
    },
    {
-    "src": "vb-modules.mp4",
+    "src": "vb-deesser-60.mp4",
+    "fr": {
+     "kicker": "DE-ESSER",
+     "title": "La lettre de chaque son",
+     "text": [
+      "Toute ta voix défile, et au-dessus de chaque son baissé s'affiche sa lettre : S, T, CH, F ou K, reconnue à sa forme. Tu vois exactement ce que le de-esser retire, et rien d'autre.",
+      "Tu coches les sons à traiter, un par un. Le K a maintenant son détecteur : seules les attaques sèches sont touchées, les voyelles restent intactes."
+     ]
+    },
+    "en": {
+     "kicker": "DE-ESSER",
+     "title": "The letter of every sound",
+     "text": [
+      "Your whole vocal scrolls by, and above every sound it lowers you see its letter: S, T, CH, F or K, recognised by its shape. You see exactly what the de-esser takes out, and nothing else.",
+      "Tick the sounds to treat, one by one. K now has its own detector: only the sharp attacks are touched, the vowels stay intact."
+     ]
+    }
+   },
+   {
+    "src": "vb-tuner-60.mp4",
+    "fr": {
+     "kicker": "ONIRIQUE TUNER",
+     "title": "Instantané quand tu le veux",
+     "text": [
+      "À RETUNE SPEED 0, ta voix est sur la note en quelques millisecondes : même un flow rapide tombe juste. Plus bas, de -1 à -3, l'effet robot le plus serré, qui saute de note en note sans lissage.",
+      "HARD TUNE pour l'effet assumé, et les réglages plus doux gardent l'autotune naturel. Ton vibrato reste le tien, tes formants aussi."
+     ]
+    },
+    "en": {
+     "kicker": "ONIRIQUE TUNER",
+     "title": "Instant when you want it",
+     "text": [
+      "At RETUNE SPEED 0 your vocal lands on the note within milliseconds: even a fast flow stays in tune. Below that, from -1 to -3, the tightest robot effect, jumping from note to note with no smoothing.",
+      "HARD TUNE for the bold effect, while the gentler settings keep a natural autotune. Your vibrato stays yours, and so do your formants."
+     ]
+    }
+   },
+   {
+    "src": "vb-modules-60.mp4",
     "fr": {
      "kicker": "Les modules",
      "title": "Tout ce qu'il faut pour une voix",
