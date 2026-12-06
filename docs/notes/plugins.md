@@ -57,6 +57,14 @@
   et les efface quand elles ne sont plus sur le serveur. Une cible de commande porte `log`, `step`, `choice`,
   `labels` : le plugin s'en sert tel quel, la page les remet à jour à l'ouverture d'une création.
 - Le plugin ne dessine que les potards Usiné, Viseur et Nova ; les autres styles s'y affichent en Usiné.
+- Vue Routing (`#routing`, `site/assets/builder-plus.js`) : jusqu'à 4 voies parallèles (`module.lane` 0 à 3), la Sortie
+  après leur mélange (`lane` -1), `data.routing` = { lanes: [{ gain, pan, on }], mix, out } ; une commande pilote aussi le
+  routing (cible `{ m: "routing", p: "mix" | "out" | "laneN.gain" | "laneN.pan" | "laneN.on" }`). Matrice commandes → réglages.
+- Façade : `face.shape` (rect, arrondi, capsule, biseau, rack, pedale, hublot), `face.shadow` et `control.shadow` (aucune,
+  douce, forte, contour, lueur) ; « Habillages » = formes et couleurs toutes prêtes ; « Voir plus » = galerie des potards à tourner.
+- IA (bouton « ✦ IA ») : `POST /api/builder/ai` lance un job sur l'IA du VPS (`askLocal` de `cutagent.js`, file d'attente
+  partagée avec CUT) qui rend une fiche courte (type, couleurs, forme, potards, noms) ; la page la pose et corrige le contraste.
+- Menus déroulants du site (`ui.js`) : fond et liserés tirés de la couleur du compte (`--acc-lo`, `--acc-hi`).
 - Les potards ONIRIQUE (onglet KNOB de l'admin et styles du Builder) sont dessinés dans un seul fichier,
   `site/assets/potards-dessins.js` : un nouveau potard s'ajoute là (dessin + ligne de `MODELES`), pas dans les pages.
 

@@ -2,7 +2,7 @@
 <html lang="fr">
 <meta charset="utf-8">
 <script src="assets/i18n.js?v=0fe3cc0c"></script>
-<script src="assets/ui.js?v=4"></script>
+<script src="assets/ui.js?v=5"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ONIRIQUE BUILDER — ONIRIQUE</title>
 <meta name="robots" content="noindex">
@@ -101,6 +101,87 @@ header nav { display: flex; align-items: center; gap: 10px; }
 .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
 .keys { color: var(--muted); font-size: 11.5px; line-height: 1.6; margin-top: 10px; }
 .keys kbd { font: 500 10.5px var(--f-mono); padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,.07); }
+/* Ombre des commandes (façade, ou commande par commande) : lisibles sur un fond clair comme sur un fond sombre. */
+.ctl.sh-douce > svg, .ctl.sh-douce > img.pk, .ctl.sh-douce .tx { filter: drop-shadow(0 3px 4px rgba(0,0,0,.4)); }
+.ctl.sh-douce .lb { text-shadow: 0 1px 3px rgba(0,0,0,.45); }
+.ctl.sh-forte > svg, .ctl.sh-forte > img.pk, .ctl.sh-forte .tx { filter: drop-shadow(0 7px 9px rgba(0,0,0,.55)) drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+.ctl.sh-forte .lb { text-shadow: 0 2px 4px rgba(0,0,0,.7); }
+.ctl.sh-contour > svg, .ctl.sh-contour > img.pk, .ctl.sh-contour .tx { filter: drop-shadow(0 0 1px rgba(0,0,0,.95)) drop-shadow(0 0 2px rgba(0,0,0,.75)); }
+.ctl.sh-contour .lb { text-shadow: 0 0 2px #000, 0 0 2px #000; }
+.ctl.sh-lueur > svg, .ctl.sh-lueur > img.pk, .ctl.sh-lueur .tx { filter: drop-shadow(0 0 7px var(--glow)); }
+.ctl.sh-lueur .lb { text-shadow: 0 0 6px var(--glow); }
+/* Formes de façade : oreilles de rack, plaque de pédale, anneau de hublot */
+.face .ear { position: absolute; top: 0; bottom: 0; width: 34px; background: linear-gradient(90deg, rgba(0,0,0,.35), rgba(255,255,255,.06) 45%, rgba(0,0,0,.3)); pointer-events: none; }
+.face .ear::before, .face .ear::after { content: ""; position: absolute; left: 9px; width: 16px; height: 9px; border-radius: 5px; background: #050405; box-shadow: inset 0 1px 2px rgba(0,0,0,.9), 0 1px 0 rgba(255,255,255,.08); }
+.face .ear::before { top: 22%; } .face .ear::after { bottom: 22%; }
+.face .plate { position: absolute; left: 0; right: 0; bottom: 0; height: 28%; background: linear-gradient(180deg, rgba(0,0,0,.42), rgba(0,0,0,.22)); box-shadow: inset 0 1px 0 rgba(255,255,255,.08); pointer-events: none; }
+.face .ring { position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 10px rgba(0,0,0,.35), inset 0 0 0 11px rgba(255,255,255,.08); pointer-events: none; }
+/* Fenêtres : galeries de potards, habillages, IA */
+dialog.dlg { width: min(1100px, 94vw); max-height: 90vh; padding: 0; border: 1px solid rgba(var(--acc-hi),.18); border-radius: var(--r-card, 18px); color: var(--mist);
+  background: color-mix(in srgb, rgb(var(--acc-lo)) 18%, #0a0809); box-shadow: 0 30px 90px rgba(0,0,0,.8); }
+dialog.dlg::backdrop { background: rgba(0,0,0,.6); backdrop-filter: blur(3px); }
+.dlg-in { display: flex; flex-direction: column; max-height: 90vh; }
+.dlg-head { display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.dlg-head h2 { margin: 0; font: 700 18px/1.1 var(--f-display); flex: 1; }
+.dlg-body { padding: 18px 20px 22px; overflow: auto; }
+.gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.gal .cell { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px 10px; border-radius: 14px; background: rgba(255,255,255,.04); box-shadow: 0 0 0 1px rgba(255,255,255,.07) inset; }
+.gal .cell.cur { box-shadow: 0 0 0 2px rgba(var(--acc-hi),.8) inset; }
+.gal .knob { cursor: ns-resize; touch-action: none; display: grid; place-items: center; height: 130px; }
+.gal .knob svg, .gal .knob img { display: block; overflow: visible; }
+.gal .cell b { font: 700 12px/1.1 var(--f-display); }
+.gal .cell small { font: 500 11px/1 var(--f-mono); color: var(--haze); }
+.gal .cell .btn { padding: 6px 12px; font-size: 12px; }
+.looks { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.look { border: 0; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.04); box-shadow: 0 0 0 1px rgba(255,255,255,.07) inset; color: var(--mist); cursor: pointer; text-align: left; }
+.look:hover { box-shadow: 0 0 0 2px rgba(var(--acc-hi),.7) inset; }
+.look .mini { position: relative; height: 130px; display: grid; place-items: center; overflow: hidden; border-radius: 10px; background: #0b090b; }
+.look .mini .face { position: relative; transform-origin: center; }
+.look b { display: block; margin-top: 8px; font: 700 13px/1.2 var(--f-display); }
+.look small { color: var(--haze); font-size: 11.5px; }
+.ia-prev { position: relative; display: grid; place-items: center; min-height: 260px; border-radius: 14px; background: repeating-conic-gradient(rgba(255,255,255,.025) 0 25%, transparent 0 50%) 0 0 / 24px 24px, #0b090b; overflow: hidden; }
+.ia-prev .face { position: relative; transform-origin: center; }
+.ia-log { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 10px; max-height: 180px; overflow: auto; }
+.ia-log p { margin: 0; padding: 8px 12px; border-radius: 12px; font-size: 13px; max-width: 85%; }
+.ia-log .me { align-self: end; background: rgba(var(--acc),.2); }
+.ia-log .ai { align-self: start; background: rgba(255,255,255,.06); }
+.ia-in { display: flex; gap: 8px; }
+.ia-in textarea { flex: 1; min-height: 64px; resize: vertical; padding: 10px 12px; font: 500 14px/1.4 var(--f-body); color: var(--mist); }
+.ia-in .btn { align-self: stretch; }
+/* Routing */
+#routing { display: grid; gap: 14px; }
+#routing[hidden], .bd-grid[hidden] { display: none; }
+.lanes { display: grid; grid-template-columns: 90px minmax(0, 1fr) 90px; gap: 12px; align-items: stretch; }
+.lanes .io { display: grid; place-items: center; border-radius: var(--r-card); background: rgba(255,255,255,.03); font: 600 11px/1 var(--f-mono); letter-spacing: .12em; color: var(--muted); writing-mode: vertical-rl; }
+.lane-list { display: grid; gap: 10px; }
+.lane { display: grid; grid-template-columns: 150px minmax(0, 1fr) 260px; gap: 12px; align-items: center; padding: 12px; border-radius: var(--r-card); background: var(--glass); box-shadow: var(--glass-shadow); }
+.lane.post { background: rgba(var(--acc),.08); }
+.lane h3 { margin: 0; font: 700 14px/1.2 var(--f-display); }
+.lane h3 small { display: block; margin-top: 4px; font: 500 11px/1.3 var(--f-body); color: var(--haze); }
+.lane .mods { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 44px; }
+.lane .mods .mod { padding: 8px 10px; }
+.lane .mods .mv { display: inline-flex; gap: 2px; margin-left: 4px; }
+.lane .mods .mv button { border: 0; background: rgba(255,255,255,.07); color: var(--label); border-radius: 6px; width: 22px; height: 22px; cursor: pointer; font-size: 11px; }
+.lane .mods select { height: 34px; padding: 0 30px 0 10px; font-size: 12.5px; }
+.lane .mix { display: grid; grid-template-columns: 70px 1fr 54px; gap: 6px 8px; align-items: center; font-size: 12px; color: var(--label); }
+.lane .mix input[type=range] { width: 100%; accent-color: rgb(var(--acc)); }
+.lane .mix .val { font: 500 11px/1 var(--f-mono); color: var(--haze); text-align: right; }
+.rt-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.matrix-wrap { overflow: auto; border-radius: var(--r-card); background: var(--glass); box-shadow: var(--glass-shadow); padding: 12px; }
+table.matrix { border-collapse: separate; border-spacing: 2px; font-size: 12px; }
+.matrix th { font: 600 10.5px/1.2 var(--f-mono); color: var(--haze); text-align: left; white-space: nowrap; padding: 4px 6px; }
+.matrix thead th.mod-h { text-align: center; color: var(--mist); font: 700 11px/1 var(--f-display); border-bottom: 1px solid var(--line); }
+.matrix thead th.p { writing-mode: vertical-rl; transform: rotate(180deg); height: 110px; vertical-align: bottom; }
+.matrix tbody th { position: sticky; left: 0; background: color-mix(in srgb, rgb(var(--acc-lo)) 12%, #0d0b0c); z-index: 1; }
+.matrix td { width: 26px; height: 26px; padding: 0; }
+.matrix td button { width: 26px; height: 26px; border: 0; border-radius: 6px; background: rgba(255,255,255,.05); cursor: pointer; color: #fff; font: 700 11px/1 var(--f-mono); }
+.matrix td button.on { background: rgb(var(--acc)); }
+.matrix td button.inv { background: repeating-linear-gradient(135deg, rgb(var(--acc)) 0 4px, rgba(var(--acc),.55) 4px 8px); }
+.matrix td button.cur { outline: 2px solid #fff; outline-offset: 1px; }
+.cell-edit { margin-top: 12px; padding: 12px; border-radius: 12px; background: rgba(0,0,0,.28); display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; font-size: 12.5px; color: var(--label); }
+.cell-edit label { display: inline-flex; gap: 8px; align-items: center; }
+.cell-edit input[type=number] { width: 90px; min-height: 32px; padding: 4px 8px; }
+.cell-edit input[type=range] { width: 160px; accent-color: rgb(var(--acc)); }
 </style>
 <link rel="stylesheet" href="/assets/da.css?v=9">
 <script src="/assets/accent.js?v=1"></script>
@@ -135,7 +216,10 @@ header nav { display: flex; align-items: center; gap: 10px; }
         <option value="blank">Partir de zéro</option>
       </select>
       <input type="text" id="name" maxlength="40" aria-label="Nom du plugin" style="width:200px">
+      <span class="seg" role="group" aria-label="Vue"><button type="button" id="viewFace" aria-pressed="true">Façade</button><button type="button" id="viewRouting" aria-pressed="false">Routing</button></span>
       <span class="seg" role="group" aria-label="Mode"><button type="button" id="modeEdit" aria-pressed="true">Dessiner</button><button type="button" id="modePlay" aria-pressed="false">Jouer</button></span>
+      <button type="button" class="btn" id="looks" title="Des façades toutes prêtes : formes, couleurs, potards">Habillages</button>
+      <button type="button" class="btn" id="ia" title="Décris ton plugin, l'IA le dessine">✦ IA</button>
       <button type="button" class="btn" id="undo" title="Annuler (Ctrl+Z)">Annuler</button>
       <button type="button" class="btn" id="reset" title="Remettre la création comme au départ">Réinitialiser</button>
       <span class="grow"></span>
@@ -167,7 +251,9 @@ header nav { display: flex; align-items: center; gap: 10px; }
 
       <aside class="pane insp" id="insp"></aside>
     </div>
+    <section id="routing" hidden></section>
   </div>
+  <dialog class="dlg" id="dlg"></dialog>
 </main>
 
 <script src="assets/tools-menu.js?v=22"></script>
@@ -195,7 +281,28 @@ const KINDS = {
 };
 const FONTS = { display: "var(--f-display)", body: "var(--f-body)", mono: "var(--f-mono)", gothique: '"Grenze Gotisch", var(--f-display)' };
 
-function blankFace() { return { w: 720, h: 380, c1: "#1b1517", c2: "#0c0a0b", angle: 160, texture: "brosse", accent: "#e5384a", ink: "#f4ecec", screws: true, image: "" }; }
+function blankFace() { return { w: 720, h: 380, c1: "#1b1517", c2: "#0c0a0b", angle: 160, texture: "brosse", accent: "#e5384a", ink: "#f4ecec", screws: true, image: "", shape: "rect", shadow: "aucune" }; }
+const SHAPES = [["rect", "Rectangle"], ["arrondi", "Arrondi"], ["capsule", "Capsule"], ["biseau", "Coins coupés"], ["rack", "Rack (oreilles)"], ["pedale", "Pédale"], ["hublot", "Hublot (rond)"]];
+const SHADOWS = [["aucune", "Aucune"], ["douce", "Douce"], ["forte", "Forte"], ["contour", "Contour (fond clair)"], ["lueur", "Lueur de l'accent"]];
+// Le routing : voies parallèles (lane 0 à 3), mélangées, puis la sortie (lane -1), le mix global sec / traité et le volume.
+const LANES = "ABCD";
+const blankRouting = () => ({ lanes: [{ gain: 0, pan: 0, on: true }], mix: 100, out: 0 });
+const routing = () => (D.data.routing ||= blankRouting());
+const dB = (v) => (v > 0 ? "+" : "") + Math.round(v * 10) / 10 + " dB";
+// Les réglages du routing, que les commandes pilotent comme ceux d'un moteur (cible { m: "routing", p }).
+function routeParams() {
+  return [{ id: "mix", label: "Mix global (sec / traité)", min: 0, max: 100, def: 100, fmt: (v) => Math.round(v) + " %" },
+    { id: "out", label: "Volume de sortie", min: -24, max: 12, def: 0, fmt: dB },
+    ...routing().lanes.flatMap((l, i) => [{ id: `lane${i}.gain`, label: `Voie ${LANES[i]} : volume`, min: -36, max: 12, def: 0, fmt: dB },
+      { id: `lane${i}.pan`, label: `Voie ${LANES[i]} : panoramique`, min: -100, max: 100, def: 0, fmt: (v) => (Math.abs(v) < 1 ? "centre" : (v < 0 ? "G " : "D ") + Math.round(Math.abs(v))) }])];
+}
+const isSwitch = (p) => p === "on" || /^lane\d\.on$/.test(p);
+// Le réglage visé par une cible (moteur ou routing), ou null.
+function paramOf(l) {
+  if (l.m === "routing") return routeParams().find((q) => q.id === l.p) || null;
+  const m = D.data.modules.find((x) => x.id === l.m);
+  return (m && E.get(m.engine).params.find((q) => q.id === l.p)) || null;
+}
 const defaults = (engine) => Object.fromEntries(E.get(engine).params.map((p) => [p.id, p.def]));
 const mod = (engine, values = {}) => ({ id: uid("m"), engine, on: true, values: { ...defaults(engine), ...values } });
 const ctl = (kind, x, y, extra = {}) => ({ id: uid("c"), kind, x, y, size: KINDS[kind].size, label: "", style: "usine", color: "", value: 0.5, links: [], ...extra });
@@ -205,8 +312,12 @@ const link = (m, p) => { const e = E.get(m.engine), prm = e.params.find((q) => q
 // Une création d'avant : réglages complétés, réglages et cibles disparus retirés, cibles remises à jour.
 function normalize(data) {
   data.modules = data.modules.filter((m) => E.get(m.engine));
+  data.routing ||= blankRouting();
+  data.routing.lanes = (data.routing.lanes || []).slice(0, 4); if (!data.routing.lanes.length) data.routing.lanes.push({ gain: 0, pan: 0, on: true });
+  for (const m of data.modules) if (!(m.lane >= -1 && m.lane < data.routing.lanes.length)) m.lane = 0;
   for (const m of data.modules) { const d = defaults(m.engine); m.values = Object.fromEntries(Object.keys(d).map((k) => [k, m.values?.[k] ?? d[k]])); }
   for (const c of data.controls) c.links = (c.links || []).flatMap((l) => {
+    if (l.m === "routing") { const ok = /^(mix|out)$/.test(l.p) || (/^lane(\d)\.(gain|pan|on)$/.test(l.p) && Number(l.p[4]) < data.routing.lanes.length); return ok ? [l] : []; }
     const m = data.modules.find((x) => x.id === l.m); if (!m) return [];
     if (l.p === "on") return [{ m: l.m, p: "on", lo: l.lo, hi: l.hi }];
     const prm = E.get(m.engine).params.find((q) => q.id === l.p); if (!prm) return [];
@@ -214,6 +325,12 @@ function normalize(data) {
   });
   return data;
 }
+// Ce qu'une commande peut piloter dans un moteur, ou dans le routing : [[id, nom], …], et la cible toute prête.
+const targetsOf = (mid) => mid === "routing"
+  ? [...routeParams().map((p) => [p.id, p.label]), ...routing().lanes.map((_, i) => [`lane${i}.on`, `Voie ${LANES[i]} : marche / arrêt`])]
+  : [["on", "Marche / arrêt"], ...E.get(D.data.modules.find((q) => q.id === mid).engine).params.map((p) => [p.id, p.label])];
+const routeLink = (p) => { if (isSwitch(p)) return { m: "routing", p, lo: 0, hi: 1 }; const prm = routeParams().find((q) => q.id === p); return { m: "routing", p, lo: prm.min, hi: prm.max, log: false, step: 0 }; };
+const targetLink = (mid, p) => mid === "routing" ? routeLink(p) : p === "on" ? { m: mid, p: "on", lo: 0, hi: 1 } : link(D.data.modules.find((q) => q.id === mid), p);
 const at = (m, p) => { const prm = E.get(m.engine).params.find((q) => q.id === p); const v = m.values[p] ?? prm.def; return prm.choices ? (prm.choices.length > 1 ? v / (prm.choices.length - 1) : 0) : (prm.log ? Math.log(v / prm.min) / Math.log(prm.max / prm.min) : (v - prm.min) / (prm.max - prm.min)); };
 const title = (text, x = 32, y = 24) => ctl("text", x, y, { label: text, size: 34, font: "display", value: 0 });
 const knobFor = (m, p, x, y, label) => ({ ...ctl("knob", x, y), label, links: [link(m, p)], value: at(m, p) });
@@ -324,7 +441,7 @@ function switchSvg(c) {
     <circle cx="${on ? w - h / 2 : h / 2}" cy="${h / 2}" r="${h / 2 - 4}" fill="#efe9e6"/></svg>`;
 }
 function selectorText(c) {
-  const l = c.links[0], m = l && D.data.modules.find((x) => x.id === l.m), prm = m && E.get(m.engine).params.find((q) => q.id === l.p);
+  const l = c.links[0], prm = l && paramOf(l);
   if (!prm) return "—";
   return E.format(prm, E.valueAt(prm, l.lo, l.hi, c.value));
 }
@@ -339,12 +456,15 @@ function meterSvg(c) {
   return `<svg width="${w}" height="${h}"><rect x="0.5" y="0.5" width="${w - 1}" height="${h - 1}" rx="3" fill="#0b090a" stroke="rgba(255,255,255,.12)"/>
     <rect class="mfill" x="3" y="${h - 3}" width="${w - 6}" height="0" rx="1.5" fill="${accentOf(c)}" data-h="${h - 6}"/></svg>`;
 }
+const KNOB_STYLES = () => [["usine", "Usiné (métal)"], ...PotardsDessins.MODELES.map((m) => [m.id, m.name])];
 const DRAW = { knob: knobSvg, fader: faderSvg, switch: switchSvg, selector: selectorSvg, meter: meterSvg };
 
 function ctlEl(c) {
   const el = document.createElement("div");
   el.className = "ctl" + (sel.type === "control" && sel.id === c.id ? " sel" : "") + (["knob", "fader"].includes(c.kind) ? " turn" : ["switch", "selector"].includes(c.kind) ? " click" : "");
   el.style.left = c.x + "px"; el.style.top = c.y + "px"; el.dataset.id = c.id;
+  const sh = c.shadow || D.data.face.shadow || "aucune";
+  if (sh !== "aucune") { el.classList.add("sh-" + sh); el.style.setProperty("--glow", accentOf(c)); }
   const ink = c.color && c.kind === "text" ? c.color : D.data.face.ink;
   if (c.kind === "text") el.innerHTML = `<div class="tx" style="font:${c.font === "body" ? 600 : 800} ${c.size}px/1 ${FONTS[c.font || "display"]};color:${ink};letter-spacing:${c.font === "mono" ? ".12em" : ".02em"}">${esc(c.label || "Texte")}</div>`;
   else el.innerHTML = DRAW[c.kind](c) + (c.label ? `<span class="lb" style="color:${ink}">${esc(c.label)}</span>` : "");
@@ -379,6 +499,22 @@ function bgLayers(f) {
   return html;
 }
 
+function shapeStyle(f) {
+  const k = 28, r = { rect: "14px", arrondi: "44px", capsule: f.h / 2 + "px", biseau: "0", rack: "6px", pedale: "30px", hublot: "50%" }[f.shape] || "14px";
+  return { borderRadius: r, clipPath: f.shape === "biseau" ? `polygon(${k}px 0, calc(100% - ${k}px) 0, 100% ${k}px, 100% calc(100% - ${k}px), calc(100% - ${k}px) 100%, ${k}px 100%, 0 calc(100% - ${k}px), 0 ${k}px)` : "" };
+}
+const shapeDecor = (f) => f.shape === "rack" ? '<i class="ear" style="left:0"></i><i class="ear" style="right:0"></i>'
+  : f.shape === "pedale" ? '<i class="plate"></i>' : f.shape === "hublot" ? '<i class="ring"></i>' : "";
+// Les vis, là où la forme a de la matière (les oreilles du rack, le pourtour du hublot, les bouts de la capsule).
+function screwSpots(f) {
+  const { w, h } = f;
+  if (f.shape === "rack") return [[11, 9], [11, h - 21], [w - 23, 9], [w - 23, h - 21]];
+  if (f.shape === "capsule") return [[h / 2 - 6 - h * 0.28, h / 2 - 6], [w - h / 2 - 6 + h * 0.28, h / 2 - 6]];
+  if (f.shape === "hublot") return [45, 135, 225, 315].map((a) => [w / 2 - 6 + Math.cos(a * Math.PI / 180) * (w / 2 - 24), h / 2 - 6 + Math.sin(a * Math.PI / 180) * (h / 2 - 24)]);
+  const m = f.shape === "biseau" ? 22 : f.shape === "arrondi" || f.shape === "pedale" ? 18 : 8;
+  return [[m, m], [w - 12 - m, m], [m, h - 12 - m], [w - 12 - m, h - 12 - m]];
+}
+
 let scale = 1;
 function renderFace() {
   const f = D.data.face, face = $("face"), box = $("facebox");
@@ -387,7 +523,8 @@ function renderFace() {
   face.style.width = f.w + "px"; face.style.height = f.h + "px"; face.style.background = `linear-gradient(${f.angle}deg, ${f.c1}, ${f.c2})`; face.style.transform = `scale(${scale})`;
   box.style.width = f.w * scale + "px"; box.style.height = f.h * scale + "px";
   face.className = "face" + (mode === "edit" ? " edit" : "") + (mode === "edit" && sel.type === "face" ? " sel-face" : "") + (f.image ? " has-img" : "");
-  face.innerHTML = bgLayers(f) + (f.screws ? [[8, 8], [f.w - 20, 8], [8, f.h - 20], [f.w - 20, f.h - 20]].map(([x, y]) => `<i class="screw" style="left:${x}px;top:${y}px"></i>`).join("") : "");
+  Object.assign(face.style, shapeStyle(f));
+  face.innerHTML = bgLayers(f) + shapeDecor(f) + (f.screws ? screwSpots(f).map(([x, y]) => `<i class="screw" style="left:${x}px;top:${y}px"></i>`).join("") : "");
   for (const c of D.data.controls) face.append(ctlEl(c));
 }
 
@@ -399,7 +536,8 @@ function renderChain() {
   D.data.modules.forEach((m, i) => {
     const e = E.get(m.engine), b = document.createElement("button");
     b.type = "button"; b.className = "mod" + (sel.type === "module" && sel.id === m.id ? " sel" : "");
-    b.innerHTML = `<i class="led${m.on ? " on" : ""}"></i><span><b>${esc(e.name)}</b> <small>${i + 1}</small></span>`;
+    const lane = m.lane === -1 ? "S·" : routing().lanes.length > 1 ? LANES[m.lane || 0] + "·" : "";
+    b.innerHTML = `<i class="led${m.on ? " on" : ""}"></i><span><b>${esc(e.name)}</b> <small>${lane}${i + 1}</small></span>`;
     b.onclick = () => { sel = { type: "module", id: m.id }; render(); };
     ch.insertAdjacentHTML("beforeend", '<span class="arrow">→</span>'); ch.append(b);
   });
@@ -432,6 +570,9 @@ function renderInspector() {
     box.append(field("Matière", selectEl([["aucune", "Aucune"], ["brosse", "Métal brossé"], ["carbone", "Carbone"], ["grain", "Grain"]], f.texture, (v) => change(() => { f.texture = v; }))));
     box.append(field("Accent", inp("color", f.accent, once(live((v) => { f.accent = v; })))));
     box.append(field("Texte", inp("color", f.ink, once(live((v) => { f.ink = v; })))));
+    box.append(field("Forme", selectEl(SHAPES, f.shape || "rect", (v) => change(() => { f.shape = v; }))));
+    box.append(field("Ombre des commandes", selectEl(SHADOWS, f.shadow || "aucune", (v) => change(() => { f.shadow = v; }))));
+    const lk = document.createElement("div"); lk.className = "row"; lk.innerHTML = "<span></span>"; lk.append(button("Habillages tout prêts…", () => BuilderPlus.looks())); box.append(lk);
     const vis = inp("checkbox", "", () => change(() => { f.screws = vis.checked; })); vis.checked = !!f.screws;
     box.append(field("Vis aux coins", vis));
     const file = inp("file", "", async (_, i) => {
@@ -460,6 +601,7 @@ function renderInspector() {
     box.insertAdjacentHTML("beforeend", `<p class="hint" style="margin:-4px 0 12px">${e.real ? `Le vrai moteur de ${esc(e.from)}, celui du plugin.` : "Moteur du Builder."}</p>`);
     const on = inp("checkbox", "", () => change(() => { m.on = on.checked; })); on.checked = m.on;
     box.append(field("En marche", on));
+    box.append(field("Voie", selectEl([...routing().lanes.map((_, k) => [k, `Voie ${LANES[k]}`]), [-1, "Sortie (après le mélange)"]], m.lane ?? 0, (v) => change(() => { m.lane = Number(v); }, { structural: true }))));
     for (const prm of e.params) {
       const div = document.createElement("div"); div.className = "param";
       const v = m.values[prm.id] ?? prm.def, by = D.data.controls.find((c) => c.links.some((l) => l.m === m.id && l.p === prm.id));
@@ -485,10 +627,15 @@ function renderInspector() {
   h(KINDS[c.kind].label);
   box.append(field(c.kind === "text" ? "Texte" : "Nom", inp("text", c.label, (v) => change(() => { c.label = v.slice(0, 40); }), { maxLength: 40 })));
   box.append(field("Taille", inp("range", c.size, once(live((v) => { c.size = v; })), { min: c.kind === "text" ? 10 : 28, max: c.kind === "text" ? 120 : 200 })));
-  if (c.kind === "knob") box.append(field("Style", selectEl([["usine", "Usiné (métal)"], ...PotardsDessins.MODELES.map((m) => [m.id, m.name])], c.style, (v) => change(() => { c.style = v; }))));
+  if (c.kind === "knob") {
+    box.append(field("Style", selectEl(KNOB_STYLES(), c.style, (v) => change(() => { c.style = v; }))));
+    const more = document.createElement("div"); more.className = "row"; more.innerHTML = "<span></span>";
+    more.append(button("Voir plus : tous les potards", () => BuilderPlus.knobs(c))); box.append(more);
+  }
   if (c.kind === "text") box.append(field("Police", selectEl([["display", "Unbounded"], ["body", "Hanken Grotesk"], ["mono", "JetBrains Mono"], ["gothique", "Grenze Gotisch"]], c.font || "display", (v) => change(() => { c.font = v; }))));
   const color = inp("color", c.color || (c.kind === "text" ? D.data.face.ink : D.data.face.accent), once(live((v) => { c.color = v; })));
   box.append(field("Couleur", color));
+  if (c.kind !== "meter") box.append(field("Ombre", selectEl([["", "Comme la façade"], ...SHADOWS], c.shadow || "", (v) => change(() => { if (v) c.shadow = v; else delete c.shadow; }))));
   const pos = document.createElement("div"); pos.className = "two";
   pos.append(inp("number", c.x, (v) => change(() => { c.x = v; })), inp("number", c.y, (v) => change(() => { c.y = v; })));
   box.append(field("Position x / y", pos));
@@ -509,13 +656,14 @@ function renderInspector() {
 function linkEditor(c, l, k) {
   const div = document.createElement("div"); div.className = "link";
   const x = button("×", () => change(() => { c.links.splice(k, 1); }), "x"); x.title = "Retirer cette cible"; div.append(x);
-  const m = D.data.modules.find((q) => q.id === l.m);
-  div.append(selectEl(D.data.modules.map((q, i) => [q.id, `${i + 1}. ${E.get(q.engine).name}`]), l.m, (v) => change(() => { const n = D.data.modules.find((q) => q.id === v); Object.assign(l, link(n, E.get(n.engine).params[0].id)); })));
+  const m = l.m === "routing" ? { id: "routing" } : D.data.modules.find((q) => q.id === l.m);
+  div.append(selectEl([...D.data.modules.map((q, i) => [q.id, `${i + 1}. ${E.get(q.engine).name}`]), ["routing", "Routing (voies, mix, sortie)"]], l.m,
+    (v) => change(() => { Object.assign(l, v === "routing" ? routeLink("mix") : (() => { const n = D.data.modules.find((q) => q.id === v); return link(n, E.get(n.engine).params[0].id); })()); })));
   if (!m) return div;
-  const e = E.get(m.engine), prms = [["on", "Marche / arrêt"], ...e.params.map((p) => [p.id, p.label])];
-  const ps = selectEl(prms, l.p, (v) => change(() => { Object.assign(l, v === "on" ? { m: m.id, p: "on", lo: 0, hi: 1 } : link(m, v)); if (!c.label) c.label = v === "on" ? "ON" : e.params.find((p) => p.id === v).label; }));
+  const prms = targetsOf(m.id);
+  const ps = selectEl(prms, l.p, (v) => change(() => { for (const k of ["log", "step", "choice", "labels"]) delete l[k]; Object.assign(l, targetLink(m.id, v)); if (!c.label) c.label = prms.find(([id]) => id === v)[1]; }));
   ps.style.marginTop = "6px"; div.append(ps);
-  const prm = e.params.find((p) => p.id === l.p);
+  const prm = paramOf(l);
   if (prm) {
     const two = document.createElement("div"); two.className = "two";
     if (prm.choices) {
@@ -621,13 +769,13 @@ $("face").addEventListener("pointerdown", (ev) => {
   const move = (e) => {
     c.value = clamp(c.value - (e.clientY - y) / (e.shiftKey ? 800 : 200), 0, 1); y = e.clientY;
     audio.apply(c); renderFace();
-    const l = lb(), first = c.links[0], m = first && D.data.modules.find((x) => x.id === first.m), prm = m && E.get(m.engine).params.find((p) => p.id === first.p);
+    const l = lb(), first = c.links[0], prm = first && paramOf(first);
     if (l && prm) l.textContent = E.format(prm, E.valueAt(prm, first.lo, first.hi, c.value));
   };
   const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); renderFace(); };
   addEventListener("pointermove", move); addEventListener("pointerup", up);
 });
-const steps = (c) => { const l = c.links[0], m = l && D.data.modules.find((x) => x.id === l.m), prm = m && E.get(m.engine).params.find((p) => p.id === l.p); return prm && prm.choices ? Math.abs(l.hi - l.lo) + 1 : 2; };
+const steps = (c) => { const l = c.links[0], prm = l && paramOf(l); return prm && prm.choices ? Math.abs(l.hi - l.lo) + 1 : 2; };
 
 addEventListener("keydown", (e) => {
   if (!D || /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)) return;
@@ -655,16 +803,43 @@ const audio = {
   },
   rebuild() {
     if (!this.ctx) return;
+    const ctx = this.ctx;
     this.input.disconnect(); this.input.connect(this.dry);
     for (const m of Object.values(this.mods)) m.output.disconnect();
-    this.mods = {};
-    let prev = this.input;
-    for (const m of D.data.modules) { const node = E.create(this.ctx, m.engine); this.mods[m.id] = node; prev.connect(node.input); prev = node.output; }
-    prev.connect(this.wet);
+    for (const n of this.route || []) n.disconnect();
+    this.mods = {}; this.route = [];
+    const g = () => { const n = ctx.createGain(); this.route.push(n); return n; };
+    const sum = g(), mixWet = g(), mixDry = g(), out = g();
+    this.lanes = routing().lanes.map((_, i) => {
+      let prev = this.input;
+      for (const m of D.data.modules.filter((x) => (x.lane ?? 0) === i)) { const node = E.create(ctx, m.engine); this.mods[m.id] = node; prev.connect(node.input); prev = node.output; }
+      const gain = g(), pan = ctx.createStereoPanner(); this.route.push(pan);
+      prev.connect(gain).connect(pan).connect(sum);
+      return { gain, pan };
+    });
+    let prev = sum;
+    for (const m of D.data.modules.filter((x) => x.lane === -1)) { const node = E.create(ctx, m.engine); this.mods[m.id] = node; prev.connect(node.input); prev = node.output; }
+    prev.connect(mixWet).connect(out); this.input.connect(mixDry).connect(out); out.connect(this.wet);
+    Object.assign(this, { mixWet, mixDry, out });
     this.applyAll();
+  },
+  // Le routing : ses valeurs fixes, que les commandes reliées remplacent ensuite (applyAll, apply).
+  route1(p, v) {
+    const t = this.ctx.currentTime, lin = (db) => Math.pow(10, db / 20);
+    if (p === "mix") { this.mixWet.gain.setTargetAtTime(v / 100, t, 0.01); this.mixDry.gain.setTargetAtTime(1 - v / 100, t, 0.01); return; }
+    if (p === "out") { this.out.gain.setTargetAtTime(lin(v), t, 0.01); return; }
+    const k = /^lane(\d)\.(gain|pan|on)$/.exec(p), lane = k && this.lanes[Number(k[1])], r = k && routing().lanes[Number(k[1])];
+    if (!lane) return;
+    if (k[2] === "pan") lane.pan.pan.setTargetAtTime(v / 100, t, 0.01);
+    else lane.gain.gain.setTargetAtTime(k[2] === "on" ? (v >= 0.5 && r.on ? lin(r.gain) : 0) : (r.on ? lin(v) : 0), t, 0.01);
+  },
+  applyRouting() {
+    const r = routing(); this.route1("mix", r.mix); this.route1("out", r.out);
+    r.lanes.forEach((l, i) => { this.route1(`lane${i}.gain`, l.gain); this.route1(`lane${i}.pan`, l.pan); });
   },
   applyAll() {
     if (!this.ctx) return;
+    this.applyRouting();
     for (const m of D.data.modules) {
       const node = this.mods[m.id]; if (!node) continue;
       for (const p of E.get(m.engine).params) node.set(p.id, m.values[p.id] ?? p.def);
@@ -675,6 +850,7 @@ const audio = {
   apply(c) {
     if (!this.ctx) return;
     for (const l of c.links) {
+      if (l.m === "routing") { const prm = paramOf(l); this.route1(l.p, isSwitch(l.p) ? c.value : prm ? E.valueAt(prm, l.lo, l.hi, c.value) : 0); continue; }
       const node = this.mods[l.m], m = D.data.modules.find((x) => x.id === l.m); if (!node || !m) continue;
       if (l.p === "on") { node.power(m.on && c.value >= 0.5); continue; }
       const prm = E.get(m.engine).params.find((p) => p.id === l.p);
@@ -744,7 +920,7 @@ function renderList() {
   $("designs").innerHTML = opts.map(([v, t]) => `<option value="${v}"${D && String(D.id ?? "") === String(v) ? " selected" : ""}>${esc(t)}</option>`).join("");
   $("push").textContent = D && D.version && !D.changed ? `v${D.version} dans ta Centrale` : "Envoyer dans ma Centrale";
 }
-function render() { $("name").value = D.name; renderFace(); renderChain(); renderInspector(); renderList(); }
+function render() { $("name").value = D.name; renderFace(); renderChain(); renderInspector(); renderList(); if (view === "routing") BuilderPlus.routing(); }
 async function loadList() { list = (await Outils.api("GET", "/builder/designs")).designs; }
 async function open(id) {
   const d = await Outils.api("GET", `/builder/designs/${id}`);
@@ -756,6 +932,16 @@ function fresh(kind) { const t = template(kind); say(""); D = { id: null, name: 
 $("designs").onchange = () => { if ($("designs").value) open($("designs").value).catch((e) => say(e.message)); };
 $("newFrom").onchange = () => { const k = $("newFrom").value; $("newFrom").value = ""; if (k) fresh(k); };
 $("name").onchange = () => change(() => { D.name = $("name").value.trim().slice(0, 40) || "MON PLUGIN"; });
+let view = "face";
+const setView = (v) => {
+  view = v; $("viewFace").setAttribute("aria-pressed", String(v === "face")); $("viewRouting").setAttribute("aria-pressed", String(v === "routing"));
+  document.querySelector(".bd-grid").hidden = v !== "face"; $("routing").hidden = v !== "routing";
+  history.replaceState(null, "", v === "routing" ? "#routing" : location.pathname); render();
+};
+$("viewFace").onclick = () => setView("face");
+$("viewRouting").onclick = () => setView("routing");
+$("looks").onclick = () => BuilderPlus.looks();
+$("ia").onclick = () => BuilderPlus.ia();
 const setMode = (m) => { mode = m; $("modeEdit").setAttribute("aria-pressed", String(m === "edit")); $("modePlay").setAttribute("aria-pressed", String(m === "play")); if (m === "play") sel = { type: "face" }; render(); };
 $("modeEdit").onclick = () => setMode("edit");
 $("modePlay").onclick = () => setMode("play");
@@ -777,8 +963,10 @@ addEventListener("beforeunload", (e) => { if ($("saved").textContent === "…") 
   try { await loadList(); } catch (e) { say(e.message); return; }
   $("app").hidden = false;
   if (list.length) await open(list[0].id); else fresh("sat");
+  if (location.hash === "#routing") setView("routing");
 })();
 </script>
+<script src="assets/builder-plus.js?v=1"></script>
 <script src="assets/account.js?v=23"></script>
 <script src="assets/site-nav.js?v=25"></script>
 </html>

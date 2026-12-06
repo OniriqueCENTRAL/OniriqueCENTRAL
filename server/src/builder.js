@@ -5,6 +5,7 @@
 import { db, get, all, run, now } from './db.js';
 import { HttpError, BETA } from './auth.js';
 import { entitlement } from './licensing.js';
+import { askLocal, NoAI } from './cutagent.js';
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS builder_designs (
@@ -61,6 +62,38 @@ const view = (d, full) => ({
   ...(full ? { data: JSON.parse(d.data) } : {}),
 });
 
+//==============================================================================
+//  IA : on décrit son plugin, l'IA du VPS (gratuite, une question à la fois) répond par une fiche courte (type, forme,
+//  couleurs, potards, noms) que la page pose elle-même. Une demande prend une à trois minutes : la page interroge le job.
+//==============================================================================
+const KNOBS = ['usine', 'orbite', 'epine', 'etoile', 'spectre', 'viseur', 'eclipse', 'constellation', 'ronce', 'nova', 'sceau', 'halo', 'braise',
+  'comete', 'cadran', 'iris', 'lune', 'pulsar', 'facette', 'vortex', 'abime'];
+const hex = { type: 'string', pattern: '^#[0-9a-fA-F]{6}$' };
+export const BRIEF_SCHEMA = { type: 'object', required: ['message', 'type', 'c1', 'c2', 'accent', 'ink', 'shape', 'shadow', 'knob'], properties: {
+  message: { type: 'string' },
+  type: { type: 'string', enum: ['garder', 'sat', 'verb', 'delay', 'voice', 'blank'] },
+  name: { type: 'string' }, c1: hex, c2: hex, accent: hex, ink: hex,
+  texture: { type: 'string', enum: ['aucune', 'brosse', 'carbone', 'grain'] },
+  shape: { type: 'string', enum: ['rect', 'arrondi', 'capsule', 'biseau', 'rack', 'pedale', 'hublot'] },
+  shadow: { type: 'string', enum: ['aucune', 'douce', 'forte', 'contour', 'lueur'] },
+  knob: { type: 'string', enum: KNOBS }, screws: { type: 'boolean' }, angle: { type: 'number' },
+  labels: { type: 'array', items: { type: 'string' } },
+} };
+const AI_SYSTEM = `Tu dessines la façade d'un plugin audio pour ONIRIQUE BUILDER. Réponds seulement par l'objet JSON demandé.
+- message : une phrase en français, tutoiement, qui dit ce que tu as fait.
+- type : « garder » pour garder le plugin actuel et changer seulement son allure ; sinon le type de départ : sat (saturation),
+  verb (reverb), delay, voice (chaîne voix), blank (vide). Ne change de type que si la demande parle d'un autre effet.
+- name : le nom du plugin en MAJUSCULES, court (vide pour garder le nom).
+- c1, c2 : les deux couleurs du dégradé de la façade (#rrggbb) ; accent : la couleur des potards et voyants ; ink : la couleur des
+  textes, bien lisible sur c1 et c2.
+- texture : aucune, brosse (métal), carbone, grain. shape : rect, arrondi, capsule, biseau (coins coupés), rack (façade 19 pouces),
+  pedale (pédale d'effet), hublot (rond). shadow : aucune, douce, forte, contour (pour un fond clair), lueur (néon).
+- knob : le style des potards, parmi ${KNOBS.join(', ')}.
+- screws : des vis aux coins ou non. angle : l'angle du dégradé en degrés.
+- labels : les noms des commandes dans l'ordre (2 à 12 lettres chacun), seulement si la demande en parle.`;
+const aiJobs = new Map();
+const AI_TTL = 30 * 60_000;
+
 export function mountBuilder(app, { requireUser }) {
   const team = (req, res, next) => (builderAccess(req.user) ? next() : next(new HttpError(403, 'Le Builder est réservé aux ONIRIQUE, aux beta-testeurs et aux fondateurs, ou demande l’abonnement Builder.')));
   const mine = (req) => {
@@ -101,6 +134,26 @@ export function mountBuilder(app, { requireUser }) {
     if (d.pushed === d.data) throw new HttpError(400, 'Cette version est déjà dans ta Centrale.');
     run('UPDATE builder_designs SET pushed = data, version = version + 1, pushed_at = ? WHERE id = ?', now(), d.id);
     res.json(view(get('SELECT * FROM builder_designs WHERE id = ?', d.id)));
+  });
+
+  app.post('/api/builder/ai', ...guard, (req, res) => {
+    const prompt = clean(req.body?.prompt, 400);
+    if (!prompt) throw new HttpError(400, 'Décris le plugin que tu veux.');
+    for (const [id, j] of aiJobs) if (now() - j.at > AI_TTL) aiJobs.delete(id);
+    if ([...aiJobs.values()].some((j) => j.user === req.user.id && j.status === 'wait')) throw new HttpError(429, 'L’IA dessine déjà ta demande précédente.');
+    const cur = req.body?.current && typeof req.body.current === 'object' ? req.body.current : {};
+    const context = `Plugin actuel : type ${clean(cur.type, 10) || 'inconnu'}, nom « ${clean(cur.name, 40)} », forme ${clean(cur.shape, 10) || 'rect'}, couleurs ${clean(cur.c1, 7)} → ${clean(cur.c2, 7)}, accent ${clean(cur.accent, 7)}.`;
+    const id = Math.random().toString(36).slice(2, 10), job = { user: req.user.id, status: 'wait', at: now() };
+    aiJobs.set(id, job);
+    askLocal(AI_SYSTEM, `${context}\nDemande : ${prompt}`, [], BRIEF_SCHEMA)
+      .then((brief) => Object.assign(job, { status: 'done', brief: brief && typeof brief === 'object' ? brief : {} }))
+      .catch((error) => Object.assign(job, { status: 'error', error: error instanceof NoAI ? `L’IA du serveur n’est pas disponible (${error.message}).` : `L’IA n’a pas abouti : ${error.message}.` }));
+    res.status(202).json({ id });
+  });
+  app.get('/api/builder/ai/:id', ...guard, (req, res) => {
+    const job = aiJobs.get(req.params.id);
+    if (!job || job.user !== req.user.id) throw new HttpError(404, 'Demande introuvable.');
+    res.set('Cache-Control', 'no-store').json({ status: job.status, brief: job.brief, error: job.error });
   });
 
   // Ce que la Centrale de ce compte installe : les versions envoyées, et seulement les siennes.

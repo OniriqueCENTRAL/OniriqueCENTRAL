@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'onirique-central-builder-'));
-Object.assign(process.env, { DATA_DIR: dataDir, PAYMENTS_MODE: 'demo', PORT: '0', ADMIN_EMAIL: '', ADMIN_PASSWORD: '',
+// CUT_AGENT_URL : une IA injoignable, pour ne jamais réveiller celle du VPS pendant les essais.
+Object.assign(process.env, { DATA_DIR: dataDir, PAYMENTS_MODE: 'demo', PORT: '0', ADMIN_EMAIL: '', ADMIN_PASSWORD: '', CUT_AGENT_URL: 'http://127.0.0.1:9',
   SMTP_HOST: 'test', MAIL_FROM: 'support@test.local', SITE_URL: 'https://site.test', PUBLIC_URL: 'https://site.test' });
 
 const { createApp } = await import('../src/app.js');
@@ -96,6 +97,17 @@ try {
     await call('GET', '/api/builder/centrale', { token: bob.token });
     run('UPDATE licenses SET expires_at = ? WHERE id = ?', Date.now() - 1000, license.id);
     await call('GET', '/api/builder/centrale', { token: bob.token, expect: 403 });
+  });
+
+  await step('IA : demande vide refusée ; une demande devient un job à soi, qui finit par une erreur claire sans IA', async () => {
+    await call('POST', '/api/builder/ai', { token: anne.token, body: { prompt: '  ' }, expect: 400 });
+    const { id } = await call('POST', '/api/builder/ai', { token: anne.token, body: { prompt: 'une saturation verte façon pédale', current: { type: 'sat' } }, expect: 202 });
+    await call('GET', `/api/builder/ai/${id}`, { token: paul.token, expect: 404 });
+    await call('POST', '/api/builder/ai', { token: bob.token, body: { prompt: 'x' }, expect: 403 });
+    let r;
+    for (let i = 0; i < 100; i++) { r = await call('GET', `/api/builder/ai/${id}`, { token: anne.token }); if (r.status !== 'wait') break; await new Promise((ok) => setTimeout(ok, 100)); }
+    assert.equal(r.status, 'error');
+    assert.match(r.error, /IA/);
   });
 
   await step('supprimer', async () => {
