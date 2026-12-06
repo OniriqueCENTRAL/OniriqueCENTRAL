@@ -14,12 +14,19 @@ main.bd { max-width: none; padding: 18px clamp(12px, 2vw, 28px) 60px; }
 .bd-hero { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; margin: 6px 0 16px; }
 .bd-hero h1 { margin: 0; font-size: clamp(26px, 3vw, 40px); }
 .bd-hero p { margin: 6px 0 0; color: var(--haze); max-width: 70ch; }
+header nav { display: flex; align-items: center; gap: 10px; }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; }
 .bar .grow { flex: 1; }
-.bar input[type=text], .bar select { min-height: 40px; }
+/* Champs et boutons de la barre : même hauteur, texte centré verticalement, marges intérieures égales. */
+.bar select, .bar input[type=text], .insp select, .insp input[type=text], .insp input[type=number] { font: 500 13px/1.2 var(--f-body); color: var(--mist); border: 1px solid rgba(255,255,255,.10); }
+.bar select, .bar input[type=text] { height: 40px; padding: 0 14px; }
+.bar select, .insp select { appearance: none; -webkit-appearance: none; padding-right: 34px; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c9bfc1' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 13px center; }
+.bar .btn { height: 40px; display: inline-flex; align-items: center; justify-content: center; padding-block: 0; }
 .btn[aria-pressed=true] { color: #fff; box-shadow: 0 0 0 1px rgba(var(--acc-hi),.6) inset; background: rgba(var(--acc),.18); }
-.seg { display: inline-flex; border-radius: 999px; box-shadow: 0 0 0 1px rgba(255,255,255,.1) inset; padding: 3px; gap: 2px; }
-.seg button { border: 0; background: none; color: var(--label); padding: 8px 14px; border-radius: 999px; font: 600 13px/1 var(--f-body); cursor: pointer; }
+.seg { display: inline-flex; align-items: center; height: 40px; box-sizing: border-box; border-radius: 999px; box-shadow: 0 0 0 1px rgba(255,255,255,.1) inset; padding: 3px; gap: 2px; }
+.seg button { height: 34px; border: 0; background: none; color: var(--label); padding: 0 16px; border-radius: 999px; font: 600 13px/1 var(--f-body); cursor: pointer; }
 .seg button[aria-pressed=true] { background: rgba(var(--acc),.28); color: #fff; }
 .saved { color: var(--haze); font: 500 12px/1 var(--f-mono); }
 
@@ -74,7 +81,13 @@ main.bd { max-width: none; padding: 18px clamp(12px, 2vw, 28px) 60px; }
 .insp .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .insp input[type=range] { width: 100%; accent-color: rgb(var(--acc)); }
 .insp input[type=number], .insp input[type=text], .insp select { width: 100%; min-height: 34px; padding: 6px 8px; font-size: 13px; }
-.insp input[type=file] { width: 100%; min-width: 0; font-size: 11px; color: var(--haze); }
+.insp .pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.insp .pick .btn { padding: 8px 12px; font-size: 11px; }
+.insp .pick img { width: 34px; height: 34px; object-fit: cover; border-radius: 8px; box-shadow: 0 0 0 1px rgba(255,255,255,.12); }
+.face .bgimg { position: absolute; max-width: none; pointer-events: none; user-select: none; }
+.face .bgtex { position: absolute; inset: 0; pointer-events: none; }
+.face.edit.sel-face.has-img { cursor: move; }
+.ctl img.pk { display: block; pointer-events: none; }
 .insp input[type=color] { width: 100%; height: 34px; padding: 2px; border-radius: 8px; border: 1px solid var(--line); background: none; }
 .insp .param { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; margin-bottom: 10px; font-size: 12.5px; color: var(--label); }
 .insp .param input, .insp .param select { grid-column: 1 / -1; }
@@ -103,7 +116,7 @@ main.bd { max-width: none; padding: 18px clamp(12px, 2vw, 28px) 60px; }
 <main class="bd" id="contenu">
   <section class="bd-hero">
     <div>
-      <p class="eyebrow">Réservé aux fondateurs</p>
+      <p class="eyebrow">Réservé aux ONIRIQUE, beta-testeurs et fondateurs</p>
       <h1>ONIRIQUE <em>BUILDER</em></h1>
       <p>Dessine ton plugin, pose tes commandes, branche-les sur les moteurs audio ONIRIQUE, écoute, puis envoie-le dans ta Centrale.</p>
     </div>
@@ -124,6 +137,7 @@ main.bd { max-width: none; padding: 18px clamp(12px, 2vw, 28px) 60px; }
       <input type="text" id="name" maxlength="40" aria-label="Nom du plugin" style="width:200px">
       <span class="seg" role="group" aria-label="Mode"><button type="button" id="modeEdit" aria-pressed="true">Dessiner</button><button type="button" id="modePlay" aria-pressed="false">Jouer</button></span>
       <button type="button" class="btn" id="undo" title="Annuler (Ctrl+Z)">Annuler</button>
+      <button type="button" class="btn" id="reset" title="Remettre la création comme au départ">Réinitialiser</button>
       <span class="grow"></span>
       <select id="source" aria-label="Son à écouter"><option value="loop">Boucle ONIRIQUE</option><option value="file">Mon fichier…</option></select>
       <input type="file" id="file" accept="audio/*" hidden>
@@ -159,6 +173,7 @@ main.bd { max-width: none; padding: 18px clamp(12px, 2vw, 28px) 60px; }
 <script src="assets/tools-menu.js?v=22"></script>
 <script src="assets/outils-doc.js?v=2"></script>
 <script src="assets/builder-engines.js?v=1"></script>
+<script src="assets/potards-dessins.js?v=1"></script>
 <script>
 const E = window.BuilderEngines, esc = Outils.esc;
 const $ = (id) => document.getElementById(id);
@@ -209,8 +224,14 @@ function template(kind) {
     controls.push(knobFor(n, "gain", 48, 120, "Chaleur"), knobFor(n, "aigus", 160, 120, "Air"), { ...knobFor(c, "seuil", 272, 112, "Compression"), size: 88 }, knobFor(s, "seuil", 408, 120, "Sifflantes"),
       knobFor(r, "mix", 520, 120, "Espace"), { ...ctl("meter", 640, 96), size: 64 });
   }
-  return { name, data: { face, controls, modules } };
+  return { name, data: { face, controls, modules, from: kind } };
 }
+// Le modèle de départ d'une création ; pour celles d'avant « from », deviné d'après ses moteurs.
+const fromOf = (d) => {
+  if (d.from) return d.from;
+  const e = d.modules.map((m) => m.engine);
+  return e.includes("echobox") ? "delay" : e.includes("n73") ? "voice" : e.includes("reverb") ? "verb" : e.includes("vision") ? "sat" : "blank";
+};
 
 //------------------------------------------------------------------ Modifications, annulation, enregistrement
 const snapshot = () => JSON.stringify({ name: D.name, data: D.data });
@@ -232,6 +253,11 @@ async function save() {
     $("saved").textContent = "Enregistré"; renderList();
   } catch (e) { $("saved").textContent = ""; say(e.message); }
 }
+$("reset").onclick = () => {
+  if (!D || !confirm(`Remettre « ${D.name} » comme au départ ? Le bouton Annuler permet de revenir en arrière.`)) return;
+  const t = template(fromOf(D.data));
+  change(() => { D.data = t.data; sel = { type: "face" }; }, { structural: true });
+};
 $("undo").onclick = () => {
   const s = undo.pop(); if (!s) return;
   const o = JSON.parse(s); D.name = o.name; D.data = o.data; if (sel.type !== "face" && !findSel()) sel = { type: "face" };
@@ -246,25 +272,30 @@ const arc = (cx, cy, r, a0, a1) => { if (a1 - a0 < 0.5) return ""; const [x0, y0
 function knobSvg(c) {
   const s = c.size, r = s / 2, a = -135 + 270 * c.value, acc = accentOf(c), g = "g" + c.id;
   const [px, py] = polar(r, r, r * 0.52, a), [qx, qy] = polar(r, r, r * 0.18, a);
-  if (c.style === "viseur") {
-    const [dx, dy] = polar(r, r, r * 0.62, a);
-    return `<svg width="${s}" height="${s}"><path d="${arc(r, r, r - 3, -135, 135)}" stroke="rgba(255,255,255,.12)" stroke-width="3" fill="none" stroke-linecap="round"/>
-      <path d="${arc(r, r, r - 3, -135, a)}" stroke="${acc}" stroke-width="3" fill="none" stroke-linecap="round"/>
-      <circle cx="${r}" cy="${r}" r="${r * 0.74}" fill="#141012" stroke="rgba(255,255,255,.1)"/>
-      <circle cx="${dx}" cy="${dy}" r="${Math.max(2, s * 0.04)}" fill="${acc}"/>
-      <path d="M${r - 4} ${r}h8M${r} ${r - 4}v8" stroke="rgba(255,255,255,.25)"/></svg>`;
-  }
-  if (c.style === "nova") {
-    return `<svg width="${s}" height="${s}"><path d="${arc(r, r, r - 1.5, -135, a)}" stroke="${acc}" stroke-width="1.5" fill="none"/>
-      <circle cx="${r}" cy="${r}" r="${r * 0.8}" fill="#1c1719" stroke="rgba(255,255,255,.14)"/>
-      <line x1="${qx}" y1="${qy}" x2="${polar(r, r, r * 0.68, a)[0]}" y2="${polar(r, r, r * 0.68, a)[1]}" stroke="${acc}" stroke-width="2.4" stroke-linecap="round"/></svg>`;
-  }
+  if (PotardsDessins.MODELES.some((m) => m.id === c.style)) return potardImg(c);
   const ticks = Array.from({ length: 11 }, (_, i) => { const t = -135 + 27 * i, [x0, y0] = polar(r, r, r - 1, t), [x1, y1] = polar(r, r, r - 5, t); return `<line x1="${x0}" y1="${y0}" x2="${x1}" y2="${y1}" stroke="rgba(255,255,255,.28)" stroke-width="1"/>`; }).join("");
   return `<svg width="${s}" height="${s}"><defs><radialGradient id="${g}" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="#e4dfdb"/><stop offset=".55" stop-color="#8d8682"/><stop offset="1" stop-color="#3e3836"/></radialGradient></defs>
     ${ticks}<path d="${arc(r, r, r - 8, -135, a)}" stroke="${acc}" stroke-width="2.5" fill="none" stroke-linecap="round"/>
     <circle cx="${r}" cy="${r + 1.5}" r="${r * 0.66}" fill="rgba(0,0,0,.5)"/><circle cx="${r}" cy="${r}" r="${r * 0.66}" fill="url(#${g})" stroke="#2a2526"/>
     <circle cx="${r}" cy="${r}" r="${r * 0.5}" fill="none" stroke="rgba(255,255,255,.18)"/>
     <line x1="${qx}" y1="${qy}" x2="${px}" y2="${py}" stroke="#1a1617" stroke-width="${Math.max(2, s * 0.045)}" stroke-linecap="round"/></svg>`;
+}
+// Les potards ONIRIQUE (assets/potards-dessins.js) : dessinés sur une toile, mis en cache par réglage. Le dessin déborde
+// du potard (lueur, graduations) : l'image est plus grande et rentre de pad de chaque côté, la commande garde sa taille.
+const potardCache = new Map();
+function potardImg(c) {
+  const s = c.size, pad = Math.round(s * 0.15), css = s + 2 * pad, acc = accentOf(c), dpr = Math.min(2, devicePixelRatio || 1);
+  const key = [c.style, s, acc, Math.round(c.value * 1000), dpr].join("|");
+  let url = potardCache.get(key);
+  if (!url) {
+    const cv = document.createElement("canvas"), g = cv.getContext("2d");
+    cv.width = cv.height = Math.round(css * dpr); g.scale(dpr, dpr);
+    PotardsDessins.draw(g, c.style, css / 2, s * 0.4, c.value, acc);
+    url = cv.toDataURL();
+    if (potardCache.size > 300) potardCache.clear();
+    potardCache.set(key, url);
+  }
+  return `<img class="pk" src="${url}" width="${css}" height="${css}" style="margin:${-pad}px" alt="" draggable="false">`;
 }
 function faderSvg(c) {
   const w = Math.max(30, c.size * 0.5), h = c.size * 2, acc = accentOf(c), y = 8 + (1 - c.value) * (h - 16);
@@ -311,8 +342,26 @@ function faceBg(f) {
   const tex = { brosse: "repeating-linear-gradient(90deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px), ",
     carbone: "repeating-linear-gradient(45deg, rgba(255,255,255,.035) 0 2px, transparent 2px 6px), repeating-linear-gradient(-45deg, rgba(0,0,0,.25) 0 2px, transparent 2px 6px), ",
     grain: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.85' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.13'/%3E%3C/svg%3E"), `, aucune: "" }[f.texture] || "";
-  const img = f.image ? `url("${f.image}") center / cover no-repeat, ` : "";
-  return tex + img + `linear-gradient(${f.angle}deg, ${f.c1}, ${f.c2})`;
+  return tex;
+}
+// L'image de fond, sous la matière : elle couvre toute la façade, puis se zoome (imgZoom) et se place (imgX, imgY : décalage
+// depuis le centre, en px de façade, borné pour ne jamais laisser de vide). imgR : largeur / hauteur, lue une fois.
+let ratioLoading = "";
+function bgLayers(f) {
+  let html = "";
+  if (f.image && f.imgR) {
+    const w = Math.max(f.w, f.h * f.imgR) * (f.imgZoom || 1), h = w / f.imgR;
+    f.imgX = clamp(f.imgX || 0, -(w - f.w) / 2, (w - f.w) / 2); f.imgY = clamp(f.imgY || 0, -(h - f.h) / 2, (h - f.h) / 2);
+    html += `<img class="bgimg" src="${f.image}" alt="" draggable="false" style="left:${(f.w - w) / 2 + f.imgX}px;top:${(f.h - h) / 2 + f.imgY}px;width:${w}px;height:${h}px">`;
+  } else if (f.image && ratioLoading !== f.image) {
+    ratioLoading = f.image;
+    const im = new Image();
+    im.onload = () => { if (D.data.face.image === im.src) { D.data.face.imgR = im.naturalWidth / im.naturalHeight; renderFace(); } };
+    im.src = f.image;
+  }
+  const tex = faceBg(f);
+  if (tex) html += `<i class="bgtex" style="background:${tex.replace(/, $/, "").replace(/"/g, "&quot;")}"></i>`;
+  return html;
 }
 
 let scale = 1;
@@ -320,10 +369,10 @@ function renderFace() {
   const f = D.data.face, face = $("face"), box = $("facebox");
   const avail = $("stage").clientWidth - 56;
   scale = Math.min(1, avail / f.w);
-  face.style.width = f.w + "px"; face.style.height = f.h + "px"; face.style.background = faceBg(f); face.style.transform = `scale(${scale})`;
+  face.style.width = f.w + "px"; face.style.height = f.h + "px"; face.style.background = `linear-gradient(${f.angle}deg, ${f.c1}, ${f.c2})`; face.style.transform = `scale(${scale})`;
   box.style.width = f.w * scale + "px"; box.style.height = f.h * scale + "px";
-  face.className = "face" + (mode === "edit" ? " edit" : "") + (mode === "edit" && sel.type === "face" ? " sel-face" : "");
-  face.innerHTML = f.screws ? [[8, 8], [f.w - 20, 8], [8, f.h - 20], [f.w - 20, f.h - 20]].map(([x, y]) => `<i class="screw" style="left:${x}px;top:${y}px"></i>`).join("") : "";
+  face.className = "face" + (mode === "edit" ? " edit" : "") + (mode === "edit" && sel.type === "face" ? " sel-face" : "") + (f.image ? " has-img" : "");
+  face.innerHTML = bgLayers(f) + (f.screws ? [[8, 8], [f.w - 20, 8], [8, f.h - 20], [f.w - 20, f.h - 20]].map(([x, y]) => `<i class="screw" style="left:${x}px;top:${y}px"></i>`).join("") : "");
   for (const c of D.data.controls) face.append(ctlEl(c));
 }
 
@@ -370,9 +419,22 @@ function renderInspector() {
     box.append(field("Texte", inp("color", f.ink, once(live((v) => { f.ink = v; })))));
     const vis = inp("checkbox", "", () => change(() => { f.screws = vis.checked; })); vis.checked = !!f.screws;
     box.append(field("Vis aux coins", vis));
-    const file = inp("file", "", async (_, i) => { const url = await shrink(i.files[0]); if (url) change(() => { f.image = url; }); }, { accept: "image/png,image/jpeg,image/webp" });
-    box.append(field("Image de fond", file));
-    if (f.image) box.append(button("Retirer l'image", () => change(() => { f.image = ""; })));
+    const file = inp("file", "", async (_, i) => {
+      const url = await shrink(i.files[0]); i.value = "";
+      if (url) change(() => { Object.assign(f, { image: url, imgR: 0, imgX: 0, imgY: 0, imgZoom: 1 }); });
+    }, { accept: "image/png,image/jpeg,image/webp", hidden: true });
+    const row = document.createElement("div"), pick = document.createElement("div");
+    row.className = "row"; row.innerHTML = "<span>Image de fond</span>"; pick.className = "pick";
+    if (f.image) pick.insertAdjacentHTML("beforeend", `<img src="${f.image}" alt="">`);
+    pick.append(button(f.image ? "Changer" : "Choisir une image", () => file.click()), file);
+    if (f.image) pick.append(button("Retirer", () => change(() => { f.image = ""; }), "btn danger"));
+    row.append(pick); box.append(row);
+    if (f.image) {
+      box.append(field("Zoom", inp("range", f.imgZoom || 1, once(live((v) => { f.imgZoom = v; })), { min: 1, max: 4, step: 0.01 })));
+      const re = button("Recentrer", () => change(() => { f.imgX = f.imgY = 0; f.imgZoom = 1; }));
+      const r2 = document.createElement("div"); r2.className = "row"; r2.innerHTML = "<span></span>"; r2.append(re); box.append(r2);
+      box.insertAdjacentHTML("beforeend", '<p class="hint" style="margin:-2px 0 10px">Glisse l\'image sur la façade pour la placer.</p>');
+    }
     box.insertAdjacentHTML("beforeend", `<p class="keys">Touche une commande pour la régler. <kbd>Suppr</kbd> l'enlève, <kbd>Ctrl</kbd>+<kbd>D</kbd> la double, les flèches la déplacent (<kbd>Maj</kbd> : 8 px), <kbd>Ctrl</kbd>+<kbd>Z</kbd> annule. En mode <b>Jouer</b>, tourne les potards à la souris.</p>`);
     return;
   }
@@ -408,7 +470,7 @@ function renderInspector() {
   h(KINDS[c.kind].label);
   box.append(field(c.kind === "text" ? "Texte" : "Nom", inp("text", c.label, (v) => change(() => { c.label = v.slice(0, 40); }), { maxLength: 40 })));
   box.append(field("Taille", inp("range", c.size, once(live((v) => { c.size = v; })), { min: c.kind === "text" ? 10 : 28, max: c.kind === "text" ? 120 : 200 })));
-  if (c.kind === "knob") box.append(field("Style", selectEl([["usine", "Usiné (métal)"], ["viseur", "Viseur"], ["nova", "Nova"]], c.style, (v) => change(() => { c.style = v; }))));
+  if (c.kind === "knob") box.append(field("Style", selectEl([["usine", "Usiné (métal)"], ...PotardsDessins.MODELES.map((m) => [m.id, m.name])], c.style, (v) => change(() => { c.style = v; }))));
   if (c.kind === "text") box.append(field("Police", selectEl([["display", "Unbounded"], ["body", "Hanken Grotesk"], ["mono", "JetBrains Mono"], ["gothique", "Grenze Gotisch"]], c.font || "display", (v) => change(() => { c.font = v; }))));
   const color = inp("color", c.color || (c.kind === "text" ? D.data.face.ink : D.data.face.accent), once(live((v) => { c.color = v; })));
   box.append(field("Couleur", color));
@@ -504,7 +566,22 @@ $("engines").onclick = (e) => { const b = e.target.closest("[data-e]"); if (b &&
 $("face").addEventListener("pointerdown", (ev) => {
   const el = ev.target.closest(".ctl"), c = el && D.data.controls.find((x) => x.id === el.dataset.id);
   if (mode === "edit") {
-    if (!c) { sel = { type: "face" }; render(); return; }
+    if (!c) {
+      if (sel.type !== "face") { sel = { type: "face" }; render(); }
+      // Sur un fond vide, la souris place l'image de fond (bornée dans bgLayers).
+      const f = D.data.face;
+      if (!f.image) return;
+      ev.preventDefault();
+      const start = { x: ev.clientX, y: ev.clientY, ix: f.imgX || 0, iy: f.imgY || 0 }; let moved = false;
+      const pan = (e) => {
+        const dx = (e.clientX - start.x) / scale, dy = (e.clientY - start.y) / scale;
+        if (!moved) { if (Math.abs(dx) + Math.abs(dy) < 3) return; undo.push(snapshot()); moved = true; }
+        f.imgX = start.ix + dx; f.imgY = start.iy + dy; renderFace();
+      };
+      const stop = () => { removeEventListener("pointermove", pan); removeEventListener("pointerup", stop); if (moved) queueSave(); };
+      addEventListener("pointermove", pan); addEventListener("pointerup", stop);
+      return;
+    }
     const resizing = ev.target.classList.contains("rs");
     if (sel.id !== c.id) { sel = { type: "control", id: c.id }; render(); }
     const start = { x: ev.clientX, y: ev.clientY, cx: c.x, cy: c.y, size: c.size }; let moved = false;
@@ -680,16 +757,16 @@ addEventListener("resize", () => D && renderFace());
 addEventListener("beforeunload", (e) => { if ($("saved").textContent === "…") { save(); e.preventDefault(); } });
 
 (async () => {
-  if (!Outils.token()) { say("Connecte-toi avec ton compte ONIRIQUE fondateur pour ouvrir le Builder."); return; }
+  if (!Outils.token()) { say("Connecte-toi avec ton compte ONIRIQUE pour ouvrir le Builder."); return; }
   try {
     const me = await Outils.api("GET", "/me");
-    if (me.user?.role !== "founder") { say("ONIRIQUE BUILDER est réservé aux fondateurs pour le moment."); return; }
+    if (!["vip", "beta", "betaf", "founder"].includes(me.user?.role)) { say("ONIRIQUE BUILDER est réservé aux ONIRIQUE, aux beta-testeurs et aux fondateurs."); return; }
     await loadList();
   } catch (e) { say(e.message); return; }
   $("app").hidden = false;
   if (list.length) await open(list[0].id); else fresh("sat");
 })();
 </script>
-<script src="assets/account.js?v=22"></script>
+<script src="assets/account.js?v=23"></script>
 <script src="assets/site-nav.js?v=25"></script>
 </html>

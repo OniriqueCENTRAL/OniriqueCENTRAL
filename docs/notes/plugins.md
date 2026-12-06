@@ -43,11 +43,13 @@
 - Démos de la boutique : `tools/probe` sur le vrai `.vst3` (Windows), puis `deploy/attach-demo.mjs`.
 
 ## ONIRIQUE BUILDER (onirique.store/builder)
-- Réservé aux fondateurs (menu du compte, `server/src/builder.js`) : on dessine un plugin dans le navigateur, on
+- Réservé aux ONIRIQUE (vip), beta-testeurs et fondateurs (menu du compte, `server/src/builder.js`) : on dessine un plugin dans le navigateur, on
   relie ses commandes aux moteurs ONIRIQUE (`site/assets/builder-engines.js`), puis « Envoyer dans ma Centrale »
   fige une version, lue par la Centrale sur `/api/builder/centrale` (les créations de ce compte seulement).
 - L'écoute du site est une version Web Audio des moteurs. Reste à faire : le plugin ONIRIQUE BUILDER (C++) qui lit
   une création, son installation par la Centrale, la licence par abonnement Builder.
+- Les potards ONIRIQUE (onglet KNOB de l'admin et styles du Builder) sont dessinés dans un seul fichier,
+  `site/assets/potards-dessins.js` : un nouveau potard s'ajoute là (dessin + ligne de `MODELES`), pas dans les pages.
 
 ## Notes de version
 - N'écrire que ce qui est nouveau par rapport à la version précédente du même plugin (la relire avant).

@@ -2,7 +2,7 @@
 // ONIRIQUE) et l'envoie dans sa propre Centrale. Réservé aux fondateurs tant que l'abonnement Builder n'existe pas.
 // Une création ne se voit que de son auteur ; « envoyer dans ma Centrale » la fige en une version numérotée.
 import { db, get, all, run, now } from './db.js';
-import { HttpError } from './auth.js';
+import { HttpError, BETA } from './auth.js';
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS builder_designs (
@@ -44,13 +44,14 @@ const view = (d, full) => ({
 });
 
 export function mountBuilder(app, { requireUser }) {
-  const founder = (req, res, next) => (req.user.role === 'founder' ? next() : next(new HttpError(403, 'Le Builder est réservé aux fondateurs pour le moment.')));
+  // Ouvert au rôle ONIRIQUE (vip), aux beta-testeurs et aux fondateurs.
+  const team = (req, res, next) => (['vip', ...BETA, 'founder'].includes(req.user.role) ? next() : next(new HttpError(403, 'Le Builder est réservé aux ONIRIQUE, aux beta-testeurs et aux fondateurs.')));
   const mine = (req) => {
     const d = get('SELECT * FROM builder_designs WHERE id = ? AND user_id = ?', Number(req.params.id) || 0, req.user.id);
     if (!d) throw new HttpError(404, 'Création introuvable.');
     return d;
   };
-  const guard = [requireUser, founder];
+  const guard = [requireUser, team];
 
   app.get('/api/builder/designs', ...guard, (req, res) => {
     res.set('Cache-Control', 'no-store').json({ designs: all('SELECT * FROM builder_designs WHERE user_id = ? ORDER BY updated_at DESC', req.user.id).map((d) => view(d)) });

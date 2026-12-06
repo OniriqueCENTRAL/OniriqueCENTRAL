@@ -37,14 +37,18 @@ async function account(name) {
 const sample = (n = 1) => ({ name: 'MON SATURATEUR', data: { face: { w: 640, h: 360 }, controls: Array.from({ length: n }, (_, i) => ({ id: `c${i}`, kind: 'knob' })), modules: [{ id: 'm1', engine: 'vision' }] } });
 
 try {
-  const anne = await account('anne'), paul = await account('paul'), bob = await account('bob');
+  const anne = await account('anne'), paul = await account('paul'), bob = await account('bob'), vera = await account('vera'), tess = await account('tess');
   run("UPDATE users SET role = 'founder' WHERE id IN (?, ?)", anne.id, paul.id);
   run("UPDATE users SET role = 'admin' WHERE id = ?", bob.id);
+  run("UPDATE users SET role = 'vip' WHERE id = ?", vera.id);
+  run("UPDATE users SET role = 'betaf' WHERE id = ?", tess.id);
 
-  await step('sans compte 401, un compte qui n’est pas fondateur (même admin) 403', async () => {
+  await step('sans compte 401, hors ONIRIQUE, beta-testeurs et fondateurs (même admin) 403 ; ONIRIQUE et beta-testeurs entrent', async () => {
     await call('GET', '/api/builder/designs', { expect: 401 });
     await call('GET', '/api/builder/designs', { token: bob.token, expect: 403 });
     await call('POST', '/api/builder/designs', { token: bob.token, body: sample(), expect: 403 });
+    await call('GET', '/api/builder/designs', { token: vera.token, expect: 200 });
+    await call('POST', '/api/builder/designs', { token: tess.token, body: sample(), expect: 201 });
   });
 
   let id;
