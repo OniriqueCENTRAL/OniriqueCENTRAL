@@ -99,6 +99,7 @@
 - Liens du sommaire en `#ancre` : la fiche a un `<base href="/">`, c'est `setupDoc` qui les fait défiler.
 
 ## Pièges
+- ONIRIQUE BUILDER : sans création choisie, sa chaîne vide lisait hors de ses tableaux au premier bloc de son et FL Studio se figeait (0.1.0). Tout code audio doit tenir sans création ; essai sans DAW : `OniriqueBuilderHost` (dépôt du plugin), qui fait passer le son dès l'ouverture.
 - Un produit vendu seulement au mois a `price_cents` à 0 : rendu public (`onirique_only = 0`), il passe pour gratuit partout (accueil, boutique, sitemap, soldes, calendrier de l'Avent, newsletter). Le garder réservé et ouvrir l'accès au cas par cas (fait pour le Builder).
 - Un plugin neuf sans licence affiche « Activation requise » et `tools/probe` ne trouve qu'une partie des
   boutons : faire la démo sur la version d'essai.
