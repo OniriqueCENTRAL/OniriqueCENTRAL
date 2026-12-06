@@ -76,19 +76,19 @@ try {
     check(get('SELECT kind FROM plans WHERE id = 1').kind === 'all', 'une formule déjà là reste une formule à tout le catalogue');
     check(get('SELECT product_ids AS p FROM subscriptions WHERE user_id = 1').p === null, 'un abonnement déjà là couvre toujours tout');
 
-    run(`INSERT INTO products (slug, name, price_cents, created_at) VALUES ('tuner', 'ONIRIQUE TUNER', 4900, ?)`, now());
+    const tunerId = run(`INSERT INTO products (slug, name, price_cents, created_at) VALUES ('tuner', 'ONIRIQUE TUNER', 4900, ?)`, now()).lastInsertRowid; // pas forcément 1 : le serveur crée le produit du Builder
     const token = createSession(1);
     const me = await api('GET', '/me', null, token);
-    check(me.data.user.emailVerified === true && me.data.entitlements[1]?.via === 'subscription', 'et donne toujours droit aux plugins');
-    const trial = await api('POST', '/licenses/activate', { productId: 1, machineId: 'a'.repeat(32) }, token);
+    check(me.data.user.emailVerified === true && me.data.entitlements[tunerId]?.via === 'subscription', 'et donne toujours droit aux plugins');
+    const trial = await api('POST', '/licenses/activate', { productId: Number(tunerId), machineId: 'a'.repeat(32) }, token);
     check(trial.status === 200, 'et permet toujours d\'activer un plugin, sans rien avoir à valider');
   } else if (scenario === 'nomail') {
     console.log('sans serveur de messagerie');
-    run(`INSERT INTO products (slug, name, price_cents, created_at) VALUES ('tuner', 'ONIRIQUE TUNER', 4900, ?)`, now());
+    const tunerId = run(`INSERT INTO products (slug, name, price_cents, created_at) VALUES ('tuner', 'ONIRIQUE TUNER', 4900, ?)`, now()).lastInsertRowid;
     const created = await api('POST', '/auth/register', { email: 'libre@site.test', password: 'motdepasse' });
     check(created.status === 201 && created.data.user.emailVerified === true && created.data.verificationSent === false,
       'un compte créé est validé d\'office : aucun lien ne pourrait lui parvenir');
-    check((await api('POST', '/licenses/trial', { productId: 1, machineId: machine(created.data.token) }, created.data.token)).status === 201, 'et peut lancer un essai');
+    check((await api('POST', '/licenses/trial', { productId: Number(tunerId), machineId: machine(created.data.token) }, created.data.token)).status === 201, 'et peut lancer un essai');
   } else {
     // Un admin, et deux plugins payants plus un gratuit.
     run(`INSERT INTO users (email, name, password_hash, role, email_verified, created_at) VALUES ('admin@site.test', 'Admin', ?, 'admin', 1, ?)`,
