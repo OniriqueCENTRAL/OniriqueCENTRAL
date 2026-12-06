@@ -120,6 +120,18 @@
         buttons: [link("Prendre le CLOUD", "cloud#abonnement", "rose"), link("Avec le Cockpit", "cloud?cockpit=1#abonnement", "")],
       }));
     }
+    // L'abonnement Builder (page Abonnement, à qui ne l'a pas) : au mois seulement, quelle que soit la période choisie.
+    if (opts.builder) {
+      cards.push(card({
+        name: "BUILDER", className: "builder", tag: "Créer", tagClass: "soft",
+        lead: "Dessine tes propres plugins et joue-les dans ton DAW.",
+        cost: price(opts.builder.cents), unit: "/ mois", note: period === "year" ? "au mois seulement" : "",
+        lines: [item("Le Builder", " : façade, commandes et chaîne, dans ton navigateur"), item("Les moteurs ONIRIQUE", " dans tes créations"),
+          item("Le plugin ONIRIQUE BUILDER", " : tes créations dans ton DAW"), item("", "Tes créations restent sur ton compte"),
+          item("", "Résiliable à tout moment")],
+        buttons: [opts.builder.button],
+      }));
+    }
     const save = root.querySelector("#period-save");
     if (save) save.textContent = savings.length ? "jusqu’à −" + Math.max(...savings) + " %" : "";
     const grid = root.querySelector(".offers");

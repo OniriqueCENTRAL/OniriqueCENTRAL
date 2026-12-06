@@ -122,7 +122,7 @@ details.detail > summary:hover { border-color: rgba(var(--acc), .6); }
   </nav>
 </footer>
 
-<script src="assets/offers.js?v=1"></script>
+<script src="assets/offers.js?v=2"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const token = sessionStorage.getItem("onirique.token") || localStorage.getItem("onirique.token");
@@ -199,7 +199,6 @@ async function load() {
   // Les formules, en cartes : l'offre CLOUD y figure tant qu'on ne l'a pas (sinon elle se gère plus haut).
   const showCloud = !tools.included && !tools.subscription?.active;
   offersArgs = { catalog, sub, tools, cp: tools.cockpitPrices || { month: 200, year: 2400 }, showCloud };
-  renderOffers();
 
   // Les plugins pris au mois, chacun à part.
   const monthly = (me?.licenses || []).filter((l) => /^(sub|lease):/.test(l.bundle || "") && l.type === "timed" && l.status === "active" && l.expiresAt > Date.now());
@@ -233,15 +232,18 @@ async function load() {
       ? card("ONIRIQUE BUILDER", builderSub.note.includes("résilié") ? "Se termine" : "Actif", true,
           [builderSub.note.includes("résilié") ? "Résilié : le Builder reste ouvert jusqu’au " + date(builderSub.expiresAt) + ", puis il se ferme (site et plugin)." : "Abonnement Builder actif : " + euros(bp.monthlyCents) + " par mois. Il se résilie dans « Plugins au mois » ci-dessous."],
           [openBuilder()])
-      : card("ONIRIQUE BUILDER", euros(bp.monthlyCents) + " / mois", false,
-          ["Dessine tes propres plugins sur onirique.store/builder, avec les moteurs des plugins ONIRIQUE, et joue-les dans ton DAW avec le plugin ONIRIQUE BUILDER.",
-            "Sans engagement : résilié ou impayé, le Builder se ferme à la fin du mois payé (site et plugin). Tes créations restent sur ton compte."],
-          [token ? action("S’abonner · " + euros(bp.monthlyCents) + " / mois", "main", async () => {
-              const data = await api("POST", "/api/checkout", { kind: "monthly", id: bp.id });
-              if (data.url) { location.href = data.url; return; }
-              return "Ton abonnement Builder est actif.";
-            }) : (() => { const a = el("a", "btn main", "Se connecter pour s’abonner"); a.href = "compte"; return a; })()]));
+      : "");
   $("builder-title").hidden = !$("builder").childElementCount;
+  // Pas encore pris : le Builder rejoint les formules, en carte comme les autres.
+  offersArgs.builder = bp?.monthlyCents > 0 && !team && !builderSub ? {
+    cents: bp.monthlyCents,
+    button: token ? action("S’abonner au Builder", "cta", async () => {
+        const data = await api("POST", "/api/checkout", { kind: "monthly", id: bp.id });
+        if (data.url) { location.href = data.url; return; }
+        return "Ton abonnement Builder est actif.";
+      }) : (() => { const a = el("a", "cta", "Se connecter pour s’abonner"); a.href = "compte"; return a; })(),
+  } : null;
+  renderOffers();
 
   // L'abonnement aux outils, mis en avant : ONIRIQUE CLOUD, la page de liens et CUT, le Cockpit en option.
   const t = tools.subscription, cp = tools.cockpitPrices || { month: 200, year: 2400 };
@@ -280,10 +282,10 @@ async function load() {
 let offersArgs = null;
 function renderOffers() {
   if (!offersArgs) return;
-  const { catalog, sub, tools, cp, showCloud } = offersArgs;
+  const { catalog, sub, tools, cp, showCloud, builder } = offersArgs;
   $("plans-title").textContent = sub ? "Changer de formule" : "Formules";
   OniriqueOffers.render($("offers-wrap"), {
-    catalog, sub, tools, cockpit: cp, showCloud,
+    catalog, sub, tools, cockpit: cp, showCloud, builder,
     button(p, { all, mine, name }) {
       if (mine) { const b = el("button", "cta", "Ta formule"); b.type = "button"; b.disabled = true; return b; }
       if (sub) return action("Passer à cette formule", "cta" + (all ? " hot" : ""), async () => { await api("POST", "/api/subscription/change", { id: p.id }); return "C’est fait : ta formule est maintenant " + p.name + "."; },
