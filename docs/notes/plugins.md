@@ -67,7 +67,10 @@
   `/api/builder/plugin` rend alors toutes les créations du compte (dernier état enregistré, pas seulement les
   envoyées) ; accès perdu : 403. Le plugin garde jeton et liste dans `%APPDATA%/Onirique/Builder/` pour rouvrir hors
   ligne ; la licence, elle, vient toujours de la Centrale.
-- Le plugin ne dessine que les potards Usiné, Viseur et Nova ; les autres styles s'y affichent en Usiné.
+- Façade du plugin (0.1.2) : le code même du site, dans WebView2. `Face/sync.mjs` (dépôt du plugin) reprend de ce
+  dépôt, par git, les styles et le rendu de `site/builder.html` (repères « Rendu des commandes », « Chaîne de moteurs »,
+  « Souris »), `potards-dessins.js`, `builder-engines.js`, `:root` de `da.css` et les polices : après un changement du
+  dessin du Builder, relancer `node Face/sync.mjs "<ONIRIQUE CENTRAL>"`, recompiler, publier. Ne pas renommer ces repères.
 - Vue Routing (`#routing`, `site/assets/builder-plus.js`) : jusqu'à 4 voies parallèles (`module.lane` 0 à 3), la Sortie
   après leur mélange (`lane` -1), `data.routing` = { lanes: [{ gain, pan, on }], mix, out } ; une commande pilote aussi le
   routing (cible `{ m: "routing", p: "mix" | "out" | "laneN.gain" | "laneN.pan" | "laneN.on" }`). La vue est un schéma
@@ -100,6 +103,8 @@
 
 ## Pièges
 - ONIRIQUE BUILDER : sans création choisie, sa chaîne vide lisait hors de ses tableaux au premier bloc de son et FL Studio se figeait (0.1.0). Tout code audio doit tenir sans création ; essai sans DAW : `OniriqueBuilderHost` (dépôt du plugin), qui fait passer le son dès l'ouverture.
+- Une capture d'écran d'une fenêtre WebView2 (CopyFromScreen, PrintWindow) a des pixels transparents dans les zones
+  sombres, qu'une visionneuse montre en blanc : faux défaut, l'écran est juste. Enregistrer la capture sans alpha (24 bits).
 - Un produit vendu seulement au mois a `price_cents` à 0 : rendu public (`onirique_only = 0`), il passe pour gratuit partout (accueil, boutique, sitemap, soldes, calendrier de l'Avent, newsletter). Le garder réservé et ouvrir l'accès au cas par cas (fait pour le Builder).
 - Un plugin neuf sans licence affiche « Activation requise » et `tools/probe` ne trouve qu'une partie des
   boutons : faire la démo sur la version d'essai.

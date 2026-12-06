@@ -106,9 +106,13 @@ try {
     await call('GET', '/api/builder/designs', { token: bob.token });
     await call('GET', '/api/builder/centrale', { token: bob.token });
     assert.ok((await call('GET', '/api/catalog', { token: bob.token })).products.some((p) => p.slug === 'onirique-builder'), 'l’abonné le voit dans sa Centrale');
+    // la Centrale lit son droit dans /api/me (Installer, Activer), puis active le plugin sur la machine
+    assert.equal((await call('GET', '/api/me', { token: bob.token })).entitlements[product.id]?.via, 'license');
+    await call('POST', '/api/licenses/activate', { token: bob.token, body: { productId: product.id, machineId: 'b'.repeat(32), machineName: 'PC de bob' } });
     run("UPDATE licenses SET expires_at = ? WHERE user_id = ? AND product_id = ?", Date.now() - 1000, bob.id, product.id);
     await call('GET', '/api/builder/centrale', { token: bob.token, expect: 403 });
     assert.ok(!(await call('GET', '/api/catalog', { token: bob.token })).products.some((p) => p.slug === 'onirique-builder'));
+    assert.ok(!(await call('GET', '/api/me', { token: bob.token })).entitlements[product.id], 'échu : la Centrale retire sa licence');
   });
 
   await step('IA : demande vide refusée ; une demande devient un job à soi, qui finit par une erreur claire sans IA', async () => {
