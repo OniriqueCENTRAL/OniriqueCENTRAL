@@ -103,6 +103,7 @@
 
 ## Pièges
 - ONIRIQUE BUILDER : sans création choisie, sa chaîne vide lisait hors de ses tableaux au premier bloc de son et FL Studio se figeait (0.1.0). Tout code audio doit tenir sans création ; essai sans DAW : `OniriqueBuilderHost` (dépôt du plugin), qui fait passer le son dès l'ouverture.
+- WebView2 dans un plugin : un dossier de données par programme hôte (`WebView2/<FL64…>`) ; un deuxième programme ne peut pas ouvrir celui d'un autre déjà lancé et la vue reste vide (Builder 0.1.2, corrigé en 0.1.3).
 - Une capture d'écran d'une fenêtre WebView2 (CopyFromScreen, PrintWindow) a des pixels transparents dans les zones
   sombres, qu'une visionneuse montre en blanc : faux défaut, l'écran est juste. Enregistrer la capture sans alpha (24 bits).
 - Un produit vendu seulement au mois a `price_cents` à 0 : rendu public (`onirique_only = 0`), il passe pour gratuit partout (accueil, boutique, sitemap, soldes, calendrier de l'Avent, newsletter). Le garder réservé et ouvrir l'accès au cas par cas (fait pour le Builder).
