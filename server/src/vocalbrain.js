@@ -59,7 +59,7 @@ Lead, backs, adlibs ou doubles : dis-lui quelle voix tu mixes et il lui trouve s
 Et si tu veux mettre les mains dedans, tout est là, dans l'ordre que tu veux :
 • Nettoyage : de-click, de-breath, de-reverb, noise gate, débruiteur, plosives, résonances, de-esser
 • Ton : ONIRIQUE TUNER, préampli N73, EQ paramétrique 8 bandes, EQ analog, Saturation Lab
-• Dynamique : F76, CL1B à lampe, L2A, multiband, compression parallèle
+• Dynamique : F76, L2A, multiband, compression parallèle, et l'OPTOBOX à lampe si tu as ONIRIQUE OPTOBOX
 • Effets : réverbe, delay au tempo, doubleur, chorus, flanger, téléphone
 
 VOCALBOX progresse à chaque mise à jour grâce à ONR Neural Learning. C'est facultatif et anonyme, et aucun son n'est jamais envoyé.
@@ -162,6 +162,26 @@ try {
     run('UPDATE vocalbox_proposals SET changes = ? WHERE id = ?', JSON.stringify(ch), p.id);
   }
 } catch (error) { console.error('CREATIVE FX séparé :', error.message); }
+
+// CL1B devenu OPTOBOX (VOCALBOX, 06/12/2026), une fois : les chaînes partagées, les chaînes et les styles validés et les
+// propositions en attente l'appellent par son nouveau nom (mêmes réglages : seul le nom change)
+try {
+  const rename = (mods) => (Array.isArray(mods) ? mods.map((m) => (m && typeof m === 'object' ? { ...m, type: moduleName(m.type) } : m)) : mods);
+  for (const row of all("SELECT id, modules FROM vocalbox_chains WHERE modules LIKE '%CL1B%'"))
+    run('UPDATE vocalbox_chains SET modules = ? WHERE id = ?', JSON.stringify(rename(JSON.parse(row.modules || '[]'))), row.id);
+  const ov = setting('vocalbox_overlay', null);
+  if (ov && JSON.stringify(ov).includes('CL1B')) {
+    for (const slot of [...Object.values(ov.chains || {}), ...Object.values(ov.styles || {})])
+      if (Array.isArray(slot.modules)) slot.modules = rename(slot.modules);
+    setSetting('vocalbox_overlay', ov);
+    republishBrain();
+  }
+  for (const p of all("SELECT id, changes FROM vocalbox_proposals WHERE status = 'pending' AND changes LIKE '%CL1B%'")) {
+    const ch = JSON.parse(p.changes || '{}');
+    for (const k of ['chain', 'style']) if (ch[k]?.modules) ch[k].modules = rename(ch[k].modules);
+    run('UPDATE vocalbox_proposals SET changes = ? WHERE id = ?', JSON.stringify(ch), p.id);
+  }
+} catch (error) { console.error('CL1B devenu OPTOBOX :', error.message); }
 
 try { refreshProposals(); } catch (error) { console.error('ONR Neural Learning :', error.message); }
 setInterval(() => { try { refreshProposals(); } catch (error) { console.error('ONR Neural Learning :', error.message); } }, 3 * 3600_000).unref();

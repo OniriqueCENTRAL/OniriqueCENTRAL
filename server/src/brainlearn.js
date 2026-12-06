@@ -275,7 +275,8 @@ function solve(A, b) {
  *  leur place moyenne, chacun avec la médiane de ses réglages. */
 /** Le nom d'aujourd'hui d'un module de VOCALBOX : le 22/11/2026, « 1176 FET » est devenu F76 FET et « LA-2A OPTO » L2A OPTO
  *  (les chaînes et les retours plus anciens gardent l'ancien nom ; VOCALBOX comprend les deux). */
-export const moduleName = (t) => String(t || '').replace(/^1176 FET$/i, 'F76 FET').replace(/^LA-2A OPTO$/i, 'L2A OPTO');
+// OPTOBOX (06/12/2026) : l'ancien « CL1B OPTO », devenu une extension d'ONIRIQUE OPTOBOX (le plugin le cadenasse sans OPTOBOX)
+export const moduleName = (t) => String(t || '').replace(/^1176 FET$/i, 'F76 FET').replace(/^LA-2A OPTO$/i, 'L2A OPTO').replace(/^CL1B( OPTO)?$/i, 'OPTOBOX');
 const renamed = (mods) => (Array.isArray(mods) ? mods.map((m) => (m && typeof m === 'object' ? { ...m, type: moduleName(m.type) } : m)) : mods);
 
 export function communityChainOf(list) {
