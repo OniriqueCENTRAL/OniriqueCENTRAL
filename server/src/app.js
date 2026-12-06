@@ -729,7 +729,7 @@ export function createApp() {
   mountConcerts(app, { wrap });
   mountPush(app, { requireUser });
   // Pages des invités (onirique.store/invite/<nom>) : cookie d'accès pour le contenu servi par nginx.
-  mountInvites(app, { requireUser });
+  mountInvites(app, { requireUser, wrap });
 
   // La photo d'ingé d'un fondateur : celle des crédits, distincte de la photo du compte.
   const engineerOnly = (req) => { if (!can(req.user, 'engineer')) throw new HttpError(403, "Le profil d'ingé n'est pas ouvert à ce compte."); };
