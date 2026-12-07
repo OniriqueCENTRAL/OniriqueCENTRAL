@@ -845,11 +845,18 @@ async function renderConsignes(force) {
   const text = el("textarea", { rows: 4, value: CR.consDraft || "", placeholder: "Ex. : l’accroche « je suis parti sans rien dire » sur ce son marche très bien sur TikTok, utilise-la un maximum : elle pose une question qu’on veut voir résolue. Garde aussi les paroles en haut." });
   text.oninput = () => { CR.consDraft = text.value; };
   account.onchange = () => { CR.consAccount = account.value; renderConsignes(true); };
-  const send = crDo(async () => { const r = await api("POST", "/cockpit/consignes" + inTz, { account: account.value, text: text.value }); CR.consDraft = ""; toast(r.note, !r.phraseFound && !!r.quote); }, null, "consignes");
+  // Les vidéos à monter : un dossier de la banque de fonds CUT (l'atelier ne prend plus que celles-là pour ce compte).
+  const folders = d.folders || [], folder = sel([["", "Au choix de l’atelier"], ...folders.map((f) => [f, "Dossier « " + f + " »"])], CR.consFolder || "", { ariaLabel: "Vidéos à monter" });
+  folder.onchange = () => { CR.consFolder = folder.value; };
+  const send = crDo(async () => {
+    const t = text.value.trim() || (folder.value ? `Monte mes vidéos avec les clips de mon dossier CUT « ${folder.value} ».` : "");
+    const r = await api("POST", "/cockpit/consignes" + inTz, { account: account.value, text: t, folder: folder.value }); CR.consDraft = ""; CR.consFolder = ""; toast(r.note, !r.phraseFound && !!r.quote);
+  }, null, "consignes");
   const list = d.consignes.filter((c) => c.account === account.value);
   crDraw("ms-consignes", [card("Mes consignes à l’IA", "par compte",
-    note("Écris librement ce qui marche et ce que tu veux. Cite une accroche entre guillemets : l’atelier la prend pour chaque vidéo de ce morceau sur ce compte. Explique pourquoi : l’IA le relit, te dit ce qu’elle a compris et en tire des réglages de montage."),
+    note("Écris librement ce qui marche et ce que tu veux. Cite une accroche entre guillemets : l’atelier la prend pour chaque vidéo de ce morceau sur ce compte. Choisis un dossier de ta banque CUT : l’atelier ne monte plus que ses vidéos. Explique pourquoi : l’IA le relit, te dit ce qu’elle a compris et en tire des réglages de montage."),
     fld("Compte", account), fld("Ta consigne", text),
+    folders.length ? fld("Vidéos à monter (ta banque de fonds CUT)", folder) : el("p", { className: "meta" }, "Pour que l’atelier monte tes propres vidéos, range-les dans un dossier de ta banque de fonds ", el("a", { href: "cut", textContent: "CUT" }), " : tu pourras le choisir ici."),
     el("div", { className: "tools" }, btn("Donner la consigne", send, "main")),
     list.length ? el("div", { className: "rows" }, ...list.map((c) => el("div", { className: "item" },
       el("div", { className: "item-top" }, el("b", { textContent: c.songTitle || "Tous mes morceaux" }), crChip(...AI_STATE[c.aiState])),

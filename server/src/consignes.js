@@ -61,15 +61,26 @@ function songNamed(userId, text) {
   return [...songsOf(userId).values()].filter((s) => plain(s.title).length >= 2 && t.includes(' ' + plain(s.title) + ' ')).sort((a, b) => b.title.length - a.title.length)[0]?.key || null;
 }
 
-/** Les réglages que l'IA peut demander, vérifiés un à un : un réglage inconnu est ignoré. */
-const ALLOWED = { ...Object.fromEntries(Object.entries(GENES).map(([k, g]) => [k, g.options])), format: MOUNTED };
-export const cleanRules = (list) => (Array.isArray(list) ? list : []).map((r) => ({ param: String(r?.param || ''), op: r?.op === 'eviter' ? 'eviter' : 'privilegier', value: String(r?.value ?? '') }))
-  .filter((r) => ALLOWED[r.param]?.includes(r.value)).filter((r, i, a) => a.findIndex((x) => x.param === r.param) === i).slice(0, 8);
+/** Les dossiers de la banque de fonds CUT du membre (ceux qui ont au moins un fond) : une consigne peut dire à l'atelier lesquels monter. */
+export const foldersOf = (userId) => all('SELECT DISTINCT f.name FROM cut_bg_folders f JOIN cut_backgrounds b ON b.folder_id = f.id WHERE f.user_id = ? ORDER BY f.name', userId)
+  .map((f) => f.name).filter((n) => n && !/ONIRIQUE CUT/i.test(n));
+/** Le dossier de fonds nommé dans la consigne (son nom écrit en toutes lettres), sinon null. */
+function folderNamed(userId, text) {
+  const t = ' ' + plain(text) + ' ';
+  return foldersOf(userId).filter((n) => plain(n).length >= 2 && t.includes(' ' + plain(n) + ' ')).sort((a, b) => b.length - a.length)[0] || null;
+}
 
-const SYSTEM = `Tu es l'IA de montage TikTok d'un artiste. Il t'écrit une consigne pour un de ses comptes TikTok. Réponds en français.
+/** Les réglages que l'IA peut demander, vérifiés un à un : un réglage inconnu est ignoré. « dossier » : un dossier de la banque CUT du membre. */
+const ALLOWED = { ...Object.fromEntries(Object.entries(GENES).map(([k, g]) => [k, g.options])), format: MOUNTED };
+export const cleanRules = (list, folders = []) => (Array.isArray(list) ? list : []).map((r) => ({ param: String(r?.param || ''), op: r?.op === 'eviter' ? 'eviter' : 'privilegier', value: String(r?.value ?? '') }))
+  .filter((r) => (r.param === 'dossier' ? folders : ALLOWED[r.param])?.includes(r.value)).filter((r, i, a) => a.findIndex((x) => x.param === r.param) === i).slice(0, 8);
+
+const systemFor = (folders) => `Tu es l'IA de montage TikTok d'un artiste. Il t'écrit une consigne pour un de ses comptes TikTok. Réponds en français.
 « comprehension » : en 2 à 4 phrases, ce que tu as compris de sa consigne, pourquoi ça marche d'après lui, et comment tu vas l'appliquer dans les prochaines vidéos. Ne promets rien que tu ne sais pas faire.
+Pour citer un titre ou une phrase, utilise « » et jamais de guillemets droits.
 « reglages » : seulement si la consigne le demande clairement, des réglages de montage parmi cette liste (param : valeurs possibles) ; sinon une liste vide.
-${Object.entries(ALLOWED).map(([k, v]) => `${k} (${k === 'format' ? 'format de la vidéo' : GENES[k].label}) : ${v.join(' | ')}`).join('\n')}
+${Object.entries(ALLOWED).map(([k, v]) => `${k} (${k === 'format' ? 'format de la vidéo' : GENES[k].label}) : ${v.join(' | ')}`).join('\n')}${folders.length ? `
+dossier (le dossier de sa banque de fonds CUT dont l'atelier monte les vidéos) : ${folders.join(' | ')}` : ''}
 op vaut « privilegier » ou « eviter ».`;
 const SCHEMA = { type: 'object', required: ['comprehension', 'reglages'], properties: { comprehension: { type: 'string' },
   reglages: { type: 'array', items: { type: 'object', required: ['param', 'op', 'value'], properties: { param: { type: 'string' }, op: { type: 'string' }, value: { type: 'string' } } } } } };
@@ -77,10 +88,14 @@ const SCHEMA = { type: 'object', required: ['comprehension', 'reglages'], proper
 function understand(id) {
   const c = get('SELECT * FROM cockpit_consignes WHERE id = ?', id);
   if (!c) return;
+  const folders = foldersOf(c.user_id), kept = json(c.rules, []); // le dossier choisi ou nommé reste, quoi que dise l'IA
   const facts = [`Compte : ${c.account ? '@' + c.account : 'compte principal'}`, c.song ? `Morceau : ${songsOf(c.user_id).get(c.song)?.title || c.song}` : 'Tous ses morceaux',
-    c.quote ? `Accroche citée : « ${c.quote} »${c.phrase_id ? ' (retrouvée dans ses paroles, elle sera utilisée)' : ' (introuvable dans ses paroles)'}` : '', `Consigne : ${c.text}`].filter(Boolean).join('\n');
-  return askLocal(SYSTEM, facts, [], SCHEMA)
-    .then((r) => run("UPDATE cockpit_consignes SET understood = ?, rules = ?, ai_state = 'fait' WHERE id = ?", String(r?.comprehension || '').slice(0, 1500), JSON.stringify(cleanRules(r?.reglages)), id))
+    c.quote ? `Accroche citée : « ${c.quote} »${c.phrase_id ? ' (retrouvée dans ses paroles, elle sera utilisée)' : ' (introuvable dans ses paroles)'}` : '',
+    folders.length ? `Dossiers de sa banque de fonds CUT : ${folders.map((n) => `« ${n} »`).join(', ')}` : 'Sa banque de fonds CUT est vide',
+    kept.length ? `Déjà réglé : ${kept.map((r) => `${r.param} = ${r.value}`).join(', ')}` : '', `Consigne : ${c.text}`].filter(Boolean).join('\n');
+  return askLocal(systemFor(folders), facts, [], SCHEMA)
+    .then((r) => run("UPDATE cockpit_consignes SET understood = ?, rules = ?, ai_state = 'fait' WHERE id = ?", String(r?.comprehension || '').slice(0, 1500),
+      JSON.stringify(cleanRules([...kept, ...(Array.isArray(r?.reglages) ? r.reglages : [])], folders)), id))
     .catch(() => run("UPDATE cockpit_consignes SET ai_state = 'echec' WHERE id = ?", id));
 }
 
@@ -89,13 +104,13 @@ export const consignesFor = (userId, song, account = '') => all('SELECT * FROM c
   .map((c) => ({ ...c, rules: json(c.rules, []) }));
 
 const view = (userId) => (c) => ({ id: c.id, account: c.account, text: c.text, song: c.song, songTitle: c.song ? songsOf(userId).get(c.song)?.title || c.song : null, quote: c.quote,
-  phraseFound: !!c.phrase_id, risky: !!c.quote && riskyLine(c.quote), forced: !!c.forced, rules: json(c.rules, []).map((r) => `${r.param === 'format' ? 'Format' : GENES[r.param]?.label} : ${r.op === 'eviter' ? 'éviter ' : ''}${GENES[r.param]?.names?.[r.value] || r.value}`),
+  phraseFound: !!c.phrase_id, risky: !!c.quote && riskyLine(c.quote), forced: !!c.forced, rules: json(c.rules, []).map((r) => `${r.param === 'format' ? 'Format' : r.param === 'dossier' ? 'Vidéos du dossier' : GENES[r.param]?.label} : ${r.op === 'eviter' ? 'éviter ' : ''}${GENES[r.param]?.names?.[r.value] || r.value}`),
   understood: c.understood, aiState: c.ai_state, createdAt: c.created_at });
 
 export function mountConsignes(app, { requireUser, member }) {
   // Une relecture coupée par un redémarrage repart.
   for (const c of all("SELECT id FROM cockpit_consignes WHERE ai_state = 'attente'")) understand(c.id);
-  app.get('/api/cockpit/consignes', requireUser, member, (req, res) => res.json({ accounts: ['', ...tiktokOthers(req.user.id)],
+  app.get('/api/cockpit/consignes', requireUser, member, (req, res) => res.json({ accounts: ['', ...tiktokOthers(req.user.id)], folders: foldersOf(req.user.id),
     consignes: all('SELECT * FROM cockpit_consignes WHERE user_id = ? ORDER BY id DESC', req.user.id).map(view(req.user.id)) }));
   app.post('/api/cockpit/consignes', requireUser, member, (req, res) => {
     rateLimit(`consignes:${req.user.id}`, 40, 86_400_000);
@@ -103,12 +118,17 @@ export function mountConsignes(app, { requireUser, member }) {
     if (text.length < 5) throw new HttpError(400, 'Écris ta consigne.');
     if (account && !tiktokOthers(req.user.id).includes(account)) throw new HttpError(400, 'Ce compte TikTok n’est pas dans tes comptes.');
     const quote = quoteOf(text), phrase = quote ? phraseOf(req.user.id, quote) : null, song = phrase ? songKey(phrase.title) : songNamed(req.user.id, text);
-    const id = Number(run('INSERT INTO cockpit_consignes (user_id, account, text, song, quote, phrase_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', req.user.id, account, text, song, quote, phrase?.id ?? null, now()).lastInsertRowid);
+    // Le dossier de la banque CUT : choisi dans la liste, ou nommé dans la consigne ; pris tout de suite, sans attendre l'IA.
+    const folders = foldersOf(req.user.id), picked = String(req.body?.folder || '');
+    if (picked && !folders.includes(picked)) throw new HttpError(400, 'Ce dossier n’est pas dans ta banque de fonds CUT.');
+    const folder = picked || folderNamed(req.user.id, text), rules = folder ? [{ param: 'dossier', op: 'privilegier', value: folder }] : [];
+    const id = Number(run('INSERT INTO cockpit_consignes (user_id, account, text, song, quote, phrase_id, rules, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', req.user.id, account, text, song, quote, phrase?.id ?? null, JSON.stringify(rules), now()).lastInsertRowid);
     understand(id);
     res.status(201).json({ ...view(req.user.id)(get('SELECT * FROM cockpit_consignes WHERE id = ?', id)),
       note: phrase ? `Accroche retrouvée dans « ${phrase.title} » : l’atelier la prend pour les prochaines vidéos de ce morceau sur ce compte.`
         : quote && riskyLine(quote) ? 'Cette accroche contient un mot que TikTok bride (violence, drogue, sexe, insulte…) : l’atelier écarte ces phrases pour ne pas faire couper ou masquer ta vidéo, elle ne sera donc pas utilisée.'
-        : quote ? 'Accroche introuvable dans tes paroles synchronisées : vérifie l’orthographe, ou que le morceau est calé dans ONIRIQUE CLOUD.' : 'Consigne enregistrée : l’IA la relit.' });
+        : quote ? 'Accroche introuvable dans tes paroles synchronisées : vérifie l’orthographe, ou que le morceau est calé dans ONIRIQUE CLOUD.'
+        : folder ? `L’atelier monte maintenant les vidéos de ton dossier CUT « ${folder} » pour ce compte, dès la prochaine vidéo (« Tout revoir » refait celles déjà prêtes). L’IA relit le reste de ta consigne.` : 'Consigne enregistrée : l’IA la relit.' });
   });
   app.post('/api/cockpit/consignes/:id/forcer', requireUser, member, (req, res) => {
     const c = get('SELECT * FROM cockpit_consignes WHERE id = ? AND user_id = ?', Number(req.params.id) || 0, req.user.id);

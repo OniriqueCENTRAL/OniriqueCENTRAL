@@ -32,6 +32,8 @@ try {
   assert.equal(quoteOf('pas de citation'), '');
   assert.deepEqual(cleanRules([{ param: 'place', op: 'privilegier', value: 'top' }, { param: 'place', op: 'eviter', value: 'bottom' }, { param: 'inconnu', value: 'x' }, { param: 'caps', op: 'eviter', value: 'peut-être' }]),
     [{ param: 'place', op: 'privilegier', value: 'top' }], 'un réglage inconnu ou en double est écarté');
+  assert.deepEqual(cleanRules([{ param: 'dossier', op: 'privilegier', value: 'Mes clips' }], ['Mes clips']), [{ param: 'dossier', op: 'privilegier', value: 'Mes clips' }], 'un dossier de la banque CUT est gardé');
+  assert.deepEqual(cleanRules([{ param: 'dossier', op: 'privilegier', value: 'Inventé' }], ['Mes clips']), [], 'un dossier qui n’existe pas est écarté');
 
   const a = await account('aya', 'vip'), simple = await account('simple');
   run("INSERT INTO cockpit_phrases (user_id, title, text, created_at) VALUES (?, 'Nuit blanche', 'Je suis parti sans rien dire', 0), (?, 'Nuit blanche', 'Les étoiles tombent', 0)", a.id, a.id);

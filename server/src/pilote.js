@@ -161,18 +161,20 @@ export function needsOf(userId, at = now()) {
   }
   return [...main, ...spare].sort((a, b) => a.day.localeCompare(b.day) || (a.account > b.account) - (a.account < b.account));
 }
-async function backgroundsOf(userId) {
+/** Les fonds montables de la banque CUT. `folder` : un dossier choisi par l'artiste dans une consigne, où ses propres vidéos CUT (« … - ONIRIQUE CUT »)
+ *  sont prises aussi ; ailleurs, elles restent de côté (déjà montées, paroles incrustées). */
+async function backgroundsOf(userId, folder = null) {
   const folders = new Map(all('SELECT id, name FROM cut_bg_folders WHERE user_id = ?', userId).map((f) => [f.id, f.name])), out = [], { blocked } = visualPolicy(userId);
   for (const b of all('SELECT * FROM cut_backgrounds WHERE user_id = ? ORDER BY id', userId)) {
-    const file = path.join(bgDir, b.stored_as), image = b.mime.startsWith('image/'), folder = folders.get(b.folder_id) || '';
-    if (/ONIRIQUE CUT/i.test(b.name) || blocked.has(b.id) || !fs.existsSync(file)) continue; // un fond relié à une référence sans droits confirmés reste de côté
+    const file = path.join(bgDir, b.stored_as), image = b.mime.startsWith('image/'), f = folders.get(b.folder_id) || '';
+    if ((/ONIRIQUE CUT/i.test(b.name) && (folder == null || f !== folder)) || blocked.has(b.id) || !fs.existsSync(file)) continue; // un fond relié à une référence sans droits confirmés reste de côté
     let scan = get('SELECT * FROM cut_bg_scans WHERE bg_id = ?', b.id);
     if (!scan && !image) {
       const duration = (await probe(file)).duration;
       scan = { duration, scan: JSON.stringify(await scanClip(file, duration).catch(() => [])) };
       run('INSERT OR REPLACE INTO cut_bg_scans (bg_id, duration, scan) VALUES (?, ?, ?)', b.id, duration, scan.scan);
     }
-    out.push({ id: b.id, name: b.name, file, image, folder, kind: kindOf(b, folder) || 'film', duration: image ? 0 : scan.duration, scan: image ? null : json(scan.scan, []) });
+    out.push({ id: b.id, name: b.name, file, image, folder: f, kind: kindOf(b, f) || 'film', duration: image ? 0 : scan.duration, scan: image ? null : json(scan.scan, []) });
   }
   return out;
 }
@@ -275,9 +277,17 @@ export async function make(userId, need, at = now()) {
   if (need.variant?.generation) run("UPDATE cockpit_generations SET status = 'en cours', phrase_id = ?, updated_at = ? WHERE id = ?", phrase.id, at, generation);
   try {
 
-    const bank = await backgroundsOf(userId), turn = get('SELECT COUNT(*) AS n FROM cut_videos WHERE user_id = ? AND made = 1', userId).n;
+    // Une consigne qui nomme un dossier de la banque CUT (consignes.js) : l'atelier ne monte que ses vidéos (ou les écarte), tant qu'il en reste.
+    // Choisies par l'artiste, elles passent même quand les extraits de films sont coupés : montées en série, comme un univers visuel.
+    const toldFolder = toldRules.find((r) => r.param === 'dossier');
+    let bank = await backgroundsOf(userId, toldFolder?.op === 'privilegier' ? toldFolder.value : null);
+    const turn = get('SELECT COUNT(*) AS n FROM cut_videos WHERE user_id = ? AND made = 1', userId).n;
     // Les extraits de films d'un côté, les univers visuels de l'autre ; et ce qui a déjà été montré, pour ne pas le refaire.
     const noFilms = settingsOf(userId).pilot_films === 0, uses = usesOf(userId);
+    if (toldFolder) {
+      const kept = bank.filter((b) => (b.folder === toldFolder.value) !== (toldFolder.op === 'eviter'));
+      if (kept.length) bank = toldFolder.op === 'eviter' || !noFilms || kept.some((b) => b.kind === 'univers' || b.image) ? kept : kept.map((b) => ({ ...b, kind: 'univers' }));
+    }
     const films = noFilms ? [] : bank.filter((b) => b.kind === 'film' && !b.image && b.duration >= 8), shorts = bank.filter((b) => b.kind === 'univers' || (b.image && !noFilms));
     const pool = shorts.length || noFilms ? shorts : bank; // une banque sans univers : ses clips, à tour de rôle
     if (noFilms && need.format !== MOUNTED[1]) need = { ...need, format: MOUNTED[1] };
