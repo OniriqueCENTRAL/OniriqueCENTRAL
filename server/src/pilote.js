@@ -167,7 +167,7 @@ async function backgroundsOf(userId, folder = null) {
   const folders = new Map(all('SELECT id, name FROM cut_bg_folders WHERE user_id = ?', userId).map((f) => [f.id, f.name])), out = [], { blocked } = visualPolicy(userId);
   for (const b of all('SELECT * FROM cut_backgrounds WHERE user_id = ? ORDER BY id', userId)) {
     const file = path.join(bgDir, b.stored_as), image = b.mime.startsWith('image/'), f = folders.get(b.folder_id) || '';
-    if ((/ONIRIQUE CUT/i.test(b.name) && (folder == null || f !== folder)) || blocked.has(b.id) || !fs.existsSync(file)) continue; // un fond relié à une référence sans droits confirmés reste de côté
+    if ((/ONIRIQUE CUT/i.test(b.name) && (folder == null || f !== folder)) || blocked.has(b.id) || !fs.existsSync(file)) continue; // une référence importée est montée, droits vérifiés ou non (visualPolicy)
     let scan = get('SELECT * FROM cut_bg_scans WHERE bg_id = ?', b.id);
     if (!scan && !image) {
       const duration = (await probe(file)).duration;

@@ -153,12 +153,11 @@ const refView = (r) => ({ id: r.id, url: r.url, title: r.title, kind: r.kind, so
   thumbnail: r.thumbnail, notes: r.notes, tags: json(r.tags, []), moods: json(r.moods, []), montage: r.montage, songs: json(r.songs, []), collectionId: r.collection_id, bgId: r.bg_id,
   usable: usable(r), usableWhy: usableWhy(r), createdAt: r.created_at });
 
-/** Pour l'atelier : les fonds reliés à une référence dont les droits ne sont plus confirmés (à écarter), et les morceaux associés à chaque fond. */
+/** Pour l'atelier : les morceaux associés à chaque fond relié à une référence. Une vidéo importée dans la banque CUT est montée quels que soient
+ *  ses droits (choix d'ONIRIQUE, 07/12/2026) : c'est au membre de vérifier qu'il a le droit de la publier. `blocked` reste vide. */
 export function visualPolicy(userId) {
   const blocked = new Set(), songs = new Map();
-  for (const r of all('SELECT * FROM cockpit_visual_refs WHERE user_id = ? AND bg_id IS NOT NULL', userId)) {
-    if (!usable(r)) blocked.add(r.bg_id); else songs.set(r.bg_id, json(r.songs, []));
-  }
+  for (const r of all('SELECT * FROM cockpit_visual_refs WHERE user_id = ? AND bg_id IS NOT NULL', userId)) songs.set(r.bg_id, json(r.songs, []));
   return { blocked, songs };
 }
 
@@ -180,7 +179,6 @@ function refFields(b, userId, r = {}) {
   if (has('songs')) { const known = songsOf(userId), l = [...new Set((Array.isArray(b.songs) ? b.songs : []).map(String))].slice(0, 20); if (l.some((k) => !known.has(k))) throw new HttpError(400, 'Un morceau n’est pas dans ta discographie.'); out.songs = JSON.stringify(l); }
   if (has('collectionId')) { const id = b.collectionId ? Number(b.collectionId) : null; if (id && !get('SELECT 1 FROM cockpit_visual_collections WHERE id = ? AND user_id = ?', id, userId)) throw new HttpError(400, 'Collection introuvable.'); out.collection_id = id; }
   if (has('thumbnail')) { const u = b.thumbnail ? safeUrl(b.thumbnail) : ''; out.thumbnail = /^https:/.test(u) ? u : ''; }
-  // Les droits qui changent : un fichier déjà relié n'est plus pris par l'atelier tant que la preuve manque (visualPolicy), sans rien effacer.
   return out;
 }
 

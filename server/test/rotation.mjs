@@ -223,7 +223,7 @@ try {
     assert.equal((await call(nova.token, 'PATCH', `/cockpit/visuels/refs/${cc.id}`, { bgId: bg })).data.bgId, bg);
     assert.equal(V.visualPolicy(nova.id).blocked.size, 0);
     await call(nova.token, 'PATCH', `/cockpit/visuels/refs/${cc.id}`, { rights: 'inconnus' });
-    assert.ok(V.visualPolicy(nova.id).blocked.has(bg), 'droits retirés : l’atelier ne prend plus ce fond');
+    assert.equal(V.visualPolicy(nova.id).blocked.size, 0, 'droits retirés : l’atelier monte quand même le fond (au membre de vérifier avant de publier)');
     assert.equal((await call(kara.token, 'PATCH', `/cockpit/visuels/refs/${cc.id}`, { title: 'x' })).status, 404);
     assert.equal((await call(kara.token, 'GET', '/cockpit/visuels')).data.refs.length, 0);
     const col = await call(nova.token, 'POST', '/cockpit/visuels/collections', { name: 'Mes plans' });
