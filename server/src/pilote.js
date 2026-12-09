@@ -19,7 +19,7 @@ import { askLocal } from './cutagent.js';
 import { foundReplicas, affinity, listenNext, canListen, judgeReplicas } from './repliques.js';
 import { syncPhrases, promotable, parseLyrics, plain } from './accroches.js';
 import { MOUNTED, detectFormat, learnedFilmTags, lifts, nextFormat, bestTimes, jitter, orderPhrases, frankOpinion, EMOJIS } from './pilotregles.js';
-import { kindOf, setKind, usesOf, noteUses, freeUses, freshOf, seenIn, filmOrder, manualOf, cutsOnly, atelierPrefs } from './extraits.js';
+import { kindOf, setKind, usesOf, noteUses, freeUses, freshOf, seenIn, filmOrder, manualOf, cutsOnly, atelierPrefs, hookOf } from './extraits.js';
 import { recipesOf, publicRecipes, writeCaption } from './descriptions.js';
 import { treeOf, lessonTexts } from './cutbrain.js';
 import { drawGenes, learnedOf, keepGenes, findings, study, lessonsFor, saveLessons, testName, GENES } from './apprentissage.js';
@@ -334,7 +334,9 @@ export async function make(userId, need, at = now()) {
     if (!replica) for (const k of ['black', 'cold', 'transition']) delete genes[k];
     if (mono) delete genes.pace;
     const bpm = Number(edits.find((e) => Number(e.cloudTrack) === track.id)?.bpm) || 0, dark = replica ? (bpm ? Math.min(1.4, Number(genes.black) * 60 / bpm) : genes.transition === 'black' ? .4 : 0) : 0;
-    const hookBase = String(edits.find((e) => Number(e.cloudTrack) === track.id && e.prefs?.hookOn)?.prefs?.hook || `${x.artist} - ${track.title}`).slice(0, 80);
+    // L'accroche reprise d'un montage du même son, sinon « artiste - titre » : le nom n'y figure qu'une fois (extraits.js, hookOf).
+    const kept = edits.find((e) => Number(e.cloudTrack) === track.id && e.prefs?.hookOn)?.prefs?.hook;
+    const hookBase = (kept ? hookOf('', kept) : hookOf(x.artist, track.title)).slice(0, 80);
     fs.mkdirSync(work, { recursive: true });
     let made = null, shots = [];
     // Le contrôle refuse parfois des images (trop noires…) : une seconde tentative avec d'autres moments.

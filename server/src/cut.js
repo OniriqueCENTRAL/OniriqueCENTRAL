@@ -21,7 +21,7 @@ import { platformConfigured, instagramAccess, instagramName } from './social.js'
 import { stockOf, TARGETS } from './cockpit.js';
 import { provenanceOf, noteUpload, endVideo, campaignsOfUser, STATUSES } from './selection.js';
 import { songsOf } from './cockpitsongs.js';
-import { storedManual, cutsOnly, atelierPrefs } from './extraits.js';
+import { storedManual, cutsOnly, atelierPrefs, hookOf } from './extraits.js';
 import { fontOf } from './atelier.js';
 import { treeOf } from './cutbrain.js';
 
@@ -471,7 +471,7 @@ export function mountCut(app, { requireUser, receiveFile, wrap }) {
     if (!edit.manual) edit.manual = storedManual(v.id, edit);
     if (!edit.look) { // le style de l'atelier n'était pas gardé : celui qu'il donnait à ces réglages (accroche « artiste - titre », couleurs de l'arborescence)
       const p = edit.prefs ||= {}, d = JSON.parse(v.detail || '{}'), tree = treeOf().values;
-      Object.assign(p, atelierPrefs({ mode: p.lyricsMode, font: p.lyricFont, caps: p.caps, rhymeColor: tree.rhymeColor || '#ff2525', hook: d.words?.artist ? `${d.words.artist} - ${edit.title}` : '',
+      Object.assign(p, atelierPrefs({ mode: p.lyricsMode, font: p.lyricFont, caps: p.caps, rhymeColor: tree.rhymeColor || '#ff2525', hook: d.words?.artist ? hookOf(d.words.artist, edit.title) : '',
         replica: p.introOn && { font: fontOf(tree.iFont || 'Anton'), size: (Number(tree.iSize) || 80) / 100, color: tree.iColor || '#ff2525', volume: 1 } }));
     }
     res.json(cutsOnly(edit));

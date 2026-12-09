@@ -69,6 +69,15 @@ export function storedManual(videoId, edit) {
   if (edit.prefs?.introOn) shots.pop();
   return manualOf(edit.clips || [], shots);
 }
+/** L'accroche « artiste - titre » avec le nom une seule fois : le titre d'un son vient souvent du nom du fichier (« Novi - Sentinelle »),
+ *  et une accroche déjà doublée (« Novi - Novi - Sentinelle ») était reprise telle quelle à chaque vidéo. Le nom de l'artiste n'est gardé
+ *  qu'en tête, et deux morceaux pareils qui se suivent n'en font qu'un (casse et accents ignorés). Sans artiste : le titre nettoyé. */
+export function hookOf(artist, title = '') {
+  const same = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const who = same(artist), parts = String(title || '').split(/\s+[-–—]\s+/).map((p) => p.trim()).filter(Boolean);
+  const rest = parts.filter((p, i) => (!who || same(p) !== who) && (i === 0 || same(p) !== same(parts[i - 1])));
+  return [String(artist || '').trim(), ...(rest.length ? rest : parts.slice(0, 1))].filter(Boolean).join(' - ');
+}
 /** Ce que l'atelier dessine (atelier.js : buildAss, renderArgs), dans les réglages de CUT : CUT repart de ses réglages de base puis prend
  *  ceux-ci, sans quoi le style du texte, l'accroche et les effets restaient ceux du dernier montage fait à la main. */
 export function atelierPrefs({ mode, font, caps, color = '#ffffff', stack = true, rhymeColor = '#ff2525', hook = '', replica = null }) {

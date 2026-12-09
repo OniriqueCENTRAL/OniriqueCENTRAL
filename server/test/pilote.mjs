@@ -72,6 +72,15 @@ assert.equal(A.passageOf(LYRICS, null, 16), null); assert.equal(A.passageOf('san
 const style = { mode: 'justify', font: 'Archivo Narrow', frame: '43', place: 'middle', size: 1, color: '#ff0000', stack: true };
 const ass = A.buildAss({ passage, style, hook: 'euhZ {\\b1} - DEAD' });
 assert.ok(ass.includes('\\c&H0000ff&') && ass.includes('euhZ b1 - DEAD') && !/\{\\b1\}/.test(ass), 'les accolades d’un texte ne sont pas des commandes');
+// L'accroche « artiste - titre » : le nom une seule fois, que le titre le contienne déjà ou non, et une accroche déjà doublée se répare.
+const { hookOf } = await import('../src/extraits.js');
+assert.equal(hookOf('Novi', 'Novi - Sentinelle'), 'Novi - Sentinelle');
+assert.equal(hookOf('Novi', 'Sentinelle'), 'Novi - Sentinelle');
+assert.equal(hookOf('', 'Novi - Novi - Sentinelle'), 'Novi - Sentinelle');
+assert.equal(hookOf('euhZ', 'DEAD - EUHZ'), 'euhZ - DEAD');
+assert.equal(hookOf('Élodie', 'elodie – Été'), 'Élodie - Été');
+assert.equal(hookOf('Novi', 'Sentinelle - Remix'), 'Novi - Sentinelle - Remix');
+assert.equal(hookOf('', 'écoute ça'), 'écoute ça');
 assert.ok((ass.match(/^Dialogue: 1,/gm) || []).length >= 15, 'un mot, un sous-titre');
 assert.ok(A.buildAss({ passage, style: { ...style, mode: 'word', font: 'Press Start 2P' }, offset: 5, replica: { len: 5, lines: parseLyrics(sung(.5, 'On se connaît')) } }).includes('ON'));
 const cuts = A.cutsOf(passage);
