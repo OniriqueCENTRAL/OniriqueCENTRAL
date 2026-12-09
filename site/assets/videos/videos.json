@@ -3,7 +3,7 @@
   "replace": true,
   "items": [
    {
-    "src": "deesser-auto-k.mp4",
+    "src": "deesser-auto-60.mp4",
     "fr": {
      "kicker": "Mode AUTO",
      "title": "Seulement ce que tu coches",
@@ -24,7 +24,7 @@
     }
    },
    {
-    "src": "deesser-reglages-pan.mp4",
+    "src": "deesser-reglages-60.mp4",
     "fr": {
      "kicker": "Mode AUTO",
      "title": "LISTEN, RANGE, CLARITY, PAN S",
@@ -45,7 +45,7 @@
     }
    },
    {
-    "src": "deesser-manuel.mp4",
+    "src": "deesser-manuel-60.mp4",
     "fr": {
      "kicker": "Mode MANUEL",
      "title": "Chaque S, à la main",
@@ -64,7 +64,7 @@
     }
    },
    {
-    "src": "deesser-timeline.mp4",
+    "src": "deesser-timeline-60.mp4",
     "fr": {
      "kicker": "Mode MANUEL",
      "title": "Toute la prise, chaque son à sa place",
@@ -508,7 +508,7 @@
   "replace": true,
   "items": [
    {
-    "src": "vision-bandes.mp4",
+    "src": "vision-bandes-60.mp4",
     "fr": {
      "kicker": "Quatre bandes",
      "title": "Comme un EQ, dans la fenêtre",
@@ -527,7 +527,7 @@
     }
    },
    {
-    "src": "vision-current.mp4",
+    "src": "vision-current-60.mp4",
     "fr": {
      "kicker": "Le mouvement",
      "title": "CURRENT, DRIFT, LEAN",
@@ -546,7 +546,7 @@
     }
    },
    {
-    "src": "vision-saturation.mp4",
+    "src": "vision-saturation-60.mp4",
     "fr": {
      "kicker": "La couleur",
      "title": "TAPE, TUBE, TRANS",
@@ -565,7 +565,7 @@
     }
    },
    {
-    "src": "vision-nettoyage.mp4",
+    "src": "vision-nettoyage-60.mp4",
     "fr": {
      "kicker": "Le nettoyage",
      "title": "BOXY, HARSH, filtres",
@@ -593,7 +593,7 @@
   "replace": true,
   "items": [
    {
-    "src": "eclipse-boost.mp4",
+    "src": "eclipse-boost-60.mp4",
     "fr": {
      "kicker": "EQ parallèle",
      "title": "Pousse franchement, ça reste ouvert",
@@ -612,7 +612,7 @@
     }
    },
    {
-    "src": "eclipse-contour.mp4",
+    "src": "eclipse-contour-60.mp4",
     "fr": {
      "kicker": "MID CONTOUR",
      "title": "Les médiums d'un seul geste",
@@ -631,7 +631,7 @@
     }
    },
    {
-    "src": "eclipse-ms.mp4",
+    "src": "eclipse-ms-60.mp4",
     "fr": {
      "kicker": "Centre et côtés",
      "title": "M/S et OFFSET",
@@ -650,7 +650,7 @@
     }
    },
    {
-    "src": "eclipse-couleur.mp4",
+    "src": "eclipse-couleur-60.mp4",
     "fr": {
      "kicker": "La couleur",
      "title": "XFORMER, DRIVE, ANALOG",
@@ -669,7 +669,7 @@
     }
    },
    {
-    "src": "eclipse-ecoute.mp4",
+    "src": "eclipse-ecoute-60.mp4",
     "fr": {
      "kicker": "Contrôler ton travail",
      "title": "DELTA, MONO, WIDTH",
@@ -697,7 +697,7 @@
   "replace": true,
   "items": [
    {
-    "src": "halo-seuil.mp4",
+    "src": "halo-seuil-60.mp4",
     "fr": {
      "kicker": "Limiteur des aigus",
      "title": "Une seule bande, limitée",
@@ -716,7 +716,7 @@
     }
    },
    {
-    "src": "halo-bande.mp4",
+    "src": "halo-bande-60.mp4",
     "fr": {
      "kicker": "La bande",
      "title": "Deux drapeaux sur l'analyseur",
@@ -735,7 +735,7 @@
     }
    },
    {
-    "src": "halo-attaque.mp4",
+    "src": "halo-attaque-60.mp4",
     "fr": {
      "kicker": "Le temps de réaction",
      "title": "Pas de millisecondes",
@@ -754,7 +754,7 @@
     }
    },
    {
-    "src": "halo-stereo.mp4",
+    "src": "halo-stereo-60.mp4",
     "fr": {
      "kicker": "La stéréo",
      "title": "L/R ou M/S",
@@ -773,7 +773,7 @@
     }
    },
    {
-    "src": "halo-paralimit.mp4",
+    "src": "halo-paralimit-60.mp4",
     "fr": {
      "kicker": "PARALIMIT",
      "title": "De l'air, sans la harshness",
@@ -792,7 +792,7 @@
     }
    },
    {
-    "src": "halo-ecoute.mp4",
+    "src": "halo-ecoute-60.mp4",
     "fr": {
      "kicker": "L'écoute",
      "title": "DELTA et MATCH",
@@ -867,7 +867,7 @@
   "replace": true,
   "items": [
    {
-    "src": "eq-bandes-60.mp4",
+    "src": "eq-bandes-60s.mp4",
     "fr": {
      "kicker": "Huit bandes",
      "title": "Directement sur l'analyseur",
@@ -886,7 +886,7 @@
     }
    },
    {
-    "src": "eq-dyn-60.mp4",
+    "src": "eq-dyn-60s.mp4",
     "fr": {
      "kicker": "Dynamique",
      "title": "GAIN et RANGE, séparés",
@@ -905,7 +905,7 @@
     }
    },
    {
-    "src": "eq-follow-60.mp4",
+    "src": "eq-follow-60s.mp4",
     "fr": {
      "kicker": "FOLLOW",
      "title": "La bande suit la voix",
@@ -924,7 +924,7 @@
     }
    },
    {
-    "src": "eq-selection-60.mp4",
+    "src": "eq-selection-60s.mp4",
     "fr": {
      "kicker": "Plusieurs bandes",
      "title": "Sélection, annuler, valeurs au clavier",
@@ -943,7 +943,7 @@
     }
    },
    {
-    "src": "eq-instances-60.mp4",
+    "src": "eq-instances-60s.mp4",
     "fr": {
      "kicker": "INSTANCES",
      "title": "Toute ta session, une fenêtre",
@@ -1084,7 +1084,7 @@
   "replace": true,
   "items": [
    {
-    "src": "riser-capture.mp4",
+    "src": "riser-capture-60.mp4",
     "fr": {
      "kicker": "Capture",
      "title": "Lance la lecture, la montée est prête",
@@ -1103,7 +1103,7 @@
     }
    },
    {
-    "src": "riser-reglages.mp4",
+    "src": "riser-reglages-60.mp4",
     "fr": {
      "kicker": "Les réglages",
      "title": "Durée et effets en un clic",
@@ -1131,7 +1131,7 @@
   "replace": true,
   "items": [
    {
-    "src": "mini-comp.mp4",
+    "src": "mini-comp-60.mp4",
     "fr": {
      "kicker": "Tout-en-un",
      "title": "Une compression qui tient la voix",
@@ -1150,7 +1150,7 @@
     }
    },
    {
-    "src": "mini-sections.mp4",
+    "src": "mini-sections-60.mp4",
     "fr": {
      "kicker": "L'essentiel",
      "title": "Clean, EQ, FX, Delay, Reverb",
@@ -1837,7 +1837,7 @@
   "replace": true,
   "items": [
    {
-    "src": "multib-bandes.mp4",
+    "src": "multib-bandes-60.mp4",
     "fr": {
      "kicker": "Quatre bandes",
      "title": "Tout se règle dans l'écran",
@@ -1856,7 +1856,7 @@
     }
    },
    {
-    "src": "multib-reglages.mp4",
+    "src": "multib-reglages-60.mp4",
     "fr": {
      "kicker": "Les réglages",
      "title": "THRESHOLD, ATTACK, RELEASE",
@@ -2138,7 +2138,7 @@
   "replace": true,
   "items": [
    {
-    "src": "aether-amount-60.mp4",
+    "src": "aether-amount-60s.mp4",
     "fr": {
      "kicker": "Le bouton magique",
      "title": "AMOUNT",
@@ -2157,7 +2157,7 @@
     }
    },
    {
-    "src": "aether-tons-60.mp4",
+    "src": "aether-tons-60s.mp4",
     "fr": {
      "kicker": "Ton son",
      "title": "LOW, LOW MID, HIGH MID, HIGH",
@@ -2176,7 +2176,7 @@
     }
    },
    {
-    "src": "aether-delta-60.mp4",
+    "src": "aether-delta-60s.mp4",
     "fr": {
      "kicker": "Ce qu'il change",
      "title": "DELTA, ATTACK, RELEASE",
@@ -2204,7 +2204,7 @@
   "replace": true,
   "items": [
    {
-    "src": "onecomp-styles-60.mp4",
+    "src": "onecomp-styles-60s.mp4",
     "fr": {
      "kicker": "27 styles",
      "title": "FET, OPTICAL, VCA, TUBE, MODERN",
@@ -2223,7 +2223,7 @@
     }
    },
    {
-    "src": "onecomp-temps-60.mp4",
+    "src": "onecomp-temps-60s.mp4",
     "fr": {
      "kicker": "Ta vitesse",
      "title": "ATTACK, RELEASE",
@@ -2242,7 +2242,7 @@
     }
    },
    {
-    "src": "onecomp-chaine-60.mp4",
+    "src": "onecomp-chaine-60s.mp4",
     "fr": {
      "kicker": "La chaîne",
      "title": "Jusqu'à 8 compresseurs",
@@ -2261,7 +2261,7 @@
     }
    },
    {
-    "src": "onecomp-character-60.mp4",
+    "src": "onecomp-character-60s.mp4",
     "fr": {
      "kicker": "La couleur",
      "title": "CHARACTER",
@@ -2280,7 +2280,7 @@
     }
    },
    {
-    "src": "onecomp-sidechain-60.mp4",
+    "src": "onecomp-sidechain-60s.mp4",
     "fr": {
      "kicker": "Ce qu'il écoute",
      "title": "SIDE CHAIN",
