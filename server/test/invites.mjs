@@ -45,10 +45,10 @@ try {
   assert.equal((await api('/scores', {}, false)).status, 200, 'lecture libre');
   const poste = (corps, avec) => api('/scores', { method: 'POST', body: JSON.stringify(corps) }, avec);
   assert.equal((await poste({ cle: 'serpent', n: 'MOR', s: 1 }, false)).status, 401, 'écriture : cookie exigé');
-  for (const faux of [{ cle: 'tetris', n: 'MOR', s: 1 }, { cle: 'serpent', n: 'mo', s: 1 }, { cle: 'serpent', n: 'MOR', s: -1 },
-    { cle: 'serpent', n: 'MOR', s: 1.5 }, { cle: 'serpent', n: 'MOR', s: 1, c: 'rouge' }]) assert.equal((await poste(faux)).status, 400, JSON.stringify(faux));
+  for (const faux of [{ cle: 'te tris', n: 'MOR', s: 1 }, { cle: 'serpent', n: 'mo', s: 1 }, { cle: 'serpent', n: 'MOR', s: '1' },
+    { cle: 'serpent', n: 'MOR', s: 1, c: 'x'.repeat(41) }, { cle: 'neuf', n: 'MOR', s: 1, ordre: 'haut' }]) assert.equal((await poste(faux)).status, 400, JSON.stringify(faux));
   let liste = await (await poste({ cle: 'serpent', n: 'MOR', s: 420, c: '#D83C1C' })).json();
-  assert.deepEqual(liste.map((x) => [x.n, x.s, x.c]), [['MOR', 420, '#d83c1c']]);
+  assert.deepEqual(liste.map((x) => [x.n, x.s, x.c]), [['MOR', 420, '#D83C1C']]);
   await poste({ cle: 'serpent', n: 'ABC', s: 900 });
   liste = await (await poste({ cle: 'mines.facile', n: 'AAA', s: 50 })).json();
   liste = await (await poste({ cle: 'mines.facile', n: 'BBB', s: 30 })).json();
@@ -59,6 +59,23 @@ try {
   const tout = await (await api('/scores')).json();
   assert.deepEqual(tout.serpent.map((x) => x.n), ['ABC', 'MOR']);
   assert.deepEqual(tout.flipper, []);
+  assert.deepEqual(tout.golf, [], 'golf existe déjà');
+
+  // Nouvelle forme : POST /scores/<tableau>, tableau créé au premier score, un score par initiales.
+  // Un deuxième membre, sur une autre IP, pour ne pas buter sur la limite de 6 envois par minute.
+  const reg2 = await (await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'inv2@test.local', password: 'motdepasse1', name: 'Inv2' }) })).json();
+  run("UPDATE users SET role = 'vip' WHERE email = 'inv2@test.local'");
+  const cookie2 = (await fetch(base + '/api/invites/acces', { method: 'POST', headers: { Authorization: `Bearer ${reg2.token}` } }))
+    .headers.get('set-cookie').split(';')[0];
+  const posteT = (t, corps) => fetch(base + '/api/invites/morgane/scores/' + t, { method: 'POST', body: JSON.stringify(corps),
+    headers: { 'Content-Type': 'application/json', Origin: 'null', Cookie: cookie2, 'X-Forwarded-For': '10.0.0.2' } }).then((x) => x.json());
+  assert.deepEqual((await posteT('golf', { n: 'MOR', s: 72 })).map((x) => x.s), [72]);
+  assert.deepEqual((await posteT('golf', { n: 'MOR', s: 80 })).map((x) => x.s), [72], 'golf : 80 coups ne battent pas 72');
+  assert.deepEqual((await posteT('golf', { n: 'MOR', s: 68, c: 'trou en un' })).map((x) => [x.s, x.c]), [[68, 'trou en un']], 'un score par initiales');
+  assert.deepEqual((await posteT('labyrinthe', { n: 'AAA', s: 9.5, ordre: 'asc' })).map((x) => x.s), [9.5], 'tableau créé');
+  assert.deepEqual((await posteT('labyrinthe', { n: 'BBB', s: 7, ordre: 'desc' })).map((x) => x.n), ['BBB', 'AAA'], 'ordre fixé au premier score');
+  assert.ok('labyrinthe' in await (await api('/scores')).json(), 'le nouveau tableau est listé');
   // Top 10 seulement.
   const { db } = await import('../src/db.js');
   for (let i = 0; i < 12; i++) run("INSERT INTO invite_scores (page, cle, n, s, c, d) VALUES ('morgane', 'briques', 'XXX', ?, '', ?)", i, i);
@@ -66,11 +83,15 @@ try {
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM invite_scores WHERE cle = 'briques'").get().n, 10);
 
   assert.equal((await api('/donnees/iceberg', {}, false)).status, 401);
-  assert.equal((await api('/donnees/iceberg')).status, 404);
+  assert.deepEqual(await (await api('/donnees/iceberg')).json(), {}, 'clé inconnue : objet vide');
   assert.equal((await api('/donnees/iceberg', { method: 'PUT', body: JSON.stringify({ notes: ['a', 'b'] }) })).status, 200);
   assert.deepEqual(await (await api('/donnees/iceberg')).json(), { notes: ['a', 'b'] });
   assert.equal((await api('/donnees/' + 'x'.repeat(65))).status, 400);
-  assert.equal((await api('/donnees/gros', { method: 'PUT', body: JSON.stringify({ t: 'x'.repeat(70000) }) })).status, 413);
+  assert.equal((await api('/donnees/gros', { method: 'PUT', body: JSON.stringify({ t: 'x'.repeat(70000) }) })).status, 200, '70 Ko passent');
+  assert.equal((await api('/donnees/gros', { method: 'PUT', body: JSON.stringify({ t: 'x'.repeat(210000) }) })).status, 413);
+  assert.equal((await api('/donnees/liste', { method: 'PUT', body: '[1]' })).status, 400, 'un objet, pas un tableau');
+  assert.match((await (await api('/aide')).json()).scores.envoyer, /POST \/api\/invites\/morgane\/scores\/<tableau>/);
+  assert.match((await fetch(base + '/api/invites/morgane/scores', { method: 'OPTIONS' })).headers.get('access-control-allow-methods'), /OPTIONS/);
   assert.equal((await fetch(base + '/api/invites/inconnu/scores')).status, 404);
   console.log('invites : ok');
 } finally {

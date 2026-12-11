@@ -21,15 +21,18 @@ export function jetonValide(valeur, maintenant = Math.floor(Date.now() / 1000)) 
   return recu.length === attendu.length && crypto.timingSafeEqual(recu, attendu) ? Number(uid) : false;
 }
 
-// Tableaux des scores des jeux d'une page : clés permises et, par clé, si le plus petit score gagne (un temps).
+// Pages qui ont une API, avec leurs tableaux de départ et leur ordre (« asc » : le plus petit gagne, un temps, des coups).
+// Un tableau inconnu est créé par son premier score, avec l'ordre envoyé ce jour-là.
 const JEUX = {
   morgane: {
-    cles: ['mines.facile', 'mines.moyen', 'mines.difficile', 'solitaire', 'serpent', 'briques', 'route', 'flipper'],
-    petitGagne: (c) => c.startsWith('mines.'),
+    'mines.facile': 'asc', 'mines.moyen': 'asc', 'mines.difficile': 'asc', golf: 'asc',
+    solitaire: 'desc', serpent: 'desc', briques: 'desc', route: 'desc', flipper: 'desc',
   },
 };
 const TOP = 10;
-const DONNEE_MAX = 64 * 1024; // caractères par clé
+const TABLEAUX_MAX = 100; // par page
+const COMMENTAIRE_MAX = 40;
+const DONNEE_MAX = 200 * 1024; // caractères par clé, comme la limite du corps JSON de /api
 const DONNEES_PAR_MEMBRE = 50;
 
 db.exec(`
@@ -41,10 +44,17 @@ CREATE TABLE IF NOT EXISTS invite_donnees (
   page TEXT NOT NULL, user_id INTEGER NOT NULL, cle TEXT NOT NULL, valeur TEXT NOT NULL, d INTEGER NOT NULL,
   PRIMARY KEY (page, user_id, cle)
 );
+CREATE TABLE IF NOT EXISTS invite_tableaux (
+  page TEXT NOT NULL, cle TEXT NOT NULL, ordre TEXT NOT NULL CHECK (ordre IN ('asc', 'desc')), PRIMARY KEY (page, cle)
+);
 `);
+for (const [page, tableaux] of Object.entries(JEUX)) {
+  for (const [c, o] of Object.entries(tableaux)) run('INSERT OR IGNORE INTO invite_tableaux (page, cle, ordre) VALUES (?, ?, ?)', page, c, o);
+}
 
-const ordre = (page, c) => (JEUX[page].petitGagne(c) ? 'ASC' : 'DESC');
-const tableau = (page, c) => all(`SELECT n, s, c, d FROM invite_scores WHERE page = ? AND cle = ? ORDER BY s ${ordre(page, c)}, d ASC LIMIT ${TOP}`, page, c);
+const ordre = (page, c) => get('SELECT ordre FROM invite_tableaux WHERE page = ? AND cle = ?', page, c)?.ordre;
+const tableau = (page, c, o = ordre(page, c)) =>
+  all(`SELECT n, s, c, d FROM invite_scores WHERE page = ? AND cle = ? ORDER BY s ${o === 'asc' ? 'ASC' : 'DESC'}, d ASC LIMIT ${TOP}`, page, c);
 
 const lireCookie = (req) => (String(req.headers.cookie || '').match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`)) || [])[1];
 
@@ -66,7 +76,7 @@ export function mountInvites(app, { requireUser, wrap }) {
     res.setHeader('Access-Control-Allow-Origin', 'null');
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     if (req.method !== 'OPTIONS') return next();
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     res.setHeader('Access-Control-Max-Age', '600');
     res.sendStatus(204);
@@ -79,39 +89,73 @@ export function mountInvites(app, { requireUser, wrap }) {
 
   app.get('/api/invites/:page/scores', (req, res) => {
     const { page } = req.params;
-    res.json(Object.fromEntries(JEUX[page].cles.map((c) => [c, tableau(page, c)])));
+    res.json(Object.fromEntries(all('SELECT cle FROM invite_tableaux WHERE page = ? ORDER BY cle', page).map(({ cle: c }) => [c, tableau(page, c)])));
   });
-  app.post('/api/invites/:page/scores', wrap((req, res) => {
+  // POST /scores/<tableau> {n, s, c, ordre} ; l'ancienne forme POST /scores {cle, n, s, c} reste acceptée.
+  app.post(['/api/invites/:page/scores', '/api/invites/:page/scores/:tableau'], wrap((req, res) => {
     const { page } = req.params;
     const uid = membre(req);
-    const { cle: c, n, s, c: couleur = '' } = req.body || {};
-    if (!JEUX[page].cles.includes(c)) throw new HttpError(400, 'Jeu inconnu.');
+    const { cle, n, s, c = '', ordre: voulu = 'desc' } = req.body || {};
+    const t = req.params.tableau ?? cle;
+    if (typeof t !== 'string' || !/^[a-zA-Z0-9._-]{1,40}$/.test(t)) throw new HttpError(400, 'Tableau : 1 à 40 caractères a-z, 0-9, . _ -');
     if (typeof n !== 'string' || !/^[A-Z0-9]{3}$/.test(n)) throw new HttpError(400, 'Initiales : 3 caractères A-Z ou 0-9.');
-    if (!Number.isSafeInteger(s) || s < 0) throw new HttpError(400, 'Score : un entier positif.');
-    if (couleur !== '' && !/^#[0-9a-f]{6}$/i.test(couleur)) throw new HttpError(400, 'Couleur : vide ou #rrggbb.');
+    if (typeof s !== 'number' || !Number.isFinite(s)) throw new HttpError(400, 'Score : un nombre.');
+    if (typeof c !== 'string' || c.length > COMMENTAIRE_MAX) throw new HttpError(400, `Commentaire : un texte de ${COMMENTAIRE_MAX} caractères au plus.`);
+    let o = ordre(page, t);
+    if (!o && !['asc', 'desc'].includes(voulu)) throw new HttpError(400, 'Ordre : « asc » ou « desc ».');
     rateLimit(`invite-score:${req.ip}`, 6, 60_000);
     rateLimit(`invite-score-membre:${uid}`, 6, 60_000);
-    run('INSERT INTO invite_scores (page, cle, n, s, c, d) VALUES (?, ?, ?, ?, ?, ?)', page, c, n, s, couleur.toLowerCase(), Date.now());
-    // On ne garde que le top de cette clé.
-    run(`DELETE FROM invite_scores WHERE page = ? AND cle = ? AND id NOT IN
-      (SELECT id FROM invite_scores WHERE page = ? AND cle = ? ORDER BY s ${ordre(page, c)}, d ASC LIMIT ${TOP})`, page, c, page, c);
-    res.json(tableau(page, c));
+    if (!o) {
+      if (get('SELECT COUNT(*) AS n FROM invite_tableaux WHERE page = ?', page).n >= TABLEAUX_MAX) throw new HttpError(413, `${TABLEAUX_MAX} tableaux au plus.`);
+      run('INSERT INTO invite_tableaux (page, cle, ordre) VALUES (?, ?, ?)', page, t, (o = voulu));
+    }
+    // Un seul score par initiales : le nouveau ne remplace l'ancien que s'il est meilleur.
+    const ancien = get('SELECT id, s FROM invite_scores WHERE page = ? AND cle = ? AND n = ?', page, t, n);
+    if (!ancien || (o === 'asc' ? s < ancien.s : s > ancien.s)) {
+      if (ancien) run('DELETE FROM invite_scores WHERE id = ?', ancien.id);
+      run('INSERT INTO invite_scores (page, cle, n, s, c, d) VALUES (?, ?, ?, ?, ?, ?)', page, t, n, s, c.trim(), Date.now());
+      run(`DELETE FROM invite_scores WHERE page = ? AND cle = ? AND id NOT IN
+        (SELECT id FROM invite_scores WHERE page = ? AND cle = ? ORDER BY s ${o === 'asc' ? 'ASC' : 'DESC'}, d ASC LIMIT ${TOP})`, page, t, page, t);
+    }
+    res.json(tableau(page, t, o));
   }));
+
+  app.get('/api/invites/:page/aide', (req, res) => {
+    const racine = `/api/invites/${req.params.page}`;
+    res.json({
+      cookie: 'Ouvrir la page depuis onirique.store pose le cookie ; appels avec credentials: "include".',
+      scores: {
+        lire: `GET ${racine}/scores → { tableau: [{n, s, c, d}] } (lecture libre)`,
+        envoyer: `POST ${racine}/scores/<tableau> {n, s, c?, ordre?} → [{n, s, c, d}] (top ${TOP})`,
+        n: '3 caractères A-Z ou 0-9', s: 'un nombre', c: `texte facultatif, ${COMMENTAIRE_MAX} caractères au plus`,
+        ordre: '« desc » (plus grand gagne, par défaut) ou « asc » ; fixé au premier score du tableau, ignoré ensuite',
+        tableau: `1 à 40 caractères a-z, 0-9, . _ - ; créé au premier score ; ${TABLEAUX_MAX} tableaux au plus`,
+        regles: 'un seul score par initiales (le meilleur), date d en millisecondes, 6 envois par minute',
+      },
+      donnees: {
+        lire: `GET ${racine}/donnees/<cle> → l'objet enregistré, ou {} s'il n'y a rien`,
+        ecrire: `PUT ${racine}/donnees/<cle> (Content-Type: application/json, un objet) → {ok: true}`,
+        cle: '1 à 64 caractères a-z, 0-9, . _ -', taille: '200 Ko au plus par clé',
+        limites: `${DONNEES_PAR_MEMBRE} clés par membre, 60 écritures par minute ; propres à chaque membre`,
+      },
+    });
+  });
 
   // Petit stockage clé/valeur, propre à chaque membre (comme le localStorage qu'il remplace).
   const cleValide = (k) => { if (!/^[a-zA-Z0-9._-]{1,64}$/.test(k)) throw new HttpError(400, 'Clé : 1 à 64 caractères a-z, 0-9, . _ -'); return k; };
   app.get('/api/invites/:page/donnees/:cle', wrap((req, res) => {
     const row = get('SELECT valeur FROM invite_donnees WHERE page = ? AND user_id = ? AND cle = ?', req.params.page, membre(req), cleValide(req.params.cle));
-    if (!row) throw new HttpError(404, 'Rien d’enregistré sous cette clé.');
-    res.json(JSON.parse(row.valeur));
+    res.json(row ? JSON.parse(row.valeur) : {});
   }));
   app.put('/api/invites/:page/donnees/:cle', wrap((req, res) => {
     const { page } = req.params;
     const uid = membre(req);
     const k = cleValide(req.params.cle);
-    if (req.body === undefined || !req.is('application/json')) throw new HttpError(400, 'Corps attendu : du JSON (Content-Type: application/json).');
+    if (!req.is('application/json') || !req.body || typeof req.body !== 'object' || Array.isArray(req.body)) {
+      throw new HttpError(400, 'Corps attendu : un objet JSON (Content-Type: application/json).');
+    }
     const valeur = JSON.stringify(req.body);
-    if (valeur.length > DONNEE_MAX) throw new HttpError(413, 'Trop gros (64 Ko au plus par clé).');
+    if (valeur.length > DONNEE_MAX) throw new HttpError(413, 'Trop gros (200 Ko au plus par clé).');
     rateLimit(`invite-donnees:${uid}`, 60, 60_000);
     const deja = get('SELECT 1 AS x FROM invite_donnees WHERE page = ? AND user_id = ? AND cle = ?', page, uid, k);
     if (!deja && get('SELECT COUNT(*) AS n FROM invite_donnees WHERE page = ? AND user_id = ?', page, uid).n >= DONNEES_PAR_MEMBRE) {
