@@ -4,7 +4,10 @@
 # rose, la guirlande d'étoiles en papier, l'écharpe rose au vent de « Là où fleurissent les pierres ». Pas de texte
 # ni d'enseigne dans l'image, à leur demande.
 #   blender -b -P tools/artsolidaire/scene.py -- <vue> <sortie.png> <largeur> <hauteur> [échantillons]
-# Le 6e argument choisit l'angle (profil, contre-plongee, large, face, dos). Modes : « fond » (tout sauf la guirlande et les
+# Le 6e argument choisit l'angle (profil, contre-plongee, large, face, dos). Mode « film » : le fond en boucle de 8 s
+# (écharpe au vent, nuages qui passent, étoiles qui scintillent), une image PNG par pas dans le dossier <sortie> ; le
+# 7e argument, « 1:192 » par exemple, limite les images rendues. La première image est exactement le « fond ».
+# Modes : « fond » (tout sauf la guirlande et les
 # poussières), « devant » (elles seules, sur fond transparent : la page les fait bouger plus que le fond), « apercu »
 # (tout ensemble), et « perso-a » à « perso-d » (gros plans du personnage sous quatre angles,
 # pour vérifier que rien ne dépasse).
@@ -16,6 +19,7 @@ args = sys.argv[sys.argv.index("--") + 1:]
 MODE, OUT, W, H = args[0], args[1], int(args[2]), int(args[3])
 SAMPLES = int(args[4]) if len(args) > 4 else 128
 random.seed(7)
+IMAGES = 192  # la boucle du film : 8 s à 24 images/s
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
@@ -246,6 +250,37 @@ else:
 VENT = Vector(VUE["vent"]).normalized()
 
 # --- Le ciel : aube rose et orangée derrière la ville, nuit indigo au-dessus, nuages, étoiles, lune ----------------
+def temps_film(nt):  # un nœud qui va de 0 (première image) à 1 (l'image après la dernière) : le film boucle
+    t = nt.nodes.new("ShaderNodeValue")
+    t.outputs[0].default_value = 0.0
+    for img, v in ((1, 0.0), (IMAGES + 1, 1.0)):
+        t.outputs[0].default_value = v
+        t.outputs[0].keyframe_insert("default_value", frame=img)
+    for k in _cles(nt): k.interpolation = "LINEAR"
+    t.outputs[0].default_value = 0.0
+    return t.outputs[0]
+
+
+def _cles(nt):  # les clés d'animation d'un arbre de nœuds (actions « en couches » depuis Blender 4.4)
+    act = nt.animation_data.action
+    if hasattr(act, "fcurves") and len(act.fcurves): return [k for fc in act.fcurves for k in fc.keyframe_points]
+    return [k for lay in act.layers for st in lay.strips for cb in st.channelbags for fc in cb.fcurves for k in fc.keyframe_points]
+
+
+def bruit_boucle(nt, coord, derive, temps, **reglages):  # bruit qui glisse de « derive » par boucle et revient à son départ
+    def decal(k):
+        sc_ = node(nt, "ShaderNodeVectorMath", "SCALE"); sc_.inputs[0].default_value = derive; nt.links.new(k, sc_.inputs["Scale"])
+        a = node(nt, "ShaderNodeVectorMath", "ADD"); nt.links.new(coord, a.inputs[0]); nt.links.new(sc_.outputs[0], a.inputs[1])
+        return a.outputs[0]
+    n1 = node(nt, "ShaderNodeTexNoise", **reglages); nt.links.new(decal(temps), n1.inputs[0])
+    n2 = node(nt, "ShaderNodeTexNoise", **reglages); nt.links.new(decal(calc(nt, "SUBTRACT", temps, 1.0)), n2.inputs[0])
+    reste = calc(nt, "SUBTRACT", 1.0, temps)
+    m = calc(nt, "ADD", calc(nt, "MULTIPLY", calc(nt, "SUBTRACT", n1.outputs[0], 0.5), reste),
+             calc(nt, "MULTIPLY", calc(nt, "SUBTRACT", n2.outputs[0], 0.5), temps))
+    ecart = calc(nt, "SQRT", calc(nt, "ADD", calc(nt, "MULTIPLY", reste, reste), calc(nt, "MULTIPLY", temps, temps)))
+    return calc(nt, "ADD", calc(nt, "DIVIDE", m, ecart), 0.5)  # divisé par l'écart : le fondu ne ternit pas les nuages
+
+
 CAP = 24
 SOLEIL = az_el(CAP + 26, -3)
 world = bpy.data.worlds.new("aube")
@@ -253,6 +288,7 @@ sc.world = world
 world.use_nodes = True
 nt = world.node_tree
 for n in list(nt.nodes): nt.nodes.remove(n)
+TEMPS = temps_film(nt)
 tc = nt.nodes.new("ShaderNodeTexCoord")
 dirn = node(nt, "ShaderNodeVectorMath", "NORMALIZE")
 nt.links.new(tc.outputs["Generated"], dirn.inputs[0])
@@ -280,9 +316,8 @@ cb = nt.nodes.new("ShaderNodeCombineXYZ")
 for i in range(3): nt.links.new(elc, cb.inputs[i])
 plaf = node(nt, "ShaderNodeVectorMath", "DIVIDE"); nt.links.new(dirn.outputs[0], plaf.inputs[0]); nt.links.new(cb.outputs[0], plaf.inputs[1])
 plaf2 = node(nt, "ShaderNodeVectorMath", "MULTIPLY"); nt.links.new(plaf.outputs[0], plaf2.inputs[0]); plaf2.inputs[1].default_value = (0.35, 0.9, 1)
-nb = node(nt, "ShaderNodeTexNoise", Scale=0.55, Detail=8.0, Roughness=0.62)
-nt.links.new(plaf2.outputs[0], nb.inputs[0])
-nm = node(nt, "ShaderNodeMapRange", i1=0.5, i2=0.66); nt.links.new(nb.outputs[0], nm.inputs[0])
+nb = bruit_boucle(nt, plaf2.outputs[0], (0.45, 0.08, 0), TEMPS, Scale=0.55, Detail=8.0, Roughness=0.62)  # ils dérivent
+nm = node(nt, "ShaderNodeMapRange", i1=0.5, i2=0.66); nt.links.new(nb, nm.inputs[0])
 band = node(nt, "ShaderNodeMapRange", i1=0.015, i2=0.06); nt.links.new(el, band.inputs[0])
 band2 = node(nt, "ShaderNodeMapRange", i1=0.42, i2=0.22); nt.links.new(el, band2.inputs[0])
 nuage = calc(nt, "MULTIPLY", calc(nt, "MULTIPLY", nm.outputs[0], band.outputs[0]), band2.outputs[0])
@@ -298,6 +333,11 @@ nuit = node(nt, "ShaderNodeMapRange", i1=0.15, i2=0.45); nt.links.new(el, nuit.i
 dens = node(nt, "ShaderNodeTexNoise", Scale=30.0); nt.links.new(dirn.outputs[0], dens.inputs[0])
 etoiles = calc(nt, "MULTIPLY", calc(nt, "MULTIPLY", pts.outputs[0], nuit.outputs[0]), calc(nt, "GREATER_THAN", dens.outputs[0], 0.48))
 etoiles = calc(nt, "MULTIPLY", calc(nt, "MULTIPLY", etoiles, calc(nt, "SUBTRACT", 1.0, nuage)), 5.0)
+# chaque étoile scintille à sa phase (la couleur de sa cellule), trois fois par boucle
+phase_e = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(vor.outputs["Color"], phase_e.inputs[0])
+onde = calc(nt, "SINE", calc(nt, "MULTIPLY", calc(nt, "ADD", calc(nt, "MULTIPLY", TEMPS, 3.0), phase_e.outputs[0]), 2 * math.pi))
+scint = calc(nt, "MULTIPLY_ADD", calc(nt, "SUBTRACT", onde, calc(nt, "SINE", calc(nt, "MULTIPLY", phase_e.outputs[0], 2 * math.pi))), 0.32, 1.0)
+etoiles = calc(nt, "MULTIPLY", etoiles, calc(nt, "MAXIMUM", scint, 0.15))  # à l'image 1, l'éclat du fond fixe
 c3 = mix_rgb(nt, 1.0, c2, etoiles, "ADD")
 # la lune : une vraie sphère peinte dans le ciel (mers sombres, cratères creusés avec leur rebord, poussière fine),
 # éclairée un peu de côté pour avoir du volume, un liseré rose, une couronne serrée puis un grand halo rose, et des fils
@@ -373,9 +413,9 @@ c4 = mix_rgb(nt, grand, c3, rgba("ff5fb8"), "ADD")
 c4 = mix_rgb(nt, couronne, c4, rgba("ffd8ec"), "ADD")
 c5 = mix_rgb(nt, disque, c4, peint)
 # fils de nuage étirés à l'horizontale, qui passent sur le bas de la lune : argentés près d'elle, violets plus loin
-fil = node(nt, "ShaderNodeTexNoise", Scale=1.2, Detail=7.0, Roughness=0.6)
-nt.links.new(xyz(calc(nt, "MULTIPLY", mu, 0.32), calc(nt, "MULTIPLY", mv, 2.6), 0.4), fil.inputs[0])
-fil_d = node(nt, "ShaderNodeMapRange", i1=0.5, i2=0.72); nt.links.new(fil.outputs[0], fil_d.inputs[0])
+fil = bruit_boucle(nt, xyz(calc(nt, "MULTIPLY", mu, 0.32), calc(nt, "MULTIPLY", mv, 2.6), 0.4), (-0.6, 0, 0), TEMPS,
+                   Scale=1.2, Detail=7.0, Roughness=0.6)  # ils glissent devant la lune
+fil_d = node(nt, "ShaderNodeMapRange", i1=0.5, i2=0.72); nt.links.new(fil, fil_d.inputs[0])
 bande = node(nt, "ShaderNodeMapRange", i1=-0.35, i2=0.0); nt.links.new(mv, bande.inputs[0])
 bande2 = node(nt, "ShaderNodeMapRange", i1=0.7, i2=0.3); nt.links.new(mv, bande2.inputs[0])
 loin = node(nt, "ShaderNodeMapRange", i1=4.5, i2=2.0); nt.links.new(rr, loin.inputs[0])
@@ -780,12 +820,14 @@ tour.modifiers.new("plis", "DISPLACE").texture = plis
 tour.modifiers["plis"].strength = 0.025
 
 
-def pan(depart, longueur, largeur, phase, ampleur):
+PANS = []
+CLAQUE = 8  # battements de l'écharpe par boucle (1 par seconde)
+
+
+def forme_pan(depart, longueur, largeur, phase, ampleur, nu=60, nv=6):
     cote = VENT.cross(Vector((0, 0, 1))).normalized()
     haut = cote.cross(VENT).normalized()
-    bm = bmesh.new()
-    nu, nv = 60, 6
-    rangs = []
+    pts = []
     for i in range(nu + 1):
         u = i / nu
         tombe = max(0.0, 0.25 - u) * 0.6  # le pan part vers le bas, puis le vent le relève
@@ -794,7 +836,14 @@ def pan(depart, longueur, largeur, phase, ampleur):
         tw = 0.6 * math.sin(u * 4.5 + phase)
         axe = haut * math.cos(tw) + cote * math.sin(tw)
         w = largeur * (1 - 0.2 * u)
-        rangs.append([bm.verts.new(c + axe * (w * (j / nv - 0.5))) for j in range(nv + 1)])
+        pts.append([c + axe * (w * (j / nv - 0.5)) for j in range(nv + 1)])
+    return pts
+
+
+def pan(depart, longueur, largeur, phase, ampleur):
+    bm = bmesh.new()
+    nu, nv = 60, 6
+    rangs = [[bm.verts.new(p) for p in rang] for rang in forme_pan(depart, longueur, largeur, phase, ampleur)]
     for i in range(nu):
         for j in range(nv):
             bm.faces.new((rangs[i][j], rangs[i + 1][j], rangs[i + 1][j + 1], rangs[i][j + 1]))
@@ -805,6 +854,15 @@ def pan(depart, longueur, largeur, phase, ampleur):
     o.modifiers.new("lisse", "SUBSURF").levels = 2
     o.data.materials.append(ECHARPE)
     for f in o.data.polygons: f.use_smooth = True
+    PANS.append((m, (depart, longueur, largeur, phase, ampleur)))
+
+
+def vent_dans_echarpe(scene, *_):  # à chaque image du film : la phase recule, l'onde court vers le bout du pan
+    u = (scene.frame_current - 1) / IMAGES
+    for m, (depart, longueur, largeur, phase, ampleur) in PANS:
+        pts = [p for rang in forme_pan(depart, longueur, largeur, phase - 2 * math.pi * CLAQUE * u, ampleur) for p in rang]
+        m.vertices.foreach_set("co", [x for p in pts for x in p])
+        m.update()
 
 
 pan(P(-0.17, -0.02, 0.66), 0.95, 0.15, 0.0, 0.11)
@@ -1128,7 +1186,16 @@ sc.camera = cam
 if MODE == "devant":
     FOND.hide_render = True
 else:
-    DEVANT.hide_render = MODE == "fond"  # « apercu » : tout dans la même image
-sc.render.filepath = OUT
-bpy.ops.render.render(write_still=True)
+    DEVANT.hide_render = MODE in ("fond", "film")  # « apercu » : tout dans la même image
+if MODE == "film":
+    a, b = (int(v) for v in args[6].split(":")) if len(args) > 6 else (1, IMAGES)
+    sc.frame_start, sc.frame_end = a, b
+    sc.render.fps = 24
+    sc.render.use_persistent_data = True  # la ville et le personnage ne se reconstruisent pas à chaque image
+    bpy.app.handlers.frame_change_pre.append(vent_dans_echarpe)
+    sc.render.filepath = OUT.rstrip("/") + "/"
+    bpy.ops.render.render(animation=True)
+else:
+    sc.render.filepath = OUT
+    bpy.ops.render.render(write_still=True)
 print("rendu :", OUT)

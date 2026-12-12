@@ -25,7 +25,11 @@ a { color: var(--violet); }
 .p-fond { transform: translate(calc(var(--px, 0) * -12px), calc(var(--py, 0) * -8px)); }
 .p-devant { transform: translate(calc(var(--px, 0) * 34px), calc(var(--py, 0) * 18px)); }
 .plan > div { position: absolute; inset: 0; }
-.plan img, .plan canvas { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 48% 58%; }
+.plan img, .plan canvas, .plan video { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 48% 58%; }
+.souffle { position: absolute; inset: 0; }
+/* la boucle filmée (tools/artsolidaire/film.mjs) : sa première image est l'image fixe, elle apparaît en fondu par-dessus */
+.plan video { position: absolute; inset: 0; opacity: 0; transition: opacity 1.6s ease; }
+.plan video.joue { opacity: 1; }
 .plan canvas { position: absolute; inset: 0; pointer-events: none; }
 .plan canvas.halo { filter: blur(9px) saturate(1.4); mix-blend-mode: screen; }
 .p-devant img { transform-origin: 50% 6%; filter: saturate(1.45) brightness(1.08); }
@@ -33,7 +37,7 @@ a { color: var(--violet); }
 .vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 55%, transparent 50%, #000b); }
 .grain { position: absolute; inset: -50%; opacity: .14; mix-blend-mode: overlay; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); }
 @media (prefers-reduced-motion: no-preference) {
-  .p-fond img { animation: respire 20s ease-in-out infinite alternate; }
+  .p-fond .souffle { animation: respire 20s ease-in-out infinite alternate; }
   .p-devant img { animation: balance 6.5s ease-in-out infinite alternate; }
   .grain { animation: grain .8s steps(5) infinite; }
 }
@@ -256,7 +260,7 @@ tr.sel td { background: #e3d2ff !important; }
   .fl-volume input { width: 64px; }
 
   .accueil { align-items: flex-end; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
-  .plan img, .plan canvas { object-position: 49% 45%; }
+  .plan img, .plan canvas, .plan video { object-position: 49% 45%; }
   .sticker { width: 100%; max-height: 78vh; max-height: 78dvh; }
   .sticker .degrade { height: 34px; }
   .tuiles { max-height: none; } /* une seule zone qui défile, la carte */
@@ -272,7 +276,7 @@ tr.sel td { background: #e3d2ff !important; }
 </style>
 
 <div class="scene" id="scene" aria-hidden="true">
-  <div class="plan p-fond"><div><img src="assets/artsolidaire/fond.webp?v=4" srcset="assets/artsolidaire/fond-1280.webp?v=4 1280w, assets/artsolidaire/fond.webp?v=4 2560w" sizes="108vw" alt=""></div></div>
+  <div class="plan p-fond"><div><div class="souffle"><img src="assets/artsolidaire/fond.webp?v=4" srcset="assets/artsolidaire/fond-1280.webp?v=4 1280w, assets/artsolidaire/fond.webp?v=4 2560w" sizes="108vw" alt=""><video muted loop playsinline preload="none" aria-hidden="true"></video></div></div></div>
   <div class="plan p-devant"><div><img src="assets/artsolidaire/devant.webp?v=4" srcset="assets/artsolidaire/devant-1280.webp?v=4 1280w, assets/artsolidaire/devant.webp?v=4 2560w" sizes="108vw" alt=""></div></div>
   <div class="trame"></div><div class="vignette"></div><div class="grain"></div>
 </div>
@@ -444,11 +448,20 @@ function placer(img, ix, iy, W, H) {
   const [ox, oy] = getComputedStyle(img).objectPosition.split(' ').map((v) => parseFloat(v) / 100);
   return [(cw - W * s) * ox + ix * s, (ch - H * s) * oy + iy * s, cw, ch];
 }
+// Le ciel vivant : la boucle filmée remplace l'image fixe une fois l'arrivée finie (pas si l'on demande moins
+// d'animations ou d'économiser les données) ; en 1280 sur les petits écrans.
+function ciel() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) return;
+  const v = $('scene').querySelector('.p-fond video');
+  v.src = `assets/artsolidaire/${innerWidth * devicePixelRatio > 1400 ? 'ciel' : 'ciel-1280'}.mp4?v=1`;
+  v.addEventListener('playing', () => v.classList.add('joue'), { once: true });
+  v.play().catch(() => {}); // lecture refusée (mode économie d'énergie) : l'image fixe reste
+}
 async function intro() {
   const html = document.documentElement;
   if (!html.classList.contains('avec-intro')) return;
   sessionStorage.setItem('artsolidaire.intro', '1');
-  const voile = $('intro'), fond = $('scene').querySelector('.p-fond img'), camera = fond.parentNode, guirlande = $('scene').querySelector('.p-devant > div');
+  const voile = $('intro'), fond = $('scene').querySelector('.p-fond img'), souffle = fond.parentNode, camera = souffle.parentNode, guirlande = $('scene').querySelector('.p-devant > div');
   const lever = () => { voile.classList.add('fin'); setTimeout(() => html.classList.remove('avec-intro'), 1000); };
   let lum;
   try {
@@ -465,7 +478,7 @@ async function intro() {
   const [fx, fy, cw, ch] = placer(fond, 640, 200, W, H);
   const pres = innerWidth > 700 ? 2.4 : 1.9;
   Object.assign(camera.style, { transformOrigin: `${fx}px ${fy}px` });
-  fond.style.animation = 'none'; // la respiration reprendra à la fin, sans décaler les lumières pendant le film
+  souffle.style.animation = 'none'; // la respiration reprendra à la fin, sans décaler les lumières pendant le film
   guirlande.style.transformOrigin = '50% 0';
 
   const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
@@ -509,7 +522,7 @@ async function intro() {
   const ranger = () => {
     removeEventListener('pointerdown', passer); removeEventListener('keydown', passer);
     toile.remove(); halo.remove();
-    for (const el of [camera, fond, guirlande]) el.removeAttribute('style');
+    for (const el of [camera, souffle, fond, guirlande]) el.removeAttribute('style');
   };
   const pas = (now) => {
     if (!debut) { debut = now; lever(); }
@@ -1152,5 +1165,7 @@ etatVolume();
 
 const heure = () => { $('heure').textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
 heure(); setInterval(heure, 20_000);
-intro().then(demarrer);
+const arrivee = intro();
+arrivee.then(demarrer);
+arrivee.finally(() => setTimeout(ciel, 1200));
 </script>

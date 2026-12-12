@@ -33,7 +33,11 @@
   calques, `fond` et `devant` (guirlande, transparent), puis `tools/artsolidaire/post.mjs` (halo des lumières, WebP 2560 et
   1280 dans `site/assets/artsolidaire/`). Le 6e argument choisit l'angle (`contre-plongee`, retenu : vu d'en bas, de dos,
   la tête devant une lune géante ; aussi `profil`, `large`, `face`, `dos`), la lune et le vent suivent ; le mode
-  `apercu` rend tout dans une seule image. Les vues `perso-a` à `perso-d` montrent le personnage sous quatre angles :
+  `apercu` rend tout dans une seule image. Le mode `film` rend le fond en boucle de 8 s (192 images : écharpe au vent,
+  nuages et fils devant la lune qui glissent, étoiles qui scintillent ; la première image est le `fond`), puis
+  `tools/artsolidaire/film.mjs` y met le même halo et encode `ciel.mp4` et `ciel-1280.mp4` avec le FFmpeg de Blender
+  (`encode.py`), un ffmpeg quelconque ne faisant que mettre l'index en tête sans réencoder ; la page la fond par-dessus
+  l'image fixe après l'arrivée. Piège : l'encodeur `h264_mf` (ffmpeg de CapCut) plante au-delà d'une dizaine d'images. Les vues `perso-a` à `perso-d` montrent le personnage sous quatre angles :
   les regarder avant de publier (vêtements qui dépassent, mains, semelles). Pas de texte, de casque ni de cœur dans
   l'image, à leur demande ; vêtements en métaballes avec des plis, jamais en blocs.
   Piège : des milliers d'objets créés un par un rendent Blender très lent ; la ville est faite en un maillage par matière.
