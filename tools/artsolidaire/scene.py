@@ -1,10 +1,15 @@
-# Fond de l'espace Art Solidaire (site/artsolidaire) : une bulle de ciel d'aube dans la nuit, un rocher, une silhouette
-# qui lève un téléphone allumé (l'écoute de nuit de Nightline), une guirlande d'étoiles en papier et des lucioles.
-#   blender -b -P tools/artsolidaire/scene.py -- <fond|devant> <sortie.png> <largeur> <hauteur> [échantillons]
-# « fond » : toute la scène sauf la guirlande et les lucioles ; « devant » : elles seules, sur fond transparent
-# (la page les fait bouger plus que le fond quand la souris bouge).
+# Fond de l'espace Art Solidaire (site/artsolidaire) : le toit d'un immeuble, juste avant l'aube, au-dessus d'une ville
+# qui dort encore. Quelqu'un est assis sur le muret, capuche relevée, casque sur les oreilles, téléphone allumé (l'écoute
+# de nuit de Nightline). Clins d'œil à leurs pochettes, sans les recopier : le ciel rose et bleu, la grosse lune au halo
+# rose, la guirlande d'étoiles en papier, l'écharpe rose au vent de « Là où fleurissent les pierres ». Pas de texte
+# ni d'enseigne dans l'image, à leur demande.
+#   blender -b -P tools/artsolidaire/scene.py -- <vue> <sortie.png> <largeur> <hauteur> [échantillons]
+# Vues : « fond » (toute la scène sauf la guirlande et les poussières), « devant » (elles seules, sur fond transparent :
+# la page les fait bouger plus que le fond), et « perso-a » à « perso-d » (gros plans du personnage sous quatre angles,
+# pour vérifier que rien ne dépasse).
 import bpy, bmesh, math, random, sys
-from mathutils import Vector
+from mathutils import Vector, Euler, Matrix
+from mathutils.geometry import intersect_point_line
 
 args = sys.argv[sys.argv.index("--") + 1:]
 MODE, OUT, W, H = args[0], args[1], int(args[2]), int(args[3])
@@ -16,6 +21,7 @@ sc = bpy.context.scene
 sc.render.engine = "CYCLES"
 sc.cycles.samples = SAMPLES
 sc.cycles.use_denoising = True
+sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False
 sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = W, H, 100
 sc.render.image_settings.file_format = "PNG"
 sc.render.image_settings.color_mode = "RGBA"
@@ -34,7 +40,6 @@ try:
             if [d for d in prefs.devices if d.type != "CPU"]:
                 for d in prefs.devices: d.use = d.type != "CPU"
                 sc.cycles.device = "GPU"
-                print("GPU :", kind)
                 break
         except TypeError:
             pass
@@ -51,52 +56,21 @@ def coll(name):
 FOND, DEVANT = coll("fond"), coll("devant")
 
 
-def link(obj, c):
+def link(obj, c=None):
+    c = c or FOND
     for u in obj.users_collection: u.objects.unlink(obj)
     c.objects.link(obj)
     return obj
 
 
-def mat(name, build):
+def mat(name, build, volume=False):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     for n in list(nt.nodes): nt.nodes.remove(n)
     out = nt.nodes.new("ShaderNodeOutputMaterial")
-    nt.links.new(build(nt), out.inputs[0])
+    nt.links.new(build(nt), out.inputs[1 if volume else 0])
     return m
-
-
-def principled(color, rough=0.6, emit=None, strength=0.0):
-    def b(nt):
-        p = nt.nodes.new("ShaderNodeBsdfPrincipled")
-        p.inputs["Base Color"].default_value = (*color, 1)
-        p.inputs["Roughness"].default_value = rough
-        if emit:
-            p.inputs["Emission Color"].default_value = (*emit, 1)
-            p.inputs["Emission Strength"].default_value = strength
-        return p.outputs[0]
-    return b
-
-
-def emission(color, strength):
-    def b(nt):
-        e = nt.nodes.new("ShaderNodeEmission")
-        e.inputs[0].default_value = (*color, 1)
-        e.inputs[1].default_value = strength
-        return e.outputs[0]
-    return b
-
-
-def ramp(nt, stops):
-    r = nt.nodes.new("ShaderNodeValToRGB")
-    els = r.color_ramp.elements
-    els[0].position, els[0].color = stops[0][0], (*stops[0][1], 1)
-    els[1].position, els[1].color = stops[-1][0], (*stops[-1][1], 1)
-    for pos, col in stops[1:-1]:
-        e = els.new(pos)
-        e.color = (*col, 1)
-    return r
 
 
 def node(nt, kind, op=None, **inputs):
@@ -106,279 +80,871 @@ def node(nt, kind, op=None, **inputs):
     return n
 
 
+def calc(nt, op, a, b=None, c=None):  # une opération mathématique ; a, b, c : sortie de nœud ou nombre
+    n = nt.nodes.new("ShaderNodeMath")
+    n.operation = op
+    for i, v in enumerate((a, b, c)):
+        if v is None: continue
+        nt.links.new(v, n.inputs[i]) if hasattr(v, "links") else setattr(n.inputs[i], "default_value", v)
+    return n.outputs[0]
+
+
+def principled(color, rough=0.6, emit=None, strength=0.0, **extra):
+    def b(nt):
+        p = nt.nodes.new("ShaderNodeBsdfPrincipled")
+        p.inputs["Base Color"].default_value = (*color, 1)
+        p.inputs["Roughness"].default_value = rough
+        for k, v in extra.items(): p.inputs[k].default_value = v
+        if emit:
+            p.inputs["Emission Color"].default_value = (*emit, 1)
+            p.inputs["Emission Strength"].default_value = strength
+        return p.outputs[0]
+    return b
+
+
+def emission(color, strength):
+    def b(nt):
+        return node(nt, "ShaderNodeEmission", i0=(*color, 1), i1=strength).outputs[0]
+    return b
+
+
+def ramp(nt, stops, interp="LINEAR"):
+    r = nt.nodes.new("ShaderNodeValToRGB")
+    r.color_ramp.interpolation = interp
+    els = r.color_ramp.elements
+    els[0].position, els[0].color = stops[0][0], (*stops[0][1], 1)
+    els[1].position, els[1].color = stops[-1][0], (*stops[-1][1], 1)
+    for pos, col in stops[1:-1]:
+        e = els.new(pos)
+        e.color = (*col, 1)
+    return r
+
+
+def mix_rgb(nt, fac, a, b, blend="MIX"):
+    m = nt.nodes.new("ShaderNodeMix"); m.data_type = "RGBA"; m.blend_type = blend
+    for i, v in ((0, fac), (6, a), (7, b)):
+        nt.links.new(v, m.inputs[i]) if hasattr(v, "links") else setattr(m.inputs[i], "default_value", v)
+    return m.outputs[2]
+
+
 def hexa(h):  # couleur sRGB -> linéaire
     c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
     return tuple(x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c)
 
 
-def fondu(nt, couleur, force, facteur):
-    """Émission qui s'efface vers le transparent selon « facteur » (0 : rien, 1 : pleine)."""
-    e = node(nt, "ShaderNodeEmission", i0=(*couleur, 1), i1=force)
-    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
-    mx = nt.nodes.new("ShaderNodeMixShader")
-    nt.links.new(facteur, mx.inputs[0]); nt.links.new(tr.outputs[0], mx.inputs[1]); nt.links.new(e.outputs[0], mx.inputs[2])
-    return mx.outputs[0]
+def rgba(h): return (*hexa(h), 1)
 
 
-# --- Ciel de nuit : dégradé indigo, voile violet et étoiles -------------------------------------------------------
-world = bpy.data.worlds.new("nuit")
+def boite(x0, x1, y0, y1, z0, z1, materiau, c=None, biseau=0.0):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), scale=(x1 - x0, y1 - y0, z1 - z0))
+    o = link(bpy.context.object, c)
+    o.data.materials.append(materiau)
+    if biseau:
+        bpy.ops.object.transform_apply(scale=True)
+        b = o.modifiers.new("biseau", "BEVEL"); b.width, b.segments = biseau, 3
+    return o
+
+
+def cylindre(r, h, loc, materiau, rot=(0, 0, 0), c=None, verts=32):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=r, depth=h, location=loc, rotation=rot)
+    o = link(bpy.context.object, c)
+    o.data.materials.append(materiau)
+    return o
+
+
+def sphere(r, loc, materiau, scale=(1, 1, 1), c=None, lisse=True):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=r, location=loc, scale=scale)
+    o = link(bpy.context.object, c)
+    o.data.materials.append(materiau)
+    if lisse: bpy.ops.object.shade_smooth()
+    return o
+
+
+LOTS = {}
+
+
+def lot(materiau):  # la ville est construite dans un seul maillage par matière : des milliers d'objets rendraient Blender très lent
+    if materiau.name not in LOTS:
+        bm = bmesh.new()
+        LOTS[materiau.name] = (bm, materiau, bm.faces.layers.float.new("alea"))
+    return LOTS[materiau.name]
+
+
+def marque(materiau, verts, alea):
+    lay = lot(materiau)[2]
+    for f in {f for v in verts for f in v.link_faces}: f[lay] = alea
+
+
+def l_boite(x0, x1, y0, y1, z0, z1, materiau, alea=0.0):
+    bm = lot(materiau)[0]
+    r = bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)) @ Matrix.Diagonal((x1 - x0, y1 - y0, z1 - z0, 1)))
+    marque(materiau, r["verts"], alea)
+
+
+def l_cylindre(r, h, loc, materiau, verts=16, r2=None):
+    bm = lot(materiau)[0]
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=verts, radius1=r, radius2=r if r2 is None else r2, depth=h, matrix=Matrix.Translation(loc))
+
+
+def l_sphere(r, loc, materiau, sz=1.0):
+    bm = lot(materiau)[0]
+    bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=r, matrix=Matrix.Translation(loc) @ Matrix.Diagonal((1, 1, sz, 1)))
+
+
+def fin_lots():
+    for nom, (bm, materiau, _) in LOTS.items():
+        m = bpy.data.meshes.new(nom); bm.to_mesh(m); bm.free()
+        o = bpy.data.objects.new(nom, m)
+        FOND.objects.link(o)
+        m.materials.append(materiau)
+
+
+def az_el(az, el):  # direction depuis l'azimut (0 = droit devant, +Y ; positif = vers la droite) et la hauteur, en degrés
+    az, el = math.radians(az), math.radians(el)
+    return Vector((math.sin(az) * math.cos(el), math.cos(az) * math.cos(el), math.sin(el)))
+
+
+def lampe(kind, loc, energie, couleur, taille=0.05, vise=None):
+    bpy.ops.object.light_add(type=kind, location=loc)
+    l = bpy.context.object
+    l.data.energy, l.data.color = energie, couleur
+    if kind == "AREA": l.data.size = taille
+    elif kind in ("POINT", "SPOT"): l.data.shadow_soft_size = taille
+    if vise is not None: l.rotation_euler = (Vector(vise) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+    l.visible_camera = False
+    return l
+
+
+# --- Le ciel : aube rose et orangée à droite derrière la ville, nuit indigo au-dessus, nuages, étoiles, lune -------
+CAP = 24  # la caméra regarde un peu à droite de +Y
+LUNE = az_el(CAP - 15, 14)
+SOLEIL = az_el(CAP + 26, -3)
+world = bpy.data.worlds.new("aube")
 sc.world = world
 world.use_nodes = True
 nt = world.node_tree
 for n in list(nt.nodes): nt.nodes.remove(n)
 tc = nt.nodes.new("ShaderNodeTexCoord")
+dirn = node(nt, "ShaderNodeVectorMath", "NORMALIZE")
+nt.links.new(tc.outputs["Generated"], dirn.inputs[0])
 sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-nt.links.new(tc.outputs["Generated"], sep.inputs[0])
-mr = node(nt, "ShaderNodeMapRange", i1=-0.3, i2=0.8)
-nt.links.new(sep.outputs[2], mr.inputs[0])
-grad = ramp(nt, [(0.0, hexa("05061a")), (0.45, hexa("1d1258")), (0.62, hexa("0b0c33")), (1.0, hexa("03040f"))])
-nt.links.new(mr.outputs[0], grad.inputs[0])
-voile = node(nt, "ShaderNodeTexNoise", Scale=2.2, Detail=8.0, Roughness=0.6)
-nt.links.new(tc.outputs["Generated"], voile.inputs[0])
-voile_c = ramp(nt, [(0.5, (0, 0, 0)), (0.72, hexa("3a1670"))])
-nt.links.new(voile.outputs[0], voile_c.inputs[0])
-vor = node(nt, "ShaderNodeTexVoronoi", Scale=220.0)
-nt.links.new(tc.outputs["Generated"], vor.inputs[0])
-pts = node(nt, "ShaderNodeMapRange", i1=0.0, i2=0.05, i3=1.0, i4=0.0)
-nt.links.new(vor.outputs["Distance"], pts.inputs[0])
-dens = node(nt, "ShaderNodeTexNoise", Scale=30.0)
-nt.links.new(tc.outputs["Generated"], dens.inputs[0])
-dmask = node(nt, "ShaderNodeMath", "GREATER_THAN", i1=0.5)
-nt.links.new(dens.outputs[0], dmask.inputs[0])
-star = node(nt, "ShaderNodeMath", "MULTIPLY")
-nt.links.new(pts.outputs[0], star.inputs[0]); nt.links.new(dmask.outputs[0], star.inputs[1])
-star2 = node(nt, "ShaderNodeMath", "MULTIPLY", i1=7.0)
-nt.links.new(star.outputs[0], star2.inputs[0])
-a1 = nt.nodes.new("ShaderNodeMix"); a1.data_type = "RGBA"; a1.blend_type = "ADD"; a1.inputs[0].default_value = 1
-nt.links.new(grad.outputs[0], a1.inputs[6]); nt.links.new(voile_c.outputs[0], a1.inputs[7])
-a2 = nt.nodes.new("ShaderNodeMix"); a2.data_type = "RGBA"; a2.blend_type = "ADD"; a2.inputs[0].default_value = 1
-nt.links.new(a1.outputs[2], a2.inputs[6]); nt.links.new(star2.outputs[0], a2.inputs[7])
+nt.links.new(dirn.outputs[0], sep.inputs[0])
+el = sep.outputs[2]
+haut = node(nt, "ShaderNodeMapRange", i1=-0.04, i2=0.8)
+nt.links.new(el, haut.inputs[0])
+ciel = ramp(nt, [(0.0, hexa("ff9fc2")), (0.05, hexa("ffc0d2")), (0.1, hexa("b9c8ff")), (0.2, hexa("6f7fe0")),
+                 (0.38, hexa("2c2a8a")), (0.62, hexa("120c45")), (1.0, hexa("04041a"))])
+nt.links.new(haut.outputs[0], ciel.inputs[0])
+# lueur du soleil encore sous l'horizon
+sh = Vector((SOLEIL.x, SOLEIL.y, 0)).normalized()
+dsol = node(nt, "ShaderNodeVectorMath", "DOT_PRODUCT"); nt.links.new(dirn.outputs[0], dsol.inputs[0]); dsol.inputs[1].default_value = sh
+dpos = calc(nt, "MAXIMUM", dsol.outputs["Value"], 0.0)
+lueur = calc(nt, "POWER", dpos, 5.0)
+bas = node(nt, "ShaderNodeMapRange", i1=0.3, i2=-0.02); nt.links.new(el, bas.inputs[0])
+bas2 = calc(nt, "POWER", bas.outputs[0], 2.5)
+glow = calc(nt, "MULTIPLY", lueur, bas2)
+glow2 = calc(nt, "MULTIPLY", glow, 1.6)
+c1 = mix_rgb(nt, glow2, ciel.outputs[0], rgba("ff9466"), "ADD")
+# nuages : du bruit projeté sur un plafond, étirés vers l'horizon, éclairés du côté de l'aube
+elc = calc(nt, "MAXIMUM", el, 0.025)
+cb = nt.nodes.new("ShaderNodeCombineXYZ")
+for i in range(3): nt.links.new(elc, cb.inputs[i])
+plaf = node(nt, "ShaderNodeVectorMath", "DIVIDE"); nt.links.new(dirn.outputs[0], plaf.inputs[0]); nt.links.new(cb.outputs[0], plaf.inputs[1])
+plaf2 = node(nt, "ShaderNodeVectorMath", "MULTIPLY"); nt.links.new(plaf.outputs[0], plaf2.inputs[0]); plaf2.inputs[1].default_value = (0.35, 0.9, 1)
+nb = node(nt, "ShaderNodeTexNoise", Scale=0.55, Detail=8.0, Roughness=0.62)
+nt.links.new(plaf2.outputs[0], nb.inputs[0])
+nm = node(nt, "ShaderNodeMapRange", i1=0.5, i2=0.66); nt.links.new(nb.outputs[0], nm.inputs[0])
+band = node(nt, "ShaderNodeMapRange", i1=0.015, i2=0.06); nt.links.new(el, band.inputs[0])
+band2 = node(nt, "ShaderNodeMapRange", i1=0.42, i2=0.22); nt.links.new(el, band2.inputs[0])
+nuage = calc(nt, "MULTIPLY", calc(nt, "MULTIPLY", nm.outputs[0], band.outputs[0]), band2.outputs[0])
+nuage = calc(nt, "MULTIPLY", nuage, 0.9)
+eclaire = calc(nt, "MINIMUM", calc(nt, "MULTIPLY", calc(nt, "POWER", dpos, 2.0), 1.4), 1.0)
+coul_n = mix_rgb(nt, eclaire, rgba("43306e"), rgba("ff9aa6"))
+c2 = mix_rgb(nt, nuage, c1, coul_n)
+# étoiles, cachées par les nuages et éteintes près de l'horizon
+vor = node(nt, "ShaderNodeTexVoronoi", Scale=300.0)
+nt.links.new(dirn.outputs[0], vor.inputs[0])
+pts = node(nt, "ShaderNodeMapRange", i1=0.0, i2=0.04, i3=1.0, i4=0.0); nt.links.new(vor.outputs["Distance"], pts.inputs[0])
+nuit = node(nt, "ShaderNodeMapRange", i1=0.15, i2=0.45); nt.links.new(el, nuit.inputs[0])
+dens = node(nt, "ShaderNodeTexNoise", Scale=30.0); nt.links.new(dirn.outputs[0], dens.inputs[0])
+etoiles = calc(nt, "MULTIPLY", calc(nt, "MULTIPLY", pts.outputs[0], nuit.outputs[0]), calc(nt, "GREATER_THAN", dens.outputs[0], 0.48))
+etoiles = calc(nt, "MULTIPLY", calc(nt, "MULTIPLY", etoiles, calc(nt, "SUBTRACT", 1.0, nuage)), 5.0)
+c3 = mix_rgb(nt, 1.0, c2, etoiles, "ADD")
+# la lune : grosse, piquée de mers, dans un halo rose (le clin d'œil à leur bulle)
+dl = node(nt, "ShaderNodeVectorMath", "DOT_PRODUCT"); nt.links.new(dirn.outputs[0], dl.inputs[0]); dl.inputs[1].default_value = LUNE
+R_LUNE = 2.6
+disque = node(nt, "ShaderNodeMapRange", i1=math.cos(math.radians(R_LUNE + 0.08)), i2=math.cos(math.radians(R_LUNE - 0.08)))
+nt.links.new(dl.outputs["Value"], disque.inputs[0])
+halo = node(nt, "ShaderNodeMapRange", i1=math.cos(math.radians(22)), i2=math.cos(math.radians(R_LUNE)))
+nt.links.new(dl.outputs["Value"], halo.inputs[0])
+halo2 = calc(nt, "MULTIPLY", calc(nt, "POWER", halo.outputs[0], 3.5), 0.9)
+mers = node(nt, "ShaderNodeTexNoise", Scale=90.0, Detail=5.0); nt.links.new(dirn.outputs[0], mers.inputs[0])
+mers_c = ramp(nt, [(0.42, hexa("fff4fb")), (0.6, hexa("d7c3ea"))]); nt.links.new(mers.outputs[0], mers_c.inputs[0])
+c4 = mix_rgb(nt, halo2, c3, rgba("ff6fc0"), "ADD")
+c5 = mix_rgb(nt, disque.outputs[0], c4, mers_c.outputs[0])
+force = calc(nt, "MULTIPLY_ADD", disque.outputs[0], 2.5, 1.0)
 bg = nt.nodes.new("ShaderNodeBackground")
-nt.links.new(a2.outputs[2], bg.inputs[0])
-out = nt.nodes.new("ShaderNodeOutputWorld")
-nt.links.new(bg.outputs[0], out.inputs[0])
-
-# --- La bulle : un disque de ciel d'aube vu en fish-eye, nuages roses, bord lumineux ------------------------------
-R, CENTRE = 10.5, Vector((1.6, 9.0, 10.2))
-bpy.ops.mesh.primitive_circle_add(vertices=256, radius=R, fill_type="NGON", location=CENTRE, rotation=(math.pi / 2, 0, 0))
-disque = link(bpy.context.object, FOND)
+nt.links.new(c5, bg.inputs[0]); nt.links.new(force, bg.inputs[1])
+nt.links.new(bg.outputs[0], nt.nodes.new("ShaderNodeOutputWorld").inputs[0])
 
 
-def aube(nt):
+# --- La ville : immeubles variés, fenêtres allumées ou qui reflètent le ciel, toits encombrés, brume rose au loin ---
+def brume(nt, surface, pos_z):  # mêle une surface à la brume selon la distance à la caméra (et la hauteur)
+    cam = nt.nodes.new("ShaderNodeCameraData")
+    dist = node(nt, "ShaderNodeMapRange", i1=40.0, i2=560.0); nt.links.new(cam.outputs["View Distance"], dist.inputs[0])
+    d2 = calc(nt, "POWER", dist.outputs[0], 1.25)
+    hz = node(nt, "ShaderNodeMapRange", i1=-45.0, i2=30.0); nt.links.new(pos_z, hz.inputs[0])
+    teinte = ramp(nt, [(0.0, hexa("2a1d55")), (0.55, hexa("b0729f")), (1.0, hexa("f2a3c0"))]); nt.links.new(hz.outputs[0], teinte.inputs[0])
+    e = node(nt, "ShaderNodeEmission", i1=0.75); nt.links.new(teinte.outputs[0], e.inputs[0])
+    m = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(d2, m.inputs[0]); nt.links.new(surface, m.inputs[1]); nt.links.new(e.outputs[0], m.inputs[2])
+    return m.outputs[0]
+
+
+def facade(nt):
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    info = nt.nodes.new("ShaderNodeAttribute"); info.attribute_name = "alea"
+    rnd = info.outputs["Fac"]
+    sp = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(geo.outputs["Position"], sp.inputs[0])
+    sn = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(geo.outputs["Normal"], sn.inputs[0])
+    # une trame de fenêtres propre à chaque immeuble
+    pas = calc(nt, "MULTIPLY_ADD", rnd, 0.22, 0.34)  # fenêtres par mètre
+    u = calc(nt, "ADD", calc(nt, "ADD", sp.outputs[0], sp.outputs[1]), calc(nt, "MULTIPLY", rnd, 97.0))
+    gu = calc(nt, "MULTIPLY", u, pas)
+    gv = calc(nt, "MULTIPLY", calc(nt, "SUBTRACT", sp.outputs[2], calc(nt, "MULTIPLY", rnd, 2.0)), 0.31)
+    larg = calc(nt, "MULTIPLY_ADD", calc(nt, "FRACT", calc(nt, "MULTIPLY", rnd, 7.3)), 0.25, 0.22)  # marge de chaque côté
+    fu, fv = calc(nt, "FRACT", gu), calc(nt, "FRACT", gv)
+    masque = calc(nt, "MULTIPLY", calc(nt, "GREATER_THAN", fu, larg), calc(nt, "LESS_THAN", fu, calc(nt, "SUBTRACT", 1.0, larg)))
+    masque = calc(nt, "MULTIPLY", masque, calc(nt, "MULTIPLY", calc(nt, "GREATER_THAN", fv, 0.3), calc(nt, "LESS_THAN", fv, 0.78)))
+    nz = calc(nt, "ABSOLUTE", sn.outputs[2])
+    masque = calc(nt, "MULTIPLY", masque, calc(nt, "LESS_THAN", nz, 0.5))
+    cbn = nt.nodes.new("ShaderNodeCombineXYZ")
+    nt.links.new(calc(nt, "FLOOR", gu), cbn.inputs[0]); nt.links.new(calc(nt, "FLOOR", gv), cbn.inputs[1]); nt.links.new(rnd, cbn.inputs[2])
+    wn = nt.nodes.new("ShaderNodeTexWhiteNoise"); wn.noise_dimensions = "3D"; nt.links.new(cbn.outputs[0], wn.inputs[0])
+    allume = calc(nt, "GREATER_THAN", wn.outputs["Value"], 0.74)
+    sc_ = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(wn.outputs["Color"], sc_.inputs[0])
+    teinte = ramp(nt, [(0.0, hexa("ffb05a")), (0.55, hexa("ffd29a")), (0.72, hexa("e8f0ff")), (0.88, hexa("7fb4ff")), (0.96, hexa("ff7ac0"))], "CONSTANT")
+    nt.links.new(sc_.outputs[0], teinte.inputs[0])
+    # rideau : le haut de certaines fenêtres reste sombre
+    rideau = calc(nt, "MULTIPLY", calc(nt, "GREATER_THAN", sc_.outputs[1], 0.6), calc(nt, "GREATER_THAN", fv, 0.62))
+    lum = calc(nt, "MULTIPLY", calc(nt, "MULTIPLY_ADD", sc_.outputs[2], 5.0, 1.5), calc(nt, "SUBTRACT", 1.0, calc(nt, "MULTIPLY", rideau, 0.85)))
+    fen = node(nt, "ShaderNodeEmission"); nt.links.new(teinte.outputs[0], fen.inputs[0]); nt.links.new(lum, fen.inputs[1])
+    vitre = node(nt, "ShaderNodeBsdfPrincipled", Roughness=0.08); vitre.inputs["Base Color"].default_value = rgba("05060c")
+    # murs : une teinte sombre par immeuble, un bandeau à chaque étage
+    mur_c = ramp(nt, [(0.0, hexa("16121f")), (0.35, hexa("231a26")), (0.7, hexa("181c29")), (1.0, hexa("2a2028"))]); nt.links.new(rnd, mur_c.inputs[0])
+    dalle = calc(nt, "LESS_THAN", fv, 0.08)
+    mur_col = mix_rgb(nt, calc(nt, "MULTIPLY", dalle, 0.6), mur_c.outputs[0], rgba("3a3040"))
+    mur = node(nt, "ShaderNodeBsdfPrincipled", Roughness=0.85); nt.links.new(mur_col, mur.inputs["Base Color"])
+    m1 = nt.nodes.new("ShaderNodeMixShader"); nt.links.new(masque, m1.inputs[0]); nt.links.new(mur.outputs[0], m1.inputs[1]); nt.links.new(vitre.outputs[0], m1.inputs[2])
+    m2 = nt.nodes.new("ShaderNodeMixShader"); nt.links.new(calc(nt, "MULTIPLY", masque, allume), m2.inputs[0])
+    nt.links.new(m1.outputs[0], m2.inputs[1]); nt.links.new(fen.outputs[0], m2.inputs[2])
+    return brume(nt, m2.outputs[0], sp.outputs[2])
+
+
+def brumeux(couleur, rough=0.8, emit=None, force=0.0):  # une matière simple, prise dans la brume
+    def b(nt):
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        sp = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(geo.outputs["Position"], sp.inputs[0])
+        if emit:
+            s = node(nt, "ShaderNodeEmission", i0=(*emit, 1), i1=force).outputs[0]
+        else:
+            s = principled(couleur, rough)(nt)
+        return brume(nt, s, sp.outputs[2])
+    return b
+
+
+VILLE = mat("ville", facade)
+CORNICHE = mat("corniche", brumeux(hexa("3b3346"), 0.7))
+TOLE = mat("tole", brumeux(hexa("4a4652"), 0.45))
+CUVE = mat("cuve", brumeux(hexa("3a2a2c"), 0.8))
+PORTE = mat("porte", brumeux(None, emit=hexa("ffc27a"), force=6.0))
+ROUGE = mat("balise", emission(hexa("ff2a3a"), 40))
+AMPOULE = mat("ampoule", brumeux(None, emit=hexa("ffd08a"), force=25.0))
+SOL = -45.0
+
+
+def toit_encombre(x, y, w, d, top):
+    if random.random() < 0.45:  # château d'eau sur pieds
+        r = random.uniform(0.9, 1.5)
+        cx, cy = x + random.uniform(r + 0.5, w - r - 0.5), y + random.uniform(r + 0.5, d - r - 0.5)
+        for a in range(4):
+            t = math.pi / 4 + a * math.pi / 2
+            l_cylindre(0.08, 1.3, (cx + math.cos(t) * r * 0.75, cy + math.sin(t) * r * 0.75, top + 0.65), TOLE, verts=8)
+        l_cylindre(r, 2.4, (cx, cy, top + 2.5), CUVE, verts=24)
+        l_cylindre(r * 1.05, 0.8, (cx, cy, top + 4.1), TOLE, verts=24, r2=0.0)
+    if random.random() < 0.6:  # cage d'escalier avec sa porte éclairée
+        bx, by = x + random.uniform(0.5, max(0.6, w - 3.5)), y + random.uniform(0.5, max(0.6, d - 3.5))
+        l_boite(bx, bx + 2.6, by, by + 3, top, top + 2.7, CORNICHE)
+        if random.random() < 0.7:
+            l_boite(bx + 0.8, bx + 1.7, by - 0.03, by, top + 0.1, top + 2.1, PORTE)
+    for _ in range(random.randint(0, 3)):  # climatiseurs
+        ax, ay = x + random.uniform(0.5, max(0.6, w - 2)), y + random.uniform(0.5, max(0.6, d - 2))
+        l_boite(ax, ax + 1.3, ay, ay + 0.9, top, top + 0.9, TOLE)
+    if random.random() < 0.12:  # une guirlande d'ampoules sur le toit
+        for i in range(9):
+            l_sphere(0.12, (x + 1 + i * (w - 2) / 8, y + 1.2, top + 2.0 - 0.5 * math.sin(i / 8 * math.pi)), AMPOULE)
+
+
+def immeuble(x, y, w, d, top, detail):
+    l_boite(x, x + w, y, y + d, SOL, top, VILLE, random.random())
+    if not detail:
+        return
+    l_boite(x - 0.2, x + w + 0.2, y - 0.2, y + d + 0.2, top, top + 0.5, CORNICHE)  # corniche qui accroche la lumière
+    if random.random() < 0.3 and w > 8 and d > 8:  # étage en retrait
+        m = random.uniform(0.18, 0.3)
+        h2 = random.uniform(3, 8)
+        l_boite(x + w * m, x + w * (1 - m), y + d * m, y + d * (1 - m), top, top + h2, VILLE, random.random())
+        l_boite(x + w * m - 0.15, x + w * (1 - m) + 0.15, y + d * m - 0.15, y + d * (1 - m) + 0.15, top + h2, top + h2 + 0.4, CORNICHE)
+        top += h2 + 0.4
+    else:
+        top += 0.5
+    toit_encombre(x, y, w, d, top)
+    if top > -12 and random.random() < 0.5:  # antenne et balise rouge
+        l_cylindre(0.06, 5, (x + w / 2, y + d / 2, top + 2.5), TOLE, verts=8)
+        l_sphere(0.25, (x + w / 2, y + d / 2, top + 5.1), ROUGE)
+
+
+for _ in range(900):
+    y = random.uniform(14, 430)
+    x = random.uniform(-1, 1) * (60 + y * 1.2)
+    w, d = random.uniform(6, 16), random.uniform(6, 16)
+    top = random.uniform(-36, -12) if y < 120 else random.uniform(-30, -4) if y < 260 else random.uniform(-24, 18)
+    immeuble(x, y, w, d, top, y < 130)
+for _ in range(260):  # autour de notre immeuble
+    y = random.uniform(-220, 14)
+    x = random.choice((-1, 1)) * random.uniform(18, 140)
+    immeuble(x, y, random.uniform(6, 16), random.uniform(6, 16), random.uniform(-36, -8), abs(x) < 60 and y > -60)
+for x, y, h in ((-120, 360, 48), (-60, 400, 36), (70, 380, 44), (130, 340, 30), (25, 420, 40), (-170, 300, 26)):  # tours au loin
+    immeuble(x, y, 14, 14, h, False)
+    l_cylindre(0.3, 10, (x + 7, y + 7, h + 5), TOLE, verts=8)
+    l_sphere(0.7, (x + 7, y + 7, h + 10.2), ROUGE)
+# la tour de télévision, au fond à gauche
+l_cylindre(3.2, 140, (-95, 470, SOL + 70), CORNICHE, verts=32)
+l_sphere(9, (-95, 470, SOL + 118), CORNICHE, sz=0.7)
+l_cylindre(0.8, 40, (-95, 470, SOL + 145), TOLE, verts=8)
+l_sphere(1.0, (-95, 470, SOL + 165.5), ROUGE)
+# les rues, tout en bas : la lueur orangée des réverbères qui remonte entre les immeubles
+bpy.ops.mesh.primitive_plane_add(size=1600, location=(0, 400, SOL + 0.05))
+link(bpy.context.object).data.materials.append(mat("rues", brumeux(None, emit=hexa("ff9a4a"), force=1.6)))
+
+fin_lots()
+
+
+# --- Notre toit : dalle mouillée, muret et margelle en béton, deux antennes pour la guirlande -----------------------
+def beton(nt, clair=False):
     tc = nt.nodes.new("ShaderNodeTexCoord")
-    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-    nt.links.new(tc.outputs["Object"], sep.inputs[0])
-    ln = node(nt, "ShaderNodeVectorMath", "LENGTH")
-    nt.links.new(tc.outputs["Object"], ln.inputs[0])
-    k = node(nt, "ShaderNodeMath", "MULTIPLY_ADD", i1=0.07, i2=1.0)  # fish-eye : les coordonnées s'étirent au bord
-    nt.links.new(ln.outputs["Value"], k.inputs[0])
-    sc_ = node(nt, "ShaderNodeVectorMath", "SCALE")
-    nt.links.new(tc.outputs["Object"], sc_.inputs[0]); nt.links.new(k.outputs[0], sc_.inputs["Scale"])
-    mp = nt.nodes.new("ShaderNodeMapping")
-    mp.inputs["Scale"].default_value = (0.11, 0.26, 0.11)
-    nt.links.new(sc_.outputs[0], mp.inputs[0])
-    nz = node(nt, "ShaderNodeTexNoise", Scale=1.6, Detail=12.0, Roughness=0.62, Distortion=0.35)
-    nt.links.new(mp.outputs[0], nz.inputs[0])
-    nuages = ramp(nt, [(0.48, (0, 0, 0)), (0.6, (0.6, 0.6, 0.6)), (0.72, (1, 1, 1))])
-    nt.links.new(nz.outputs[0], nuages.inputs[0])
-    hz = node(nt, "ShaderNodeMapRange", i1=-R, i2=R)
-    nt.links.new(sep.outputs[1], hz.inputs[0])  # disque tourné : l'axe Y local monte
-    ciel = ramp(nt, [(0.0, hexa("ff8fb8")), (0.22, hexa("ff7fc4")), (0.45, hexa("6aa6ff")), (1.0, hexa("0e4fe0"))])
-    nt.links.new(hz.outputs[0], ciel.inputs[0])
-    teinte = ramp(nt, [(0.0, hexa("ffc6e6")), (0.5, hexa("ffb8e0")), (1.0, hexa("f4f0ff"))])
-    nt.links.new(hz.outputs[0], teinte.inputs[0])
-    mix = nt.nodes.new("ShaderNodeMix"); mix.data_type = "RGBA"
-    nt.links.new(nuages.outputs[0], mix.inputs[0])
-    nt.links.new(ciel.outputs[0], mix.inputs[6]); nt.links.new(teinte.outputs[0], mix.inputs[7])
-    # Bord de sphère : plus sombre et violet près du bord.
-    bord = node(nt, "ShaderNodeMapRange", i1=R * 0.7, i2=R)
-    nt.links.new(ln.outputs["Value"], bord.inputs[0])
-    pw = node(nt, "ShaderNodeMath", "POWER", i1=2.0)
-    nt.links.new(bord.outputs[0], pw.inputs[0])
-    vig = nt.nodes.new("ShaderNodeMix"); vig.data_type = "RGBA"; vig.blend_type = "MULTIPLY"
-    nt.links.new(pw.outputs[0], vig.inputs[0])
-    nt.links.new(mix.outputs[2], vig.inputs[6])
-    vig.inputs[7].default_value = (*hexa("5a3cc8"), 1)
-    e = node(nt, "ShaderNodeEmission", i1=1.5)
-    nt.links.new(vig.outputs[2], e.inputs[0])
-    return e.outputs[0]
-
-
-disque.data.materials.append(mat("aube", aube))
-bpy.ops.mesh.primitive_torus_add(major_radius=R, minor_radius=0.09, major_segments=256, minor_segments=12,
-                                 location=CENTRE - Vector((0, 0.05, 0)), rotation=(math.pi / 2, 0, 0))
-link(bpy.context.object, FOND).data.materials.append(mat("anneau", emission(hexa("ffe6f6"), 18)))
-
-
-def halo(nt):
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    ln = node(nt, "ShaderNodeVectorMath", "LENGTH")
-    nt.links.new(tc.outputs["Object"], ln.inputs[0])
-    mr = node(nt, "ShaderNodeMapRange", i1=R, i2=R * 1.25, i3=1.0, i4=0.0)
-    nt.links.new(ln.outputs["Value"], mr.inputs[0])
-    pw = node(nt, "ShaderNodeMath", "POWER", i1=2.5)
-    nt.links.new(mr.outputs[0], pw.inputs[0])
-    return fondu(nt, hexa("ff8fd2"), 1.6, pw.outputs[0])
-
-
-bpy.ops.mesh.primitive_circle_add(vertices=256, radius=R * 1.3, fill_type="NGON", location=CENTRE + Vector((0, 0.3, 0)), rotation=(math.pi / 2, 0, 0))
-link(bpy.context.object, FOND).data.materials.append(mat("halo", halo))
-
-# --- Le rocher : un pic de pierre cassante ------------------------------------------------------------------------
-bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=7, radius=1)
-roc = link(bpy.context.object, FOND)
-for v in roc.data.vertices:  # le haut se resserre en pic
-    if v.co.z > -0.2:
-        f = 1 - 0.62 * (v.co.z + 0.2) / 1.2
-        v.co.x, v.co.y = v.co.x * f, v.co.y * f
-roc.scale = (9.5, 6.0, 7.2)
-roc.location = (-0.4, 0.5, -3.4)
-for basis, size, strength in (("VORONOI_CRACKLE", 1.6, 0.32), ("BLENDER_ORIGINAL", 0.6, 0.1)):
-    t = bpy.data.textures.new(basis, "CLOUDS")
-    t.noise_basis, t.noise_type, t.noise_scale, t.noise_depth = basis, "HARD_NOISE", size, 3
-    d = roc.modifiers.new(basis, "DISPLACE")
-    d.texture, d.strength, d.texture_coords = t, strength, "LOCAL"
-
-
-def pierre(nt):
-    tc = nt.nodes.new("ShaderNodeTexCoord")
-    nz = node(nt, "ShaderNodeTexNoise", Scale=9.0, Detail=14.0)
-    nt.links.new(tc.outputs["Object"], nz.inputs[0])
-    bump = node(nt, "ShaderNodeBump", Strength=0.6)
-    nt.links.new(nz.outputs[0], bump.inputs["Height"])
-    col = ramp(nt, [(0.3, hexa("121218")), (0.55, hexa("2a2933")), (0.75, hexa("4a4652"))])
-    nt.links.new(nz.outputs[0], col.inputs[0])
-    p = nt.nodes.new("ShaderNodeBsdfPrincipled")
-    p.inputs["Roughness"].default_value = 0.5
-    p.inputs["Specular IOR Level"].default_value = 0.7
-    nt.links.new(col.outputs[0], p.inputs["Base Color"])
+    nz = node(nt, "ShaderNodeTexNoise", Scale=4.0, Detail=12.0); nt.links.new(tc.outputs["Object"], nz.inputs[0])
+    tache = node(nt, "ShaderNodeTexNoise", Scale=0.8, Detail=4.0); nt.links.new(tc.outputs["Object"], tache.inputs[0])
+    col = ramp(nt, [(0.3, hexa("2b2830" if not clair else "3f3a46")), (0.7, hexa("45414d" if not clair else "5f5868"))]); nt.links.new(nz.outputs[0], col.inputs[0])
+    sale = mix_rgb(nt, calc(nt, "MULTIPLY", tache.outputs[0], 0.6), col.outputs[0], rgba("1c1a20"), "MULTIPLY")
+    bump = node(nt, "ShaderNodeBump", Strength=0.35); nt.links.new(nz.outputs[0], bump.inputs["Height"])
+    fl = node(nt, "ShaderNodeTexNoise", Scale=0.5 if not clair else 1.6, Detail=5.0); nt.links.new(tc.outputs["Object"], fl.inputs[0])
+    flaque = ramp(nt, [(0.52, (1, 1, 1)), (0.57, (0, 0, 0))]); nt.links.new(fl.outputs[0], flaque.inputs[0])
+    rugo = node(nt, "ShaderNodeMapRange", i3=0.04, i4=0.8); nt.links.new(flaque.outputs[0], rugo.inputs[0])
+    fonce = mix_rgb(nt, flaque.outputs[0], rgba("0e0d12"), sale)
+    p = node(nt, "ShaderNodeBsdfPrincipled")
+    nt.links.new(fonce, p.inputs["Base Color"]); nt.links.new(rugo.outputs[0], p.inputs["Roughness"])
     nt.links.new(bump.outputs[0], p.inputs["Normal"])
     return p.outputs[0]
 
 
-roc.data.materials.append(mat("pierre", pierre))
-
-dg = bpy.context.evaluated_depsgraph_get()
-ev = roc.evaluated_get(dg)
-me = ev.to_mesh()
-pts_ = [roc.matrix_world @ v.co for v in me.vertices]
-haut = max((p for p in pts_ if abs(p.x - 0.4) < 1.5 and abs(p.y) < 2.0), key=lambda p: p.z)
-ev.to_mesh_clear()
-
-# --- La silhouette : debout, un bras levé, un téléphone allumé dans la main ---------------------------------------
-noir = mat("silhouette", principled(hexa("0c0b12"), 0.8))
-pieds = haut + Vector((0, 0, -0.1))
-TAILLE = 1.35
+TOIT = mat("toit", beton)
+MARGELLE = mat("margelle", lambda nt: beton(nt, True))
+METAL = mat("metal", principled(hexa("7a7884"), 0.3, Metallic=1.0))
+boite(-12, 12, -10, 2.75, SOL, 0, TOIT)
+boite(-12, 12, 2.75, 3.15, SOL, 0.55, TOIT)
+boite(-12.2, 12.2, 2.68, 3.22, 0.55, 0.62, MARGELLE, biseau=0.015)
 
 
-def piece(op, loc, rot=(0, 0, 0), **kw):
-    op(location=pieds + Vector(loc) * TAILLE, rotation=rot, **kw)
-    o = link(bpy.context.object, FOND)
-    o.scale = o.scale * TAILLE
-    o.data.materials.append(noir)
+def antenne(x, y, h, base=0.0):
+    cylindre(0.025, h - base, (x, y, (h + base) / 2), METAL, verts=12)
+    for i, l in enumerate((1.3, 1.0, 0.75)):
+        cylindre(0.012, l, (x, y, h - 0.15 - i * 0.22), METAL, rot=(0, math.pi / 2, 0.3), verts=8)
+    return Vector((x, y, h - 0.1))
+
+
+A1, A2 = antenne(-2.2, 2.95, 2.5, base=0.62), antenne(4.4, 2.95, 2.8, base=0.62)
+
+# --- Le personnage : corps modelé (squelette + peau lissée), sweat oversize, cargo, baskets, casque, capuche ---------
+S = Vector((0.4, 2.95, 0.62))  # le point d'assise, sur la margelle
+
+
+def P(x, y, z): return S + Vector((x, y, z))
+
+
+J = {  # articulation : (position par rapport à l'assise, rayon ou (largeur, épaisseur))
+    # le sweat (avec la tête et les mains) : il part de l'ourlet, au-dessus des hanches
+    "ourlet": ((0, 0.01, 0.19), 0.17), "taille": ((0, 0.01, 0.33), 0.172), "poitrine": ((0, 0.06, 0.52), 0.21),
+    "cou": ((0, 0.11, 0.67), 0.06), "tete": ((0, 0.17, 0.79), 0.095),
+    "epaule_g": ((-0.21, 0.05, 0.6), 0.095), "coude_g": ((-0.2, 0.28, 0.6), 0.08), "poignet_g": ((-0.42, 0.2, 0.66), 0.07),
+    "bout_g": ((-0.47, 0.2, 0.63), 0.06), "main_g": ((-0.49, 0.203, 0.6), 0.046), "doigts_g": ((-0.5, 0.206, 0.565), 0.03),
+    "epaule_d": ((0.21, 0.05, 0.6), 0.095), "coude_d": ((0.24, 0.22, 0.36), 0.08), "poignet_d": ((0.07, 0.42, 0.54), 0.07),
+    "bout_d": ((0.05, 0.43, 0.575), 0.06), "main_d": ((0.035, 0.44, 0.6), 0.046), "doigts_d": ((0.026, 0.436, 0.632), 0.03),
+    # le pantalon : du bassin (caché sous le sweat) aux chevilles
+    "bassin": ((0, 0, 0.14), 0.16),
+    "hanche_g": ((-0.1, 0, 0.1), 0.108), "genou_g": ((-0.3, 0.16, 0.5), 0.09), "cheville_g": ((-0.45, 0.12, 0.13), 0.075),
+    "hanche_d": ((0.1, 0.02, 0.1), 0.108), "genou_d": ((0.13, 0.43, 0.07), 0.09), "cheville_d": ((0.13, 0.49, -0.33), 0.075),
+}
+HAUT = [("ourlet", "taille", "sweat"), ("taille", "poitrine", "sweat"), ("poitrine", "cou", "sweat"), ("cou", "tete", "peau"),
+        ("poitrine", "epaule_g", "sweat"), ("epaule_g", "coude_g", "sweat"), ("coude_g", "poignet_g", "sweat"), ("poignet_g", "bout_g", "sweat"), ("bout_g", "main_g", "sweat"), ("main_g", "doigts_g", "peau"),
+        ("poitrine", "epaule_d", "sweat"), ("epaule_d", "coude_d", "sweat"), ("coude_d", "poignet_d", "sweat"), ("poignet_d", "bout_d", "sweat"), ("bout_d", "main_d", "sweat"), ("main_d", "doigts_d", "peau")]
+BAS = [("bassin", "hanche_g", "cargo"), ("hanche_g", "genou_g", "cargo"), ("genou_g", "cheville_g", "cargo"),
+       ("bassin", "hanche_d", "cargo"), ("hanche_d", "genou_d", "cargo"), ("genou_d", "cheville_d", "cargo")]
+
+
+def tissu(couleur, fil, coeur=False):  # tissu : velours du sweat ou toile du cargo, grain fin ; le sweat porte un cœur brodé dans le dos
+    def b(nt):
+        geo = nt.nodes.new("ShaderNodeNewGeometry")
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        grain = node(nt, "ShaderNodeTexNoise", Scale=fil, Detail=4.0); nt.links.new(tc.outputs["Object"], grain.inputs[0])
+        nuance = node(nt, "ShaderNodeTexNoise", Scale=6.0, Detail=3.0); nt.links.new(tc.outputs["Object"], nuance.inputs[0])
+        col = mix_rgb(nt, calc(nt, "MULTIPLY", nuance.outputs[0], 0.35), rgba(couleur), rgba("000000"), "MULTIPLY")
+        col = mix_rgb(nt, 0.5, col, rgba(couleur))
+        hauteur = grain.outputs[0]
+        if coeur:
+            sp = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(geo.outputs["Position"], sp.inputs[0])
+            sn = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(geo.outputs["Normal"], sn.inputs[0])
+            dos = calc(nt, "LESS_THAN", sn.outputs[1], -0.45)
+
+            def forme(echelle):  # (u² + v² − 1)³ − u² v³ < 0 : l'intérieur d'un cœur
+                u = calc(nt, "DIVIDE", calc(nt, "SUBTRACT", sp.outputs[0], S.x), echelle)
+                v = calc(nt, "DIVIDE", calc(nt, "SUBTRACT", sp.outputs[2], S.z + 0.4), echelle)
+                u2, v2 = calc(nt, "MULTIPLY", u, u), calc(nt, "MULTIPLY", v, v)
+                a = calc(nt, "SUBTRACT", calc(nt, "ADD", u2, v2), 1.0)
+                f = calc(nt, "SUBTRACT", calc(nt, "MULTIPLY", calc(nt, "MULTIPLY", a, a), a), calc(nt, "MULTIPLY", u2, calc(nt, "MULTIPLY", v2, v)))
+                return calc(nt, "MULTIPLY", calc(nt, "LESS_THAN", f, 0.0), dos)
+            dedans, bord = forme(0.05), forme(0.058)
+            col = mix_rgb(nt, bord, col, rgba("fff2f8"))
+            col = mix_rgb(nt, dedans, col, rgba("ff5fae"))
+            hauteur = calc(nt, "ADD", calc(nt, "MULTIPLY", grain.outputs[0], 0.4), calc(nt, "MULTIPLY", bord, 0.6))
+        bump = node(nt, "ShaderNodeBump", Strength=0.25, Distance=0.002); nt.links.new(hauteur, bump.inputs["Height"])
+        p = node(nt, "ShaderNodeBsdfPrincipled", Roughness=0.9)
+        p.inputs["Sheen Weight"].default_value = 1.0
+        p.inputs["Sheen Roughness"].default_value = 0.35
+        p.inputs["Sheen Tint"].default_value = rgba("ffd0ec")
+        nt.links.new(col, p.inputs["Base Color"]); nt.links.new(bump.outputs[0], p.inputs["Normal"])
+        return p.outputs[0]
+    return b
+
+
+def cotes(couleur):  # bord-côte des poignets et du bas du sweat
+    def b(nt):
+        tc = nt.nodes.new("ShaderNodeTexCoord")
+        sp = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(tc.outputs["Object"], sp.inputs[0])
+        ang = calc(nt, "ARCTAN2", sp.outputs[1], sp.outputs[0])
+        rayure = calc(nt, "ABSOLUTE", calc(nt, "SINE", calc(nt, "MULTIPLY", ang, 34.0)))
+        bump = node(nt, "ShaderNodeBump", Strength=0.6, Distance=0.004); nt.links.new(rayure, bump.inputs["Height"])
+        p = node(nt, "ShaderNodeBsdfPrincipled", Roughness=0.9)
+        p.inputs["Base Color"].default_value = rgba(couleur)
+        p.inputs["Sheen Weight"].default_value = 1.0
+        p.inputs["Sheen Tint"].default_value = rgba("ffd0ec")
+        nt.links.new(bump.outputs[0], p.inputs["Normal"])
+        return p.outputs[0]
+    return b
+
+
+VIOLET, VIOLET_F = "2c2836", "24202d"
+MATS = {
+    "sweat": mat("sweat", tissu(VIOLET, 900, coeur=True)),
+    "cargo": mat("cargo", tissu("1b1c23", 500)),
+    "peau": mat("peau", principled(hexa("c08a6a"), 0.5, **{"Subsurface Weight": 0.3, "Subsurface Radius": (0.02, 0.008, 0.005)})),
+}
+COTES = mat("cotes", cotes(VIOLET_F))
+DOUBLURE = mat("doublure", principled(hexa("2b1f4a"), 0.9))
+
+plis = bpy.data.textures.new("plis", "CLOUDS"); plis.noise_scale = 0.05; plis.noise_depth = 3
+
+
+def dist_seg(p, a, b):
+    q, t = intersect_point_line(p, a, b)
+    q = a if t < 0 else b if t > 1 else q
+    return (p - q).length
+
+
+def squelette(nom, liens, racine):  # un vêtement : squelette + peau lissée + plis, puis une matière par os
+    noms = list(dict.fromkeys([n for a, b, _ in liens for n in (a, b)]))
+    me = bpy.data.meshes.new(nom)
+    me.from_pydata([P(*J[n][0]) for n in noms], [(noms.index(a), noms.index(b)) for a, b, _ in liens], [])
+    o = bpy.data.objects.new(nom, me)
+    FOND.objects.link(o)
+    o.modifiers.new("peau", "SKIN")
+    for i, n in enumerate(noms):
+        r = J[n][1]
+        me.skin_vertices[0].data[i].radius = r if isinstance(r, tuple) else (r, r * 0.88)
+        me.skin_vertices[0].data[i].use_root = n == racine
+    o.modifiers.new("lisse", "SUBSURF").levels = 3
+    dp = o.modifiers.new("plis", "DISPLACE"); dp.texture, dp.strength, dp.mid_level = plis, 0.02, 0.5
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    for m in MATS.values(): o.data.materials.append(m)
+    segs = [(P(*J[a][0]), P(*J[b][0]), list(MATS).index(t)) for a, b, t in liens]
+    for poly in o.data.polygons:
+        poly.material_index = min(segs, key=lambda s: dist_seg(poly.center, s[0], s[1]))[2]
+        poly.use_smooth = True
     return o
 
 
-piece(bpy.ops.mesh.primitive_cylinder_add, (-0.12, 0, 0.42), radius=0.08, depth=0.85)
-piece(bpy.ops.mesh.primitive_cylinder_add, (0.12, 0, 0.42), radius=0.08, depth=0.85)
-piece(bpy.ops.mesh.primitive_cone_add, (0, 0, 1.18), radius1=0.34, radius2=0.22, depth=0.8)  # manteau
-piece(bpy.ops.mesh.primitive_uv_sphere_add, (0, 0.03, 1.76), radius=0.2, scale=(1, 1, 0.9))  # capuche
-piece(bpy.ops.mesh.primitive_cylinder_add, (-0.3, 0, 1.2), (0, 0.25, 0), radius=0.06, depth=0.7)  # bras le long du corps
-piece(bpy.ops.mesh.primitive_cylinder_add, (0.36, 0, 1.82), (0, -0.5, 0), radius=0.06, depth=0.75)  # bras levé
-main = pieds + Vector((0.55, -0.02, 2.2)) * TAILLE
-bpy.ops.mesh.primitive_cube_add(size=1, location=main, scale=(0.12, 0.016, 0.22))
-link(bpy.context.object, FOND).data.materials.append(mat("ecran", emission(hexa("dff1ff"), 40)))
-bpy.ops.object.light_add(type="POINT", location=main + Vector((0, -0.3, 0.05)))
-lum = link(bpy.context.object, FOND)
-lum.data.energy, lum.data.color, lum.data.shadow_soft_size = 90, hexa("cfe8ff"), 0.05
+corps = squelette("sweat", HAUT, "ourlet")
+pantalon = squelette("pantalon", BAS, "bassin")
 
 
-def lueur(nt):
-    lw = node(nt, "ShaderNodeLayerWeight", i0=0.15)
-    inv = node(nt, "ShaderNodeMath", "SUBTRACT", i0=1.0)
-    nt.links.new(lw.outputs["Facing"], inv.inputs[1])
-    pw = node(nt, "ShaderNodeMath", "POWER", i1=3.0)
-    nt.links.new(inv.outputs[0], pw.inputs[0])
-    fa = node(nt, "ShaderNodeMath", "MULTIPLY", i1=0.45)
-    nt.links.new(pw.outputs[0], fa.inputs[0])
-    return fondu(nt, hexa("bfe0ff"), 4.0, fa.outputs[0])
+def anneau(centre, axe, r, epais, materiau, ecrase=1.0, haut=1.0):  # bord-côte : un tore autour d'un membre
+    bpy.ops.mesh.primitive_torus_add(major_segments=48, minor_segments=12, major_radius=r, minor_radius=epais, location=centre)
+    o = link(bpy.context.object)
+    o.rotation_euler = Vector(axe).to_track_quat("Z", "Y").to_euler()
+    o.scale = (1, ecrase, haut)
+    o.data.materials.append(materiau)
+    bpy.ops.object.shade_smooth()
+    return o
 
 
-bpy.ops.mesh.primitive_uv_sphere_add(radius=0.5, location=main)
-link(bpy.context.object, FOND).data.materials.append(mat("lueur", lueur))
+def vers(a, b): return (P(*J[b][0]) - P(*J[a][0])).normalized()
 
-# --- Lumières : contre-jour rose venu de la bulle, appoint bleu froid de face ------------------------------------
-bpy.ops.object.light_add(type="AREA", location=(1.0, 5.0, 5.5), rotation=(math.radians(-78), 0, 0))
-contre = bpy.context.object
-contre.data.energy, contre.data.size, contre.data.color = 9000, 14, hexa("ff8fcf")
-bpy.ops.object.light_add(type="SUN", rotation=(math.radians(70), 0, math.radians(-25)))
-sun = bpy.context.object
-sun.data.energy, sun.data.color, sun.data.angle = 1.8, hexa("8fa6ff"), 0.2
 
-# --- La guirlande d'étoiles en papier et les lucioles (calque « devant ») ----------------------------------------
+anneau(P(0, 0.01, 0.2), (0, 0.05, 1), 0.146, 0.022, COTES, 0.92, 1.9)  # bas du sweat
+for g in ("g", "d"):  # poignets : les manches avalent les mains
+    anneau(P(*J["main_" + g][0]), vers("bout_" + g, "main_" + g), 0.04, 0.018, COTES)
+CARGO = MATS["cargo"]
+for g in ("g", "d"):  # revers du pantalon sur la basket
+    anneau(P(*J["cheville_" + g][0]) + vers("cheville_" + g, "genou_" + g) * 0.02, vers("genou_" + g, "cheville_" + g), 0.066, 0.017, CARGO)
+
+
+def poche(a, b, cote, t=0.5, taille=(0.12, 0.14)):  # poche plaquée sur la cuisse, posée sur la surface par un rétrécissement
+    pa, pb = P(*J[a][0]), P(*J[b][0])
+    axe = (pb - pa).normalized()
+    centre = pa.lerp(pb, t) + Vector(cote).normalized() * 0.2
+    bm = bmesh.new()
+    bmesh.ops.create_grid(bm, x_segments=12, y_segments=12, size=0.5)
+    m = bpy.data.meshes.new("poche"); bm.to_mesh(m); bm.free()
+    o = link(bpy.data.objects.new("poche", m))
+    FOND.objects.link(o) if o.name not in FOND.objects else None
+    z = -Vector(cote).normalized()
+    x = axe.cross(z).normalized()
+    y = z.cross(x)
+    o.matrix_world = Matrix.Translation(centre) @ Matrix((x * taille[0], y * taille[1], z)).transposed().to_4x4()
+    sw = o.modifiers.new("pose", "SHRINKWRAP"); sw.target, sw.wrap_method, sw.offset = pantalon, "NEAREST_SURFACEPOINT", 0.004
+    so = o.modifiers.new("epaisseur", "SOLIDIFY"); so.thickness, so.offset = 0.006, 1
+    b = o.modifiers.new("biseau", "BEVEL"); b.width, b.segments = 0.002, 2
+    o.data.materials.append(CARGO)
+    return o
+
+
+poche("hanche_g", "genou_g", (-1, -0.2, 0.5))
+
+# L'écharpe rose, comme sur la pochette : un tour autour du cou, par-dessus la capuche, et deux pans qui flottent au vent.
+ECHARPE = mat("echarpe", tissu("ff4fa3", 700))
+tour = anneau(P(0, 0.1, 0.63), (0, 0.45, 1), 0.155, 0.05, ECHARPE, 1.0, 1.15)
+tour.modifiers.new("plis", "DISPLACE").texture = plis
+tour.modifiers["plis"].strength = 0.02
+VENT = Vector((-1, -0.3, 0.12)).normalized()
+
+
+def pan(depart, longueur, largeur, phase, ampleur):
+    cote = VENT.cross(Vector((0, 0, 1))).normalized()
+    haut = cote.cross(VENT).normalized()
+    bm = bmesh.new()
+    nu, nv = 60, 6
+    rangs = []
+    for i in range(nu + 1):
+        u = i / nu
+        tombe = max(0.0, 0.25 - u) * 0.6  # le pan part vers le bas, puis le vent le relève
+        c = depart + VENT * (u * longueur) + haut * (ampleur * u * math.sin(u * 8 + phase) - tombe * u * 3) \
+            + cote * (ampleur * 0.5 * u * math.sin(u * 5 + phase + 1.3))
+        tw = 0.6 * math.sin(u * 4.5 + phase)
+        axe = haut * math.cos(tw) + cote * math.sin(tw)
+        w = largeur * (1 - 0.2 * u)
+        rangs.append([bm.verts.new(c + axe * (w * (j / nv - 0.5))) for j in range(nv + 1)])
+    for i in range(nu):
+        for j in range(nv):
+            bm.faces.new((rangs[i][j], rangs[i + 1][j], rangs[i + 1][j + 1], rangs[i][j + 1]))
+    m = bpy.data.meshes.new("pan"); bm.to_mesh(m); bm.free()
+    o = bpy.data.objects.new("pan", m)
+    FOND.objects.link(o)
+    so = o.modifiers.new("epaisseur", "SOLIDIFY"); so.thickness = 0.007
+    o.modifiers.new("lisse", "SUBSURF").levels = 2
+    o.data.materials.append(ECHARPE)
+    for f in o.data.polygons: f.use_smooth = True
+
+
+pan(P(-0.13, 0.0, 0.62), 0.95, 0.15, 0.0, 0.11)
+pan(P(-0.11, 0.04, 0.6), 0.62, 0.13, 2.1, 0.08)
+
+# La tête : un repère penché vers le téléphone, où l'on pose capuche, nez et casque.
+H = P(*J["tete"][0])
+regard = Vector((0, 0.23, -0.13)).normalized()
+TETE = bpy.data.objects.new("tete", None)
+FOND.objects.link(TETE)
+TETE.location = H
+TETE.rotation_euler = (math.atan2(regard.z, regard.y), 0, 0)
+
+
+def sur_tete(o):
+    o.parent = TETE
+    return o
+
+
+bm = bmesh.new()
+bmesh.ops.create_uvsphere(bm, u_segments=64, v_segments=40, radius=1.0)
+for co, no in (((0, 0.4, 0), Vector((0, 1, 0.35)).normalized()), ((0, 0, -0.86), (0, 0, -1))):  # coupes nettes : visage et cou
+    bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=co, plane_no=no, clear_outer=True)
+for v in bm.verts:
+    x, y, z = v.co
+    if y < 0 and z > -0.2: y *= 1.0 + 0.22 * (z + 0.2)  # l'arrière s'allonge
+    if y < -0.45 and z > 0.2: z += 0.18 * (-y - 0.45); y -= 0.06 * (z - 0.2)  # la petite pointe
+    if z < -0.3:  # le bas s'évase sur les épaules
+        k = -z - 0.3
+        x *= 1 + 1.4 * k; y *= 1 + 0.5 * k; z -= 0.3 * k
+    v.co = (x * 0.15, y * 0.165, z * 0.165)
+m = bpy.data.meshes.new("capuche"); bm.to_mesh(m); bm.free()
+capuche = sur_tete(link(bpy.data.objects.new("capuche", m)))
+FOND.objects.link(capuche) if capuche.name not in FOND.objects else None
+so = capuche.modifiers.new("epaisseur", "SOLIDIFY"); so.thickness, so.offset, so.material_offset = 0.018, -1, 1
+capuche.modifiers.new("lisse", "SUBSURF").levels = 2
+dc = capuche.modifiers.new("plis", "DISPLACE"); dc.texture, dc.strength = plis, 0.005
+capuche.data.materials.append(MATS["sweat"]); capuche.data.materials.append(DOUBLURE)
+for p in capuche.data.polygons: p.use_smooth = True
+
+CASQUE = mat("casque", principled(hexa("16151b"), 0.35, **{"Coat Weight": 0.6}))
+ROSE = mat("rose", principled(hexa("ff6fbf"), 0.4))
+for sx in (-1, 1):  # écouteurs posés sur la capuche
+    sur_tete(cylindre(0.05, 0.045, (sx * 0.172, -0.005, -0.005), CASQUE, rot=(0, math.pi / 2, 0)))
+    bpy.ops.object.shade_smooth()
+    bpy.ops.mesh.primitive_torus_add(major_segments=32, minor_segments=8, major_radius=0.04, minor_radius=0.006,
+                                     location=(sx * 0.196, -0.005, -0.005), rotation=(0, math.pi / 2, 0))
+    sur_tete(link(bpy.context.object)).data.materials.append(ROSE)
+arc = bpy.data.curves.new("arceau", "CURVE")
+arc.dimensions, arc.bevel_depth, arc.bevel_resolution = "3D", 0.011, 3
+sp = arc.splines.new("POLY")
+sp.points.add(30)
+for i, p in enumerate(sp.points):
+    t = math.pi * i / 30
+    p.co = (0.172 * math.cos(t), -0.005, 0.183 * math.sin(t), 1)
+o = sur_tete(bpy.data.objects.new("arceau", arc))
+FOND.objects.link(o)
+o.data.materials.append(CASQUE)
+
+# Le téléphone, coque rose, écran tourné vers le visage : sa lumière froide éclaire le nez, les mains, l'intérieur de la capuche.
+tel = P(0.02, 0.415, 0.665)
+rot_tel = (math.atan2(regard.z, regard.y), 0, 0.12)
+bpy.ops.mesh.primitive_cube_add(size=1, location=tel, rotation=rot_tel, scale=(0.074, 0.009, 0.152))
+o = link(bpy.context.object); o.data.materials.append(mat("coque", principled(hexa("ffb3d9"), 0.35)))
+b = o.modifiers.new("biseau", "BEVEL"); b.width, b.segments, b.affect = 0.006, 3, "EDGES"
+bpy.ops.object.transform_apply(scale=True)
+ecran = Matrix.Translation(tel) @ Euler(rot_tel).to_matrix().to_4x4() @ Matrix.Translation((0, -0.0052, 0))
+bpy.ops.mesh.primitive_plane_add(size=1)
+o = link(bpy.context.object)
+o.matrix_world = ecran @ Matrix.Rotation(math.pi / 2, 4, "X") @ Matrix.Diagonal((0.064, 0.14, 1, 1))
+o.data.materials.append(mat("ecran", emission(hexa("dcecff"), 14)))
+lampe("POINT", (ecran @ Vector((0, -0.05, 0))), 6, hexa("bcd8ff"), 0.03)
+
+
+def basket(ch, orteil):  # basket montante : tige blanche modelée, talon rose, laçage gris, semelle crème épaisse
+    a = P(*J[ch][0])
+    fwd = Vector(orteil).normalized()
+    up = Vector((0, 0, 1)) if abs(fwd.z) < 0.5 else Vector((0, -1, 0))
+    up = (up - fwd * fwd.dot(up)).normalized()
+    side = fwd.cross(up)
+    base = Matrix.Translation(a) @ Matrix((side, fwd, up)).transposed().to_4x4()
+    pts = [((0, 0, 0), (0.058, 0.05)), ((0, -0.035, -0.07), (0.052, 0.042)), ((0, 0.07, -0.07), (0.056, 0.042)), ((0, 0.165, -0.082), (0.047, 0.03))]
+    me = bpy.data.meshes.new("tige")
+    me.from_pydata([p for p, _ in pts], [(0, 2), (1, 2), (2, 3)], [])
+    o = bpy.data.objects.new("tige", me)
+    FOND.objects.link(o)
+    o.matrix_world = base
+    o.modifiers.new("peau", "SKIN")
+    for i, (_, r) in enumerate(pts):
+        me.skin_vertices[0].data[i].radius = r
+        me.skin_vertices[0].data[i].use_root = i == 2
+    o.modifiers.new("lisse", "SUBSURF").levels = 3
+    o.data.materials.append(TIGE)
+    for p in o.data.polygons: p.use_smooth = True
+    bm = bmesh.new()
+    contour = []
+    for i in range(48):
+        t = 2 * math.pi * i / 48
+        c, sn = math.cos(t), math.sin(t)
+        larg = 0.054 if sn > 0 else 0.047  # l'avant plus large que le talon
+        contour.append(bm.verts.new((larg * math.copysign(abs(c) ** 0.55, c), 0.126 * math.copysign(abs(sn) ** 0.8, sn), -0.018)))
+    f = bm.faces.new(contour)
+    ext = bmesh.ops.extrude_face_region(bm, geom=[f])
+    bmesh.ops.translate(bm, verts=[v for v in ext["geom"] if isinstance(v, bmesh.types.BMVert)], vec=(0, 0, 0.036))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    m = bpy.data.meshes.new("semelle"); bm.to_mesh(m); bm.free()
+    so = bpy.data.objects.new("semelle", m)
+    FOND.objects.link(so)
+    so.matrix_world = base @ Matrix.Translation((0, 0.07, -0.118))
+    bv = so.modifiers.new("arrondi", "BEVEL"); bv.width, bv.segments, bv.limit_method = 0.008, 3, "ANGLE"
+    so.data.materials.append(SEMELLE)
+    for p in so.data.polygons: p.use_smooth = True
+
+
+def tige(nt):
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sp = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(tc.outputs["Object"], sp.inputs[0])
+    talon = calc(nt, "LESS_THAN", sp.outputs[1], -0.03)
+    lacets = calc(nt, "MULTIPLY", calc(nt, "MULTIPLY", calc(nt, "GREATER_THAN", sp.outputs[1], 0.0), calc(nt, "LESS_THAN", sp.outputs[1], 0.11)),
+                  calc(nt, "MULTIPLY", calc(nt, "LESS_THAN", calc(nt, "ABSOLUTE", sp.outputs[0]), 0.02), calc(nt, "GREATER_THAN", sp.outputs[2], -0.045)))
+    rayure = calc(nt, "GREATER_THAN", calc(nt, "SINE", calc(nt, "MULTIPLY", sp.outputs[1], 160.0)), 0.2)
+    col = mix_rgb(nt, talon, rgba("f3f0ea"), rgba("ff6fbf"))
+    col = mix_rgb(nt, calc(nt, "MULTIPLY", lacets, rayure), col, rgba("8d8a94"))
+    bump = node(nt, "ShaderNodeBump", Strength=0.5, Distance=0.002); nt.links.new(calc(nt, "MULTIPLY", lacets, rayure), bump.inputs["Height"])
+    p = node(nt, "ShaderNodeBsdfPrincipled", Roughness=0.45)
+    nt.links.new(col, p.inputs["Base Color"]); nt.links.new(bump.outputs[0], p.inputs["Normal"])
+    return p.outputs[0]
+
+
+TIGE = mat("tige", tige)
+SEMELLE = mat("semelle", principled(hexa("efe4cf"), 0.6))
+basket("cheville_g", (-1, 0.15, 0))
+basket("cheville_d", (0, 1, -0.25))
+
+# --- Sur la margelle, à côté : un carnet de textes ouvert, un stylo, une lanterne ----------------------------------
+def page(nt):
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sp = nt.nodes.new("ShaderNodeSeparateXYZ"); nt.links.new(tc.outputs["Object"], sp.inputs[0])
+    onde = calc(nt, "SINE", calc(nt, "MULTIPLY", sp.outputs[1], 150.0))
+    ligne = calc(nt, "GREATER_THAN", onde, 0.97)
+    ecrit = node(nt, "ShaderNodeTexNoise", Scale=60.0, Detail=2.0); nt.links.new(tc.outputs["Object"], ecrit.inputs[0])
+    mots = calc(nt, "MULTIPLY", calc(nt, "MULTIPLY", calc(nt, "GREATER_THAN", onde, 0.35), calc(nt, "LESS_THAN", onde, 0.8)),
+                calc(nt, "GREATER_THAN", ecrit.outputs[0], 0.55))
+    col = mix_rgb(nt, calc(nt, "MULTIPLY", ligne, 0.6), rgba("f4efe6"), rgba("9fb6e0"))
+    col = mix_rgb(nt, calc(nt, "MULTIPLY", mots, calc(nt, "LESS_THAN", sp.outputs[0], 0.4)), col, rgba("3d3868"))
+    p = node(nt, "ShaderNodeBsdfPrincipled", Roughness=0.8); nt.links.new(col, p.inputs["Base Color"])
+    return p.outputs[0]
+
+
+PAGE = mat("page", page)
+COUV = mat("couverture", principled(hexa("1f1a2e"), 0.6))
+carnet = bpy.data.objects.new("carnet", None)
+FOND.objects.link(carnet)
+carnet.location, carnet.rotation_euler = P(-0.9, -0.04, 0.0), (0, 0, math.radians(14))
+for sx in (-1, 1):
+    o = boite(-0.002, 0.15, -0.105, 0.105, 0.0, 0.012, COUV); o.parent = carnet
+    o.location.x, o.rotation_euler = (o.location.x if sx > 0 else -o.location.x), (0, sx * math.radians(-4), 0)
+    p = boite(0.004, 0.142, -0.098, 0.098, 0.012, 0.02, PAGE); p.parent = carnet
+    p.location.x, p.rotation_euler = (p.location.x if sx > 0 else -p.location.x), (0, sx * math.radians(-4), 0)
+o = cylindre(0.0045, 0.14, (0.05, 0.0, 0.032), mat("stylo", principled(hexa("ff6fbf"), 0.3)), rot=(math.pi / 2, 0, 0.5), verts=12)
+o.parent = carnet
+
+VERRE = mat("verre", principled((1, 1, 1), 0.05, **{"Transmission Weight": 1.0, "IOR": 1.45}))
+lant = P(-1.28, 0.0, 0.0)
+cylindre(0.062, 0.02, lant + Vector((0, 0, 0.01)), METAL)
+cylindre(0.056, 0.15, lant + Vector((0, 0, 0.095)), VERRE)
+bpy.ops.object.shade_smooth()
+bpy.ops.mesh.primitive_cone_add(vertices=32, radius1=0.066, radius2=0.02, depth=0.045, location=lant + Vector((0, 0, 0.192)))
+link(bpy.context.object).data.materials.append(METAL)
+bpy.ops.mesh.primitive_torus_add(major_radius=0.05, minor_radius=0.004, location=lant + Vector((0, 0, 0.215)), rotation=(math.pi / 2, 0, 0.6))
+link(bpy.context.object).data.materials.append(METAL)
+cylindre(0.018, 0.05, lant + Vector((0, 0, 0.045)), mat("bougie", principled(hexa("f7efe2"), 0.5, **{"Subsurface Weight": 0.6})))
+sphere(0.008, lant + Vector((0, 0, 0.083)), mat("flamme", emission(hexa("ff9a2e"), 30)), scale=(0.8, 0.8, 2.4))
+lampe("POINT", lant + Vector((0, 0, 0.09)), 9, hexa("ff9a3c"), 0.015)
+
+# --- Lumières : l'aube en contre-jour (liseré rose sur le personnage), la lune, une douce lumière violette de notre côté
+lampe("SUN", (0, 0, 10), 5.5, hexa("ff9cb8"), vise=Vector((0, 0, 10)) - az_el(CAP + 26, 7)).data.angle = 0.05
+lampe("SUN", (0, 0, 10), 0.6, hexa("b8c4ff"), vise=Vector((0, 0, 10)) - LUNE).data.angle = 0.02
+lampe("AREA", P(-1.6, -1.8, 1.0), 45, hexa("9a8cff"), taille=2.5, vise=P(0, 0.1, 0.45))
+lampe("SPOT", P(0.9, 1.6, 1.1), 90, hexa("ff6fbf"), 0.2, vise=P(0, 0.1, 0.55)).data.spot_size = math.radians(35)  # liseré rose côté ville
+
+# --- La guirlande : étoiles en papier et ampoules chaudes entre les deux antennes, poussières de lumière (« devant »)
 corde = mat("corde", principled((0.85, 0.83, 0.8), 0.9))
-papier = mat("papier", principled(hexa("ffd21f"), 0.75, hexa("ffc21a"), 1.4))
-Y0 = -8.0
-fil = lambda x: 12.4 + 3.2 * (x / 15.0) ** 2
+papier = mat("papier", principled(hexa("ffd21f"), 0.7, hexa("ffc21a"), 1.2, **{"Subsurface Weight": 0.3}))
+verre_chaud = mat("ampoule_g", emission(hexa("ffcf86"), 30))
+
+
+def chainette(t):
+    return A1.lerp(A2, t) - Vector((0, 0, 0.8 * 4 * t * (1 - t)))
+
+
 crv = bpy.data.curves.new("guirlande", "CURVE")
-crv.dimensions, crv.bevel_depth, crv.bevel_resolution = "3D", 0.035, 3
+crv.dimensions, crv.bevel_depth, crv.bevel_resolution = "3D", 0.006, 3
 sp = crv.splines.new("POLY")
-xs = [x * 0.5 for x in range(-38, 39)]
-sp.points.add(len(xs) - 1)
-for p, x in zip(sp.points, xs):
-    p.co = (x, Y0 + 0.4 * math.sin(x * 0.4), fil(x), 1)
+sp.points.add(60)
+for i, p in enumerate(sp.points):
+    p.co = (*chainette(i / 60), 1)
 o = bpy.data.objects.new("guirlande", crv)
 DEVANT.objects.link(o)
 o.data.materials.append(corde)
 
 
-def etoile(rayon, branches=8):
-    me = bpy.data.meshes.new("etoile")
+def etoile(rayon, branches):
+    m = bpy.data.meshes.new("etoile")
     bm = bmesh.new()
     vs = [bm.verts.new((math.cos(math.pi * i / branches) * (rayon if i % 2 == 0 else rayon * 0.45), 0,
                         math.sin(math.pi * i / branches) * (rayon if i % 2 == 0 else rayon * 0.45))) for i in range(branches * 2)]
     f = bm.faces.new(vs)
     ext = bmesh.ops.extrude_face_region(bm, geom=[f])
-    bmesh.ops.translate(bm, verts=[v for v in ext["geom"] if isinstance(v, bmesh.types.BMVert)], vec=(0, 0.06, 0))
-    bm.to_mesh(me)
+    bmesh.ops.translate(bm, verts=[v for v in ext["geom"] if isinstance(v, bmesh.types.BMVert)], vec=(0, 0.012, 0))
+    bm.to_mesh(m)
     bm.free()
-    return me
+    return m
 
 
-for x, taille, fil_l in ((-11.5, 1.25, 1.0), (-6.5, 0.95, 0.6), (-2.0, 1.4, 1.3), (2.6, 0.85, 0.7), (7.2, 1.2, 1.1), (11.8, 1.0, 0.5)):
-    y, z = Y0 + 0.4 * math.sin(x * 0.4), fil(x)
+cam_pos = P(-1.5, -1.95, 0.4)
+for t, taille, fil_l in ((0.56, 0.14, 0.08), (0.66, 0.11, 0.2), (0.77, 0.14, 0.1), (0.88, 0.1, 0.16)):
+    a = chainette(t)
     s = bpy.data.objects.new("etoile", etoile(taille, random.choice((7, 8, 9))))
-    s.location = (x, y, z - fil_l - taille)
-    s.rotation_euler = (random.uniform(-0.3, 0.3), 0, random.uniform(-0.4, 0.4))
+    s.location = a - Vector((0, 0, fil_l + taille))
+    s.rotation_euler = (random.uniform(-0.3, 0.3), 0, random.uniform(-0.5, 0.5))
     DEVANT.objects.link(s)
     s.data.materials.append(papier)
     c2 = bpy.data.curves.new("fil", "CURVE")
-    c2.dimensions, c2.bevel_depth = "3D", 0.02
+    c2.dimensions, c2.bevel_depth = "3D", 0.003
     s2 = c2.splines.new("POLY"); s2.points.add(1)
-    s2.points[0].co, s2.points[1].co = (x, y, z, 1), (x, y, z - fil_l - taille * 0.6, 1)
+    s2.points[0].co, s2.points[1].co = (*a, 1), (*(a - Vector((0, 0, fil_l + taille * 0.6))), 1)
     f2 = bpy.data.objects.new("fil", c2)
     DEVANT.objects.link(f2)
     f2.data.materials.append(corde)
 
-luciole = mat("luciole", emission(hexa("ffd98a"), 30))
-for _ in range(46):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=6, radius=random.uniform(0.03, 0.08),
-                                         location=(random.uniform(-15, 15), random.uniform(-14, 3), random.uniform(0.5, 14)))
-    link(bpy.context.object, DEVANT).data.materials.append(luciole)
 
-# --- Caméra -------------------------------------------------------------------------------------------------------
+def halo_mat(nt):  # disque tourné vers la caméra : lumière au centre, transparent au bord
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    d = node(nt, "ShaderNodeVectorMath", "LENGTH"); nt.links.new(tc.outputs["Object"], d.inputs[0])
+    f = calc(nt, "POWER", calc(nt, "MAXIMUM", calc(nt, "SUBTRACT", 1.0, d.outputs["Value"]), 0.0), 2.2)
+    e = node(nt, "ShaderNodeEmission", i0=rgba("ffbe6e"), i1=4.0)
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    m = nt.nodes.new("ShaderNodeMixShader"); nt.links.new(f, m.inputs[0]); nt.links.new(tr.outputs[0], m.inputs[1]); nt.links.new(e.outputs[0], m.inputs[2])
+    return m.outputs[0]
+
+
+HALO = mat("halo", halo_mat)
+for i in range(13):
+    t = (i + 0.5) / 13
+    a = chainette(t) - Vector((0, 0, 0.05))
+    sphere(0.018, a, verre_chaud, scale=(1, 1, 1.3), c=DEVANT)
+    bpy.ops.mesh.primitive_circle_add(vertices=32, radius=1, fill_type="NGON", location=a)
+    hl = link(bpy.context.object, DEVANT)
+    hl.scale = (0.11, 0.11, 0.11)
+    hl.rotation_euler = (cam_pos - a).to_track_quat("Z", "Y").to_euler()
+    hl.data.materials.append(HALO)
+    lampe("POINT", a, 0.6, hexa("ffbe6e"), 0.02)
+
+poussiere = mat("poussiere", emission(hexa("ffd9a8"), 25))
+for _ in range(28):
+    sphere(random.uniform(0.003, 0.007), (random.uniform(-3, 6), random.uniform(4, 10), random.uniform(0.8, 3.0)), poussiere, c=DEVANT, lisse=False)
+
+# --- Caméra -----------------------------------------------------------------------------------------------------
 cam_data = bpy.data.cameras.new("camera")
-cam_data.lens = 32
 cam = bpy.data.objects.new("camera", cam_data)
 sc.collection.objects.link(cam)
-cam.location = (0.4, -34, 6.5)
-cam.rotation_euler = (Vector((0.4, 0, 8.6)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+VUES = {  # position, point visé, focale
+    "fond": (cam_pos, cam_pos + az_el(CAP, 2.5), 28),
+    "perso-a": (cam_pos, P(-0.12, 0.15, 0.42), 70),
+    "perso-b": (P(1.5, 1.7, 0.9), P(0, 0.2, 0.4), 50),
+    "perso-c": (P(-1.7, 0.6, 0.7), P(-0.1, 0.15, 0.4), 50),
+    "perso-d": (P(0.5, -1.3, 1.7), P(0, 0.1, 0.45), 50),
+}
+loc, vise, focale = VUES.get(MODE, VUES["fond"])
+cam.location = loc
+cam.rotation_euler = (Vector(vise) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
+cam_data.lens = focale
 sc.camera = cam
 
 if MODE == "devant":
     FOND.hide_render = True
 else:
-    DEVANT.hide_render = True
+    DEVANT.hide_render = MODE == "fond"
 sc.render.filepath = OUT
 bpy.ops.render.render(write_still=True)
 print("rendu :", OUT)
