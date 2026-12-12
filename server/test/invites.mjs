@@ -57,7 +57,7 @@ try {
   await poste({ cle: 'route', n: 'ZZZ', s: 2 });
   assert.equal((await poste({ cle: 'route', n: 'ZZZ', s: 3 })).status, 429, '6 envois par minute au plus');
   // Relais TMDB : chemins listés seulement, cookie exigé, et 503 tant que le serveur n'a pas de clé.
-  for (const ok of ['/discover/movie', '/tv/1399', '/movie/27205/watch/providers', '/watch/providers/regions', '/trending/all/week']) assert.equal(cheminTmdb(ok), ok);
+  for (const ok of ['/discover/movie', '/tv/1399', '/movie/27205/watch/providers', '/tv/1399/keywords', '/watch/providers/regions', '/trending/all/week']) assert.equal(cheminTmdb(ok), ok);
   for (const non of ['/account', '/movie/abc', '/movie/1/../../account', '/authentication/token/new', '/discover/movie/x']) assert.equal(cheminTmdb(non), null, non);
   assert.equal((await api('/tmdb/discover/movie', {}, false)).status, 401);
   assert.equal((await api('/tmdb/account')).status, 404);

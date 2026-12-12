@@ -197,5 +197,5 @@ export function mountInvites(app, { requireUser, wrap }) {
 const CACHE_TMDB = new Map(); // une heure, 2000 réponses au plus
 // Les seuls chemins de TMDB ouverts aux pages : découvrir, chercher, tendances, fiches, plateformes. Rend le chemin ou null.
 export function cheminTmdb(chemin) {
-  return /^\/(discover\/(movie|tv)|genre\/(movie|tv)\/list|trending\/(all|movie|tv)\/(day|week)|search\/(multi|movie|tv)|watch\/providers\/(movie|tv|regions)|(movie|tv)\/\d{1,9}(\/(recommendations|similar|videos|watch\/providers))?)$/.test(chemin) ? chemin : null;
+  return /^\/(discover\/(movie|tv)|genre\/(movie|tv)\/list|trending\/(all|movie|tv)\/(day|week)|search\/(multi|movie|tv)|watch\/providers\/(movie|tv|regions)|(movie|tv)\/\d{1,9}(\/(recommendations|similar|videos|keywords|watch\/providers))?)$/.test(chemin) ? chemin : null;
 }
