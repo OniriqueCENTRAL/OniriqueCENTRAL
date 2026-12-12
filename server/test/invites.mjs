@@ -10,7 +10,7 @@ Object.assign(process.env, { DATA_DIR: dataDir, PAYMENTS_MODE: 'demo', PORT: '0'
 
 const { createApp } = await import('../src/app.js');
 const { run } = await import('../src/db.js');
-const { jetonValide } = await import('../src/invites.js');
+const { jetonValide, cheminTmdb } = await import('../src/invites.js');
 const server = createApp().listen(0);
 const base = `http://127.0.0.1:${server.address().port}`;
 
@@ -56,6 +56,12 @@ try {
   await poste({ cle: 'route', n: 'ZZZ', s: 1 });
   await poste({ cle: 'route', n: 'ZZZ', s: 2 });
   assert.equal((await poste({ cle: 'route', n: 'ZZZ', s: 3 })).status, 429, '6 envois par minute au plus');
+  // Relais TMDB : chemins listés seulement, cookie exigé, et 503 tant que le serveur n'a pas de clé.
+  for (const ok of ['/discover/movie', '/tv/1399', '/movie/27205/watch/providers', '/watch/providers/regions', '/trending/all/week']) assert.equal(cheminTmdb(ok), ok);
+  for (const non of ['/account', '/movie/abc', '/movie/1/../../account', '/authentication/token/new', '/discover/movie/x']) assert.equal(cheminTmdb(non), null, non);
+  assert.equal((await api('/tmdb/discover/movie', {}, false)).status, 401);
+  assert.equal((await api('/tmdb/account')).status, 404);
+  assert.equal((await api('/tmdb/discover/movie')).status, 503);
   const tout = await (await api('/scores')).json();
   assert.deepEqual(tout.serpent.map((x) => x.n), ['ABC', 'MOR']);
   assert.deepEqual(tout.flipper, []);

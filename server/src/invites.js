@@ -4,6 +4,7 @@
 import crypto from 'node:crypto';
 import { HttpError, rateLimit } from './auth.js';
 import { db, get, all, run } from './db.js';
+import { config } from './config.js';
 
 export const INVITE_ROLES = ['vip', 'beta', 'betaf', 'admin', 'founder'];
 const COOKIE = 'onirique_invite';
@@ -166,4 +167,35 @@ export function mountInvites(app, { requireUser, wrap }) {
       ON CONFLICT (page, user_id, cle) DO UPDATE SET valeur = excluded.valeur, d = excluded.d`, page, uid, k, valeur, Date.now());
     res.json({ ok: true });
   }));
+
+  // Relais TMDB en lecture seule (films et séries) : la clé du serveur ne quitte jamais le serveur. Chemins listés un à un.
+  app.use('/api/invites/:page/tmdb', wrap(async (req, res) => {
+    if (req.method !== 'GET') throw new HttpError(405, 'Lecture seule.');
+    const uid = membre(req);
+    const chemin = cheminTmdb(req.path);
+    if (!chemin) throw new HttpError(404, 'Chemin TMDB non ouvert.');
+    if (!config.tmdbToken) throw new HttpError(503, 'TMDB pas branché sur le serveur (onirique-tmdb).');
+    rateLimit(`invite-tmdb:${uid}`, 240, 60_000);
+    const params = new URLSearchParams({ language: 'fr-FR' });
+    for (const [k, v] of Object.entries(req.query)) {
+      if (/^[a-z_.]{1,40}$/.test(k) && k !== 'api_key' && typeof v === 'string' && v.length <= 200) params.set(k, v);
+    }
+    const bearer = config.tmdbToken.length > 60;
+    if (!bearer) params.set('api_key', config.tmdbToken);
+    const cle = chemin + '?' + params;
+    const cache = CACHE_TMDB.get(cle);
+    if (cache && cache.t > Date.now() - 3600_000) return res.type('json').send(cache.corps);
+    const r = await fetch(`${config.tmdbApi}/3${chemin}?${params}`, { headers: bearer ? { Authorization: `Bearer ${config.tmdbToken}` } : {}, signal: AbortSignal.timeout(15_000) });
+    const corps = await r.text();
+    if (!r.ok) throw new HttpError(r.status === 404 ? 404 : 502, `TMDB répond ${r.status}.`);
+    if (CACHE_TMDB.size >= 2000) CACHE_TMDB.delete(CACHE_TMDB.keys().next().value);
+    CACHE_TMDB.set(cle, { t: Date.now(), corps });
+    res.type('json').send(corps);
+  }));
+}
+
+const CACHE_TMDB = new Map(); // une heure, 2000 réponses au plus
+// Les seuls chemins de TMDB ouverts aux pages : découvrir, chercher, tendances, fiches, plateformes. Rend le chemin ou null.
+export function cheminTmdb(chemin) {
+  return /^\/(discover\/(movie|tv)|genre\/(movie|tv)\/list|trending\/(all|movie|tv)\/(day|week)|search\/(multi|movie|tv)|watch\/providers\/(movie|tv|regions)|(movie|tv)\/\d{1,9}(\/(recommendations|similar|videos|watch\/providers))?)$/.test(chemin) ? chemin : null;
 }
