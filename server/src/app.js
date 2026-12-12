@@ -78,6 +78,7 @@ import { mountProfiles } from './profiles.js';
 import { mountMessages } from './messages.js';
 import { mountVitrine } from './vitrine.js';
 import { mountInvites } from './invites.js';
+import { mountArtSolidaire } from './artsolidaire.js';
 import { mountCoverPacks } from './coverpacks.js';
 import { mountConcerts } from './concerts.js';
 import { mountDownloader } from './downloader.js';
@@ -730,6 +731,8 @@ export function createApp() {
   mountPush(app, { requireUser });
   // Pages des invités (onirique.store/invite/<nom>) : cookie d'accès pour le contenu servi par nginx.
   mountInvites(app, { requireUser, wrap });
+  // Espace privé d'Art Solidaire (onirique.store/artsolidaire) : leur album caritatif, sous mot de passe.
+  mountArtSolidaire(app, { requireUser, receiveFile, wrap });
 
   // La photo d'ingé d'un fondateur : celle des crédits, distincte de la photo du compte.
   const engineerOnly = (req) => { if (!can(req.user, 'engineer')) throw new HttpError(403, "Le profil d'ingé n'est pas ouvert à ce compte."); };

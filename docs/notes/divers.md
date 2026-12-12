@@ -20,6 +20,12 @@
 - 4 extraits de 12 s par prod ; un titre n'est retenu que s'il est reconnu sur au moins 2 extraits au même
   décalage (±3 s). Clés posées par `onirique-acrcloud`. En cas d'échec, lire l'erreur dans `sound_scans`.
 
+## Espace privé Art Solidaire (`site/artsolidaire.html`, `server/src/artsolidaire.js`)
+- Bureau interne de leur album caritatif (D.A de leur Instagram : fenêtres années 2000, cœur « A » violet), non
+  référencé. Mots de passe du projet et du gérant posés par un admin ONIRIQUE connecté, depuis la page même (menu
+  Démarrer, ou l'écran d'accueil tant que l'espace est fermé). Pas de compte : chacun choisit son nom, l'équipe se
+  fait confiance. Fichiers dans `data/artsolidaire` (50 Go au plus, hors de la sauvegarde de la nuit), seul l'audio s'ouvre dans la page.
+
 ## Chiffres Spotify des profils (CaptAPI)
 - Ce sont des chiffres **publics** (auditeurs mensuels, abonnés, écoutes des titres du top, villes), pas ceux de
   Spotify for Artists, qui n'a pas d'API. Réservé aux fondateurs (rôle `founder`) : chaque lecture coûte un crédit

@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Art Solidaire — espace du projet</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23b46bff'/%3E%3Cpath d='M50 82 20 52a16 16 0 0 1 30-22 16 16 0 0 1 30 22Z' fill='%23f7e9ff'/%3E%3C/svg%3E">
+<style>
+:root { --violet: #7a3cf0; --violet2: #b46bff; --lilas: #f3e8ff; --ciel: #1e8cf5; --encre: #1d1430; --orange: #ffb21c; --rouge: #ff4b3e; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; font: 13px/1.45 Tahoma, Verdana, "Segoe UI", sans-serif; color: var(--encre); }
+[hidden] { display: none !important; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: var(--violet); }
+
+/* Fond d'écran : ciel bleu, nuages, trame de points violette, le cœur en filigrane */
+.ciel { position: fixed; inset: 0; background:
+  radial-gradient(ellipse 30% 12% at 18% 22%, #fff9 0 40%, #fff0 70%),
+  radial-gradient(ellipse 24% 9% at 72% 14%, #fffa 0 40%, #fff0 70%),
+  radial-gradient(ellipse 36% 12% at 62% 78%, #ffffff80 0 35%, #fff0 70%),
+  linear-gradient(#0f6fe6, #3aa2ff 45%, #a9d8ff 80%, #e8d4ff); }
+.ciel::after { content: ""; position: absolute; inset: 0; background: radial-gradient(#7a3cf033 1.2px, transparent 1.6px) 0 0 / 9px 9px; mix-blend-mode: multiply; }
+.filigrane { position: fixed; left: 50%; top: 46%; width: min(42vw, 380px); transform: translate(-50%, -50%) rotate(-6deg); opacity: .22; pointer-events: none; }
+
+/* Icônes du bureau */
+.icones { position: fixed; top: 14px; left: 10px; bottom: 54px; display: flex; flex-direction: column; flex-wrap: wrap; gap: 6px; align-content: flex-start; z-index: 1; }
+.icone { width: 92px; padding: 6px 4px; border: 1px solid transparent; border-radius: 3px; background: none; color: #fff; text-align: center; text-shadow: 1px 1px 1px #000a; font-size: 12px; }
+.icone svg { display: block; width: 44px; height: 44px; margin: 0 auto 4px; filter: drop-shadow(1px 2px 1px #0004); }
+.icone:hover, .icone:focus-visible { background: #ffffff2a; border-color: #ffffff60; outline: none; }
+.icone:focus-visible span { background: var(--violet); }
+
+/* Fenêtres façon années 2000, barre de titre violette */
+.fen { position: fixed; display: flex; flex-direction: column; min-width: 300px; min-height: 180px; background: var(--lilas); border: 3px solid var(--violet); border-top-width: 0; border-radius: 8px 8px 3px 3px; box-shadow: 4px 6px 0 #1d143040, 0 10px 30px #1d143040; resize: both; overflow: hidden; }
+.fen.inactive { border-color: #a98ae6; }
+.fen.inactive .titre { background: linear-gradient(#b8a1ec, #9d7fe0); }
+.titre { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 4px 0 8px; background: linear-gradient(#a46bff, #7a3cf0 55%, #6a2bd9); color: #fff; font-weight: bold; text-shadow: 1px 1px #3b1680; cursor: grab; user-select: none; touch-action: none; border-radius: 6px 6px 0 0; }
+.titre svg { width: 18px; height: 18px; flex: none; }
+.titre .nom { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.titre button { width: 22px; height: 21px; padding: 0; border: 1px solid #fff; border-radius: 3px; background: linear-gradient(#c79bff, #8b4ff5); color: #fff; font: bold 12px/1 Tahoma, sans-serif; }
+.titre button.fermer { background: linear-gradient(#ff8a6b, #e8401f); }
+.corps { flex: 1; overflow: auto; padding: 12px 14px; background: #fff; margin: 0 1px 1px; }
+.fen.max { inset: 0 0 42px 0 !important; width: auto !important; height: auto !important; border-radius: 0; resize: none; }
+
+/* Éléments communs */
+h2 { margin: 0 0 8px; font-size: 15px; color: var(--violet); }
+h3 { margin: 14px 0 6px; font-size: 13px; }
+.bouton { padding: 3px 12px; border: 1px solid #6a2bd9; border-radius: 3px; background: linear-gradient(#fff, #e6dafb); }
+.bouton:hover { background: linear-gradient(#fff, #d6c2fb); }
+a.bouton { display: inline-block; color: inherit; text-decoration: none; }
+.bouton.plein { background: linear-gradient(#a46bff, #7a3cf0); color: #fff; border-color: #4b1aa8; }
+.petit { padding: 1px 7px; font-size: 12px; }
+input:not([type=checkbox]):not([type=range]), select, textarea { padding: 3px 5px; border: 1px solid #7f9db9; border-radius: 2px; background: #fff; }
+textarea { width: 100%; resize: vertical; }
+form.ligne { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+.boite { padding: 10px; border: 1px solid #d6c6f5; border-radius: 4px; background: #faf6ff; margin: 8px 0; }
+.gris { color: #6b6280; }
+.vide { padding: 18px; text-align: center; color: #6b6280; }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: normal; padding: 3px 6px; background: linear-gradient(#fff, #ece4fb); border: 1px solid #d6c6f5; }
+td { padding: 4px 6px; border-bottom: 1px solid #eee6fb; vertical-align: middle; }
+tr[data-act] { cursor: pointer; }
+tr[data-act]:hover td { background: #f5eeff; }
+tr.sel td { background: #e3d2ff !important; }
+.play { width: 26px; height: 26px; padding: 0; border: 1px solid #4b1aa8; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #d8b9ff, #7a3cf0); color: #fff; font-size: 11px; }
+.play.on { background: radial-gradient(circle at 35% 30%, #ffd77a, #ff8b1c); border-color: #b25a00; }
+.etat { display: inline-block; padding: 1px 8px; border-radius: 9px; font-size: 11px; font-weight: bold; color: #fff; white-space: nowrap; }
+.e-idee { background: #9a93ad; } .e-maquette { background: #ff8b1c; } .e-enregistre { background: #1e8cf5; }
+.e-mixe { background: #7a3cf0; } .e-masterise { background: #d93ccf; } .e-valide { background: #22a35a; }
+.jauge { height: 14px; border: 1px solid #7f9db9; border-radius: 2px; background: #fff; padding: 1px; margin: 4px 0 10px; }
+.jauge i { display: block; height: 100%; background: repeating-linear-gradient(90deg, #3ac26b 0 8px, transparent 8px 10px); }
+.cartes { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.carte { display: flex; gap: 8px; align-items: flex-start; padding: 8px; border: 1px solid #d6c6f5; border-radius: 4px; background: #fff; }
+.carte.prise { background: #fff6e2; border-color: #ffc96b; }
+.carte .infos { flex: 1; min-width: 0; }
+.carte b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border: 2px solid #fff; border-radius: 4px; box-shadow: 0 0 0 1px #0003; color: #fff; font: bold 17px Tahoma, sans-serif; text-shadow: 1px 1px #0004; }
+.onglets { display: flex; gap: 4px; margin: 6px 0 10px; }
+.onglets button { padding: 2px 10px; border: 1px solid #b9a3e6; border-radius: 3px 3px 0 0; background: #f3ecff; }
+.onglets button[aria-pressed=true] { background: #fff; border-bottom-color: #fff; font-weight: bold; }
+.prog { margin: 4px 0; font-size: 12px; color: var(--violet); }
+.message { padding: 8px 10px; border: 1px solid #e3d8f7; border-radius: 4px; margin: 6px 0; background: #fff; }
+.message.epingle { background: #fff8db; border-color: #ffd66b; }
+.message p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.compte { font: bold 42px/1 Tahoma, sans-serif; color: var(--violet); }
+.charte { white-space: pre-wrap; padding: 10px; border: 1px dashed #b9a3e6; background: #fdfbff; }
+
+/* Barre des tâches */
+.barre { position: fixed; left: 0; right: 0; bottom: 0; height: 42px; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 0; background: linear-gradient(#a46bff, #7a3cf0 30%, #5d22c9); border-top: 1px solid #d2b2ff; z-index: 9000; color: #fff; }
+.demarrer { display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 16px 0 8px; border: 0; border-radius: 0 14px 14px 0; background: linear-gradient(#ff9ad8, #e055b8 40%, #c23a9c); color: #fff; font: italic bold 16px Tahoma, sans-serif; text-shadow: 1px 1px #7a1a5c; box-shadow: inset -2px 0 4px #0003; }
+.demarrer svg { width: 26px; height: 26px; }
+.taches { flex: 1; display: flex; gap: 4px; overflow: hidden; }
+.taches button { max-width: 170px; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid #ffffff55; border-radius: 3px; background: #ffffff22; color: #fff; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.taches button[aria-pressed=true] { background: #2d0d6e88; box-shadow: inset 1px 1px 3px #0006; }
+.zone { display: flex; align-items: center; gap: 8px; height: 100%; padding: 0 10px; background: linear-gradient(#5fb4ff, #1e8cf5); border-left: 1px solid #0b5bb8; }
+.lecteur { display: flex; align-items: center; gap: 6px; max-width: 38vw; }
+.lecteur .nom { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.lecteur input { width: 110px; accent-color: var(--orange); }
+.lecteur .play { width: 24px; height: 24px; }
+
+/* Menu Démarrer */
+.menu { position: fixed; left: 0; bottom: 42px; width: 300px; z-index: 9001; background: #fff; border: 2px solid var(--violet); border-radius: 8px 8px 0 0; overflow: hidden; box-shadow: 4px 0 14px #0005; }
+.menu header { display: flex; align-items: center; gap: 8px; padding: 10px; background: linear-gradient(#a46bff, #6a2bd9); color: #fff; font-weight: bold; font-size: 15px; }
+.menu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 10px; border: 0; background: none; text-align: left; }
+.menu button:hover, .menu button:focus-visible { background: var(--violet); color: #fff; outline: none; }
+.menu svg { width: 24px; height: 24px; }
+.menu hr { border: 0; border-top: 1px solid #e3d8f7; margin: 4px 0; }
+.bulle { position: fixed; right: 12px; bottom: 54px; z-index: 9100; max-width: 300px; padding: 10px 12px; background: #ffffe1; border: 1px solid #000; border-radius: 8px; box-shadow: 2px 3px 6px #0004; }
+
+/* Écran d'accueil façon ouverture de session */
+.accueil { position: fixed; inset: 0; display: grid; grid-template-rows: 70px 1fr 70px; background: linear-gradient(90deg, #5d22c9, #1e8cf5); color: #fff; z-index: 9500; }
+.accueil > header, .accueil > footer { background: #2b0d6e; display: flex; align-items: center; padding: 0 24px; }
+.accueil > header { border-bottom: 2px solid; border-image: linear-gradient(90deg, #2b0d6e, #ff9ad8, #2b0d6e) 1; }
+.accueil > footer { border-top: 2px solid; border-image: linear-gradient(90deg, #2b0d6e, #ffb21c, #2b0d6e) 1; font-size: 12px; justify-content: space-between; }
+.accueil main { display: grid; grid-template-columns: 1fr 1fr; align-items: center; overflow: auto; }
+.accueil .gauche { text-align: right; padding: 24px 36px; border-right: 1px solid #ffffff55; }
+.accueil .gauche svg { width: 150px; height: 150px; filter: drop-shadow(3px 4px 0 #0003); }
+.accueil .gauche p { font-size: 17px; margin: 10px 0 0; }
+.accueil .droite { padding: 24px 36px; }
+.accueil label { display: block; margin: 8px 0 4px; }
+.accueil input:not([type=checkbox]), .accueil select { width: 260px; max-width: 100%; color: var(--encre); }
+.tuiles { display: flex; flex-direction: column; gap: 4px; max-height: 46vh; overflow: auto; padding-right: 6px; }
+.tuile { display: flex; align-items: center; gap: 10px; width: 320px; max-width: 100%; padding: 6px; border: 1px solid transparent; border-radius: 6px; background: none; color: #fff; text-align: left; font-size: 15px; }
+.tuile:hover, .tuile:focus-visible { background: #2b0d6e66; border-color: #ffffff66; outline: none; }
+.tuile small { display: block; font-size: 11px; opacity: .8; }
+.erreur { color: #ffe08a; font-weight: bold; min-height: 1.4em; margin: 6px 0; }
+
+@media (max-width: 700px) {
+  .fen { inset: 0 0 42px 0 !important; width: auto !important; height: auto !important; border-radius: 0; resize: none; }
+  .titre { cursor: default; }
+  .accueil main { grid-template-columns: 1fr; }
+  .accueil .gauche { text-align: center; border: 0; padding-bottom: 0; }
+  .accueil .gauche svg { width: 90px; height: 90px; }
+  .lecteur input, .zone .heure { display: none; }
+  .demarrer span { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) { .fen { animation: pop .14s ease-out; } @keyframes pop { from { transform: scale(.96); opacity: .4; } } }
+</style>
+
+<div class="ciel" aria-hidden="true"></div>
+<div id="bureau" hidden>
+  <div class="filigrane" id="filigrane" aria-hidden="true"></div>
+  <nav class="icones" id="icones" aria-label="Bureau"></nav>
+  <div id="fenetres"></div>
+  <div class="menu" id="menu" hidden role="menu"></div>
+  <div class="barre">
+    <button class="demarrer" id="demarrer" aria-haspopup="menu" aria-expanded="false"></button>
+    <div class="taches" id="taches"></div>
+    <div class="zone">
+      <div class="lecteur" id="lecteur" hidden>
+        <button class="play on" id="lecture" aria-label="Lecture ou pause">❚❚</button>
+        <span class="nom" id="enCours"></span>
+        <input type="range" id="avance" min="0" max="1000" value="0" aria-label="Position dans le morceau">
+      </div>
+      <span class="heure" id="heure"></span>
+    </div>
+  </div>
+</div>
+<div class="accueil" id="accueil" hidden></div>
+<div class="bulle" id="bulle" hidden role="status"></div>
+<audio id="audio" preload="none"></audio>
+
+<script>
+'use strict';
+const LOGO = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="#b46bff" stroke="#f3e8ff" stroke-width="3"/><path d="M58 80 34 55a14 14 0 0 1 24-17 14 14 0 0 1 24 17Z" fill="#f7e9ff" transform="rotate(12 58 55)"/><path d="M22 74 38 24h12l14 50H52l-3-11H36l-3 11Zm16-20h9l-4-17Z" fill="#fff" stroke="#6a2bd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round"/></svg>';
+const I = (inner) => `<svg viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
+const ICONES = {
+  tracklist: I('<circle cx="24" cy="24" r="20" fill="#dfe6f2" stroke="#7d8aa3" stroke-width="2"/><circle cx="24" cy="24" r="20" fill="url(#arc)" opacity=".6"/><defs><linearGradient id="arc" x1="0" x2="1"><stop offset="0" stop-color="#ff9ad8"/><stop offset=".5" stop-color="#7fd3ff"/><stop offset="1" stop-color="#ffe27a"/></linearGradient></defs><circle cx="24" cy="24" r="6" fill="#fff" stroke="#7d8aa3" stroke-width="2"/>'),
+  prods: I('<path d="M3 12h16l4 5h22v25H3Z" fill="#ffc83d" stroke="#b07a00" stroke-width="2"/><path d="M3 19h42v23H3Z" fill="#ffd968" stroke="#b07a00" stroke-width="2"/><path d="M27 24v11a4 4 0 1 1-2-3.4V24l9-2v3Z" fill="#7a3cf0"/>'),
+  depot: I('<path d="M6 22h36v20H6Z" fill="#c9a46a" stroke="#7a5a2a" stroke-width="2"/><path d="M6 22 12 14h24l6 8" fill="#e2c38e" stroke="#7a5a2a" stroke-width="2"/><path d="M24 4 34 15h-6v10h-8V15h-6Z" fill="#3ac26b" stroke="#1d7a3f" stroke-width="2"/>'),
+  calendrier: I('<rect x="5" y="8" width="38" height="35" rx="3" fill="#fff" stroke="#6a6a8a" stroke-width="2"/><path d="M5 11a3 3 0 0 1 3-3h32a3 3 0 0 1 3 3v8H5Z" fill="#ff4b3e"/><text x="24" y="38" font-family="Tahoma" font-size="16" font-weight="bold" text-anchor="middle" fill="#1d1430">13</text>'),
+  equipe: I('<circle cx="17" cy="16" r="7" fill="#ffcf9e" stroke="#8a5a2a" stroke-width="2"/><path d="M4 42c0-10 6-15 13-15s13 5 13 15Z" fill="#1e8cf5" stroke="#0b4f9a" stroke-width="2"/><circle cx="32" cy="18" r="6" fill="#e0a878" stroke="#8a5a2a" stroke-width="2"/><path d="M22 42c1-9 5-13 10-13s11 4 12 13Z" fill="#b46bff" stroke="#5d22c9" stroke-width="2"/>'),
+  annonces: I('<path d="M5 8h38v25H22l-9 9v-9H5Z" fill="#fff" stroke="#5d22c9" stroke-width="2.5" stroke-linejoin="round"/><path d="M12 16h24M12 23h16" stroke="#b46bff" stroke-width="3" stroke-linecap="round"/>'),
+  projet: I('<path d="M10 4h20l8 8v32H10Z" fill="#fff" stroke="#6a6a8a" stroke-width="2"/><path d="M30 4v8h8" fill="none" stroke="#6a6a8a" stroke-width="2"/><path d="M24 37 16 29a5 5 0 0 1 8-6 5 5 0 0 1 8 6Z" fill="#ff5fb4"/>'),
+  cle: I('<circle cx="16" cy="24" r="9" fill="#ffd968" stroke="#b07a00" stroke-width="2.5"/><path d="M25 24h18v6h-4v-3h-4v4h-4v-7" fill="#ffd968" stroke="#b07a00" stroke-width="2.5" stroke-linejoin="round"/><circle cx="16" cy="24" r="3" fill="#fff"/>'),
+};
+const APPS = [
+  { id: 'tracklist', nom: 'Tracklist', w: 760, h: 520 },
+  { id: 'prods', nom: 'Drive — Prods', w: 700, h: 500 },
+  { id: 'depot', nom: 'Dépôt des fichiers', w: 640, h: 500 },
+  { id: 'calendrier', nom: 'Calendrier', w: 460, h: 460 },
+  { id: 'equipe', nom: 'Équipe', w: 620, h: 480 },
+  { id: 'annonces', nom: 'Annonces', w: 520, h: 520 },
+  { id: 'projet', nom: 'Le projet', w: 560, h: 520 },
+];
+const AUTRES = { gerant: { nom: 'Mode gérant', w: 380, h: 230, icone: 'cle' }, mdp: { nom: 'Mots de passe de l’espace', w: 420, h: 300, icone: 'cle' } };
+const ETAT = { idee: 'Idée', maquette: 'Maquette', enregistre: 'Enregistré', mixe: 'Mixé', masterise: 'Masterisé', valide: 'Validé' };
+const ROLE = { artiste: 'Artiste', beatmaker: 'Beatmaker', gerant: 'Gérant', graphiste: 'Graphiste', 'ingé son': 'Ingé son', autre: 'Autre' };
+const GENRE = { son: 'Version à écouter', fichier: 'Stems / session', prod: 'Prod' };
+const COULEURS = ['#7a3cf0', '#1e8cf5', '#ff8b1c', '#e8401f', '#22a35a', '#d93ccf', '#0b9aa8', '#b07a00'];
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const taille = (n) => (n > 1e9 ? `${(n / 1e9).toFixed(1)} Go` : n > 1e6 ? `${(n / 1e6).toFixed(1)} Mo` : `${Math.max(1, Math.round(n / 1e3))} Ko`);
+const jour = (t) => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+const quand = (t) => new Date(t).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const couleur = (nom) => COULEURS[[...String(nom)].reduce((s, c) => s + c.charCodeAt(0), 0) % COULEURS.length];
+const avatar = (nom) => `<span class="avatar" style="background:${couleur(nom)}">${esc(String(nom || '?').charAt(0).toUpperCase())}</span>`;
+const options = (obj, choisi) => Object.entries(obj).map(([v, t]) => `<option value="${esc(v)}"${v === String(choisi) ? ' selected' : ''}>${esc(t)}</option>`).join('');
+
+// La session : la clé du projet (pas le mot de passe), le membre choisi, et la clé gérant s'il y en a une.
+const S = {
+  cle: localStorage.getItem('artsolidaire.cle') || '', membre: Number(localStorage.getItem('artsolidaire.membre')) || 0,
+  gerant: localStorage.getItem('artsolidaire.gerant') || '', token: localStorage.getItem('onirique.token') || '',
+  d: null, admin: false, sel: 0, filtre: 'toutes', depotTitre: 0, edit: '', joue: 0,
+};
+const garder = () => { for (const k of ['cle', 'membre', 'gerant']) S[k] ? localStorage.setItem(`artsolidaire.${k}`, S[k]) : localStorage.removeItem(`artsolidaire.${k}`); };
+const entetes = () => ({ ...(S.cle && { 'X-AS-Cle': S.cle }), ...(S.membre && { 'X-AS-Membre': String(S.membre) }), ...(S.gerant && { 'X-AS-Gerant': S.gerant }), ...(S.token && { Authorization: `Bearer ${S.token}` }) });
+
+async function api(url, { method, json } = {}) {
+  const r = await fetch(`/api/artsolidaire${url}`, { method: method || (json ? 'POST' : 'GET'), headers: { ...entetes(), ...(json && { 'Content-Type': 'application/json' }) }, body: json && JSON.stringify(json) });
+  const data = await r.json().catch(() => ({}));
+  if (r.status === 401 && url !== '/mots-de-passe') { S.cle = ''; garder(); demarrer(); }
+  if (!r.ok) throw new Error(data.error || 'Ça n’a pas marché, réessaie.');
+  return data;
+}
+function envoyer(fichier, q, progression) {
+  return new Promise((ok, ko) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', `/api/artsolidaire/fichiers?${new URLSearchParams({ ...q, nom: fichier.name })}`);
+    for (const [k, v] of Object.entries(entetes())) x.setRequestHeader(k, v);
+    x.setRequestHeader('Content-Type', 'application/octet-stream');
+    x.upload.onprogress = (e) => e.lengthComputable && progression(e.loaded / e.total);
+    x.onload = () => (x.status < 300 ? ok() : ko(new Error((() => { try { return JSON.parse(x.responseText).error; } catch { return ''; } })() || 'Envoi refusé.')));
+    x.onerror = () => ko(new Error('Connexion perdue pendant l’envoi.'));
+    x.send(fichier);
+  });
+}
+let bulleT;
+function bulle(texte) { const b = $('bulle'); b.textContent = texte; b.hidden = false; clearTimeout(bulleT); bulleT = setTimeout(() => { b.hidden = true; }, 4500); }
+async function agir(fn) { try { await fn(); await charger(); } catch (e) { bulle(e.message); } }
+
+/* ---------- Écran d'accueil ---------- */
+function accueil(contenu, aide) {
+  const a = $('accueil');
+  $('bureau').hidden = true;
+  a.hidden = false;
+  a.innerHTML = `<header></header><main><div class="gauche">${LOGO}<p>${aide}</p></div><div class="droite">${contenu}</div></main>
+    <footer><span>Espace privé du projet Art Solidaire</span><span>hébergé par ONIRIQUE</span></footer>`;
+  a.querySelector('input, button')?.focus();
+}
+async function demarrer() {
+  let etat;
+  try { etat = await (await fetch('/api/artsolidaire/etat', { headers: S.token ? { Authorization: `Bearer ${S.token}` } : {} })).json(); } catch { etat = { ouvert: false }; }
+  S.admin = !!etat.admin;
+  if (!etat.ouvert) {
+    return accueil(S.admin ? formMdp() : '<p>L’espace n’est pas encore ouvert.<br>Le gérant du projet te donnera le mot de passe.</p>', 'Art Solidaire');
+  }
+  if (!S.cle) {
+    return accueil(`<form data-form="entrer"><label for="mdp">Mot de passe du projet</label><input id="mdp" name="password" type="password" autocomplete="current-password" required>
+      <button class="bouton plein">Entrer</button><p class="erreur" id="err"></p></form>`, 'Pour commencer, entre le mot de passe du projet');
+  }
+  try { await charger(); } catch { return; }
+  if (!S.d.moi) return quiEsTu();
+  bureau();
+}
+function quiEsTu() {
+  const tuiles = S.d.membres.map((m) => `<button class="tuile" data-act="choisir" data-id="${m.id}">${avatar(m.nom)}<span>${esc(m.nom)}<small>${esc(ROLE[m.role] || m.role)}</small></span></button>`).join('');
+  accueil(`${tuiles ? `<div class="tuiles">${tuiles}</div><h3>Pas dans la liste ?</h3>` : ''}
+    <form data-form="nouveau"><label for="nnom">Ton nom d’artiste</label><input id="nnom" name="nom" maxlength="40" required>
+    <label for="nrole">Ton rôle</label><select id="nrole" name="role">${options(ROLE, 'artiste')}</select>
+    <label for="ninsta">Ton Instagram (facultatif)</label><input id="ninsta" name="insta" placeholder="@…" maxlength="60">
+    <p><button class="bouton plein">C’est moi</button></p><p class="erreur" id="err"></p></form>`, 'Qui es-tu ?');
+}
+const formMdp = () => `<form data-form="mdp"><p class="gris">Choisis les mots de passe à donner : celui du projet à toute l’équipe, celui du gérant à la personne qui organise. Changer celui du projet déconnecte tout le monde.</p>
+  <label for="pm">Mot de passe du projet</label><input id="pm" name="mdp" type="password" autocomplete="new-password" minlength="6">
+  <label for="pg">Mot de passe du gérant</label><input id="pg" name="gerant" type="password" autocomplete="new-password" minlength="6">
+  <p><button class="bouton plein">Enregistrer</button></p><p class="erreur" id="err"></p></form>`;
+
+/* ---------- Bureau et fenêtres ---------- */
+const F = new Map();
+let zHaut = 10;
+function bureau() {
+  $('accueil').hidden = true;
+  $('bureau').hidden = false;
+  $('filigrane').innerHTML = LOGO;
+  $('demarrer').innerHTML = `${LOGO}<span>démarrer</span>`;
+  $('icones').innerHTML = APPS.map((a) => `<button class="icone" data-ouvrir="${a.id}" title="Double-clic pour ouvrir">${ICONES[a.id]}<span>${esc(a.nom)}</span></button>`).join('');
+  document.title = `${S.d.projet.nom} — espace du projet`;
+  if (!F.size && innerWidth > 700) ouvrir('annonces');
+  taches();
+}
+function ouvrir(id) {
+  let f = F.get(id);
+  if (!f) {
+    const app = APPS.find((a) => a.id === id) || AUTRES[id];
+    const el = document.createElement('section');
+    el.className = 'fen';
+    el.setAttribute('aria-label', app.nom);
+    const n = F.size;
+    Object.assign(el.style, { width: `${Math.min(app.w, innerWidth - 20)}px`, height: `${Math.min(app.h, innerHeight - 60)}px`,
+      left: `${Math.max(4, Math.min(120 + n * 28, innerWidth - app.w - 10))}px`, top: `${Math.max(4, Math.min(20 + n * 28, innerHeight - app.h - 52))}px` });
+    el.innerHTML = `<div class="titre">${ICONES[app.icone || id]}<span class="nom">${esc(app.nom)}</span>
+      <button data-fen="reduire" aria-label="Réduire">_</button><button data-fen="agrandir" aria-label="Agrandir">□</button><button class="fermer" data-fen="fermer" aria-label="Fermer">×</button></div><div class="corps"></div>`;
+    el.addEventListener('pointerdown', () => devant(id), true);
+    glisser(el, el.querySelector('.titre'));
+    $('fenetres').append(el);
+    f = { id, el, corps: el.querySelector('.corps'), nom: app.nom };
+    F.set(id, f);
+  }
+  f.el.hidden = false;
+  dessiner(id);
+  devant(id);
+}
+function devant(id) {
+  for (const [k, f] of F) f.el.classList.toggle('inactive', k !== id);
+  const f = F.get(id);
+  if (f) f.el.style.zIndex = ++zHaut;
+  taches(id);
+}
+function taches(actif) {
+  $('taches').innerHTML = [...F.values()].map((f) => `<button data-tache="${f.id}" aria-pressed="${f.id === actif && !f.el.hidden}">${esc(f.nom)}</button>`).join('');
+}
+function glisser(el, poignee) {
+  poignee.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button') || innerWidth <= 700 || el.classList.contains('max')) return;
+    const dx = e.clientX - el.offsetLeft, dy = e.clientY - el.offsetTop;
+    poignee.setPointerCapture(e.pointerId);
+    const bouge = (m) => {
+      el.style.left = `${Math.max(-el.offsetWidth + 80, Math.min(innerWidth - 80, m.clientX - dx))}px`;
+      el.style.top = `${Math.max(0, Math.min(innerHeight - 74, m.clientY - dy))}px`;
+    };
+    poignee.addEventListener('pointermove', bouge);
+    poignee.addEventListener('pointerup', () => poignee.removeEventListener('pointermove', bouge), { once: true });
+  });
+  poignee.addEventListener('dblclick', (e) => { if (!e.target.closest('button')) el.classList.toggle('max'); });
+}
+function dessiner(id) {
+  const f = F.get(id);
+  if (f && !f.el.hidden && S.d) { const haut = f.corps.scrollTop; f.corps.innerHTML = VUES[id](); f.corps.scrollTop = haut; }
+}
+async function charger() {
+  S.d = await api('/tout');
+  if (S.membre && !S.d.moi) { S.membre = 0; garder(); }
+  for (const id of F.keys()) dessiner(id);
+}
+
+/* ---------- Les vues ---------- */
+const nomDe = (id) => S.d.membres.find((m) => m.id === id)?.nom || 'Quelqu’un';
+const peut = (f) => S.d.gerant || f.membre_id === S.membre;
+const fichiersDe = (t, genre) => S.d.fichiers.filter((f) => f.titre_id === t && f.genre === genre);
+const boutonPlay = (f) => `<button class="play${S.joue === f.id && !$('audio').paused ? ' on' : ''}" data-act="play" data-id="${f.id}" aria-label="Écouter ${esc(f.nom)}">${S.joue === f.id && !$('audio').paused ? '❚❚' : '▶'}</button>`;
+const telecharger = (f) => `<a class="bouton petit" href="/api/artsolidaire/fichiers/${f.id}?k=${S.cle}&dl=1" download>Télécharger</a>`;
+const ligneFichier = (f) => `<tr>${/\.(mp3|wav|m4a|aac|ogg|flac|aiff?)$/i.test(f.nom) ? `<td>${boutonPlay(f)}</td>` : '<td></td>'}<td><b>${esc(f.nom)}</b><br><span class="gris">${esc(nomDe(f.membre_id))} · ${jour(f.cree)} · ${taille(f.taille)}</span></td>
+  <td style="text-align:right">${telecharger(f)} ${peut(f) ? `<button class="bouton petit" data-act="suppr-fichier" data-id="${f.id}">Supprimer</button>` : ''}</td></tr>`;
+
+const VUES = {
+  tracklist() {
+    const { titres, gerant } = S.d, prods = S.d.fichiers.filter((f) => f.genre === 'prod');
+    const valides = titres.filter((t) => t.etat === 'valide').length;
+    const lignes = titres.map((t, i) => {
+      const v = fichiersDe(t.id, 'son')[0], p = prods.find((f) => f.id === t.prod_id);
+      return `<tr class="${S.sel === t.id ? 'sel' : ''}" data-act="sel" data-id="${t.id}"><td class="gris">${i + 1}</td><td>${v ? boutonPlay(v) : ''}</td>
+        <td><b>${esc(t.nom)}</b></td><td>${esc(t.artistes) || '<span class="gris">—</span>'}</td><td>${p ? esc(nomDe(p.membre_id)) : '<span class="gris">—</span>'}</td>
+        <td><span class="etat e-${esc(t.etat)}">${ETAT[t.etat] || esc(t.etat)}</span></td></tr>`;
+    }).join('');
+    const t = titres.find((x) => x.id === S.sel);
+    let detail = '';
+    if (t) {
+      const versions = fichiersDe(t.id, 'son'), stems = fichiersDe(t.id, 'fichier'), i = titres.indexOf(t);
+      detail = `<div class="boite"><h2>${esc(t.nom)}</h2>${t.note ? `<p style="white-space:pre-wrap">${esc(t.note)}</p>` : ''}
+        <h3>Versions à écouter (la plus récente en haut)</h3>${versions.length ? `<table>${versions.map(ligneFichier).join('')}</table>` : '<p class="gris">Pas encore de version.</p>'}
+        <h3>Stems et sessions</h3>${stems.length ? `<table>${stems.map(ligneFichier).join('')}</table>` : '<p class="gris">Rien pour l’instant.</p>'}
+        <p><button class="bouton" data-act="deposer" data-id="${t.id}">Déposer un fichier pour ce titre</button></p>
+        ${gerant ? `<h3>Modifier (gérant)</h3><form data-form="titre" data-id="${t.id}">
+          <p><input name="nom" value="${esc(t.nom)}" maxlength="120" aria-label="Nom du titre"> <select name="etat" aria-label="État">${options(ETAT, t.etat)}</select></p>
+          <p><input name="artistes" value="${esc(t.artistes)}" placeholder="Artistes (ex. wannacrash, nisuu)" style="width:100%" maxlength="300" aria-label="Artistes"></p>
+          <p><select name="prod_id" aria-label="Prod"><option value="">Pas de prod liée</option>${prods.map((p) => `<option value="${p.id}"${p.id === t.prod_id ? ' selected' : ''}>${esc(p.nom)} — ${esc(nomDe(p.membre_id))}</option>`).join('')}</select></p>
+          <p><textarea name="note" rows="2" placeholder="Note (refs, idées, qui fait quoi)" aria-label="Note">${esc(t.note)}</textarea></p>
+          <p><button class="bouton plein">Enregistrer</button> <button type="button" class="bouton" data-act="monter" data-id="${t.id}"${i ? '' : ' disabled'}>Monter ↑</button>
+          <button type="button" class="bouton" data-act="descendre" data-id="${t.id}"${i < titres.length - 1 ? '' : ' disabled'}>Descendre ↓</button>
+          <button type="button" class="bouton" data-act="suppr-titre" data-id="${t.id}">Retirer le titre</button></p></form>` : ''}</div>`;
+    }
+    return `<h2>${esc(S.d.projet.nom)} — ${titres.length} titre${titres.length > 1 ? 's' : ''}</h2>
+      ${titres.length ? `<div class="gris">${valides} validé${valides > 1 ? 's' : ''} sur ${titres.length}</div><div class="jauge"><i style="width:${Math.round(100 * valides / titres.length)}%"></i></div>` : ''}
+      ${titres.length ? `<table><tr><th>#</th><th></th><th>Titre</th><th>Artistes</th><th>Prod</th><th>État</th></tr>${lignes}</table>` : '<p class="vide">La tracklist est vide. Le gérant ajoute les titres ici.</p>'}
+      ${detail}
+      ${gerant ? '<form class="ligne" data-form="titre-nouveau"><input name="nom" placeholder="Nouveau titre" maxlength="120" required aria-label="Nom du nouveau titre"><button class="bouton plein">Ajouter à la tracklist</button></form>' : ''}`;
+  },
+
+  prods() {
+    const toutes = S.d.fichiers.filter((f) => f.genre === 'prod');
+    const vues = toutes.filter((f) => (S.filtre === 'libres' ? !f.reserve_par : S.filtre === 'miennes' ? f.reserve_par === S.membre || f.membre_id === S.membre : true));
+    const onglet = (k, t) => `<button data-act="filtre" data-id="${k}" aria-pressed="${S.filtre === k}">${t}</button>`;
+    return `<h2>Les prods du projet</h2><p class="gris">Écoute, et clique sur « Je la prends » pour poser dessus. Une prod prise n’est plus proposée aux autres.</p>
+      <form class="boite ligne" data-form="prod"><b>Déposer des prods :</b> <input type="file" name="f" accept="audio/*" multiple required aria-label="Fichiers audio">
+        <input name="bpm" placeholder="BPM" size="4" maxlength="10" aria-label="BPM"> <input name="tonalite" placeholder="Tonalité" size="7" maxlength="20" aria-label="Tonalité">
+        <button class="bouton plein">Envoyer</button><span class="prog" data-prog></span></form>
+      <div class="onglets">${onglet('toutes', `Toutes (${toutes.length})`)}${onglet('libres', `Libres (${toutes.filter((f) => !f.reserve_par).length})`)}${onglet('miennes', 'Les miennes')}</div>
+      ${vues.length ? `<div class="cartes">${vues.map((f) => `<div class="carte${f.reserve_par ? ' prise' : ''}">${boutonPlay(f)}<div class="infos">
+        <b title="${esc(f.nom)}">${esc(f.nom.replace(/\.[^.]+$/, ''))}</b><span class="gris">par ${esc(nomDe(f.membre_id))}${f.bpm ? ` · ${esc(f.bpm)} BPM` : ''}${f.tonalite ? ` · ${esc(f.tonalite)}` : ''}</span>
+        <p style="margin:6px 0 0">${f.reserve_par ? `Prise par <b style="display:inline">${esc(nomDe(f.reserve_par))}</b>${f.reserve_par === S.membre || S.d.gerant ? ` <button class="bouton petit" data-act="rendre" data-id="${f.id}">La rendre</button>` : ''}`
+          : `<button class="bouton plein petit" data-act="prendre" data-id="${f.id}">Je la prends</button>`}
+        ${telecharger(f)} ${peut(f) ? `<button class="bouton petit" data-act="suppr-fichier" data-id="${f.id}" aria-label="Supprimer la prod">×</button>` : ''}</p></div></div>`).join('')}</div>`
+        : '<p class="vide">Aucune prod ici pour l’instant.</p>'}`;
+  },
+
+  depot() {
+    const { titres } = S.d;
+    if (!titres.length) return '<h2>Dépôt</h2><p class="vide">Il faut d’abord des titres dans la tracklist (c’est le gérant qui les ajoute).</p>';
+    const parTitre = titres.map((t) => {
+      const fs = S.d.fichiers.filter((f) => f.titre_id === t.id && f.genre !== 'prod');
+      return fs.length ? `<h3>${esc(t.nom)}</h3><table>${fs.map(ligneFichier).join('')}</table>` : '';
+    }).join('');
+    return `<h2>Déposer tes fichiers</h2><p class="gris">Voix, maquettes, mixes, stems ou session : choisis le titre, puis envoie (2 Go au plus par fichier).</p>
+      <form class="boite" data-form="depot"><p><select name="titre" aria-label="Titre">${titres.map((t) => `<option value="${t.id}"${t.id === S.depotTitre ? ' selected' : ''}>${esc(t.nom)}</option>`).join('')}</select>
+        <select name="genre" aria-label="Type de fichier">${options({ son: 'Version à écouter (maquette, mix, master)', fichier: 'Stems, session ou autre' }, 'son')}</select></p>
+        <p><input type="file" name="f" multiple required aria-label="Fichiers"> <button class="bouton plein">Envoyer</button></p><p class="prog" data-prog></p></form>
+      <h2>Ce qui a été rendu</h2>${parTitre || '<p class="vide">Rien n’a encore été déposé.</p>'}`;
+  },
+
+  calendrier() {
+    const { dates, projet, gerant } = S.d, auj = new Date().toISOString().slice(0, 10);
+    // Le compte à rebours : la sortie si elle est fixée, sinon la prochaine date clé.
+    const cible = projet.sortie ? { jour: projet.sortie, quoi: 'Sortie' } : dates.find((d) => d.jour >= auj);
+    const reste = cible && Math.ceil((new Date(cible.jour) - new Date(auj)) / 864e5);
+    return `${cible ? `<div class="boite" style="text-align:center"><div class="gris">${esc(cible.quoi)} le ${new Date(cible.jour).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</div>
+      <div class="compte">${reste > 0 ? `J-${reste}` : reste === 0 ? 'C’est aujourd’hui !' : 'Sorti'}</div></div>` : ''}
+      ${projet.sortie ? '' : '<p class="gris">La date exacte de sortie se règle dans « Le projet ».</p>'}
+      <h2>Dates clés</h2>${dates.length ? `<table>${dates.map((d) => `<tr${d.jour < auj ? ' class="gris"' : ''}><td style="white-space:nowrap"><b>${new Date(d.jour).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}</b></td>
+        <td>${d.jour < auj ? '<s>' : ''}${esc(d.quoi)}${d.jour < auj ? '</s>' : ''}</td><td style="text-align:right">${gerant ? `<button class="bouton petit" data-act="suppr-date" data-id="${d.id}" aria-label="Retirer">×</button>` : ''}</td></tr>`).join('')}</table>`
+        : '<p class="vide">Pas encore de date.</p>'}
+      ${gerant ? '<form class="ligne" data-form="date"><input type="date" name="jour" required aria-label="Date"><input name="quoi" placeholder="Ex. rendu des maquettes" maxlength="200" required aria-label="Ce qu’il se passe"><button class="bouton plein">Ajouter</button></form>' : ''}`;
+  },
+
+  equipe() {
+    const { membres, titres, gerant } = S.d, moi = S.d.moi;
+    const sur = (m) => titres.filter((t) => t.artistes.toLowerCase().split(/\s*[,&/]\s*|\s+feat\.?\s+/).includes(m.nom.toLowerCase()) || S.d.fichiers.some((f) => f.id === t.prod_id && f.membre_id === m.id)).map((t) => t.nom);
+    return `<h2>L’équipe (${membres.length})</h2><div class="cartes">${membres.map((m) => `<div class="carte">${avatar(m.nom)}<div class="infos"><b>${esc(m.nom)}${m.id === S.membre ? ' (toi)' : ''}</b>
+      <span class="gris">${esc(ROLE[m.role] || m.role)}${m.charte ? ' · charte signée ✓' : ''}</span>
+      ${m.insta ? `<br><a href="https://www.instagram.com/${encodeURIComponent(m.insta)}/" target="_blank" rel="noopener">@${esc(m.insta)}</a>` : ''}
+      ${sur(m).length ? `<br><span class="gris">Sur : ${esc(sur(m).join(', '))}</span>` : ''}
+      ${gerant && m.id !== S.membre ? `<br><button class="bouton petit" data-act="suppr-membre" data-id="${m.id}">Retirer</button>` : ''}</div></div>`).join('')}</div>
+      <h3>Mon profil</h3><form class="ligne" data-form="profil"><input name="nom" value="${esc(moi.nom)}" maxlength="40" required aria-label="Nom"><select name="role" aria-label="Rôle">${options(ROLE, moi.role)}</select>
+        <input name="insta" value="${esc(moi.insta)}" placeholder="Instagram" maxlength="60" aria-label="Instagram"><button class="bouton plein">Enregistrer</button></form>
+      <h3>Ajouter quelqu’un</h3><form class="ligne" data-form="ajout"><input name="nom" placeholder="Nom d’artiste" maxlength="40" required aria-label="Nom"><select name="role" aria-label="Rôle">${options(ROLE, 'artiste')}</select>
+        <input name="insta" placeholder="Instagram" maxlength="60" aria-label="Instagram"><button class="bouton">Ajouter</button></form>`;
+  },
+
+  annonces() {
+    const { messages, gerant } = S.d;
+    return `<form data-form="message"><textarea name="texte" rows="3" maxlength="2000" required placeholder="Écris à toute l’équipe…" aria-label="Message"></textarea>
+      <p style="text-align:right;margin:4px 0"><button class="bouton plein">Publier</button></p></form>
+      ${messages.length ? messages.map((m) => `<div class="message${m.epingle ? ' epingle' : ''}"><div style="display:flex;gap:8px;align-items:center">${avatar(nomDe(m.membre_id))}
+        <div style="flex:1"><b>${esc(nomDe(m.membre_id))}</b>${m.epingle ? ' · 📌 épinglé' : ''}<br><span class="gris">${quand(m.cree)}</span></div>
+        ${gerant ? `<button class="bouton petit" data-act="epingler" data-id="${m.id}" data-on="${m.epingle ? '' : '1'}">${m.epingle ? 'Détacher' : 'Épingler'}</button>` : ''}
+        ${gerant || m.membre_id === S.membre ? `<button class="bouton petit" data-act="suppr-message" data-id="${m.id}" aria-label="Supprimer le message">×</button>` : ''}</div>
+        <p>${esc(m.texte)}</p></div>`).join('') : '<p class="vide">Aucune annonce pour l’instant.</p>'}`;
+  },
+
+  projet() {
+    const { projet, membres, gerant } = S.d, moi = S.d.moi, signes = membres.filter((m) => m.charte);
+    return `<h2>${esc(projet.nom)}</h2>${projet.asso ? `<p>Pour : <b>${esc(projet.asso)}</b> · 100 % des bénéfices lui sont reversés.</p>` : ''}
+      <h3>La charte du projet</h3><div class="charte">${esc(projet.charte || 'Le gérant n’a pas encore écrit la charte.')}</div>
+      <p><label><input type="checkbox" data-act="charte"${moi.charte ? ' checked' : ''}> J’ai lu la charte et je l’accepte</label></p>
+      <p class="gris">Signée par ${signes.length} sur ${membres.length}${signes.length ? ` : ${esc(signes.map((m) => m.nom).join(', '))}` : ''}.</p>
+      ${gerant ? `<div class="boite"><h3 style="margin-top:0">Modifier (gérant)</h3><form data-form="projet">
+        <p><input name="nom" value="${esc(projet.nom)}" maxlength="80" placeholder="Nom du projet" aria-label="Nom du projet"> <input type="date" name="sortie" value="${esc(projet.sortie)}" aria-label="Date de sortie"></p>
+        <p><input name="asso" value="${esc(projet.asso)}" maxlength="200" placeholder="Association soutenue" style="width:100%" aria-label="Association soutenue"></p>
+        <p><textarea name="charte" rows="8" maxlength="8000" placeholder="Les règles du projet : bénévolat, bénéfices reversés, formats des fichiers, dates, ce qui ne doit pas fuiter…" aria-label="Charte">${esc(projet.charte)}</textarea></p>
+        <p><button class="bouton plein">Enregistrer</button></p></form></div>` : ''}`;
+  },
+
+  gerant: () => `<form data-form="gerant"><p>Le mode gérant permet de construire la tracklist, poser les dates, épingler les annonces et écrire la charte.</p>
+    <p><label for="mg">Mot de passe du gérant</label><br><input id="mg" name="password" type="password" autocomplete="current-password" required> <button class="bouton plein">Entrer</button></p></form>`,
+  mdp: () => formMdp(),
+};
+
+/* ---------- Gestes ---------- */
+function jouer(id) {
+  const a = $('audio'), f = S.d.fichiers.find((x) => x.id === id);
+  if (S.joue === id) { a.paused ? a.play() : a.pause(); return; }
+  S.joue = id;
+  a.src = `/api/artsolidaire/fichiers/${id}?k=${S.cle}`;
+  a.play().catch(() => bulle('Lecture impossible pour ce fichier.'));
+  $('enCours').textContent = f ? f.nom.replace(/\.[^.]+$/, '') : '';
+  $('lecteur').hidden = false;
+}
+const ACTES = {
+  choisir: (el) => { S.membre = Number(el.dataset.id); garder(); demarrer(); },
+  play: (el) => jouer(Number(el.dataset.id)),
+  sel: (el) => { const id = Number(el.dataset.id); S.sel = S.sel === id ? 0 : id; dessiner('tracklist'); },
+  deposer: (el) => { S.depotTitre = Number(el.dataset.id); ouvrir('depot'); },
+  filtre: (el) => { S.filtre = el.dataset.id; dessiner('prods'); },
+  prendre: (el) => agir(() => api(`/fichiers/${el.dataset.id}`, { method: 'PUT', json: { reserver: true } })),
+  rendre: (el) => agir(() => api(`/fichiers/${el.dataset.id}`, { method: 'PUT', json: { reserver: false } })),
+  'suppr-fichier': (el) => confirm('Supprimer ce fichier pour tout le monde ?') && agir(() => api(`/fichiers/${el.dataset.id}`, { method: 'DELETE' })),
+  'suppr-titre': (el) => confirm('Retirer ce titre ? Ses versions et stems seront effacés (la prod reste).') && agir(async () => { await api(`/titres/${el.dataset.id}`, { method: 'DELETE' }); S.sel = 0; }),
+  monter: (el) => deplacer(Number(el.dataset.id), -1),
+  descendre: (el) => deplacer(Number(el.dataset.id), 1),
+  'suppr-date': (el) => agir(() => api(`/dates/${el.dataset.id}`, { method: 'DELETE' })),
+  'suppr-membre': (el) => confirm('Retirer cette personne de l’équipe ?') && agir(() => api(`/membres/${el.dataset.id}`, { method: 'DELETE' })),
+  epingler: (el) => agir(() => api(`/messages/${el.dataset.id}`, { method: 'PUT', json: { epingle: !!el.dataset.on } })),
+  'suppr-message': (el) => confirm('Supprimer ce message ?') && agir(() => api(`/messages/${el.dataset.id}`, { method: 'DELETE' })),
+  charte: (el) => agir(() => api(`/membres/${S.membre}`, { method: 'PUT', json: { charte: el.checked } })),
+};
+function deplacer(id, sens) {
+  const ids = S.d.titres.map((t) => t.id), i = ids.indexOf(id);
+  [ids[i], ids[i + sens]] = [ids[i + sens], ids[i]];
+  agir(() => api('/titres/ordre', { method: 'PUT', json: { ids } }));
+}
+async function envoyerTout(form, q) {
+  const fichiers = [...form.f.files], prog = form.querySelector('[data-prog]'), btn = form.querySelector('button');
+  btn.disabled = true;
+  try {
+    for (const [i, f] of fichiers.entries()) await envoyer(f, q, (p) => { prog.textContent = `${f.name} (${i + 1}/${fichiers.length}) : ${Math.round(p * 100)} %`; });
+    bulle(fichiers.length > 1 ? `${fichiers.length} fichiers envoyés.` : 'Fichier envoyé.');
+  } finally { btn.disabled = false; prog.textContent = ''; }
+}
+const FORMS = {
+  async entrer(v) { const { cle } = await api('/entrer', { json: { password: v.password } }); S.cle = cle; garder(); demarrer(); },
+  async nouveau(v) { const { id } = await api('/membres', { json: v }); S.membre = id; garder(); demarrer(); },
+  async mdp(v, form) {
+    if (!v.mdp && !v.gerant) throw new Error('Remplis au moins un mot de passe.');
+    await api('/mots-de-passe', { json: v });
+    form.reset(); bulle('Mots de passe enregistrés.');
+    if (v.mdp) { S.cle = ''; garder(); }
+    if (v.gerant) { S.gerant = ''; garder(); }
+    F.get('mdp')?.el.remove(); F.delete('mdp');
+    demarrer();
+  },
+  async gerant(v) { const { cle } = await api('/entrer', { json: { password: v.password, gerant: true } }); S.gerant = cle; garder(); F.get('gerant')?.el.remove(); F.delete('gerant'); taches(); await charger(); bulle('Mode gérant activé.'); },
+  'titre-nouveau': (v) => agir(async () => { const { id } = await api('/titres', { json: v }); S.sel = id; }),
+  titre: (v, form) => agir(() => api(`/titres/${form.dataset.id}`, { method: 'PUT', json: v })),
+  prod: (v, form) => agir(() => envoyerTout(form, { genre: 'prod', bpm: v.bpm, tonalite: v.tonalite })),
+  depot: (v, form) => agir(async () => { S.depotTitre = Number(v.titre); await envoyerTout(form, { genre: v.genre, titre: v.titre }); }),
+  date: (v) => agir(() => api('/dates', { json: v })),
+  profil: (v) => agir(() => api(`/membres/${S.membre}`, { method: 'PUT', json: v })),
+  ajout: (v) => agir(() => api('/membres', { json: v })),
+  message: (v) => agir(() => api('/messages', { json: v })),
+  projet: (v) => agir(() => api('/projet', { method: 'PUT', json: v })),
+};
+
+document.addEventListener('submit', async (e) => {
+  const form = e.target.closest('[data-form]');
+  if (!form) return;
+  e.preventDefault();
+  const v = Object.fromEntries([...new FormData(form)].filter(([, x]) => typeof x === 'string'));
+  try { await FORMS[form.dataset.form](v, form); } catch (err) {
+    const zone = form.querySelector('.erreur');
+    zone ? (zone.textContent = err.message) : bulle(err.message);
+  }
+});
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  const menu = $('menu');
+  if (!t.closest('#menu, #demarrer')) { menu.hidden = true; $('demarrer').setAttribute('aria-expanded', 'false'); }
+  const fen = t.closest('[data-fen]');
+  if (fen) {
+    const f = F.get([...F.values()].find((x) => x.el.contains(fen))?.id);
+    if (fen.dataset.fen === 'fermer') { f.el.remove(); F.delete(f.id); taches(); }
+    else if (fen.dataset.fen === 'reduire') { f.el.hidden = true; taches(); }
+    else f.el.classList.toggle('max');
+    return;
+  }
+  const tache = t.closest('[data-tache]');
+  if (tache) {
+    const f = F.get(tache.dataset.tache);
+    if (!f.el.hidden && f.el.style.zIndex == zHaut) { f.el.hidden = true; taches(); } else { f.el.hidden = false; dessiner(f.id); devant(f.id); }
+    return;
+  }
+  const icone = t.closest('[data-ouvrir]');
+  if (icone && (matchMedia('(pointer: coarse)').matches || e.detail === 0)) return ouvrir(icone.dataset.ouvrir); // un appui, ou Entrée au clavier
+  const acte = t.closest('[data-act]');
+  if (acte && ACTES[acte.dataset.act] && !(acte.tagName === 'TR' && t.closest('button, a'))) ACTES[acte.dataset.act](acte, e);
+});
+document.addEventListener('dblclick', (e) => { const icone = e.target.closest('[data-ouvrir]'); if (icone) ouvrir(icone.dataset.ouvrir); });
+
+// Menu Démarrer
+$('demarrer').addEventListener('click', () => {
+  const m = $('menu'), moi = S.d.moi;
+  m.hidden = !m.hidden;
+  $('demarrer').setAttribute('aria-expanded', String(!m.hidden));
+  if (m.hidden) return;
+  m.innerHTML = `<header>${avatar(moi.nom)}<span>${esc(moi.nom)}${S.d.gerant ? ' · gérant' : ''}</span></header>
+    ${APPS.map((a) => `<button role="menuitem" data-menu="${a.id}">${ICONES[a.id]}${esc(a.nom)}</button>`).join('')}<hr>
+    ${S.gerant ? '<button role="menuitem" data-menu="-gerant">Quitter le mode gérant</button>' : S.d.gerant ? '' : `<button role="menuitem" data-menu="gerant">${ICONES.cle}Mode gérant</button>`}
+    ${S.admin ? `<button role="menuitem" data-menu="mdp">${ICONES.cle}Mots de passe (admin ONIRIQUE)</button>` : ''}
+    <button role="menuitem" data-menu="-qui">Changer d’utilisateur</button><button role="menuitem" data-menu="-sortir">Fermer la session</button>`;
+  m.querySelector('button').focus();
+});
+$('menu').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-menu]');
+  if (!b) return;
+  $('menu').hidden = true;
+  const k = b.dataset.menu;
+  if (k === '-gerant') { S.gerant = ''; garder(); agir(async () => {}); }
+  else if (k === '-qui') { S.membre = 0; garder(); demarrer(); }
+  else if (k === '-sortir') { S.cle = S.gerant = ''; S.membre = 0; garder(); $('audio').pause(); for (const f of F.values()) f.el.remove(); F.clear(); demarrer(); }
+  else ouvrir(k);
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('menu').hidden = true; });
+
+// Lecteur de la barre des tâches
+const audio = $('audio');
+$('lecture').addEventListener('click', () => (audio.paused ? audio.play() : audio.pause()));
+const etatLecture = () => { $('lecture').textContent = audio.paused ? '▶' : '❚❚'; $('lecture').classList.toggle('on', !audio.paused); for (const id of ['tracklist', 'prods']) F.get(id)?.corps.querySelectorAll('.play[data-id]').forEach((b) => { const on = Number(b.dataset.id) === S.joue && !audio.paused; b.classList.toggle('on', on); b.textContent = on ? '❚❚' : '▶'; }); };
+audio.addEventListener('play', etatLecture);
+audio.addEventListener('pause', etatLecture);
+audio.addEventListener('timeupdate', () => { if (audio.duration) $('avance').value = Math.round(1000 * audio.currentTime / audio.duration); });
+$('avance').addEventListener('input', (e) => { if (audio.duration) audio.currentTime = audio.duration * e.target.value / 1000; });
+
+const heure = () => { $('heure').textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
+heure(); setInterval(heure, 20_000);
+demarrer();
+</script>
