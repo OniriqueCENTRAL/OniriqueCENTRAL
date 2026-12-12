@@ -25,6 +25,9 @@
   référencé. Mots de passe du projet et du gérant posés par un admin ONIRIQUE connecté, depuis la page même (menu
   Démarrer, ou l'écran d'accueil tant que l'espace est fermé). Pas de compte : chacun choisit son nom, l'équipe se
   fait confiance. Fichiers dans `data/artsolidaire` (50 Go au plus, hors de la sauvegarde de la nuit), seul l'audio s'ouvre dans la page.
+- Le fond est une scène Blender (`tools/artsolidaire/scene.py`, Cycles sur la carte graphique, quelques secondes) en deux
+  calques, `fond` et `devant` (guirlande et lucioles, transparent), convertis en WebP 2560 et 1280 avec sharp dans
+  `site/assets/artsolidaire/`. L'intro (écran noir, trois lignes) ne passe qu'une fois par session.
 
 ## Chiffres Spotify des profils (CaptAPI)
 - Ce sont des chiffres **publics** (auditeurs mensuels, abonnés, écoutes des titres du top, villes), pas ceux de

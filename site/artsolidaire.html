@@ -14,16 +14,38 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: var(--violet); }
 
-/* Fond d'écran : ciel bleu, nuages, trame de points violette, le cœur en filigrane */
-.ciel { position: fixed; inset: 0; background:
-  radial-gradient(ellipse 30% 12% at 18% 22%, #fff9 0 40%, #fff0 70%),
-  radial-gradient(ellipse 24% 9% at 72% 14%, #fffa 0 40%, #fff0 70%),
-  radial-gradient(ellipse 36% 12% at 62% 78%, #ffffff80 0 35%, #fff0 70%),
-  linear-gradient(#0f6fe6, #3aa2ff 45%, #a9d8ff 80%, #e8d4ff); }
-.ciel::after { content: ""; position: absolute; inset: 0; background: radial-gradient(#7a3cf033 1.2px, transparent 1.6px) 0 0 / 9px 9px; mix-blend-mode: multiply; }
-.filigrane { position: fixed; left: 50%; top: 46%; width: min(42vw, 380px); transform: translate(-50%, -50%) rotate(-6deg); opacity: .22; pointer-events: none; }
+/* Fond : la scène 3D (tools/artsolidaire/scene.py) en deux plans qui suivent la souris, grain de film et trame */
+.scene { position: fixed; inset: 0; overflow: hidden; background: #05061a; }
+.plan { position: absolute; inset: -4%; transition: transform .9s cubic-bezier(.2,.8,.2,1); }
+.p-fond { transform: translate(calc(var(--px, 0) * -12px), calc(var(--py, 0) * -8px)); }
+.p-devant { transform: translate(calc(var(--px, 0) * 34px), calc(var(--py, 0) * 18px)); }
+.plan > div { position: absolute; inset: 0; transition: transform 2.8s cubic-bezier(.16,1,.3,1), filter 2.8s ease, opacity 1.8s ease; }
+.plan img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 48% 58%; }
+.p-devant img { transform-origin: 50% 6%; filter: saturate(1.45) brightness(1.08); }
+.scene.nuit .p-fond > div { transform: scale(1.6); filter: blur(16px) brightness(.12); }
+.scene.nuit .p-devant > div { transform: translateY(-60%); opacity: 0; }
+.trame { position: absolute; inset: 0; background: radial-gradient(#ff9ad81c 1.1px, transparent 1.5px) 0 0 / 7px 7px; }
+.vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 55%, transparent 50%, #000b); }
+.grain { position: absolute; inset: -50%; opacity: .14; mix-blend-mode: overlay; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); }
+@media (prefers-reduced-motion: no-preference) {
+  .p-fond img { animation: respire 20s ease-in-out infinite alternate; }
+  .p-devant img { animation: balance 6.5s ease-in-out infinite alternate; }
+  .grain { animation: grain .8s steps(5) infinite; }
+}
+@keyframes respire { to { transform: scale(1.045); } }
+@keyframes balance { from { transform: rotate(-.8deg); } to { transform: rotate(.8deg); } }
+@keyframes grain { 20% { transform: translate(-3%, 2%); } 40% { transform: translate(2%, -3%); } 60% { transform: translate(-2%, -1%); } 80% { transform: translate(3%, 3%); } }
+
+/* L'intro : l'écran noir, trois lignes tapées, puis la scène se dévoile */
+.intro { position: fixed; inset: 0; z-index: 9800; display: grid; place-items: center; background: #000; color: #f3e8ff; transition: opacity 1.4s ease; cursor: pointer; }
+.intro.fin { opacity: 0; pointer-events: none; }
+.intro p { margin: 0; padding: 0 24px; text-align: center; font: clamp(20px, 3.4vw, 40px)/1.3 "Courier New", ui-monospace, monospace; letter-spacing: .04em; }
+.intro p::after { content: "▌"; color: #ff8fd0; animation: clignote .8s steps(1) infinite; }
+.intro small { position: absolute; bottom: 22px; font-size: 12px; opacity: .45; }
+@keyframes clignote { 50% { opacity: 0; } }
 
 /* Icônes du bureau */
+#bureau::before { content: ""; position: fixed; inset: 0 auto 0 0; width: 220px; background: linear-gradient(90deg, #05061acc, transparent); pointer-events: none; }
 .icones { position: fixed; top: 14px; left: 10px; bottom: 54px; display: flex; flex-direction: column; flex-wrap: wrap; gap: 6px; align-content: flex-start; z-index: 1; }
 .icone { width: 92px; padding: 6px 4px; border: 1px solid transparent; border-radius: 3px; background: none; color: #fff; text-align: center; text-shadow: 1px 1px 1px #000a; font-size: 12px; }
 .icone svg { display: block; width: 44px; height: 44px; margin: 0 auto 4px; filter: drop-shadow(1px 2px 1px #0004); }
@@ -107,39 +129,50 @@ tr.sel td { background: #e3d2ff !important; }
 .menu hr { border: 0; border-top: 1px solid #e3d8f7; margin: 4px 0; }
 .bulle { position: fixed; right: 12px; bottom: 54px; z-index: 9100; max-width: 300px; padding: 10px 12px; background: #ffffe1; border: 1px solid #000; border-radius: 8px; box-shadow: 2px 3px 6px #0004; }
 
-/* Écran d'accueil façon ouverture de session */
-.accueil { position: fixed; inset: 0; display: grid; grid-template-rows: 70px 1fr 70px; background: linear-gradient(90deg, #5d22c9, #1e8cf5); color: #fff; z-index: 9500; }
-.accueil > header, .accueil > footer { background: #2b0d6e; display: flex; align-items: center; padding: 0 24px; }
-.accueil > header { border-bottom: 2px solid; border-image: linear-gradient(90deg, #2b0d6e, #ff9ad8, #2b0d6e) 1; }
-.accueil > footer { border-top: 2px solid; border-image: linear-gradient(90deg, #2b0d6e, #ffb21c, #2b0d6e) 1; font-size: 12px; justify-content: space-between; }
-.accueil main { display: grid; grid-template-columns: 1fr 1fr; align-items: center; overflow: auto; }
-.accueil .gauche { text-align: right; padding: 24px 36px; border-right: 1px solid #ffffff55; }
-.accueil .gauche svg { width: 150px; height: 150px; filter: drop-shadow(3px 4px 0 #0003); }
-.accueil .gauche p { font-size: 17px; margin: 10px 0 0; }
-.accueil .droite { padding: 24px 36px; }
-.accueil label { display: block; margin: 8px 0 4px; }
-.accueil input:not([type=checkbox]), .accueil select { width: 260px; max-width: 100%; color: var(--encre); }
-.tuiles { display: flex; flex-direction: column; gap: 4px; max-height: 46vh; overflow: auto; padding-right: 6px; }
-.tuile { display: flex; align-items: center; gap: 10px; width: 320px; max-width: 100%; padding: 6px; border: 1px solid transparent; border-radius: 6px; background: none; color: #fff; text-align: left; font-size: 15px; }
-.tuile:hover, .tuile:focus-visible { background: #2b0d6e66; border-color: #ffffff66; outline: none; }
-.tuile small { display: block; font-size: 11px; opacity: .8; }
-.erreur { color: #ffe08a; font-weight: bold; min-height: 1.4em; margin: 6px 0; }
+/* Écran d'accueil : une étiquette collée sur la scène, comme le volet de leur pochette « Là où fleurissent les pierres » */
+.accueil { position: fixed; inset: 0; z-index: 9500; display: flex; align-items: center; padding: 4vh 6vw; overflow: auto; }
+.sticker { width: 340px; max-width: 100%; max-height: 100%; overflow: auto; padding: 0 18px 14px; background: #fbfaf7; color: #111; box-shadow: 0 30px 70px #000a, 0 0 0 1px #0003; transform: rotate(-1.2deg); }
+@media (prefers-reduced-motion: no-preference) { .sticker { animation: colle .9s .25s cubic-bezier(.2,1.3,.4,1) both; } }
+@keyframes colle { from { transform: translateX(-60px) rotate(-9deg) scale(1.08); opacity: 0; } }
+.sticker .degrade { height: 64px; margin: 0 -18px 12px; background: linear-gradient(115deg, #ff7fc4, #ffc2e4 35%, #9fd0ff 65%, #2f6fe8); }
+.sticker .tete { display: flex; align-items: center; gap: 10px; }
+.sticker .tete svg { width: 56px; height: 56px; flex: none; }
+.sticker h1 { margin: 0; font: 900 29px/.95 "Arial Black", "Helvetica Neue", Arial, sans-serif; letter-spacing: -.02em; }
+.sticker h1 i { display: inline-block; width: .75em; height: .55em; margin: 0 .12em; background: #ff8fd0; vertical-align: .06em; }
+.sticker .noire { margin: 12px 0 10px; padding: 4px 8px; background: #111; color: #fff; text-align: center; font: 900 12px "Arial Black", Arial, sans-serif; letter-spacing: .12em; }
+.sticker .aide { margin: 6px 0; font-weight: bold; }
+.sticker label { display: block; margin: 8px 0 3px; font-size: 12px; }
+.sticker input:not([type=checkbox]), .sticker select { width: 100%; padding: 6px 8px; border: 2px solid #111; border-radius: 0; background: #fff; }
+.sticker .bouton.plein { margin-top: 8px; padding: 6px 16px; border-radius: 0; background: #111; border-color: #111; font-weight: bold; }
+.sticker .bouton.plein:hover { background: var(--violet); }
+.sticker .mention { margin: 12px 0 0; font-size: 10px; color: #666; }
+.tuiles { display: flex; flex-direction: column; max-height: 34vh; overflow: auto; margin: 4px 0 8px; }
+.tuile { display: flex; align-items: baseline; gap: 6px; width: 100%; padding: 3px 4px; border: 0; background: none; text-align: left; font-size: 13px; }
+.tuile i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.tuile b { font-weight: 900; }
+.tuile small { color: #666; }
+.tuile:hover, .tuile:focus-visible { background: #ffe0f2; outline: none; }
+.erreur { min-height: 1.4em; margin: 6px 0; color: #d92c12; font-weight: bold; }
 
 @media (max-width: 700px) {
   .fen { inset: 0 0 42px 0 !important; width: auto !important; height: auto !important; border-radius: 0; resize: none; }
   .titre { cursor: default; }
-  .accueil main { grid-template-columns: 1fr; }
-  .accueil .gauche { text-align: center; border: 0; padding-bottom: 0; }
-  .accueil .gauche svg { width: 90px; height: 90px; }
+  .accueil { align-items: flex-end; padding: 12px; }
+  .sticker { width: 100%; max-height: 72vh; }
+  .sticker .degrade { height: 34px; }
   .lecteur input, .zone .heure { display: none; }
   .demarrer span { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) { .fen { animation: pop .14s ease-out; } @keyframes pop { from { transform: scale(.96); opacity: .4; } } }
 </style>
 
-<div class="ciel" aria-hidden="true"></div>
+<div class="scene" id="scene" aria-hidden="true">
+  <div class="plan p-fond"><div><img src="assets/artsolidaire/fond.webp" srcset="assets/artsolidaire/fond-1280.webp 1280w, assets/artsolidaire/fond.webp 2560w" sizes="108vw" alt=""></div></div>
+  <div class="plan p-devant"><div><img src="assets/artsolidaire/devant.webp" srcset="assets/artsolidaire/devant-1280.webp 1280w, assets/artsolidaire/devant.webp 2560w" sizes="108vw" alt=""></div></div>
+  <div class="trame"></div><div class="vignette"></div><div class="grain"></div>
+</div>
+<div class="intro" id="intro" hidden><p id="introTexte"></p><small>clique pour passer</small></div>
 <div id="bureau" hidden>
-  <div class="filigrane" id="filigrane" aria-hidden="true"></div>
   <nav class="icones" id="icones" aria-label="Bureau"></nav>
   <div id="fenetres"></div>
   <div class="menu" id="menu" hidden role="menu"></div>
@@ -235,16 +268,48 @@ function accueil(contenu, aide) {
   const a = $('accueil');
   $('bureau').hidden = true;
   a.hidden = false;
-  a.innerHTML = `<header></header><main><div class="gauche">${LOGO}<p>${aide}</p></div><div class="droite">${contenu}</div></main>
-    <footer><span>Espace privé du projet Art Solidaire</span><span>hébergé par ONIRIQUE</span></footer>`;
-  a.querySelector('input, button')?.focus();
+  a.innerHTML = `<div class="sticker"><div class="degrade"></div><div class="tete">${LOGO}<h1><i></i>ART<br>SOLIDAIRE<i></i></h1></div>
+    <div class="noire">ESPACE DU PROJET</div><p class="aide">${aide}</p>${contenu}
+    <p class="mention">100 % des bénéfices reversés · hébergé par ONIRIQUE</p></div>`;
+  a.querySelector('input, button')?.focus({ preventScroll: true });
 }
+
+// L'arrivée : écran noir, trois lignes tapées, puis la scène sort de la nuit. Une fois par session, passable d'un clic.
+async function intro() {
+  const scene = $('scene');
+  if (sessionStorage.getItem('artsolidaire.intro') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  sessionStorage.setItem('artsolidaire.intro', '1');
+  const boite = $('intro'), p = $('introTexte');
+  let passe = false;
+  const passer = () => { passe = true; };
+  boite.hidden = false;
+  scene.classList.add('nuit');
+  boite.addEventListener('click', passer);
+  addEventListener('keydown', passer, { once: true });
+  const pause = (ms) => new Promise((r) => setTimeout(r, passe ? 0 : ms));
+  await pause(500);
+  for (const ligne of ['3 h 12.', 'Tout le monde dort.', 'Quelque part, quelqu’un écoute.']) {
+    p.textContent = '';
+    for (const c of ligne) { if (passe) break; p.textContent += c; await pause(c === ' ' ? 30 : 60); }
+    p.textContent = ligne;
+    await pause(1000);
+  }
+  boite.classList.add('fin');
+  scene.classList.remove('nuit');
+  setTimeout(() => { boite.hidden = true; }, 1500);
+  await pause(900);
+}
+addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  $('scene').style.setProperty('--px', (e.clientX / innerWidth - 0.5) * 2);
+  $('scene').style.setProperty('--py', (e.clientY / innerHeight - 0.5) * 2);
+});
 async function demarrer() {
   let etat;
   try { etat = await (await fetch('/api/artsolidaire/etat', { headers: S.token ? { Authorization: `Bearer ${S.token}` } : {} })).json(); } catch { etat = { ouvert: false }; }
   S.admin = !!etat.admin;
   if (!etat.ouvert) {
-    return accueil(S.admin ? formMdp() : '<p>L’espace n’est pas encore ouvert.<br>Le gérant du projet te donnera le mot de passe.</p>', 'Art Solidaire');
+    return accueil(S.admin ? formMdp() : '<p>Le gérant du projet te donnera le mot de passe.</p>', 'L’espace ouvre bientôt.');
   }
   if (!S.cle) {
     return accueil(`<form data-form="entrer"><label for="mdp">Mot de passe du projet</label><input id="mdp" name="password" type="password" autocomplete="current-password" required>
@@ -255,7 +320,7 @@ async function demarrer() {
   bureau();
 }
 function quiEsTu() {
-  const tuiles = S.d.membres.map((m) => `<button class="tuile" data-act="choisir" data-id="${m.id}">${avatar(m.nom)}<span>${esc(m.nom)}<small>${esc(ROLE[m.role] || m.role)}</small></span></button>`).join('');
+  const tuiles = S.d.membres.map((m) => `<button class="tuile" data-act="choisir" data-id="${m.id}"><i style="background:${couleur(m.nom)}"></i><b>${esc(m.nom)}</b><small>— ${esc(ROLE[m.role] || m.role)}</small></button>`).join('');
   accueil(`${tuiles ? `<div class="tuiles">${tuiles}</div><h3>Pas dans la liste ?</h3>` : ''}
     <form data-form="nouveau"><label for="nnom">Ton nom d’artiste</label><input id="nnom" name="nom" maxlength="40" required>
     <label for="nrole">Ton rôle</label><select id="nrole" name="role">${options(ROLE, 'artiste')}</select>
@@ -273,7 +338,6 @@ let zHaut = 10;
 function bureau() {
   $('accueil').hidden = true;
   $('bureau').hidden = false;
-  $('filigrane').innerHTML = LOGO;
   $('demarrer').innerHTML = `${LOGO}<span>démarrer</span>`;
   $('icones').innerHTML = APPS.map((a) => `<button class="icone" data-ouvrir="${a.id}" title="Double-clic pour ouvrir">${ICONES[a.id]}<span>${esc(a.nom)}</span></button>`).join('');
   document.title = `${S.d.projet.nom} — espace du projet`;
@@ -602,5 +666,5 @@ $('avance').addEventListener('input', (e) => { if (audio.duration) audio.current
 
 const heure = () => { $('heure').textContent = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }); };
 heure(); setInterval(heure, 20_000);
-demarrer();
+intro().then(demarrer);
 </script>
