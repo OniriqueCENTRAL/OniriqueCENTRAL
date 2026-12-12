@@ -1,14 +1,15 @@
 # Fond de l'espace Art Solidaire (site/artsolidaire) : le toit d'un immeuble, juste avant l'aube, au-dessus d'une ville
-# qui dort encore. Quelqu'un est assis sur le muret, capuche relevée, casque sur les oreilles, téléphone allumé (l'écoute
+# qui dort encore. Quelqu'un est assis sur le muret, capuche relevée, téléphone allumé (l'écoute
 # de nuit de Nightline). Clins d'œil à leurs pochettes, sans les recopier : le ciel rose et bleu, la grosse lune au halo
 # rose, la guirlande d'étoiles en papier, l'écharpe rose au vent de « Là où fleurissent les pierres ». Pas de texte
 # ni d'enseigne dans l'image, à leur demande.
 #   blender -b -P tools/artsolidaire/scene.py -- <vue> <sortie.png> <largeur> <hauteur> [échantillons]
-# Vues : « fond » (toute la scène sauf la guirlande et les poussières), « devant » (elles seules, sur fond transparent :
-# la page les fait bouger plus que le fond), et « perso-a » à « perso-d » (gros plans du personnage sous quatre angles,
+# Le 6e argument choisit l'angle (profil, contre-plongee, large, face, dos). Modes : « fond » (tout sauf la guirlande et les
+# poussières), « devant » (elles seules, sur fond transparent : la page les fait bouger plus que le fond), « apercu »
+# (tout ensemble), et « perso-a » à « perso-d » (gros plans du personnage sous quatre angles,
 # pour vérifier que rien ne dépasse).
 import bpy, bmesh, math, random, sys
-from mathutils import Vector, Euler, Matrix
+from mathutils import Vector, Euler, Matrix, noise
 from mathutils.geometry import intersect_point_line
 
 args = sys.argv[sys.argv.index("--") + 1:]
@@ -215,9 +216,37 @@ def lampe(kind, loc, energie, couleur, taille=0.05, vise=None):
     return l
 
 
-# --- Le ciel : aube rose et orangée à droite derrière la ville, nuit indigo au-dessus, nuages, étoiles, lune -------
-CAP = 24  # la caméra regarde un peu à droite de +Y
-LUNE = az_el(CAP - 15, 14)
+# --- Les angles de vue : position, point visé, focale, lune (écart en degrés dans l'image, ou point à couvrir, taille)
+# et sens du vent dans l'écharpe (pour qu'elle flotte en travers de l'image)
+S = Vector((0.4, 2.95, 0.62))  # le point d'assise, sur la margelle
+
+
+def P(x, y, z): return S + Vector((x, y, z))
+
+
+
+
+VUE_ID = args[5] if len(args) > 5 else "contre-plongee"  # l’angle retenu pour la page
+VUES_SCENE = {
+    "profil": dict(cam=P(-3.3, 0.55, 0.72), vise=P(0.2, 1.25, 0.8), focale=35, lune=(-12, 13), r_lune=3.2, vent=(0.15, -1, 0.15)),
+    "contre-plongee": dict(cam=P(-0.3, -2.2, -0.37), vise=P(0.05, 0.4, 0.72), focale=30, lune=P(0.02, 0.2, 0.93), r_lune=8.0, vent=(-1, -0.3, 0.12)),
+    "large": dict(cam=P(-5.5, -5.5, 2.2), vise=P(1.2, 3.0, 0.2), focale=32, lune=(-14, 12), r_lune=3.0, vent=(-1, -0.3, 0.12)),
+    "face": dict(cam=P(-1.15, 1.9, 0.78), vise=P(0.05, 0.1, 0.55), focale=40, lune=(-60, 10), r_lune=3.0, vent=(-1, -0.5, 0.12)),
+    "dos": dict(cam=P(-1.5, -1.95, 0.4), vise=P(-1.5, -1.95, 0.4) + Vector((math.sin(math.radians(24)), math.cos(math.radians(24)), 0.04)), focale=28, lune=(-15, 12), r_lune=2.6, vent=(-1, -0.3, 0.12)),
+}
+VUE = VUES_SCENE[VUE_ID]
+cam_pos = VUE["cam"]
+_av = (VUE["vise"] - cam_pos).normalized()
+_dr = _av.cross(Vector((0, 0, 1))).normalized()
+_ht = _dr.cross(_av)
+if isinstance(VUE["lune"], Vector):
+    LUNE = (VUE["lune"] - cam_pos).normalized()
+else:
+    LUNE = (_av + _dr * math.tan(math.radians(VUE["lune"][0])) + _ht * math.tan(math.radians(VUE["lune"][1]))).normalized()
+VENT = Vector(VUE["vent"]).normalized()
+
+# --- Le ciel : aube rose et orangée derrière la ville, nuit indigo au-dessus, nuages, étoiles, lune ----------------
+CAP = 24
 SOLEIL = az_el(CAP + 26, -3)
 world = bpy.data.worlds.new("aube")
 sc.world = world
@@ -270,19 +299,93 @@ dens = node(nt, "ShaderNodeTexNoise", Scale=30.0); nt.links.new(dirn.outputs[0],
 etoiles = calc(nt, "MULTIPLY", calc(nt, "MULTIPLY", pts.outputs[0], nuit.outputs[0]), calc(nt, "GREATER_THAN", dens.outputs[0], 0.48))
 etoiles = calc(nt, "MULTIPLY", calc(nt, "MULTIPLY", etoiles, calc(nt, "SUBTRACT", 1.0, nuage)), 5.0)
 c3 = mix_rgb(nt, 1.0, c2, etoiles, "ADD")
-# la lune : grosse, piquée de mers, dans un halo rose (le clin d'œil à leur bulle)
-dl = node(nt, "ShaderNodeVectorMath", "DOT_PRODUCT"); nt.links.new(dirn.outputs[0], dl.inputs[0]); dl.inputs[1].default_value = LUNE
-R_LUNE = 2.6
-disque = node(nt, "ShaderNodeMapRange", i1=math.cos(math.radians(R_LUNE + 0.08)), i2=math.cos(math.radians(R_LUNE - 0.08)))
-nt.links.new(dl.outputs["Value"], disque.inputs[0])
-halo = node(nt, "ShaderNodeMapRange", i1=math.cos(math.radians(22)), i2=math.cos(math.radians(R_LUNE)))
-nt.links.new(dl.outputs["Value"], halo.inputs[0])
-halo2 = calc(nt, "MULTIPLY", calc(nt, "POWER", halo.outputs[0], 3.5), 0.9)
-mers = node(nt, "ShaderNodeTexNoise", Scale=90.0, Detail=5.0); nt.links.new(dirn.outputs[0], mers.inputs[0])
-mers_c = ramp(nt, [(0.42, hexa("fff4fb")), (0.6, hexa("d7c3ea"))]); nt.links.new(mers.outputs[0], mers_c.inputs[0])
-c4 = mix_rgb(nt, halo2, c3, rgba("ff6fc0"), "ADD")
-c5 = mix_rgb(nt, disque.outputs[0], c4, mers_c.outputs[0])
-force = calc(nt, "MULTIPLY_ADD", disque.outputs[0], 2.5, 1.0)
+# la lune : une vraie sphère peinte dans le ciel (mers sombres, cratères creusés avec leur rebord, poussière fine),
+# éclairée un peu de côté pour avoir du volume, un liseré rose, une couronne serrée puis un grand halo rose, et des fils
+# de nuage, éclairés par elle, qui passent devant
+R_LUNE = VUE["r_lune"]
+LU = LUNE.cross(Vector((0, 0, 1))).normalized()  # la droite de la lune dans l'image
+LV = LU.cross(LUNE).normalized()  # son haut
+SR = math.sin(math.radians(R_LUNE))
+
+
+def dir_dot(v):
+    d = node(nt, "ShaderNodeVectorMath", "DOT_PRODUCT"); nt.links.new(dirn.outputs[0], d.inputs[0]); d.inputs[1].default_value = v
+    return d.outputs["Value"]
+
+
+def xyz(a, b, c):
+    n = nt.nodes.new("ShaderNodeCombineXYZ")
+    for i, v in enumerate((a, b, c)):
+        nt.links.new(v, n.inputs[i]) if hasattr(v, "links") else setattr(n.inputs[i], "default_value", v)
+    return n.outputs[0]
+
+
+face = calc(nt, "GREATER_THAN", dir_dot(LUNE), 0.0)  # pas de seconde lune dans le dos de la caméra
+mu, mv = calc(nt, "DIVIDE", dir_dot(LU), SR), calc(nt, "DIVIDE", dir_dot(LV), SR)  # en rayons de lune, depuis son centre
+rr = calc(nt, "SQRT", calc(nt, "ADD", calc(nt, "MULTIPLY", mu, mu), calc(nt, "MULTIPLY", mv, mv)))
+mz = calc(nt, "SQRT", calc(nt, "MAXIMUM", calc(nt, "SUBTRACT", 1.0, calc(nt, "MULTIPLY", rr, rr)), 0.0))
+bord = node(nt, "ShaderNodeMapRange", i1=1.004, i2=0.993); nt.links.new(rr, bord.inputs[0])
+disque = calc(nt, "MULTIPLY", bord.outputs[0], face)
+sph = xyz(mu, mv, mz)  # le point de la sphère vu à cet endroit : les textures s'écrasent vers le bord, comme une boule
+LUM = Vector((0.5, -0.3, 0.81)).normalized()  # d'où vient la lumière sur la lune (en bas à droite, vers l'aube)
+
+
+def cratere(coord, echelle, sans=0.35):  # relief d'un champ de cratères : 0 au fond, 0,5 à plat, 1 sur le rebord
+    v = node(nt, "ShaderNodeTexVoronoi", Scale=echelle, Randomness=0.85); nt.links.new(coord, v.inputs[0])
+    sep_c = nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(v.outputs["Color"], sep_c.inputs[0])
+    d = calc(nt, "DIVIDE", v.outputs["Distance"], calc(nt, "MULTIPLY_ADD", sep_c.outputs[0], 0.9, 0.35))
+    garde = calc(nt, "GREATER_THAN", sep_c.outputs[1], sans)  # une part des cellules sans cratère
+    h = ramp(nt, [(0.0, (0.08,) * 3), (0.2, (0.15,) * 3), (0.3, (0.95,) * 3), (0.42, (0.56,) * 3), (0.6, (0.5,) * 3)], "EASE")
+    nt.links.new(d, h.inputs[0])
+    return calc(nt, "ADD", calc(nt, "MULTIPLY", calc(nt, "SUBTRACT", h.outputs[0], 0.5), garde), 0.5)
+
+
+def decale(vec):
+    a = node(nt, "ShaderNodeVectorMath", "ADD"); nt.links.new(sph, a.inputs[0]); a.inputs[1].default_value = vec
+    return a.outputs[0]
+
+
+relief, creux = 0.0, 1.0
+for echelle, force_r, sans in ((2.6, 5.0, 0.45), (7.0, 3.6, 0.62), (17.0, 2.0, 0.78)):
+    h0, h1 = cratere(sph, echelle, sans), cratere(decale(LUM * (0.012 / echelle * 3.2)), echelle, sans)
+    relief = calc(nt, "ADD", relief, calc(nt, "MULTIPLY", calc(nt, "SUBTRACT", h1, h0), force_r))  # le flanc vers la lumière s'éclaire
+    creux = calc(nt, "MULTIPLY", creux, calc(nt, "MULTIPLY_ADD", h0, 0.22, 0.89))
+mer = node(nt, "ShaderNodeTexNoise", Scale=1.1, Detail=2.5, Roughness=0.5); nt.links.new(sph, mer.inputs[0])
+albedo = ramp(nt, [(0.5, hexa("fbf3ee")), (0.56, hexa("d3cad6")), (0.6, hexa("8a86a8")), (0.75, hexa("75739a"))])  # terres claires, mers bleutées
+nt.links.new(mer.outputs[0], albedo.inputs[0])
+grain = node(nt, "ShaderNodeTexNoise", Scale=40.0, Detail=10.0, Roughness=0.7); nt.links.new(sph, grain.inputs[0])
+grain_f = node(nt, "ShaderNodeMapRange", i1=0.3, i2=0.7, i3=0.82, i4=1.08); nt.links.new(grain.outputs[0], grain_f.inputs[0])
+lamb = node(nt, "ShaderNodeVectorMath", "DOT_PRODUCT"); nt.links.new(sph, lamb.inputs[0]); lamb.inputs[1].default_value = LUM
+jour = calc(nt, "MULTIPLY_ADD", calc(nt, "POWER", calc(nt, "MAXIMUM", lamb.outputs["Value"], 0.0), 0.7), 0.8, 0.2)
+eclat = calc(nt, "MULTIPLY", calc(nt, "MULTIPLY", calc(nt, "MULTIPLY", jour, creux), grain_f.outputs[0]),
+             calc(nt, "MAXIMUM", calc(nt, "ADD", 1.0, relief), 0.3))
+peint = mix_rgb(nt, 1.0, albedo.outputs[0], eclat, "MULTIPLY")
+peint = mix_rgb(nt, 1.0, peint, rgba("fff1f6"), "MULTIPLY")
+lisere = calc(nt, "MULTIPLY", calc(nt, "POWER", calc(nt, "MINIMUM", rr, 1.0), 18.0), 0.25)
+peint = mix_rgb(nt, lisere, peint, rgba("ff8fcf"), "ADD")
+cendre = calc(nt, "MULTIPLY", calc(nt, "SUBTRACT", 1.0, jour), 0.06)  # lumière cendrée bleutée côté ombre
+peint = mix_rgb(nt, cendre, peint, rgba("6f7dff"), "ADD")
+# couronne serrée blanc rosé, puis grand halo rose, seulement hors du disque
+dehors = calc(nt, "MULTIPLY", calc(nt, "MAXIMUM", rr, 1.0), 1.0)
+couronne = calc(nt, "MULTIPLY", calc(nt, "MULTIPLY", calc(nt, "POWER", dehors, -6.0), 0.75), face)
+grand = calc(nt, "MULTIPLY", calc(nt, "MULTIPLY", calc(nt, "POWER", dehors, -1.7), 0.42), face)
+c4 = mix_rgb(nt, grand, c3, rgba("ff5fb8"), "ADD")
+c4 = mix_rgb(nt, couronne, c4, rgba("ffd8ec"), "ADD")
+c5 = mix_rgb(nt, disque, c4, peint)
+# fils de nuage étirés à l'horizontale, qui passent sur le bas de la lune : argentés près d'elle, violets plus loin
+fil = node(nt, "ShaderNodeTexNoise", Scale=1.2, Detail=7.0, Roughness=0.6)
+nt.links.new(xyz(calc(nt, "MULTIPLY", mu, 0.32), calc(nt, "MULTIPLY", mv, 2.6), 0.4), fil.inputs[0])
+fil_d = node(nt, "ShaderNodeMapRange", i1=0.5, i2=0.72); nt.links.new(fil.outputs[0], fil_d.inputs[0])
+bande = node(nt, "ShaderNodeMapRange", i1=-0.35, i2=0.0); nt.links.new(mv, bande.inputs[0])
+bande2 = node(nt, "ShaderNodeMapRange", i1=0.7, i2=0.3); nt.links.new(mv, bande2.inputs[0])
+loin = node(nt, "ShaderNodeMapRange", i1=4.5, i2=2.0); nt.links.new(rr, loin.inputs[0])
+voile = calc(nt, "MULTIPLY", calc(nt, "MULTIPLY", fil_d.outputs[0], calc(nt, "MULTIPLY", bande.outputs[0], bande2.outputs[0])),
+             calc(nt, "MULTIPLY", loin.outputs[0], face))
+voile = calc(nt, "MULTIPLY", voile, 0.8)
+argent = calc(nt, "MINIMUM", calc(nt, "POWER", dehors, -1.3), 1.0)
+coul_f = mix_rgb(nt, argent, rgba("2a2152"), rgba("ffc6e4"))
+c5 = mix_rgb(nt, voile, c5, coul_f)
+force = calc(nt, "MULTIPLY_ADD", disque, calc(nt, "MULTIPLY", calc(nt, "SUBTRACT", 1.0, voile), 1.6), 1.0)
 bg = nt.nodes.new("ShaderNodeBackground")
 nt.links.new(c5, bg.inputs[0]); nt.links.new(force, bg.inputs[1])
 nt.links.new(bg.outputs[0], nt.nodes.new("ShaderNodeOutputWorld").inputs[0])
@@ -410,10 +513,13 @@ for _ in range(900):
     w, d = random.uniform(6, 16), random.uniform(6, 16)
     top = random.uniform(-36, -12) if y < 120 else random.uniform(-30, -4) if y < 260 else random.uniform(-24, 18)
     immeuble(x, y, w, d, top, y < 130)
-for _ in range(260):  # autour de notre immeuble
-    y = random.uniform(-220, 14)
-    x = random.choice((-1, 1)) * random.uniform(18, 140)
-    immeuble(x, y, random.uniform(6, 16), random.uniform(6, 16), random.uniform(-36, -8), abs(x) < 60 and y > -60)
+for _ in range(1500):  # la ville tout autour, pour les angles qui ne regardent pas droit devant
+    a, r = random.uniform(0, 2 * math.pi), 18 + 640 * random.random() ** 1.4
+    x, y = r * math.cos(a), r * math.sin(a)
+    if y > 14 and abs(x) < 60 + y * 1.2:
+        continue
+    top = random.uniform(-36, -10) if r < 120 else random.uniform(-30, 0) if r < 320 else random.uniform(-20, 26)
+    immeuble(x, y, random.uniform(6, 16), random.uniform(6, 16), top, r < 110)
 for x, y, h in ((-120, 360, 48), (-60, 400, 36), (70, 380, 44), (130, 340, 30), (25, 420, 40), (-170, 300, 26)):  # tours au loin
     immeuble(x, y, 14, 14, h, False)
     l_cylindre(0.3, 10, (x + 7, y + 7, h + 5), TOLE, verts=8)
@@ -424,7 +530,7 @@ l_sphere(9, (-95, 470, SOL + 118), CORNICHE, sz=0.7)
 l_cylindre(0.8, 40, (-95, 470, SOL + 145), TOLE, verts=8)
 l_sphere(1.0, (-95, 470, SOL + 165.5), ROUGE)
 # les rues, tout en bas : la lueur orangée des réverbères qui remonte entre les immeubles
-bpy.ops.mesh.primitive_plane_add(size=1600, location=(0, 400, SOL + 0.05))
+bpy.ops.mesh.primitive_plane_add(size=2000, location=(0, 0, SOL + 0.05))
 link(bpy.context.object).data.materials.append(mat("rues", brumeux(None, emit=hexa("ff9a4a"), force=1.6)))
 
 fin_lots()
@@ -466,28 +572,24 @@ def antenne(x, y, h, base=0.0):
 A1, A2 = antenne(-2.2, 2.95, 2.5, base=0.62), antenne(4.4, 2.95, 2.8, base=0.62)
 
 # --- Le personnage : corps modelé (squelette + peau lissée), sweat oversize, cargo, baskets, casque, capuche ---------
-S = Vector((0.4, 2.95, 0.62))  # le point d'assise, sur la margelle
-
-
-def P(x, y, z): return S + Vector((x, y, z))
 
 
 J = {  # articulation : (position par rapport à l'assise, rayon ou (largeur, épaisseur))
     # le sweat (avec la tête et les mains) : il part de l'ourlet, au-dessus des hanches
-    "ourlet": ((0, 0.01, 0.19), 0.17), "taille": ((0, 0.01, 0.33), 0.172), "poitrine": ((0, 0.06, 0.52), 0.21),
+    "ourlet": ((0, 0.01, 0.19), 0.152), "taille": ((0, 0.01, 0.33), 0.152), "poitrine": ((0, 0.06, 0.52), 0.178),
     "cou": ((0, 0.11, 0.67), 0.06), "tete": ((0, 0.17, 0.79), 0.095),
-    "epaule_g": ((-0.21, 0.05, 0.6), 0.095), "coude_g": ((-0.2, 0.28, 0.6), 0.08), "poignet_g": ((-0.42, 0.2, 0.66), 0.07),
-    "bout_g": ((-0.47, 0.2, 0.63), 0.06), "main_g": ((-0.49, 0.203, 0.6), 0.046), "doigts_g": ((-0.5, 0.206, 0.565), 0.03),
-    "epaule_d": ((0.21, 0.05, 0.6), 0.095), "coude_d": ((0.24, 0.22, 0.36), 0.08), "poignet_d": ((0.07, 0.42, 0.54), 0.07),
-    "bout_d": ((0.05, 0.43, 0.575), 0.06), "main_d": ((0.035, 0.44, 0.6), 0.046), "doigts_d": ((0.026, 0.436, 0.632), 0.03),
+    "epaule_g": ((-0.2, 0.05, 0.6), 0.082), "coude_g": ((-0.2, 0.28, 0.6), 0.07), "poignet_g": ((-0.42, 0.2, 0.66), 0.062),
+    "bout_g": ((-0.47, 0.2, 0.63), 0.054), "main_g": ((-0.49, 0.203, 0.6), 0.04), "doigts_g": ((-0.5, 0.206, 0.565), 0.028),
+    "epaule_d": ((0.2, 0.05, 0.6), 0.082), "coude_d": ((0.24, 0.22, 0.36), 0.07), "poignet_d": ((0.07, 0.42, 0.54), 0.062),
+    "bout_d": ((0.05, 0.43, 0.575), 0.054), "main_d": ((0.035, 0.44, 0.6), 0.04), "doigts_d": ((0.026, 0.436, 0.632), 0.028),
     # le pantalon : du bassin (caché sous le sweat) aux chevilles
-    "bassin": ((0, 0, 0.14), 0.16),
-    "hanche_g": ((-0.1, 0, 0.1), 0.108), "genou_g": ((-0.3, 0.16, 0.5), 0.09), "cheville_g": ((-0.45, 0.12, 0.13), 0.075),
-    "hanche_d": ((0.1, 0.02, 0.1), 0.108), "genou_d": ((0.13, 0.43, 0.07), 0.09), "cheville_d": ((0.13, 0.49, -0.33), 0.075),
+    "bassin": ((0, 0, 0.14), 0.145),
+    "hanche_g": ((-0.1, 0, 0.1), 0.098), "genou_g": ((-0.3, 0.16, 0.5), 0.08), "cheville_g": ((-0.45, 0.12, 0.13), 0.068),
+    "hanche_d": ((0.1, 0.02, 0.1), 0.098), "genou_d": ((0.13, 0.43, 0.07), 0.08), "cheville_d": ((0.13, 0.49, -0.33), 0.068),
 }
-HAUT = [("ourlet", "taille", "sweat"), ("taille", "poitrine", "sweat"), ("poitrine", "cou", "sweat"), ("cou", "tete", "peau"),
-        ("poitrine", "epaule_g", "sweat"), ("epaule_g", "coude_g", "sweat"), ("coude_g", "poignet_g", "sweat"), ("poignet_g", "bout_g", "sweat"), ("bout_g", "main_g", "sweat"), ("main_g", "doigts_g", "peau"),
-        ("poitrine", "epaule_d", "sweat"), ("epaule_d", "coude_d", "sweat"), ("coude_d", "poignet_d", "sweat"), ("poignet_d", "bout_d", "sweat"), ("bout_d", "main_d", "sweat"), ("main_d", "doigts_d", "peau")]
+HAUT = [("ourlet", "taille", "sweat"), ("taille", "poitrine", "sweat"), ("poitrine", "cou", "sweat"), ("cou", "tete", "sweat"),
+        ("poitrine", "epaule_g", "sweat"), ("epaule_g", "coude_g", "sweat"), ("coude_g", "poignet_g", "sweat"), ("poignet_g", "bout_g", "sweat"), ("bout_g", "main_g", "sweat"),
+        ("poitrine", "epaule_d", "sweat"), ("epaule_d", "coude_d", "sweat"), ("coude_d", "poignet_d", "sweat"), ("poignet_d", "bout_d", "sweat"), ("bout_d", "main_d", "sweat")]
 BAS = [("bassin", "hanche_g", "cargo"), ("hanche_g", "genou_g", "cargo"), ("genou_g", "cheville_g", "cargo"),
        ("bassin", "hanche_d", "cargo"), ("hanche_d", "genou_d", "cargo"), ("genou_d", "cheville_d", "cargo")]
 
@@ -543,10 +645,10 @@ def cotes(couleur):  # bord-côte des poignets et du bas du sweat
     return b
 
 
-VIOLET, VIOLET_F = "2c2836", "24202d"
+VIOLET, VIOLET_F = "3a3346", "2e2839"
 MATS = {
-    "sweat": mat("sweat", tissu(VIOLET, 900, coeur=True)),
-    "cargo": mat("cargo", tissu("1b1c23", 500)),
+    "sweat": mat("sweat", tissu(VIOLET, 900)),
+    "cargo": mat("cargo", tissu("24252e", 500)),
     "peau": mat("peau", principled(hexa("c08a6a"), 0.5, **{"Subsurface Weight": 0.3, "Subsurface Radius": (0.02, 0.008, 0.005)})),
 }
 COTES = mat("cotes", cotes(VIOLET_F))
@@ -561,33 +663,69 @@ def dist_seg(p, a, b):
     return (p - q).length
 
 
-def squelette(nom, liens, racine):  # un vêtement : squelette + peau lissée + plis, puis une matière par os
-    noms = list(dict.fromkeys([n for a, b, _ in liens for n in (a, b)]))
-    me = bpy.data.meshes.new(nom)
-    me.from_pydata([P(*J[n][0]) for n in noms], [(noms.index(a), noms.index(b)) for a, b, _ in liens], [])
-    o = bpy.data.objects.new(nom, me)
+def rayon(r): return (r[0] + r[1]) / 2 if isinstance(r, tuple) else r
+
+
+GONFLE = 1 / 0.7605  # rayon visible d'une métaballe (raideur 8, seuil 0,6) : 0,76 fois son rayon nominal ; plus raide, elle déborde
+# moins sur ses voisines (avec une raideur de 2, le torse faisait gonfler les bras)
+
+
+def squelette(nom, liens, racine, regles=()):  # un vêtement en métaballes (formes de tissu souples), puis des plis
+    mb = bpy.data.metaballs.new(nom)
+    mb.resolution, mb.render_resolution, mb.threshold = 0.008, 0.008, 0.6
+    o = bpy.data.objects.new(nom, mb)
     FOND.objects.link(o)
-    o.modifiers.new("peau", "SKIN")
-    for i, n in enumerate(noms):
-        r = J[n][1]
-        me.skin_vertices[0].data[i].radius = r if isinstance(r, tuple) else (r, r * 0.88)
-        me.skin_vertices[0].data[i].use_root = n == racine
-    o.modifiers.new("lisse", "SUBSURF").levels = 3
-    dp = o.modifiers.new("plis", "DISPLACE"); dp.texture, dp.strength, dp.mid_level = plis, 0.02, 0.5
+    for a, b, _ in liens:
+        pa, pb = P(*J[a][0]), P(*J[b][0])
+        ra, rb = rayon(J[a][1]), rayon(J[b][1])
+        n = 3
+        for k in range(n):
+            q0, q1 = pa.lerp(pb, k / n), pa.lerp(pb, (k + 1) / n)
+            el = mb.elements.new()
+            el.type, el.stiffness = "CAPSULE", 8.0
+            el.co = (q0 + q1) / 2
+            el.size_x = max((q1 - q0).length / 2, 0.001)
+            el.radius = (ra + (rb - ra) * (k + 0.5) / n) * GONFLE * 0.97  # les jointures gonflent un peu, comme du tissu froncé
+            el.rotation = (q1 - q0).to_track_quat("X", "Z")
     bpy.ops.object.select_all(action="DESELECT")
     bpy.context.view_layer.objects.active = o
     o.select_set(True)
     bpy.ops.object.convert(target="MESH")
+    o = bpy.context.view_layer.objects.active
     for m in MATS.values(): o.data.materials.append(m)
     segs = [(P(*J[a][0]), P(*J[b][0]), list(MATS).index(t)) for a, b, t in liens]
-    for poly in o.data.polygons:
+    me = o.data
+    for v in me.vertices:  # les plis : anneaux froncés près des articulations, un peu de travers, et des bosses douces
+        p, nrm = v.co.copy(), v.normal.copy()
+        d = 0.004 * noise.noise(p * 9.0)
+        for centre, axe_a, axe_b, portee, ampleur, pas in regles:
+            c = P(*J[centre][0])
+            dj = (p - c).length
+            if dj >= portee: continue
+            a, b = P(*J[axe_a][0]), P(*J[axe_b][0])
+            ax = (b - a).normalized()
+            s_ = (p - c).dot(ax)
+            perp = (p - c) - ax * s_
+            ref = ax.cross(Vector((0, 0, 1)) if abs(ax.z) < 0.9 else Vector((1, 0, 0))).normalized()
+            ang = math.atan2(perp.dot(ax.cross(ref)), perp.dot(ref))
+            w = (1 - dj / portee) ** 2
+            d += ampleur * w * math.sin(s_ / pas * 2 * math.pi + 0.9 * ang + 2.5 * noise.noise(p * 5.0))
+        v.co = p + nrm * d
+    for poly in me.polygons:
         poly.material_index = min(segs, key=lambda s: dist_seg(poly.center, s[0], s[1]))[2]
         poly.use_smooth = True
     return o
 
 
-corps = squelette("sweat", HAUT, "ourlet")
-pantalon = squelette("pantalon", BAS, "bassin")
+corps = squelette("sweat", HAUT, "ourlet", (
+    ("coude_g", "epaule_g", "poignet_g", 0.15, 0.009, 0.04), ("coude_d", "epaule_d", "poignet_d", 0.15, 0.009, 0.04),
+    ("bout_g", "coude_g", "main_g", 0.11, 0.008, 0.03), ("bout_d", "coude_d", "main_d", 0.11, 0.008, 0.03),
+    ("taille", "ourlet", "poitrine", 0.2, 0.007, 0.05), ("epaule_g", "poitrine", "coude_g", 0.12, 0.006, 0.045),
+    ("epaule_d", "poitrine", "coude_d", 0.12, 0.006, 0.045)))
+pantalon = squelette("pantalon", BAS, "bassin", (
+    ("genou_g", "hanche_g", "cheville_g", 0.17, 0.01, 0.045), ("genou_d", "hanche_d", "cheville_d", 0.17, 0.01, 0.045),
+    ("cheville_g", "genou_g", "cheville_g", 0.14, 0.009, 0.032), ("cheville_d", "genou_d", "cheville_d", 0.14, 0.009, 0.032),
+    ("hanche_g", "bassin", "genou_g", 0.13, 0.007, 0.05), ("hanche_d", "bassin", "genou_d", 0.13, 0.007, 0.05)))
 
 
 def anneau(centre, axe, r, epais, materiau, ecrase=1.0, haut=1.0):  # bord-côte : un tore autour d'un membre
@@ -603,12 +741,12 @@ def anneau(centre, axe, r, epais, materiau, ecrase=1.0, haut=1.0):  # bord-côte
 def vers(a, b): return (P(*J[b][0]) - P(*J[a][0])).normalized()
 
 
-anneau(P(0, 0.01, 0.2), (0, 0.05, 1), 0.146, 0.022, COTES, 0.92, 1.9)  # bas du sweat
+anneau(P(0, 0.01, 0.2), (0, 0.05, 1), 0.14, 0.016, COTES, 0.92, 2.2)  # bas du sweat
 for g in ("g", "d"):  # poignets : les manches avalent les mains
-    anneau(P(*J["main_" + g][0]), vers("bout_" + g, "main_" + g), 0.04, 0.018, COTES)
+    anneau(P(*J["main_" + g][0]), vers("bout_" + g, "main_" + g), 0.04, 0.016, COTES, 1.0, 1.6)
 CARGO = MATS["cargo"]
 for g in ("g", "d"):  # revers du pantalon sur la basket
-    anneau(P(*J["cheville_" + g][0]) + vers("cheville_" + g, "genou_" + g) * 0.02, vers("genou_" + g, "cheville_" + g), 0.066, 0.017, CARGO)
+    anneau(P(*J["cheville_" + g][0]) + vers("cheville_" + g, "genou_" + g) * 0.02, vers("genou_" + g, "cheville_" + g), 0.062, 0.013, CARGO, 1.0, 1.6)
 
 
 def poche(a, b, cote, t=0.5, taille=(0.12, 0.14)):  # poche plaquée sur la cuisse, posée sur la surface par un rétrécissement
@@ -631,14 +769,13 @@ def poche(a, b, cote, t=0.5, taille=(0.12, 0.14)):  # poche plaquée sur la cuis
     return o
 
 
-poche("hanche_g", "genou_g", (-1, -0.2, 0.5))
+# pas de poche plaquée : sur le pantalon en métaballes, son bord dessinait des dents de scie
 
 # L'écharpe rose, comme sur la pochette : un tour autour du cou, par-dessus la capuche, et deux pans qui flottent au vent.
 ECHARPE = mat("echarpe", tissu("ff4fa3", 700))
-tour = anneau(P(0, 0.1, 0.63), (0, 0.45, 1), 0.155, 0.05, ECHARPE, 1.0, 1.15)
+tour = anneau(P(0, 0.09, 0.665), (0, 0.4, 1), 0.185, 0.058, ECHARPE, 1.0, 1.1)
 tour.modifiers.new("plis", "DISPLACE").texture = plis
-tour.modifiers["plis"].strength = 0.02
-VENT = Vector((-1, -0.3, 0.12)).normalized()
+tour.modifiers["plis"].strength = 0.025
 
 
 def pan(depart, longueur, largeur, phase, ampleur):
@@ -668,10 +805,10 @@ def pan(depart, longueur, largeur, phase, ampleur):
     for f in o.data.polygons: f.use_smooth = True
 
 
-pan(P(-0.13, 0.0, 0.62), 0.95, 0.15, 0.0, 0.11)
-pan(P(-0.11, 0.04, 0.6), 0.62, 0.13, 2.1, 0.08)
+pan(P(-0.17, -0.02, 0.66), 0.95, 0.15, 0.0, 0.11)
+pan(P(-0.15, 0.02, 0.64), 0.62, 0.13, 2.1, 0.08)
 
-# La tête : un repère penché vers le téléphone, où l'on pose capuche, nez et casque.
+# La tête : un repère penché vers le téléphone, où l'on pose la capuche, les cheveux et le visage.
 H = P(*J["tete"][0])
 regard = Vector((0, 0.23, -0.13)).normalized()
 TETE = bpy.data.objects.new("tete", None)
@@ -706,28 +843,73 @@ dc = capuche.modifiers.new("plis", "DISPLACE"); dc.texture, dc.strength = plis, 
 capuche.data.materials.append(MATS["sweat"]); capuche.data.materials.append(DOUBLURE)
 for p in capuche.data.polygons: p.use_smooth = True
 
-CASQUE = mat("casque", principled(hexa("16151b"), 0.35, **{"Coat Weight": 0.6}))
-ROSE = mat("rose", principled(hexa("ff6fbf"), 0.4))
-for sx in (-1, 1):  # écouteurs posés sur la capuche
-    sur_tete(cylindre(0.05, 0.045, (sx * 0.172, -0.005, -0.005), CASQUE, rot=(0, math.pi / 2, 0)))
-    bpy.ops.object.shade_smooth()
-    bpy.ops.mesh.primitive_torus_add(major_segments=32, minor_segments=8, major_radius=0.04, minor_radius=0.006,
-                                     location=(sx * 0.196, -0.005, -0.005), rotation=(0, math.pi / 2, 0))
-    sur_tete(link(bpy.context.object)).data.materials.append(ROSE)
-arc = bpy.data.curves.new("arceau", "CURVE")
-arc.dimensions, arc.bevel_depth, arc.bevel_resolution = "3D", 0.011, 3
-sp = arc.splines.new("POLY")
-sp.points.add(30)
-for i, p in enumerate(sp.points):
-    t = math.pi * i / 30
-    p.co = (0.172 * math.cos(t), -0.005, 0.183 * math.sin(t), 1)
-o = sur_tete(bpy.data.objects.new("arceau", arc))
-FOND.objects.link(o)
-o.data.materials.append(CASQUE)
+CHEVEUX = mat("cheveux", principled(hexa("1a1311"), 0.65))
+sur_tete(sphere(0.095, (0, -0.025, 0.03), CHEVEUX, scale=(1.02, 1.0, 1.0)))  # la tête, cheveux sombres sous la capuche
+sur_tete(sphere(0.07, (0, 0.04, -0.035), MATS["peau"], scale=(0.95, 1.12, 1.05)))  # le visage, en retrait sous les cheveux
+sur_tete(sphere(0.016, (0, 0.113, -0.04), MATS["peau"], scale=(0.8, 1.1, 1.0)))  # le nez
+sur_tete(sphere(0.03, (0, 0.085, -0.09), MATS["peau"], scale=(1.0, 0.9, 0.8)))  # le menton
+for sx in (-1, 1):  # yeux baissés vers l'écran (paupières), sourcils
+    sur_tete(sphere(0.008, (sx * 0.025, 0.106, -0.012), CHEVEUX, scale=(1.7, 0.5, 0.45)))
+    sur_tete(sphere(0.009, (sx * 0.027, 0.103, 0.006), CHEVEUX, scale=(1.9, 0.55, 0.5)))
+
+# Les mains : poignet, paume, quatre doigts de trois phalanges et un pouce, en métaballes fines, pliés aux jointures
+def main_de(nom, W, d, n, cote, plis, plis_pouce):  # W poignet, d vers les doigts, n côté paume, cote vers le pouce
+    mb = bpy.data.metaballs.new(nom)
+    mb.resolution, mb.render_resolution, mb.threshold = 0.0025, 0.0025, 0.6
+    o = bpy.data.objects.new(nom, mb)
+    FOND.objects.link(o)
+
+    def os_(a, b, r):
+        el = mb.elements.new()
+        el.type, el.stiffness = "CAPSULE", 8.0
+        el.co, el.size_x, el.radius = (a + b) / 2, max((b - a).length / 2, 0.0005), r * GONFLE
+        el.rotation = (b - a).to_track_quat("X", "Z")
+
+    def plie(v, angle):  # tourne v vers le côté paume
+        q = (n - v * v.dot(n)).normalized()
+        return (v * math.cos(math.radians(angle)) + q * math.sin(math.radians(angle))).normalized()
+
+    os_(W - d * 0.03, W + d * 0.012, 0.02)  # le poignet, qui rentre dans la manche
+    for k in (-1, 1):
+        os_(W + d * 0.014 + cote * 0.009 * k, W + d * 0.07 + cote * 0.012 * k, 0.016)  # la paume
+    for decal, lg, r in ((0.0195, 1.0, 0.0102), (0.0065, 1.07, 0.0105), (-0.0065, 1.0, 0.01), (-0.0185, 0.82, 0.009)):
+        a = W + d * (0.078 - (0.006 if decal < -0.015 else 0)) + cote * decal
+        v = (d + cote * decal * 0.25).normalized()  # doigts serrés, à peine en éventail
+        for j, (long, fin) in enumerate(((0.038, 1.0), (0.024, 0.93), (0.019, 0.88))):
+            v = plie(v, plis[j])
+            b = a + v * long * lg
+            os_(a, b, r * fin)
+            a = b
+    a = W + d * 0.016 + cote * 0.016 + n * 0.009
+    v = (d * 0.95 + cote * 0.14 + n * 0.26).normalized()  # le pouce longe la main, sans partir à l'horizontale
+    for j, (long, r) in enumerate(((0.032, 0.0128), (0.028, 0.0115), (0.021, 0.0104))):
+        v = plie(v, plis_pouce[j])
+        b = a + v * long
+        os_(a, b, r)
+        a = b
+    bpy.ops.object.select_all(action="DESELECT")
+    bpy.context.view_layer.objects.active = o
+    o.select_set(True)
+    bpy.ops.object.convert(target="MESH")
+    o = bpy.context.view_layer.objects.active
+    o.data.materials.append(MATS["peau"])
+    for poly in o.data.polygons: poly.use_smooth = True
+    return o
+
+
+def orth(v, d): return (v - d * v.dot(d)).normalized()
+
+
+d_g = vers("bout_g", "main_g")  # main gauche : pend au-dessus du genou, paume vers le corps, doigts un peu repliés
+main_de("main_g", P(*J["main_g"][0]), d_g, orth(Vector((1, 0, 0)), d_g), orth(Vector((0, 1, 0)), d_g), (22, 30, 20), (8, 15, 12))
 
 # Le téléphone, coque rose, écran tourné vers le visage : sa lumière froide éclaire le nez, les mains, l'intérieur de la capuche.
-tel = P(0.02, 0.415, 0.665)
+# Il repose dans la main droite : paume contre le dos de la coque, doigts à plat derrière, pouce sur le bord.
 rot_tel = (math.atan2(regard.z, regard.y), 0, 0.12)
+R_TEL = Euler(rot_tel).to_matrix()
+W_D, HAUT_T, DOS_T = P(*J["main_d"][0]), R_TEL @ Vector((0, 0, 1)), R_TEL @ Vector((0, 1, 0))
+tel = W_D + HAUT_T * 0.072 - DOS_T * 0.021
+main_de("main_d", W_D, HAUT_T, -DOS_T, R_TEL @ Vector((1, 0, 0)), (6, 10, 28), (10, 35, 25))
 bpy.ops.mesh.primitive_cube_add(size=1, location=tel, rotation=rot_tel, scale=(0.074, 0.009, 0.152))
 o = link(bpy.context.object); o.data.materials.append(mat("coque", principled(hexa("ffb3d9"), 0.35)))
 b = o.modifiers.new("biseau", "BEVEL"); b.width, b.segments, b.affect = 0.006, 3, "EDGES"
@@ -843,7 +1025,7 @@ lampe("POINT", lant + Vector((0, 0, 0.09)), 9, hexa("ff9a3c"), 0.015)
 
 # --- Lumières : l'aube en contre-jour (liseré rose sur le personnage), la lune, une douce lumière violette de notre côté
 lampe("SUN", (0, 0, 10), 5.5, hexa("ff9cb8"), vise=Vector((0, 0, 10)) - az_el(CAP + 26, 7)).data.angle = 0.05
-lampe("SUN", (0, 0, 10), 0.6, hexa("b8c4ff"), vise=Vector((0, 0, 10)) - LUNE).data.angle = 0.02
+lampe("SUN", (0, 0, 10), 4.5, hexa("e6dcff"), vise=Vector((0, 0, 10)) - LUNE).data.angle = 0.03  # la lune en contre-jour : liseré froid
 lampe("AREA", P(-1.6, -1.8, 1.0), 45, hexa("9a8cff"), taille=2.5, vise=P(0, 0.1, 0.45))
 lampe("SPOT", P(0.9, 1.6, 1.1), 90, hexa("ff6fbf"), 0.2, vise=P(0, 0.1, 0.55)).data.spot_size = math.radians(35)  # liseré rose côté ville
 
@@ -881,7 +1063,6 @@ def etoile(rayon, branches):
     return m
 
 
-cam_pos = P(-1.5, -1.95, 0.4)
 for t, taille, fil_l in ((0.56, 0.14, 0.08), (0.66, 0.11, 0.2), (0.77, 0.14, 0.1), (0.88, 0.1, 0.16)):
     a = chainette(t)
     s = bpy.data.objects.new("etoile", etoile(taille, random.choice((7, 8, 9))))
@@ -929,8 +1110,8 @@ cam_data = bpy.data.cameras.new("camera")
 cam = bpy.data.objects.new("camera", cam_data)
 sc.collection.objects.link(cam)
 VUES = {  # position, point visé, focale
-    "fond": (cam_pos, cam_pos + az_el(CAP, 2.5), 28),
-    "perso-a": (cam_pos, P(-0.12, 0.15, 0.42), 70),
+    "fond": (cam_pos, VUE["vise"], VUE["focale"]),
+    "perso-a": (P(-1.5, -1.95, 0.4), P(-0.12, 0.15, 0.42), 70),
     "perso-b": (P(1.5, 1.7, 0.9), P(0, 0.2, 0.4), 50),
     "perso-c": (P(-1.7, 0.6, 0.7), P(-0.1, 0.15, 0.4), 50),
     "perso-d": (P(0.5, -1.3, 1.7), P(0, 0.1, 0.45), 50),
@@ -944,7 +1125,7 @@ sc.camera = cam
 if MODE == "devant":
     FOND.hide_render = True
 else:
-    DEVANT.hide_render = MODE == "fond"
+    DEVANT.hide_render = MODE == "fond"  # « apercu » : tout dans la même image
 sc.render.filepath = OUT
 bpy.ops.render.render(write_still=True)
 print("rendu :", OUT)

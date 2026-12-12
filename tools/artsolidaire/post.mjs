@@ -12,8 +12,13 @@ const halo2 = await sharp(clair).blur(48).linear(0.45, 0).toBuffer();
 const lumineux = await sharp(base).composite([{ input: halo1, blend: 'screen' }, { input: halo2, blend: 'screen' }]).png().toBuffer();
 await sharp(lumineux).webp({ quality: 82 }).toFile(`${dst}/fond.webp`);
 await sharp(lumineux).resize(1280).webp({ quality: 82 }).toFile(`${dst}/fond-1280.webp`);
-await sharp(devant).webp({ quality: 85, alphaQuality: 90 }).toFile(`${dst}/devant.webp`);
-await sharp(devant).resize(1280).webp({ quality: 85, alphaQuality: 90 }).toFile(`${dst}/devant-1280.webp`);
-const tout = await sharp(lumineux).composite([{ input: devant }]).png().toBuffer();  // sharp redimensionne avant de composer : composer d'abord
+// les poussières qui tombent sur le personnage ou le muret (très sombres) font des trous d'étoiles : on les efface là
+const ombre = await sharp(base).greyscale().blur(2).raw().toBuffer();
+const { data: pix, info } = await sharp(devant).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+for (let i = 0; i < ombre.length; i++) pix[i * 4 + 3] = Math.round(pix[i * 4 + 3] * Math.min(1, Math.max(0, (ombre[i] - 9) / 5)));
+const devantNet = await sharp(pix, { raw: info }).png().toBuffer();
+await sharp(devantNet).webp({ quality: 85, alphaQuality: 90 }).toFile(`${dst}/devant.webp`);
+await sharp(devantNet).resize(1280).webp({ quality: 85, alphaQuality: 90 }).toFile(`${dst}/devant-1280.webp`);
+const tout = await sharp(lumineux).composite([{ input: devantNet }]).png().toBuffer();  // sharp redimensionne avant de composer : composer d'abord
 await sharp(tout).resize(1600).jpeg({ quality: 88 }).toFile(`${src}/apercu-final.jpg`);
 console.log('ok');

@@ -28,9 +28,13 @@
 - Le fond est une scène Blender (`tools/artsolidaire/scene.py`, Cycles sur la carte graphique) : un toit à l'aube, une
   personne en tenue sombre et écharpe rose au vent (la tenue de la pochette « Là où fleurissent les pierres »). Deux
   calques, `fond` et `devant` (guirlande, transparent), puis `tools/artsolidaire/post.mjs` (halo des lumières, WebP 2560 et
-  1280 dans `site/assets/artsolidaire/`). Les vues `perso-a` à `perso-d` montrent le personnage sous quatre angles :
-  les regarder avant de publier (vêtements qui dépassent, mains, semelles). Pas de texte dans l'image, à leur demande.
+  1280 dans `site/assets/artsolidaire/`). Le 6e argument choisit l'angle (`contre-plongee`, retenu : vu d'en bas, de dos,
+  la tête devant une lune géante ; aussi `profil`, `large`, `face`, `dos`), la lune et le vent suivent ; le mode
+  `apercu` rend tout dans une seule image. Les vues `perso-a` à `perso-d` montrent le personnage sous quatre angles :
+  les regarder avant de publier (vêtements qui dépassent, mains, semelles). Pas de texte, de casque ni de cœur dans
+  l'image, à leur demande ; vêtements en métaballes avec des plis, jamais en blocs.
   Piège : des milliers d'objets créés un par un rendent Blender très lent ; la ville est faite en un maillage par matière.
+  Piège : une métaballe de raideur 2 gonfle ses voisines (le torse faisait enfler les bras) ; raideur 8, rayon / 0,76.
   L'intro (écran noir, trois lignes) ne passe qu'une fois par session.
 - Prods en .zip (`/api/artsolidaire/prods.zip`, avec `zipstream.js` d'ENVOI), BPM et tonalité trouvés dans le navigateur
   au dépôt (`bpm-key-worker.js`), « Écouter l'album » (dernière version de chaque titre), pastilles des nouveautés par
