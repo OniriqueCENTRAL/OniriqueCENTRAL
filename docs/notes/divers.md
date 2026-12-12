@@ -22,9 +22,12 @@
 
 ## Espace privé Art Solidaire (`site/artsolidaire.html`, `server/src/artsolidaire.js`)
 - Bureau interne de leur album caritatif (D.A de leur Instagram : fenêtres années 2000, cœur « A » violet), non
-  référencé. Mots de passe du projet et du gérant posés par un admin ONIRIQUE connecté, depuis la page même (menu
-  Démarrer, ou l'écran d'accueil tant que l'espace est fermé). Pas de compte : chacun choisit son nom, l'équipe se
-  fait confiance. Fichiers dans `data/artsolidaire` (50 Go au plus, hors de la sauvegarde de la nuit), seul l'audio s'ouvre dans la page.
+  référencé. Le mot de passe du projet est posé par un admin ONIRIQUE connecté, depuis la page même (menu Démarrer,
+  ou l'écran d'accueil tant que l'espace est fermé). Puis chacun entre à son nom avec son propre mot de passe, choisi
+  en s'inscrivant (ou à la première entrée, pour quelqu'un ajouté par l'admin). Le compte « Art Solidaire » administre
+  l'espace : lui seul (et les admins ONIRIQUE) publie les annonces, tient tracklist, calendrier, charte et pochette,
+  range les icônes du bureau pour tout le monde et efface le mot de passe d'un membre qui l'a oublié. Son premier mot
+  de passe est posé par un admin ONIRIQUE connecté, en choisissant « Art Solidaire » dans « Qui es-tu ? ». Fichiers dans `data/artsolidaire` (50 Go au plus, hors de la sauvegarde de la nuit), seul l'audio s'ouvre dans la page.
 - Le fond est une scène Blender (`tools/artsolidaire/scene.py`, Cycles sur la carte graphique) : un toit à l'aube, une
   personne en tenue sombre et écharpe rose au vent (la tenue de la pochette « Là où fleurissent les pierres »). Deux
   calques, `fond` et `devant` (guirlande, transparent), puis `tools/artsolidaire/post.mjs` (halo des lumières, WebP 2560 et

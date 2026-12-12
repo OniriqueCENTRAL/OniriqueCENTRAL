@@ -1,7 +1,8 @@
 // Espace privé d'Art Solidaire (site/artsolidaire) : le bureau interne de leur album caritatif. Tracklist, prods à
 // réserver, dépôt des fichiers, calendrier, équipe, annonces et charte, pour les artistes et le gérant du projet.
-// Pas de compte : un mot de passe de projet ouvre l'espace, puis chacun choisit son nom dans l'équipe. Un second mot de
-// passe (ou un compte admin ONIRIQUE) donne le mode gérant. Les deux sont posés par un admin ONIRIQUE depuis la page.
+// Un mot de passe de projet (posé par un admin ONIRIQUE depuis la page) ouvre l'espace, puis chacun entre à son nom avec
+// son propre mot de passe, choisi en s'inscrivant. Le compte « Art Solidaire » administre l'espace : lui seul (avec les
+// admins ONIRIQUE) construit la tracklist, publie les annonces, tient le calendrier et la charte, et range le bureau.
 // La page reçoit des clés tirées de l'empreinte des mots de passe, jamais les mots de passe : en changer ferme l'accès.
 // Les fichiers vivent dans data/artsolidaire.
 import crypto from 'node:crypto';
@@ -32,6 +33,9 @@ CREATE TABLE IF NOT EXISTS as_messages (
   id INTEGER PRIMARY KEY, membre_id INTEGER, texte TEXT NOT NULL, epingle INTEGER NOT NULL DEFAULT 0, cree INTEGER NOT NULL
 );
 `);
+const colonnes = all('PRAGMA table_info(as_membres)').map((c) => c.name);
+if (!colonnes.includes('mdp')) db.exec("ALTER TABLE as_membres ADD COLUMN mdp TEXT NOT NULL DEFAULT ''");
+if (!colonnes.includes('admin')) db.exec('ALTER TABLE as_membres ADD COLUMN admin INTEGER NOT NULL DEFAULT 0');
 
 export const ROLES = ['artiste', 'beatmaker', 'gerant', 'graphiste', 'ingé son', 'autre'];
 export const ETATS = ['idee', 'maquette', 'enregistre', 'mixe', 'masterise', 'valide'];
@@ -48,6 +52,7 @@ const cleDe = (quoi) => {
   const hash = reglage(quoi);
   return hash && crypto.createHash('sha256').update(`artsolidaire:${quoi}:${hash}`).digest('hex').slice(0, 32);
 };
+const cleMembre = (m) => (m?.mdp ? crypto.createHash('sha256').update(`artsolidaire:membre:${m.id}:${m.mdp}`).digest('hex').slice(0, 32) : '');
 const egal = (a, b) => !!a && !!b && a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 const id = (v) => Number.parseInt(v, 10) || 0;
 
@@ -67,16 +72,22 @@ if (!reglage('init')) {
   run('INSERT INTO as_dates (jour, quoi) VALUES (?, ?)', '2027-01-23', 'Rendu des morceaux');
   poser('init', '1');
 }
+// Le compte « Art Solidaire », l'administrateur de l'espace ; son mot de passe est posé une première fois par un admin ONIRIQUE.
+if (!get('SELECT 1 FROM as_membres WHERE admin = 1')) {
+  const deja = get('SELECT id FROM as_membres WHERE nom = ?', 'Art Solidaire');
+  if (deja) run("UPDATE as_membres SET admin = 1, role = 'gerant' WHERE id = ?", deja.id);
+  else run("INSERT INTO as_membres (nom, role, admin, cree) VALUES ('Art Solidaire', 'gerant', 1, ?)", now());
+}
 
 export function mountArtSolidaire(app, { requireUser, receiveFile, wrap }) {
   const staff = (req) => { const u = optionalUser(req); return !!u && isStaff(u); };
-  // Le membre : la bonne clé de projet. Son nom vient de la page (x-as-membre) : l'équipe se fait confiance.
-  // shortcut: un membre peut se faire passer pour un autre, passer à un code par membre si l'équipe grandit.
+  // Le membre : la bonne clé de projet, puis la clé tirée de son propre mot de passe (x-as-moi), sans quoi il n'est personne.
+  // « gerant » : les droits d'organisation, pour le compte Art Solidaire et les admins ONIRIQUE.
   const membre = (req) => {
     if (!egal(String(req.headers['x-as-cle'] || req.query.k || ''), cleDe('mdp'))) throw new HttpError(401, 'Mot de passe du projet requis.');
-    const m = get('SELECT * FROM as_membres WHERE id = ?', id(req.headers['x-as-membre']));
-    const gerant = egal(String(req.headers['x-as-gerant'] || ''), cleDe('gerant')) || staff(req);
-    return { m, gerant };
+    let m = get('SELECT * FROM as_membres WHERE id = ?', id(req.headers['x-as-membre']));
+    if (m && !egal(String(req.headers['x-as-moi'] || ''), cleMembre(m))) m = null;
+    return { m, gerant: !!m?.admin || staff(req) };
   };
   const ecrivain = (req) => {
     const r = membre(req);
@@ -85,7 +96,7 @@ export function mountArtSolidaire(app, { requireUser, receiveFile, wrap }) {
   };
   const gerant = (req) => {
     const r = membre(req);
-    if (!r.gerant) throw new HttpError(403, 'Réservé au gérant du projet.');
+    if (!r.gerant) throw new HttpError(403, 'Réservé au compte Art Solidaire.');
     return r;
   };
   const supprimerFichier = (f) => { run('DELETE FROM as_fichiers WHERE id = ?', f.id); fs.rmSync(path.join(dir, f.stored_as), { force: true }); };
@@ -95,32 +106,65 @@ export function mountArtSolidaire(app, { requireUser, receiveFile, wrap }) {
     res.set('Cache-Control', 'no-store').json({ ouvert: !!reglage('mdp'), admin: staff(req), nom: projet().nom });
   });
 
-  // Un admin ONIRIQUE pose ou change les mots de passe (changer celui du projet déconnecte tout le monde).
+  // Un admin ONIRIQUE pose ou change le mot de passe du projet (le changer déconnecte tout le monde).
   app.post('/api/artsolidaire/mots-de-passe', requireUser, (req, res) => {
     if (!isStaff(req.user)) throw new HttpError(403, 'Réservé aux admins ONIRIQUE.');
-    for (const quoi of ['mdp', 'gerant']) {
-      const mdp = String(req.body?.[quoi] || '');
-      if (!mdp) continue;
-      if (mdp.length < 6) throw new HttpError(400, 'Six caractères au moins.');
-      poser(quoi, hashPassword(mdp));
-    }
+    const mdp = String(req.body?.mdp || '');
+    if (mdp.length < 6) throw new HttpError(400, 'Six caractères au moins.');
+    poser('mdp', hashPassword(mdp));
     res.json({ ok: true });
   });
 
   app.post('/api/artsolidaire/entrer', (req, res) => {
     rateLimit(`artsolidaire:${req.ip}`, 10, 15 * 60_000);
-    const quoi = req.body?.gerant ? 'gerant' : 'mdp';
-    const hash = reglage(quoi);
+    const hash = reglage('mdp');
     if (!hash || !verifyPassword(String(req.body?.password || ''), hash)) throw new HttpError(403, 'Mot de passe incorrect.');
-    res.json({ cle: cleDe(quoi) });
+    res.json({ cle: cleDe('mdp') });
+  });
+
+  // Entrer à son nom : son mot de passe, ou le choisir la première fois (quelqu'un ajouté par l'admin, ou inscrit avant
+  // les mots de passe). Celui du compte Art Solidaire, la première fois, est posé par un admin ONIRIQUE.
+  app.post('/api/artsolidaire/connexion', (req, res) => {
+    membre(req);
+    rateLimit(`artsolidaire-moi:${req.ip}`, 10, 15 * 60_000);
+    const m = get('SELECT * FROM as_membres WHERE id = ?', id(req.body?.membre));
+    if (!m) throw new HttpError(404, 'Membre introuvable.');
+    const mdp = String(req.body?.password || '');
+    if (m.mdp) {
+      if (!verifyPassword(mdp, m.mdp)) throw new HttpError(403, 'Mot de passe incorrect.');
+    } else {
+      if (m.admin && !staff(req)) throw new HttpError(403, 'Le premier mot de passe de ce compte est posé par un admin ONIRIQUE.');
+      if (mdp.length < 6) throw new HttpError(400, 'Six caractères au moins.');
+      m.mdp = hashPassword(mdp);
+      run('UPDATE as_membres SET mdp = ? WHERE id = ?', m.mdp, m.id);
+    }
+    res.json({ id: m.id, moi: cleMembre(m) });
+  });
+  // Changer son mot de passe (l'ancienne clé ne marche plus). L'admin efface celui d'un membre qui l'a oublié : il en
+  // choisira un autre en entrant. Un admin ONIRIQUE peut reposer celui du compte Art Solidaire.
+  app.put('/api/artsolidaire/membres/:id/mot-de-passe', (req, res) => {
+    const { m, gerant: g } = membre(req);
+    const cible = get('SELECT * FROM as_membres WHERE id = ?', id(req.params.id));
+    if (!cible) throw new HttpError(404, 'Membre introuvable.');
+    if (m?.id === cible.id || (cible.admin && staff(req))) {
+      const mdp = String(req.body?.password || '');
+      if (mdp.length < 6) throw new HttpError(400, 'Six caractères au moins.');
+      cible.mdp = hashPassword(mdp);
+      run('UPDATE as_membres SET mdp = ? WHERE id = ?', cible.mdp, cible.id);
+      return res.json({ moi: m?.id === cible.id ? cleMembre(cible) : '' });
+    }
+    if (!g || cible.admin) throw new HttpError(403, 'Seul le membre change son mot de passe.');
+    run("UPDATE as_membres SET mdp = '' WHERE id = ?", cible.id);
+    res.json({ ok: true });
   });
 
   // Tout l'espace en une fois : la page se recharge après chaque geste (quelques dizaines de lignes).
   app.get('/api/artsolidaire/tout', (req, res) => {
     const { m, gerant: g } = membre(req);
     res.set('Cache-Control', 'no-store').json({
-      moi: m || null, gerant: g, projet: projet(), roles: ROLES, etats: ETATS, maintenant: now(), // l'heure du serveur, pour les pastilles
-      membres: all('SELECT id, nom, role, insta, charte, cree FROM as_membres ORDER BY nom'),
+      moi: m ? { ...m, mdp: undefined } : null, gerant: g, projet: projet(), roles: ROLES, etats: ETATS, maintenant: now(), // sans l'empreinte du mot de passe ; l'heure du serveur pour les pastilles
+      membres: all("SELECT id, nom, role, insta, charte, cree, admin, mdp != '' AS a_mdp FROM as_membres ORDER BY admin DESC, nom"),
+      bureau: JSON.parse(reglage('bureau') || '{}'),
       titres: all('SELECT * FROM as_titres ORDER BY ordre, id'),
       fichiers: all('SELECT id, genre, titre_id, membre_id, nom, taille, bpm, tonalite, reserve_par, cree FROM as_fichiers ORDER BY cree DESC'),
       dates: all('SELECT * FROM as_dates ORDER BY jour'),
@@ -135,18 +179,36 @@ export function mountArtSolidaire(app, { requireUser, receiveFile, wrap }) {
     res.json(p);
   });
 
-  // L'équipe : chacun s'ajoute, se modifie et signe la charte ; le gérant modifie ou retire n'importe qui.
+  // Le bureau rangé par l'admin : la place de chaque icône en fraction de l'écran, la même pour tout le monde.
+  app.put('/api/artsolidaire/bureau', (req, res) => {
+    gerant(req);
+    const places = {};
+    for (const [k, v] of Object.entries(req.body?.places || {}).slice(0, 30)) {
+      if (/^[a-z]{1,20}$/.test(k) && Array.isArray(v) && v.length === 2 && v.every(Number.isFinite)) {
+        places[k] = v.map((n) => Math.round(Math.min(1, Math.max(0, n)) * 1000) / 1000);
+      }
+    }
+    poser('bureau', JSON.stringify(places));
+    res.json(places);
+  });
+
+  // L'équipe : chacun s'inscrit avec son mot de passe, se modifie et signe la charte ; l'admin ajoute quelqu'un sans mot
+  // de passe (il le choisira en entrant), modifie ou retire n'importe qui, sauf le compte Art Solidaire.
   const champsMembre = (b, avant = {}) => ({
     nom: clean(b?.nom, 40) || avant.nom, role: ROLES.includes(b?.role) ? b.role : (avant.role || 'artiste'),
     insta: b?.insta === undefined ? (avant.insta || '') : clean(b.insta, 60).replace(/^@/, ''),
   });
   app.post('/api/artsolidaire/membres', (req, res) => {
-    membre(req);
-    const c = champsMembre(req.body);
+    const { gerant: g } = membre(req);
+    rateLimit(`artsolidaire-inscription:${req.ip}`, 20, 60 * 60_000);
+    const c = champsMembre(req.body), mdp = String(req.body?.password || '');
     if (!c.nom) throw new HttpError(400, 'Il faut un nom.');
+    if ((mdp || !g) && mdp.length < 6) throw new HttpError(400, 'Choisis un mot de passe de six caractères au moins.');
     if (get('SELECT 1 FROM as_membres WHERE nom = ?', c.nom)) throw new HttpError(409, 'Ce nom est déjà dans l\'équipe.');
-    const { lastInsertRowid } = run('INSERT INTO as_membres (nom, role, insta, cree) VALUES (?, ?, ?, ?)', c.nom, c.role, c.insta, now());
-    res.status(201).json({ id: Number(lastInsertRowid) });
+    const hash = mdp ? hashPassword(mdp) : '';
+    const { lastInsertRowid } = run('INSERT INTO as_membres (nom, role, insta, mdp, cree) VALUES (?, ?, ?, ?, ?)', c.nom, c.role, c.insta, hash, now());
+    const nouveau = Number(lastInsertRowid);
+    res.status(201).json({ id: nouveau, moi: cleMembre({ id: nouveau, mdp: hash }) });
   });
   app.put('/api/artsolidaire/membres/:id', (req, res) => {
     const { m, gerant: g } = membre(req);
@@ -160,6 +222,7 @@ export function mountArtSolidaire(app, { requireUser, receiveFile, wrap }) {
   });
   app.delete('/api/artsolidaire/membres/:id', (req, res) => {
     gerant(req);
+    if (get('SELECT admin FROM as_membres WHERE id = ?', id(req.params.id))?.admin) throw new HttpError(400, 'Le compte Art Solidaire reste.');
     run('UPDATE as_fichiers SET reserve_par = NULL WHERE reserve_par = ?', id(req.params.id));
     run('DELETE FROM as_membres WHERE id = ?', id(req.params.id));
     res.json({ ok: true });
@@ -308,9 +371,10 @@ export function mountArtSolidaire(app, { requireUser, receiveFile, wrap }) {
     res.json({ ok: true });
   });
 
-  // Annonces : tout le monde écrit, le gérant épingle ; on efface son message, le gérant efface tout.
+  // Annonces : seul le compte Art Solidaire (ou un admin ONIRIQUE entré à son nom) publie, épingle et efface.
   app.post('/api/artsolidaire/messages', (req, res) => {
-    const { m } = ecrivain(req);
+    const { m, gerant: g } = ecrivain(req);
+    if (!g) throw new HttpError(403, 'Seul le compte Art Solidaire publie des annonces.');
     rateLimit(`artsolidaire-msg:${m.id}`, 20, 60_000);
     const texte = clean(req.body?.texte, 2000);
     if (!texte) throw new HttpError(400, 'Message vide.');
@@ -323,9 +387,9 @@ export function mountArtSolidaire(app, { requireUser, receiveFile, wrap }) {
     res.json({ ok: true });
   });
   app.delete('/api/artsolidaire/messages/:id', (req, res) => {
-    const { m, gerant: g } = ecrivain(req);
+    gerant(req);
     const msg = get('SELECT * FROM as_messages WHERE id = ?', id(req.params.id));
-    if (!msg || !(g || msg.membre_id === m.id)) throw new HttpError(404, 'Message introuvable.');
+    if (!msg) throw new HttpError(404, 'Message introuvable.');
     run('DELETE FROM as_messages WHERE id = ?', msg.id);
     res.json({ ok: true });
   });

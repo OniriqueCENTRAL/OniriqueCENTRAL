@@ -1,4 +1,4 @@
-// Espace Art Solidaire : mots de passe, équipe, prods réservées, tracklist, fichiers et droits du gérant : node test/artsolidaire.mjs
+// Espace Art Solidaire : mots de passe (projet et par membre), compte admin, bureau, équipe, prods réservées, tracklist, fichiers et droits du gérant : node test/artsolidaire.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -31,21 +31,52 @@ try {
   assert.equal((await call('/mots-de-passe', { json: { mdp: 'vivreencore' }, h: bearer })).status, 403);
   run("UPDATE users SET role = 'admin' WHERE email = 'as@test.local'");
   assert.equal((await call('/mots-de-passe', { json: { mdp: 'court' }, h: bearer })).status, 400);
-  assert.equal((await call('/mots-de-passe', { json: { mdp: 'vivreencore', gerant: 'gerant2027' }, h: bearer })).status, 200);
+  assert.equal((await call('/mots-de-passe', { json: { mdp: 'vivreencore' }, h: bearer })).status, 200);
   assert.equal((await call('/etat')).data.ouvert, true);
 
   assert.equal((await call('/tout')).status, 401, 'rien sans la clé');
   assert.equal((await call('/entrer', { json: { password: 'faux' } })).status, 403);
   const { cle } = (await call('/entrer', { json: { password: 'vivreencore' } })).data;
-  const { cle: cleG } = (await call('/entrer', { json: { password: 'gerant2027', gerant: true } })).data;
-  assert.ok(cle && cleG && cle !== cleG);
-
-  // L'équipe : deux artistes s'ajoutent eux-mêmes.
+  assert.ok(cle);
   const k = { 'X-AS-Cle': cle };
-  const a = (await call('/membres', { json: { nom: 'wannacrash', role: 'artiste', insta: '@wanna' }, h: k })).data.id;
-  const b = (await call('/membres', { json: { nom: 'nisuu', role: 'beatmaker' }, h: k })).data.id;
-  assert.equal((await call('/membres', { json: { nom: 'WANNACRASH' }, h: k })).status, 409, 'un nom une seule fois');
-  const ka = { ...k, 'X-AS-Membre': String(a) }, kb = { ...k, 'X-AS-Membre': String(b) }, kg = { ...ka, 'X-AS-Gerant': cleG };
+
+  // Le compte Art Solidaire existe d'office ; son premier mot de passe vient d'un admin ONIRIQUE.
+  const admin = (await call('/tout', { h: k })).data.membres.find((m) => m.admin);
+  assert.equal(admin.nom, 'Art Solidaire');
+  assert.equal((await call('/connexion', { json: { membre: admin.id, password: 'organisation1' }, h: k })).status, 403, 'pas n\'importe qui');
+  const moiG = (await call('/connexion', { json: { membre: admin.id, password: 'organisation1' }, h: { ...k, ...bearer } })).data.moi;
+  assert.equal((await call('/connexion', { json: { membre: admin.id, password: 'faux-faux' }, h: k })).status, 403);
+  assert.equal((await call('/connexion', { json: { membre: admin.id, password: 'organisation1' }, h: k })).data.moi, moiG);
+  const kg = { ...k, 'X-AS-Membre': String(admin.id), 'X-AS-Moi': moiG };
+
+  // L'équipe : deux artistes s'inscrivent avec leur mot de passe.
+  assert.equal((await call('/membres', { json: { nom: 'sansmdp' }, h: k })).status, 400, 'il faut un mot de passe');
+  const ia = (await call('/membres', { json: { nom: 'wannacrash', role: 'artiste', insta: '@wanna', password: 'wanna2027' }, h: k })).data;
+  const ib = (await call('/membres', { json: { nom: 'nisuu', role: 'beatmaker', password: 'nisuu2027' }, h: k })).data;
+  const a = ia.id, b = ib.id;
+  assert.equal((await call('/membres', { json: { nom: 'WANNACRASH', password: 'xxxxxx' }, h: k })).status, 409, 'un nom une seule fois');
+  const ka = { ...k, 'X-AS-Membre': String(a), 'X-AS-Moi': ia.moi }, kb = { ...k, 'X-AS-Membre': String(b), 'X-AS-Moi': ib.moi };
+  assert.equal((await call('/tout', { h: { ...k, 'X-AS-Membre': String(a) } })).data.moi, null, 'pas de nom sans son mot de passe');
+  assert.equal((await call('/tout', { h: { ...k, 'X-AS-Membre': String(a), 'X-AS-Moi': ib.moi } })).data.moi, null, 'ni avec celui d\'un autre');
+  assert.equal((await call('/connexion', { json: { membre: a, password: 'nisuu2027' }, h: k })).status, 403);
+  assert.equal((await call('/connexion', { json: { membre: a, password: 'wanna2027' }, h: k })).data.moi, ia.moi);
+  assert.ok(!JSON.stringify((await call('/tout', { h: ka })).data).includes('scrypt'), 'les empreintes ne sortent pas');
+
+  // L'admin ajoute quelqu'un sans mot de passe : il le choisit en entrant, puis on ne peut plus le prendre à sa place.
+  assert.equal((await call('/membres', { json: { nom: 'invité' }, h: ka })).status, 400);
+  const inv = (await call('/membres', { json: { nom: 'invité' }, h: kg })).data.id;
+  const moiInv = (await call('/connexion', { json: { membre: inv, password: 'invite123' }, h: k })).data.moi;
+  assert.ok(moiInv);
+  assert.equal((await call('/connexion', { json: { membre: inv, password: 'autre-chose' }, h: k })).status, 403);
+  assert.equal((await call(`/membres/${inv}/mot-de-passe`, { method: 'PUT', json: {}, h: ka })).status, 403, 'un artiste n\'efface pas celui d\'un autre');
+  assert.equal((await call(`/membres/${inv}/mot-de-passe`, { method: 'PUT', json: {}, h: kg })).status, 200, 'l\'admin l\'efface (oublié)');
+  assert.equal((await call('/tout', { h: { ...k, 'X-AS-Membre': String(inv), 'X-AS-Moi': moiInv } })).data.moi, null);
+  assert.equal((await call(`/membres/${admin.id}`, { method: 'DELETE', h: kg })).status, 400, 'le compte Art Solidaire reste');
+
+  // Le bureau : l'admin range les icônes pour tout le monde.
+  assert.equal((await call('/bureau', { method: 'PUT', json: { places: { annonces: [0.5, 0.2] } }, h: ka })).status, 403);
+  assert.deepEqual((await call('/bureau', { method: 'PUT', json: { places: { annonces: [0.5, 2], 'x y': [0, 0], prods: 'a' } }, h: kg })).data, { annonces: [0.5, 1] });
+  assert.deepEqual((await call('/tout', { h: kb })).data.bureau, { annonces: [0.5, 1] });
   assert.equal((await call(`/membres/${a}`, { method: 'PUT', json: { charte: true }, h: ka })).status, 200);
   assert.equal((await call(`/membres/${a}`, { method: 'PUT', json: { nom: 'x' }, h: kb })).status, 404, 'on ne modifie pas un autre membre');
 
@@ -92,7 +123,9 @@ try {
   // Calendrier, annonces.
   assert.equal((await call('/dates', { json: { jour: '2027-02-13', quoi: 'Sortie' }, h: kg })).status, 201);
   assert.equal((await call('/dates', { json: { jour: 'demain', quoi: 'x' }, h: kg })).status, 400);
-  const msg = (await call('/messages', { json: { texte: 'Rendu des maquettes vendredi' }, h: kb })).data.id;
+  assert.equal((await call('/messages', { json: { texte: 'Salut' }, h: kb })).status, 403, 'seul le compte Art Solidaire publie');
+  const msg = (await call('/messages', { json: { texte: 'Rendu des maquettes vendredi' }, h: kg })).data.id;
+  assert.equal((await call(`/messages/${msg}`, { method: 'DELETE', h: kb })).status, 403);
   assert.equal((await call(`/messages/${msg}`, { method: 'PUT', json: { epingle: true }, h: ka })).status, 403);
   assert.equal((await call(`/messages/${msg}`, { method: 'PUT', json: { epingle: true }, h: kg })).status, 200);
 
@@ -113,9 +146,17 @@ try {
   assert.ok(get('SELECT 1 FROM as_fichiers WHERE id = ?', prod));
   assert.equal(fs.readdirSync(path.join(dataDir, 'artsolidaire')).length, 1, 'le fichier de la version est parti du disque');
 
+  // Changer son mot de passe ferme l'ancienne clé, et seulement la sienne.
+  const nouvelle = (await call(`/membres/${a}/mot-de-passe`, { method: 'PUT', json: { password: 'wanna2028' }, h: ka })).data.moi;
+  assert.ok(nouvelle && nouvelle !== ia.moi);
+  assert.equal((await call('/tout', { h: ka })).data.moi, null);
+  assert.equal((await call('/tout', { h: { ...ka, 'X-AS-Moi': nouvelle } })).data.moi.id, a);
+  assert.equal((await call('/tout', { h: kb })).data.moi.id, b);
+  const kan = { ...ka, 'X-AS-Moi': nouvelle };
+
   // Changer le mot de passe du projet ferme l'ancienne clé.
   await call('/mots-de-passe', { json: { mdp: 'nouveaumdp' }, h: bearer });
-  assert.equal((await call('/tout', { h: ka })).status, 401);
+  assert.equal((await call('/tout', { h: kan })).status, 401);
   console.log('artsolidaire : ok');
 } finally {
   server.close();

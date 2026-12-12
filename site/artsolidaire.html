@@ -123,7 +123,10 @@ tr.sel td { background: #e3d2ff !important; }
 .lecteur .nom { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .lecteur input { width: 110px; accent-color: var(--orange); }
 .lecteur .play { width: 24px; height: 24px; }
-.icone { position: relative; }
+.icone { position: relative; user-select: none; }
+.icones.libre { display: block; right: 10px; }
+.icones.libre .icone { position: absolute; }
+.icone.porte { background: #ffffff2a; border-color: #ffffff60; z-index: 2; cursor: grabbing; }
 .pastille { position: absolute; top: 0; right: 14px; min-width: 19px; height: 19px; padding: 0 5px; border: 1.5px solid #fff; border-radius: 10px; background: #e8401f; color: #fff; font: bold 11px/16px Tahoma, Verdana, sans-serif; text-shadow: none; box-shadow: 0 1px 3px #0007; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -280,7 +283,7 @@ const APPS = [
   { id: 'annonces', nom: 'Annonces', w: 520, h: 520 },
   { id: 'projet', nom: 'Le projet', w: 560, h: 520 },
 ];
-const AUTRES = { gerant: { nom: 'Mode gérant', w: 380, h: 230, icone: 'cle' }, mdp: { nom: 'Mots de passe de l’espace', w: 420, h: 300, icone: 'cle' } };
+const AUTRES = { motdepasse: { nom: 'Mon mot de passe', w: 380, h: 260, icone: 'cle' }, mdp: { nom: 'Mots de passe de l’espace', w: 420, h: 300, icone: 'cle' } };
 const ETAT = { idee: 'Idée', maquette: 'Maquette', enregistre: 'Enregistré', mixe: 'Mixé', masterise: 'Masterisé', valide: 'Validé' };
 const ROLE = { artiste: 'Artiste', beatmaker: 'Beatmaker', gerant: 'Gérant', graphiste: 'Graphiste', 'ingé son': 'Ingé son', autre: 'Autre' };
 const GENRE = { son: 'Version à écouter', fichier: 'Stems / session', prod: 'Prod' };
@@ -295,14 +298,15 @@ const couleur = (nom) => COULEURS[[...String(nom)].reduce((s, c) => s + c.charCo
 const avatar = (nom) => `<span class="avatar" style="background:${couleur(nom)}">${esc(String(nom || '?').charAt(0).toUpperCase())}</span>`;
 const options = (obj, choisi) => Object.entries(obj).map(([v, t]) => `<option value="${esc(v)}"${v === String(choisi) ? ' selected' : ''}>${esc(t)}</option>`).join('');
 
-// La session : la clé du projet (pas le mot de passe), le membre choisi, et la clé gérant s'il y en a une.
+// La session : la clé du projet et celle du membre (tirées des mots de passe, jamais les mots de passe), le membre choisi.
 const S = {
   cle: localStorage.getItem('artsolidaire.cle') || '', membre: Number(localStorage.getItem('artsolidaire.membre')) || 0,
-  gerant: localStorage.getItem('artsolidaire.gerant') || '', token: localStorage.getItem('onirique.token') || '',
+  moi: localStorage.getItem('artsolidaire.moi') || '', token: localStorage.getItem('onirique.token') || '',
   d: null, admin: false, sel: 0, filtre: 'toutes', depotTitre: 0, edit: '', joue: 0, album: null, vu: null,
 };
-const garder = () => { for (const k of ['cle', 'membre', 'gerant']) S[k] ? localStorage.setItem(`artsolidaire.${k}`, S[k]) : localStorage.removeItem(`artsolidaire.${k}`); };
-const entetes = () => ({ ...(S.cle && { 'X-AS-Cle': S.cle }), ...(S.membre && { 'X-AS-Membre': String(S.membre) }), ...(S.gerant && { 'X-AS-Gerant': S.gerant }), ...(S.token && { Authorization: `Bearer ${S.token}` }) });
+localStorage.removeItem('artsolidaire.gerant'); // l'ancien mode gérant
+const garder = () => { for (const k of ['cle', 'membre', 'moi']) S[k] ? localStorage.setItem(`artsolidaire.${k}`, S[k]) : localStorage.removeItem(`artsolidaire.${k}`); };
+const entetes = () => ({ ...(S.cle && { 'X-AS-Cle': S.cle }), ...(S.membre && { 'X-AS-Membre': String(S.membre) }), ...(S.moi && { 'X-AS-Moi': S.moi }), ...(S.token && { Authorization: `Bearer ${S.token}` }) });
 
 async function api(url, { method, json } = {}) {
   const r = await fetch(`/api/artsolidaire${url}`, { method: method || (json ? 'POST' : 'GET'), headers: { ...entetes(), ...(json && { 'Content-Type': 'application/json' }) }, body: json && JSON.stringify(json) });
@@ -484,16 +488,28 @@ async function demarrer() {
   bureau();
 }
 function quiEsTu() {
-  const tuiles = S.d.membres.map((m) => `<button class="tuile" data-act="choisir" data-id="${m.id}"><i style="background:${couleur(m.nom)}"></i><b>${esc(m.nom)}</b><small>— ${esc(ROLE[m.role] || m.role)}</small></button>`).join('');
+  const tuiles = S.d.membres.map((m) => `<button class="tuile" data-act="choisir" data-id="${m.id}"><i style="background:${couleur(m.nom)}"></i><b>${esc(m.nom)}</b><small>— ${m.admin ? 'administrateur' : esc(ROLE[m.role] || m.role)}</small></button>`).join('');
   accueil(`${tuiles ? `<div class="tuiles">${tuiles}</div><h3>Pas dans la liste ?</h3>` : ''}
     <form data-form="nouveau"><label for="nnom">Ton nom d’artiste</label><input id="nnom" name="nom" maxlength="40" required>
     <label for="nrole">Ton rôle</label><select id="nrole" name="role">${options(ROLE, 'artiste')}</select>
     <label for="ninsta">Ton Instagram (facultatif)</label><input id="ninsta" name="insta" placeholder="@…" maxlength="60">
+    <label for="nmdp">Choisis ton mot de passe (six caractères au moins)</label><input id="nmdp" name="password" type="password" autocomplete="new-password" minlength="6" required>
+    <label for="nmdp2">Encore une fois</label><input id="nmdp2" name="password2" type="password" autocomplete="new-password" minlength="6" required>
     <p><button class="bouton plein">C’est moi</button></p><p class="erreur" id="err"></p></form>`, 'Qui es-tu ?');
 }
-const formMdp = () => `<form data-form="mdp"><p class="gris">Choisis les mots de passe à donner : celui du projet à toute l’équipe, celui du gérant à la personne qui organise. Changer celui du projet déconnecte tout le monde.</p>
-  <label for="pm">Mot de passe du projet</label><input id="pm" name="mdp" type="password" autocomplete="new-password" minlength="6">
-  <label for="pg">Mot de passe du gérant</label><input id="pg" name="gerant" type="password" autocomplete="new-password" minlength="6">
+// Entrer à son nom : son mot de passe, ou le choisir la première fois. Celui du compte Art Solidaire, la première fois,
+// est posé par un admin ONIRIQUE connecté.
+function connexion(m) {
+  const premier = !m.a_mdp, bloque = premier && m.admin && !S.admin;
+  accueil(`<p style="display:flex;gap:8px;align-items:center">${avatar(m.nom)}<b>${esc(m.nom)}</b></p>
+    ${bloque ? '<p>Le premier mot de passe de ce compte est posé par un admin ONIRIQUE.</p>' : `<form data-form="connexion" data-id="${m.id}">
+    <label for="cmdp">${premier ? (m.admin ? 'Choisis le mot de passe du compte Art Solidaire' : 'Choisis ton mot de passe (six caractères au moins)') : 'Ton mot de passe'}</label>
+    <input id="cmdp" name="password" type="password" autocomplete="${premier ? 'new-password' : 'current-password'}"${premier ? ' minlength="6"' : ''} required>
+    <p><button class="bouton plein">Entrer</button></p><p class="erreur" id="err"></p></form>`}
+    <p><button class="bouton" data-act="pas-moi">← Ce n’est pas moi</button></p>`, premier ? 'Première fois ici' : 'Content de te revoir');
+}
+const formMdp = () => `<form data-form="mdp"><p class="gris">Le mot de passe du projet se donne à toute l’équipe ; ensuite chacun entre avec le sien. Le changer déconnecte tout le monde.</p>
+  <label for="pm">Mot de passe du projet</label><input id="pm" name="mdp" type="password" autocomplete="new-password" minlength="6" required>
   <p><button class="bouton plein">Enregistrer</button></p><p class="erreur" id="err"></p></form>`;
 
 /* ---------- Bureau et fenêtres ---------- */
@@ -504,11 +520,56 @@ function bureau() {
   $('bureau').hidden = false;
   $('demarrer').innerHTML = `${LOGO}<span>démarrer</span>`;
   $('icones').innerHTML = APPS.map((a) => `<button class="icone" data-ouvrir="${a.id}" title="Double-clic pour ouvrir">${ICONES[a.id]}<span>${esc(a.nom)}</span></button>`).join('');
+  placerIcones();
   document.title = `${S.d.projet.nom} — espace du projet`;
   if (!F.size && innerWidth > 700) ouvrir('annonces');
   taches();
   pastilles();
 }
+// Les icônes : à la place choisie par le compte Art Solidaire (la même pour tout le monde), sinon en colonne ; en colonne
+// aussi sur téléphone. L'admin les glisse à la souris, la place part au serveur au lâcher.
+function placerIcones() {
+  const nav = $('icones'), places = S.d?.bureau || {}, libre = innerWidth > 700 && Object.keys(places).length > 0;
+  if (S.porte) return;
+  nav.classList.toggle('libre', libre);
+  [...nav.querySelectorAll('[data-ouvrir]')].forEach((b, i) => {
+    const p = libre && (places[b.dataset.ouvrir] || [0, Math.min(0.9, i * 0.13)]);
+    b.style.left = p ? `${p[0] * 100}%` : ''; b.style.top = p ? `${p[1] * 100}%` : '';
+  });
+}
+addEventListener('resize', placerIcones);
+$('icones').addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('[data-ouvrir]'), nav = $('icones');
+  if (!b || !S.d?.gerant || innerWidth <= 700 || e.button !== 0 || e.pointerType === 'touch') return;
+  const x0 = e.clientX, y0 = e.clientY;
+  let r, dx, dy;
+  const suivre = (m) => {
+    if (!S.porte) {
+      if (Math.hypot(m.clientX - x0, m.clientY - y0) < 5) return;
+      S.porte = true;
+      if (!nav.classList.contains('libre')) { // la première fois, chaque icône garde la place qu'elle a en colonne
+        const avant = [...nav.children].map((i) => [i, i.offsetLeft, i.offsetTop]);
+        nav.classList.add('libre');
+        for (const [i, x, y] of avant) { i.style.left = `${x}px`; i.style.top = `${y}px`; }
+      }
+      r = nav.getBoundingClientRect(); dx = x0 - r.left - b.offsetLeft; dy = y0 - r.top - b.offsetTop;
+      b.classList.add('porte');
+    }
+    b.style.left = `${Math.max(0, Math.min(r.width - b.offsetWidth, m.clientX - r.left - dx))}px`;
+    b.style.top = `${Math.max(0, Math.min(r.height - b.offsetHeight, m.clientY - r.top - dy))}px`;
+  };
+  const lacher = () => {
+    removeEventListener('pointermove', suivre); removeEventListener('pointerup', lacher);
+    if (!S.porte) return;
+    S.porte = false;
+    b.classList.remove('porte');
+    const places = Object.fromEntries([...nav.querySelectorAll('[data-ouvrir]')].map((i) => [i.dataset.ouvrir, [i.offsetLeft / r.width, i.offsetTop / r.height]]));
+    S.d.bureau = places;
+    placerIcones();
+    agir(() => api('/bureau', { method: 'PUT', json: { places } }));
+  };
+  addEventListener('pointermove', suivre); addEventListener('pointerup', lacher);
+});
 function ouvrir(id) {
   let f = F.get(id);
   if (!f) {
@@ -560,8 +621,9 @@ function dessiner(id) {
 }
 async function charger() {
   S.d = await api('/tout');
-  if (S.membre && !S.d.moi) { S.membre = 0; garder(); }
+  if (S.membre && !S.d.moi) { S.membre = 0; S.moi = ''; garder(); }
   for (const id of F.keys()) dessiner(id);
+  if (!$('bureau').hidden) placerIcones();
   pastilles();
 }
 
@@ -725,24 +787,24 @@ const VUES = {
     const { membres, titres, gerant } = S.d, moi = S.d.moi;
     const sur = (m) => titres.filter((t) => t.artistes.toLowerCase().split(/\s*[,&/]\s*|\s+feat\.?\s+/).includes(m.nom.toLowerCase()) || S.d.fichiers.some((f) => f.id === t.prod_id && f.membre_id === m.id)).map((t) => t.nom);
     return `<h2>L’équipe (${membres.length})</h2><div class="cartes">${membres.map((m) => `<div class="carte">${avatar(m.nom)}<div class="infos"><b>${esc(m.nom)}${m.id === S.membre ? ' (toi)' : ''}</b>
-      <span class="gris">${esc(ROLE[m.role] || m.role)}${m.charte ? ' · charte signée ✓' : ''}</span>
+      <span class="gris">${m.admin ? 'Administrateur de l’espace' : esc(ROLE[m.role] || m.role)}${m.charte ? ' · charte signée ✓' : ''}</span>
       ${m.insta ? `<br><a href="https://www.instagram.com/${encodeURIComponent(m.insta)}/" target="_blank" rel="noopener">@${esc(m.insta)}</a>` : ''}
       ${sur(m).length ? `<br><span class="gris">Sur : ${esc(sur(m).join(', '))}</span>` : ''}
-      ${gerant && m.id !== S.membre ? `<br><button class="bouton petit" data-act="suppr-membre" data-id="${m.id}">Retirer</button>` : ''}</div></div>`).join('')}</div>
+      ${gerant && m.id !== S.membre && !m.admin ? `<br><button class="bouton petit" data-act="suppr-membre" data-id="${m.id}">Retirer</button>${m.a_mdp ? ` <button class="bouton petit" data-act="raz-mdp" data-id="${m.id}">Mot de passe oublié</button>` : ''}` : ''}</div></div>`).join('')}</div>
       <h3>Mon profil</h3><form class="ligne" data-form="profil"><input name="nom" value="${esc(moi.nom)}" maxlength="40" required aria-label="Nom"><select name="role" aria-label="Rôle">${options(ROLE, moi.role)}</select>
         <input name="insta" value="${esc(moi.insta)}" placeholder="Instagram" maxlength="60" aria-label="Instagram"><button class="bouton plein">Enregistrer</button></form>
-      <h3>Ajouter quelqu’un</h3><form class="ligne" data-form="ajout"><input name="nom" placeholder="Nom d’artiste" maxlength="40" required aria-label="Nom"><select name="role" aria-label="Rôle">${options(ROLE, 'artiste')}</select>
-        <input name="insta" placeholder="Instagram" maxlength="60" aria-label="Instagram"><button class="bouton">Ajouter</button></form>`;
+      ${gerant ? `<h3>Ajouter quelqu’un</h3><p class="gris">Il choisira son mot de passe en entrant pour la première fois.</p><form class="ligne" data-form="ajout"><input name="nom" placeholder="Nom d’artiste" maxlength="40" required aria-label="Nom"><select name="role" aria-label="Rôle">${options(ROLE, 'artiste')}</select>
+        <input name="insta" placeholder="Instagram" maxlength="60" aria-label="Instagram"><button class="bouton">Ajouter</button></form>` : ''}`;
   },
 
   annonces() {
     const { messages, gerant } = S.d;
-    return `<form data-form="message"><textarea name="texte" rows="3" maxlength="2000" required placeholder="Écris à toute l’équipe…" aria-label="Message"></textarea>
-      <p style="text-align:right;margin:4px 0"><button class="bouton plein">Publier</button></p></form>
+    return `${gerant ? `<form data-form="message"><textarea name="texte" rows="3" maxlength="2000" required placeholder="Écris à toute l’équipe…" aria-label="Message"></textarea>
+      <p style="text-align:right;margin:4px 0"><button class="bouton plein">Publier</button></p></form>` : ''}
       ${messages.length ? messages.map((m) => `<div class="message${m.epingle ? ' epingle' : ''}"><div style="display:flex;gap:8px;align-items:center">${avatar(nomDe(m.membre_id))}
         <div style="flex:1"><b>${esc(nomDe(m.membre_id))}</b>${m.epingle ? ' · 📌 épinglé' : ''}<br><span class="gris">${quand(m.cree)}</span></div>
         ${gerant ? `<button class="bouton petit" data-act="epingler" data-id="${m.id}" data-on="${m.epingle ? '' : '1'}">${m.epingle ? 'Détacher' : 'Épingler'}</button>` : ''}
-        ${gerant || m.membre_id === S.membre ? `<button class="bouton petit" data-act="suppr-message" data-id="${m.id}" aria-label="Supprimer le message">×</button>` : ''}</div>
+        ${gerant ? `<button class="bouton petit" data-act="suppr-message" data-id="${m.id}" aria-label="Supprimer le message">×</button>` : ''}</div>
         <p>${esc(m.texte)}</p></div>`).join('') : '<p class="vide">Aucune annonce pour l’instant.</p>'}`;
   },
 
@@ -759,8 +821,10 @@ const VUES = {
         <p><button class="bouton plein">Enregistrer</button></p></form></div>` : ''}`;
   },
 
-  gerant: () => `<form data-form="gerant"><p>Le mode gérant permet de construire la tracklist, poser les dates, épingler les annonces et écrire la charte.</p>
-    <p><label for="mg">Mot de passe du gérant</label><br><input id="mg" name="password" type="password" autocomplete="current-password" required> <button class="bouton plein">Entrer</button></p></form>`,
+  motdepasse: () => `<form data-form="motdepasse"><p class="gris">Ton nouveau mot de passe remplace l’ancien sur tous tes appareils.</p>
+    <label for="mn">Nouveau mot de passe</label><br><input id="mn" name="password" type="password" autocomplete="new-password" minlength="6" required><br>
+    <label for="mn2">Encore une fois</label><br><input id="mn2" name="password2" type="password" autocomplete="new-password" minlength="6" required>
+    <p><button class="bouton plein">Changer</button></p><p class="erreur"></p></form>`,
   mdp: () => formMdp(),
 };
 
@@ -813,7 +877,9 @@ function flottant(piste) {
   $('flAvant').textContent = '0:00'; $('flDuree').textContent = '0:00'; $('flPosition').value = 0;
 }
 const ACTES = {
-  choisir: (el) => { S.membre = Number(el.dataset.id); garder(); demarrer(); },
+  choisir: (el) => connexion(S.d.membres.find((m) => m.id === Number(el.dataset.id))),
+  'pas-moi': () => quiEsTu(),
+  'raz-mdp': (el) => confirm('Effacer son mot de passe ? Il en choisira un nouveau en entrant.') && agir(async () => { await api(`/membres/${el.dataset.id}/mot-de-passe`, { method: 'PUT', json: {} }); bulle('Mot de passe effacé.'); }),
   play: (el) => jouer(Number(el.dataset.id)),
   album: () => {
     if (S.album) { const a = $('audio'); a.paused ? a.play() : a.pause(); return; }
@@ -871,17 +937,27 @@ async function analyser(fichier) {
 }
 const FORMS = {
   async entrer(v) { const { cle } = await api('/entrer', { json: { password: v.password } }); S.cle = cle; garder(); demarrer(); },
-  async nouveau(v) { const { id } = await api('/membres', { json: v }); S.membre = id; garder(); demarrer(); },
+  async nouveau(v) {
+    if (v.password !== v.password2) throw new Error('Les deux mots de passe ne sont pas pareils.');
+    const { id, moi } = await api('/membres', { json: { nom: v.nom, role: v.role, insta: v.insta, password: v.password } });
+    S.membre = id; S.moi = moi; garder(); demarrer();
+  },
+  async connexion(v, form) {
+    const { id, moi } = await api('/connexion', { json: { membre: Number(form.dataset.id), password: v.password } });
+    S.membre = id; S.moi = moi; garder(); demarrer();
+  },
+  async motdepasse(v) {
+    if (v.password !== v.password2) throw new Error('Les deux mots de passe ne sont pas pareils.');
+    const { moi } = await api(`/membres/${S.membre}/mot-de-passe`, { method: 'PUT', json: { password: v.password } });
+    S.moi = moi; garder(); F.get('motdepasse')?.el.remove(); F.delete('motdepasse'); taches(); bulle('Mot de passe changé.');
+  },
   async mdp(v, form) {
-    if (!v.mdp && !v.gerant) throw new Error('Remplis au moins un mot de passe.');
-    await api('/mots-de-passe', { json: v });
-    form.reset(); bulle('Mots de passe enregistrés.');
-    if (v.mdp) { S.cle = ''; garder(); }
-    if (v.gerant) { S.gerant = ''; garder(); }
+    await api('/mots-de-passe', { json: { mdp: v.mdp } });
+    form.reset(); bulle('Mot de passe du projet enregistré.');
+    S.cle = ''; garder();
     F.get('mdp')?.el.remove(); F.delete('mdp');
     demarrer();
   },
-  async gerant(v) { const { cle } = await api('/entrer', { json: { password: v.password, gerant: true } }); S.gerant = cle; garder(); F.get('gerant')?.el.remove(); F.delete('gerant'); taches(); await charger(); bulle('Mode gérant activé.'); },
   'titre-nouveau': (v) => agir(async () => { const { id } = await api('/titres', { json: v }); S.sel = id; }),
   titre: (v, form) => agir(() => api(`/titres/${form.dataset.id}`, { method: 'PUT', json: v })),
   // Un BPM ou une tonalité laissés vides sont trouvés pour chaque prod avant l'envoi ; ce qui est tapé vaut pour toutes.
@@ -942,9 +1018,10 @@ $('demarrer').addEventListener('click', () => {
   m.hidden = !m.hidden;
   $('demarrer').setAttribute('aria-expanded', String(!m.hidden));
   if (m.hidden) return;
-  m.innerHTML = `<header>${avatar(moi.nom)}<span>${esc(moi.nom)}${S.d.gerant ? ' · gérant' : ''}</span></header>
+  m.innerHTML = `<header>${avatar(moi.nom)}<span>${esc(moi.nom)}${S.d.gerant ? ' · admin' : ''}</span></header>
     ${APPS.map((a) => `<button role="menuitem" data-menu="${a.id}">${ICONES[a.id]}${esc(a.nom)}</button>`).join('')}<hr>
-    ${S.gerant ? '<button role="menuitem" data-menu="-gerant">Quitter le mode gérant</button>' : S.d.gerant ? '' : `<button role="menuitem" data-menu="gerant">${ICONES.cle}Mode gérant</button>`}
+    <button role="menuitem" data-menu="motdepasse">${ICONES.cle}Mon mot de passe</button>
+    ${S.d.gerant && Object.keys(S.d.bureau || {}).length ? '<button role="menuitem" data-menu="-ranger">Remettre les icônes en colonne</button>' : ''}
     ${S.admin ? `<button role="menuitem" data-menu="mdp">${ICONES.cle}Mots de passe (admin ONIRIQUE)</button>` : ''}
     <button role="menuitem" data-menu="-qui">Changer d’utilisateur</button><button role="menuitem" data-menu="-sortir">Fermer la session</button>`;
   m.querySelector('button').focus();
@@ -954,9 +1031,9 @@ $('menu').addEventListener('click', (e) => {
   if (!b) return;
   $('menu').hidden = true;
   const k = b.dataset.menu;
-  if (k === '-gerant') { S.gerant = ''; garder(); agir(async () => {}); }
-  else if (k === '-qui') { S.membre = 0; garder(); demarrer(); }
-  else if (k === '-sortir') { S.cle = S.gerant = ''; S.membre = 0; garder(); $('audio').pause(); arreterAlbum(); for (const f of F.values()) f.el.remove(); F.clear(); demarrer(); }
+  if (k === '-ranger') agir(() => api('/bureau', { method: 'PUT', json: { places: {} } }));
+  else if (k === '-qui') { S.membre = 0; S.moi = ''; garder(); demarrer(); }
+  else if (k === '-sortir') { S.cle = S.moi = ''; S.membre = 0; garder(); $('audio').pause(); arreterAlbum(); for (const f of F.values()) f.el.remove(); F.clear(); demarrer(); }
   else ouvrir(k);
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('menu').hidden = true; });
