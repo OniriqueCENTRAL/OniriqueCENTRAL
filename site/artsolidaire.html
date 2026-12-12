@@ -4,6 +4,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>Art Solidaire — espace du projet</title>
+<script>
+// Décidé avant le premier affichage, pour que la scène n'apparaisse pas en plein jour avant l'arrivée.
+// Une fois par session, jamais quand les animations sont réduites ; ?intro la rejoue.
+if (/[?&]intro\b/.test(location.search) || (!sessionStorage.getItem('artsolidaire.intro') && !matchMedia('(prefers-reduced-motion: reduce)').matches)) document.documentElement.classList.add('avec-intro');
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23b46bff'/%3E%3Cpath d='M50 82 20 52a16 16 0 0 1 30-22 16 16 0 0 1 30 22Z' fill='%23f7e9ff'/%3E%3C/svg%3E">
 <style>
 :root { --violet: #7a3cf0; --violet2: #b46bff; --lilas: #f3e8ff; --ciel: #1e8cf5; --encre: #1d1430; --orange: #ffb21c; --rouge: #ff4b3e; }
@@ -19,11 +24,11 @@ a { color: var(--violet); }
 .plan { position: absolute; inset: -4%; transition: transform .9s cubic-bezier(.2,.8,.2,1); }
 .p-fond { transform: translate(calc(var(--px, 0) * -12px), calc(var(--py, 0) * -8px)); }
 .p-devant { transform: translate(calc(var(--px, 0) * 34px), calc(var(--py, 0) * 18px)); }
-.plan > div { position: absolute; inset: 0; transition: transform 2.8s cubic-bezier(.16,1,.3,1), filter 2.8s ease, opacity 1.8s ease; }
-.plan img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 48% 58%; }
+.plan > div { position: absolute; inset: 0; }
+.plan img, .plan canvas { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 48% 58%; }
+.plan canvas { position: absolute; inset: 0; pointer-events: none; }
+.plan canvas.halo { filter: blur(9px) saturate(1.4); mix-blend-mode: screen; }
 .p-devant img { transform-origin: 50% 6%; filter: saturate(1.45) brightness(1.08); }
-.scene.nuit .p-fond > div { transform: scale(1.6); filter: blur(16px) brightness(.12); }
-.scene.nuit .p-devant > div { transform: translateY(-60%); opacity: 0; }
 .trame { position: absolute; inset: 0; background: radial-gradient(#ff9ad81c 1.1px, transparent 1.5px) 0 0 / 7px 7px; }
 .vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 55%, transparent 50%, #000b); }
 .grain { position: absolute; inset: -50%; opacity: .14; mix-blend-mode: overlay; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"); }
@@ -36,13 +41,12 @@ a { color: var(--violet); }
 @keyframes balance { from { transform: rotate(-.8deg); } to { transform: rotate(.8deg); } }
 @keyframes grain { 20% { transform: translate(-3%, 2%); } 40% { transform: translate(2%, -3%); } 60% { transform: translate(-2%, -1%); } 80% { transform: translate(3%, 3%); } }
 
-/* L'intro : l'écran noir, trois lignes tapées, puis la scène se dévoile */
-.intro { position: fixed; inset: 0; z-index: 9800; display: grid; place-items: center; background: #000; color: #f3e8ff; transition: opacity 1.4s ease; cursor: pointer; }
+/* L'arrivée (une fois par session) : un voile noir le temps de lire les lumières de la scène, puis le film (intro()).
+   Le voile s'efface seul au bout de 8 s, quoi qu'il arrive au script. */
+.intro { display: none; }
+.avec-intro .intro { position: fixed; inset: 0; z-index: 9800; display: block; background: #000; transition: opacity .9s ease; animation: secours 0s 8s forwards; }
 .intro.fin { opacity: 0; pointer-events: none; }
-.intro p { margin: 0; padding: 0 24px; text-align: center; font: clamp(20px, 3.4vw, 40px)/1.3 "Courier New", ui-monospace, monospace; letter-spacing: .04em; }
-.intro p::after { content: "▌"; color: #ff8fd0; animation: clignote .8s steps(1) infinite; }
-.intro small { position: absolute; bottom: 22px; font-size: 12px; opacity: .45; }
-@keyframes clignote { 50% { opacity: 0; } }
+@keyframes secours { to { opacity: 0; pointer-events: none; } }
 
 /* Icônes du bureau */
 #bureau::before { content: ""; position: fixed; inset: 0 auto 0 0; width: 220px; background: linear-gradient(90deg, #05061acc, transparent); pointer-events: none; }
@@ -201,7 +205,7 @@ tr.sel td { background: #e3d2ff !important; }
   .fen { inset: 0 0 42px 0 !important; width: auto !important; height: auto !important; border-radius: 0; resize: none; }
   .titre { cursor: default; }
   .accueil { align-items: flex-end; padding: 12px; }
-  .plan img { object-position: 49% 45%; }
+  .plan img, .plan canvas { object-position: 49% 45%; }
   .sticker { width: 100%; max-height: 72vh; }
   .sticker .degrade { height: 34px; }
   .lecteur input, .zone .heure { display: none; }
@@ -215,7 +219,7 @@ tr.sel td { background: #e3d2ff !important; }
   <div class="plan p-devant"><div><img src="assets/artsolidaire/devant.webp?v=3" srcset="assets/artsolidaire/devant-1280.webp?v=3 1280w, assets/artsolidaire/devant.webp?v=3 2560w" sizes="108vw" alt=""></div></div>
   <div class="trame"></div><div class="vignette"></div><div class="grain"></div>
 </div>
-<div class="intro" id="intro" hidden><p id="introTexte"></p><small>clique pour passer</small></div>
+<div class="intro" id="intro"></div>
 <div id="bureau" hidden>
   <nav class="icones" id="icones" aria-label="Bureau"></nav>
   <div id="fenetres"></div>
@@ -334,30 +338,130 @@ function accueil(contenu, aide) {
   a.querySelector('input, button')?.focus({ preventScroll: true });
 }
 
-// L'arrivée : écran noir, trois lignes tapées, puis la scène sort de la nuit. Une fois par session, passable d'un clic.
-async function intro() {
-  const scene = $('scene');
-  if (sessionStorage.getItem('artsolidaire.intro') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  sessionStorage.setItem('artsolidaire.intro', '1');
-  const boite = $('intro'), p = $('introTexte');
-  let passe = false;
-  const passer = () => { passe = true; };
-  boite.hidden = false;
-  scene.classList.add('nuit');
-  boite.addEventListener('click', passer);
-  addEventListener('keydown', passer, { once: true });
-  const pause = (ms) => new Promise((r) => setTimeout(r, passe ? 0 : ms));
-  await pause(500);
-  for (const ligne of ['3 h 12.', 'Tout le monde dort.', 'Quelque part, quelqu’un écoute.']) {
-    p.textContent = '';
-    for (const c of ligne) { if (passe) break; p.textContent += c; await pause(c === ' ' ? 30 : 60); }
-    p.textContent = ligne;
-    await pause(1000);
+/* ---------- L'arrivée ---------- */
+// Un petit film de 5 s sur la scène elle-même. Dans le noir, seule la lune brille, le personnage découpé devant elle ;
+// la caméra recule jusqu'au muret pendant que l'aube monte. Les étoiles s'allument une à une, puis la lanterne et la
+// bougie. La guirlande tombe en se balançant et ses ampoules s'allument, le halo de la lune bat deux fois comme un
+// cœur, et l'étiquette se colle. Un clic ou une touche passe à la fin.
+// Les lumières sont lues dans l'image (fond-1280) : ce qui brille plus que son voisinage, par zones de l'image.
+const FILM = { fin: 4900, etiquette: 3900 };
+const lisse = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+const hasard = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453; return s - Math.floor(s); };
+async function lumieres() {
+  const bitmap = await createImageBitmap(await (await fetch('assets/artsolidaire/fond-1280.webp?v=3')).blob());
+  const W = bitmap.width, H = bitmap.height, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.drawImage(bitmap, 0, 0);
+  const d = x.getImageData(0, 0, W, H).data, L = new Float32Array(W * H), S = new Float64Array((W + 1) * (H + 1));
+  for (let i = 0; i < W * H; i++) L[i] = 0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2];
+  for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) S[(py + 1) * (W + 1) + px + 1] = L[py * W + px] + S[py * (W + 1) + px + 1] + S[(py + 1) * (W + 1) + px] - S[py * (W + 1) + px];
+  const moyenne = (px, py, r = 7) => {
+    const x0 = Math.max(0, px - r), x1 = Math.min(W, px + r + 1), y0 = Math.max(0, py - r), y1 = Math.min(H, py + r + 1);
+    return (S[y1 * (W + 1) + x1] - S[y0 * (W + 1) + x1] - S[y1 * (W + 1) + x0] + S[y0 * (W + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+  };
+  // Zones en fractions de l'image (le décor est fixe, fond-1280.webp?v=3) : 0 lune, 1 étoiles, 2 lanterne et bougie.
+  const zone = (px, py, [a, b, e, f]) => px >= a * W && px < e * W && py >= b * H && py < f * H;
+  const LUNE = [0.33, 0.08, 0.68, 0.5], ECHARPE = [0.09, 0.12, 0.45, 0.5], LANTERNE = [0, 0.6, 0.04, 0.82], BOUGIE = [0.2, 0.66, 0.23, 0.82], CIEL = [0, 0, 1, 0.5];
+  const pix = [], grp = [], poids = [], seuil = [], tremble = [];
+  for (let py = 0; py < H; py++) for (let px = 0; px < W; px++) {
+    const i = py * W + px, r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], l = L[i];
+    let groupe = -1, w = 0;
+    if (zone(px, py, LUNE)) { groupe = 0; w = lisse(150, 215, l) * lisse(70, 35, Math.max(r, g, b) - Math.min(r, g, b)); } // le gris de la lune, pas son halo rose
+    else if (zone(px, py, LANTERNE) || zone(px, py, BOUGIE)) { groupe = 2; w = lisse(15, 55, l - moyenne(px, py)) * (r > b ? 1 : 0.3); }
+    else if (zone(px, py, CIEL) && !zone(px, py, ECHARPE)) { groupe = 1; w = lisse(10, 30, l - moyenne(px, py, 3)) * lisse(28, 45, l) * lisse(70, 40, Math.max(r, g, b) - Math.min(r, g, b)); } // les étoiles, des points plus clairs que le ciel autour
+    if (w < 0.05) continue;
+    const cx = Math.floor(px / 5), cy = Math.floor(py / 5); // une étoile s'allume d'un bloc
+    pix.push(i); grp.push(groupe); poids.push(Math.round(w * 255));
+    seuil.push(groupe === 1 ? 1300 + hasard(cx, cy) * 2300 : groupe === 2 ? 2700 : 0);
+    tremble.push(groupe === 1 && hasard(cy, cx) < 0.25 ? 1 : 0);
   }
-  boite.classList.add('fin');
-  scene.classList.remove('nuit');
-  setTimeout(() => { boite.hidden = true; }, 1500);
-  await pause(900);
+  return { W, H, d, pix: Int32Array.from(pix), grp: Int8Array.from(grp), poids: Uint8Array.from(poids), seuil: Float32Array.from(seuil), tremble: Uint8Array.from(tremble) };
+}
+// Où tombe un point de l'image dans son cadre (object-fit: cover et object-position de la page).
+function placer(img, ix, iy, W, H) {
+  const cw = img.clientWidth, ch = img.clientHeight, s = Math.max(cw / W, ch / H);
+  const [ox, oy] = getComputedStyle(img).objectPosition.split(' ').map((v) => parseFloat(v) / 100);
+  return [(cw - W * s) * ox + ix * s, (ch - H * s) * oy + iy * s, cw, ch];
+}
+async function intro() {
+  const html = document.documentElement;
+  if (!html.classList.contains('avec-intro')) return;
+  sessionStorage.setItem('artsolidaire.intro', '1');
+  const voile = $('intro'), fond = $('scene').querySelector('.p-fond img'), camera = fond.parentNode, guirlande = $('scene').querySelector('.p-devant > div');
+  const lever = () => { voile.classList.add('fin'); setTimeout(() => html.classList.remove('avec-intro'), 1000); };
+  let lum;
+  try {
+    [lum] = await Promise.all([Promise.race([lumieres(), new Promise((_, non) => setTimeout(non, 4000))]), fond.decode().catch(() => {})]);
+  } catch { lever(); return; } // l'image ne se lit pas : la scène apparaît simplement
+
+  const { W, H, d, pix, grp, poids, seuil, tremble } = lum;
+  const toile = document.createElement('canvas'), halo = document.createElement('canvas');
+  toile.width = W; toile.height = H; halo.width = W / 2; halo.height = H / 2; halo.className = 'halo';
+  camera.append(toile, halo);
+  const tx = toile.getContext('2d'), hx = halo.getContext('2d'), image = tx.createImageData(W, H), o = image.data;
+  pix.forEach((k, j) => { const f = grp[j] === 1 ? 2 : 1; for (let c = 0; c < 3; c++) o[k * 4 + c] = Math.min(255, d[k * 4 + c] * f); }); // les étoiles un peu plus vives
+  // La caméra part de la lune, juste au-dessus de la tête du personnage.
+  const [fx, fy, cw, ch] = placer(fond, 640, 200, W, H);
+  const pres = innerWidth > 700 ? 2.4 : 1.9;
+  Object.assign(camera.style, { transformOrigin: `${fx}px ${fy}px` });
+  fond.style.animation = 'none'; // la respiration reprendra à la fin, sans décaler les lumières pendant le film
+  guirlande.style.transformOrigin = '50% 0';
+
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+  const entre = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+  let debut = 0, passe = false;
+  let etiquette;
+  const pret = new Promise((r) => { etiquette = r; });
+  const passer = () => { passe = true; };
+  addEventListener('pointerdown', passer); addEventListener('keydown', passer);
+
+  const plan = (t) => { // l'image du film à l'instant t (ms)
+    // La caméra : d'abord la lune au centre, puis elle recule et glisse jusqu'au cadre du toit.
+    const reste = 1 - ease(entre(t, 250, 3700));
+    camera.style.transform = `translate(${(cw / 2 - fx) * reste}px, ${(ch * 0.46 - fy) * reste}px) scale(${1 + (pres - 1) * reste})`;
+    const jour = ease(entre(t, 600, 3900));
+    fond.style.filter = jour >= 1 ? '' : `brightness(${0.1 + 0.9 * jour}) saturate(${0.45 + 0.55 * jour}) hue-rotate(${-28 * (1 - jour)}deg)`;
+    // Les lumières.
+    const coeur = 1 + 1.6 * Math.exp(-(((t - 3550) / 70) ** 2)) + 1.2 * Math.exp(-(((t - 3820) / 70) ** 2)); // deux battements
+    for (let j = 0; j < pix.length; j++) {
+      const k = pix[j] * 4, g = grp[j], age = t - seuil[j];
+      let a;
+      if (g === 0) a = entre(t, 0, 800);
+      else {
+        a = age <= 0 ? 0 : Math.min(1, age / (g === 2 ? 450 : 130));
+        if (tremble[j] && age > 0 && age < 270) a *= Math.floor(age / 45) % 2 ? 0.2 : 1; // un néon qui hésite
+        if (g === 2 && age > 0 && t < FILM.fin - 500) a *= 0.82 + 0.18 * Math.sin(t / 41) * Math.sin(t / 97); // la flamme
+      }
+      o[k + 3] = a * poids[j];
+    }
+    tx.putImageData(image, 0, 0);
+    hx.clearRect(0, 0, halo.width, halo.height);
+    hx.drawImage(toile, 0, 0, halo.width, halo.height);
+    halo.style.opacity = String(0.9 * (1 - entre(t, 4100, FILM.fin)) * (1 + 0.6 * (coeur - 1)));
+    // La guirlande tombe, se balance (oscillation amortie), puis ses ampoules s'allument en hésitant.
+    const chute = entre(t, 2500, 3300), g0 = t - 2500;
+    guirlande.style.opacity = String(entre(t, 2500, 2800));
+    guirlande.style.transform = `translateY(${-30 * (1 - ease(chute))}%) rotate(${g0 > 0 ? 5 * Math.exp(-g0 / 650) * Math.cos(g0 / 140) : 5}deg)`;
+    const ampoules = t < 3150 ? 0.3 : t < 3550 ? (Math.floor((t - 3150) / 60) % 3 ? 1 : 0.35) : 1;
+    guirlande.style.filter = ampoules >= 1 ? '' : `brightness(${ampoules})`;
+  };
+  const ranger = () => {
+    removeEventListener('pointerdown', passer); removeEventListener('keydown', passer);
+    toile.remove(); halo.remove();
+    for (const el of [camera, fond, guirlande]) el.removeAttribute('style');
+  };
+  const pas = (now) => {
+    if (!debut) { debut = now; lever(); }
+    const t = passe ? FILM.fin : now - debut;
+    plan(t);
+    if (t >= FILM.etiquette) etiquette();
+    if (t >= FILM.fin) { ranger(); return; }
+    requestAnimationFrame(pas);
+  };
+  plan(0);
+  requestAnimationFrame(pas);
+  await pret; // l'étiquette se colle pendant que le cœur finit de battre
 }
 addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;

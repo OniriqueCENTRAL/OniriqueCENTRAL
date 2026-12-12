@@ -35,7 +35,9 @@
   l'image, à leur demande ; vêtements en métaballes avec des plis, jamais en blocs.
   Piège : des milliers d'objets créés un par un rendent Blender très lent ; la ville est faite en un maillage par matière.
   Piège : une métaballe de raideur 2 gonfle ses voisines (le torse faisait enfler les bras) ; raideur 8, rayon / 0,76.
-  L'intro (écran noir, trois lignes) ne passe qu'une fois par session.
+  L'intro est un film de 5 s sur la scène même (`intro()` et `lumieres()`), une fois par session, `?intro` la rejoue :
+  lune, étoiles, lanterne et bougie sont lues dans `fond-1280.webp` par zones en fractions de l'image. Nouveau décor :
+  refaire ces zones et le point de départ de la caméra, sinon le film allume des lumières au mauvais endroit.
 - Prods en .zip (`/api/artsolidaire/prods.zip`, avec `zipstream.js` d'ENVOI), BPM et tonalité trouvés dans le navigateur
   au dépôt (`bpm-key-worker.js`), « Écouter l'album » (dernière version de chaque titre), pastilles des nouveautés par
   fenêtre (heure du serveur gardée par membre dans le navigateur) et rafraîchissement toutes les 30 s, sans redessiner
