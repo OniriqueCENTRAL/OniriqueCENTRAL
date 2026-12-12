@@ -159,13 +159,16 @@ const personView = (u) => ({
 const versionView = (v) => v && ({
   id: v.id, version: v.version, notes: v.notes, filename: v.filename, size: v.size, sha256: v.sha256, createdAt: v.created_at,
   platform: v.platform, formats: versionFormats(v),
+  foundersOnly: !!v.founders_only, // réservée aux fondateurs (voir db.js)
 });
 
 /** Le système demandé : "mac" pour l'application Mac, "win" pour tout le reste (application Windows, site). */
 const platformOf = (value) => (value === 'mac' ? 'mac' : 'win');
 
-function productVersions(productId) {
-  return all('SELECT * FROM versions WHERE product_id = ?', productId)
+/** Les versions d'un plugin, de la plus récente à la plus ancienne ; celles réservées aux fondateurs seulement si
+    withFounders (un fondateur, ou le panel admin). */
+function productVersions(productId, withFounders = false) {
+  return all(`SELECT * FROM versions WHERE product_id = ? ${withFounders ? '' : 'AND founders_only = 0'}`, productId)
     .sort((a, b) => compareVersions(b.version, a.version) || b.created_at - a.created_at);
 }
 
@@ -178,9 +181,10 @@ function leaseOf(p) {
   return total >= LEASE.minCents ? { minMonths: LEASE.minMonths, months: LEASE.months, cents: leaseMonthlyCents(total), totalCents: total } : null;
 }
 
-/** latest est la dernière version pour le système demandé : null si le plugin n'existe pas encore pour lui. */
-function productView(p, platform) {
-  const versions = productVersions(p.id);
+/** latest est la dernière version pour le système demandé : null si le plugin n'existe pas encore pour lui.
+    withFounders : compter aussi les versions réservées aux fondateurs (un fondateur connecté, le panel admin). */
+function productView(p, platform, withFounders = false) {
+  const versions = productVersions(p.id, withFounders);
   const wanted = platformOf(platform);
   return {
     id: p.id, slug: p.slug, name: p.name, tagline: p.tagline, description: p.description, accent: p.accent, createdAt: p.created_at,
@@ -405,7 +409,7 @@ export function createApp() {
     const user = optionalUser(req); // l'application envoie le compte connecté : un fondateur voit aussi ses plugins réservés
     // Les plugins réservés (fondateurs, beta-testeurs, ONIRIQUE) ont en plus la catégorie « Privé », montrée seulement à qui en voit un.
     const products = all(`SELECT * FROM products WHERE published = 1 ${RECENT_FIRST}`).filter((p) => !hiddenFrom(p, user)).map((p) => {
-      const v = productView(p, platform);
+      const v = productView(p, platform, user?.role === 'founder');   // un fondateur reçoit aussi les versions réservées
       return v.foundersOnly || v.betaOnly || v.oniriqueOnly ? { ...v, categories: [...v.categories, 'prive'] } : v;
     });
     res.json({
@@ -1228,7 +1232,8 @@ export function createApp() {
   // Installer un plugin, même gratuit, demande une adresse validée (comme l'essai et l'achat).
   app.get('/api/download/:versionId', requireVerified, (req, res, next) => {
     const version = get('SELECT * FROM versions WHERE id = ?', int(req.params.versionId, 0));
-    if (!version || hiddenFrom({ ...findProduct(version.product_id), published: 1 }, req.user)) throw new HttpError(404, 'Version introuvable.');
+    if (!version || hiddenFrom({ ...findProduct(version.product_id), published: 1 }, req.user)
+        || (version.founders_only && req.user.role !== 'founder')) throw new HttpError(404, 'Version introuvable.');
     // L'équipe télécharge tout, un partenaire ses propres plugins ; les autres, ce à quoi ils ont droit.
     const mine = partnerOf(req.user) && get('SELECT creator FROM products WHERE id = ?', version.product_id)?.creator === partnerOf(req.user);
     if (!isStaff(req.user) && !mine && !entitlement(req.user.id, version.product_id)) {
@@ -1683,8 +1688,8 @@ export function createApp() {
   // embarque le module de licence (licensed : true, false, ou null pour un installateur qu'on ne peut pas lire).
   admin.get('/products', (req, res) => res.json(all('SELECT * FROM products WHERE ? IS NULL OR creator = ? ORDER BY position, created_at', req.creator, req.creator)
     .filter((p) => !hiddenFrom({ ...p, published: 1 }, req.user)).map((p) => {
-    const view = productView(p);
-    const rows = productVersions(p.id);
+    const view = productView(p, undefined, true);
+    const rows = productVersions(p.id, true);
     const current = (platform) => { const v = rows.find((row) => row.platform === platform); return v ? versionLicensed(v) : undefined; };
     return {
       ...view,
@@ -1733,7 +1738,7 @@ export function createApp() {
       `INSERT INTO products (slug, name, tagline, description, accent, price_cents, monthly_cents, published, created_at, creator, category, founders_only, beta_only, onirique_only, position)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM products))`, // un nouveau plugin se range à la fin
       slug, f.name, f.tagline, f.description, f.accent, f.price, f.monthly, f.published, now(), req.creator ?? f.creator, f.category, f.foundersOnly, f.betaOnly, f.oniriqueOnly);
-    res.status(201).json(productView(findProduct(lastInsertRowid)));
+    res.status(201).json(productView(findProduct(lastInsertRowid), undefined, true));
     translateMissing(); // sa fiche en anglais, sans attendre le prochain passage
   });
 
@@ -1753,7 +1758,7 @@ export function createApp() {
     if ((f.foundersOnly !== product.founders_only || f.betaOnly !== product.beta_only || f.oniriqueOnly !== (product.onirique_only ?? 0)) && req.user.role !== 'founder') throw new HttpError(403, 'Seul un fondateur réserve un plugin aux fondateurs, aux beta-testeurs ou aux ONIRIQUE.');
     run('UPDATE products SET name = ?, tagline = ?, description = ?, accent = ?, price_cents = ?, monthly_cents = ?, published = ?, creator = ?, category = ?, founders_only = ?, beta_only = ?, onirique_only = ? WHERE id = ?',
       f.name, f.tagline, f.description, f.accent, f.price, f.monthly, f.published, req.creator ?? f.creator, f.category, f.foundersOnly, f.betaOnly, f.oniriqueOnly, product.id);
-    res.json(productView(findProduct(product.id)));
+    res.json(productView(findProduct(product.id), undefined, true));
     translateMissing();
   });
 
@@ -1767,13 +1772,13 @@ export function createApp() {
     const manual = req.query.manual === '1';
     if (!manual && product.image_manual) {
       removeMedia(file.storedAs);
-      return res.json(productView(findProduct(product.id)));
+      return res.json(productView(findProduct(product.id), undefined, true));
     }
     const name = `${file.storedAs}.${ext}`;
     fs.renameSync(path.join(config.mediaDir, file.storedAs), path.join(config.mediaDir, name));
     if (product.image) removeMedia(product.image);
     run('UPDATE products SET image = ?, image_manual = ? WHERE id = ?', name, manual ? 1 : 0, product.id);
-    res.json(productView(findProduct(product.id)));
+    res.json(productView(findProduct(product.id), undefined, true));
   }));
 
   // Retire l'image choisie à la main : l'aperçu automatique pourra de nouveau en fournir une.
@@ -1781,7 +1786,7 @@ export function createApp() {
     const product = ownProduct(req, req.params.id);
     if (product.image) removeMedia(product.image);
     run('UPDATE products SET image = NULL, image_manual = 0 WHERE id = ?', product.id);
-    res.json(productView(findProduct(product.id)));
+    res.json(productView(findProduct(product.id), undefined, true));
   });
 
   // Retire la démo interactive (un aperçu raté, par exemple) : la boutique montre alors l'image du plugin. Elle n'est
@@ -1790,7 +1795,7 @@ export function createApp() {
     const product = ownProduct(req, req.params.id);
     if (product.demo) removeMedia(product.demo);
     run('UPDATE products SET demo = NULL, demo_off = 1 WHERE id = ?', product.id);
-    res.json(productView(findProduct(product.id)));
+    res.json(productView(findProduct(product.id), undefined, true));
   });
 
   // Démo interactive : le fichier demo.json produit par onirique-probe à partir du .vst3.
@@ -1811,7 +1816,7 @@ export function createApp() {
     fs.renameSync(stored, path.join(config.mediaDir, name));
     if (product.demo) removeMedia(product.demo);
     run('UPDATE products SET demo = ?, demo_off = 0 WHERE id = ?', name, product.id);
-    res.json(productView(findProduct(product.id)));
+    res.json(productView(findProduct(product.id), undefined, true));
   }));
 
   // Versions : le fichier est le corps brut de la requête.
@@ -1824,6 +1829,9 @@ export function createApp() {
     // Sur Mac, un plugin est un dossier : il s'envoie en .zip (ou en installateur .pkg).
     const accepted = platform === 'mac' ? /\.(zip|pkg)$/i : /\.(vst3|zip|exe|msi)$/i;
     if (!accepted.test(filename)) throw new HttpError(400, platform === 'mac' ? 'Fichier attendu pour Mac : .zip ou .pkg.' : 'Fichier attendu : .vst3, .zip, .exe ou .msi.');
+    // ?foundersOnly=1 : version réservée aux fondateurs (seul un fondateur en publie une)
+    const foundersOnly = ['1', 'true'].includes(String(req.query.foundersOnly || ''));
+    if (foundersOnly && req.user.role !== 'founder') throw new HttpError(403, 'Seul un fondateur publie une version réservée aux fondateurs.');
     if (get('SELECT id FROM versions WHERE product_id = ? AND version = ? AND platform = ?', product.id, version, platform)) {
       throw new HttpError(409, `La version ${version} existe déjà pour ${product.name} (${platform === 'mac' ? 'Mac' : 'Windows'}).`);
     }
@@ -1834,8 +1842,8 @@ export function createApp() {
       throw new HttpError(400, MISSING_LICENSE);
     }
     const { lastInsertRowid } = run(
-      'INSERT INTO versions (product_id, version, notes, filename, stored_as, size, sha256, created_at, platform) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      product.id, version, str(req.query.notes, 4000), filename, file.storedAs, file.size, file.sha256, now(), platform);
+      'INSERT INTO versions (product_id, version, notes, filename, stored_as, size, sha256, created_at, platform, founders_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      product.id, version, str(req.query.notes, 4000), filename, file.storedAs, file.size, file.sha256, now(), platform, foundersOnly ? 1 : 0);
     res.status(201).json(versionView(get('SELECT * FROM versions WHERE id = ?', lastInsertRowid)));
   }));
 
@@ -1846,8 +1854,14 @@ export function createApp() {
     return version;
   }
 
+  // notes, et foundersOnly (fondateurs seulement) : false rend publique une version réservée, qui part alors chez tous.
   admin.patch('/versions/:id', (req, res) => {
-    run('UPDATE versions SET notes = ? WHERE id = ?', str(req.body.notes, 4000), ownVersion(req).id);
+    const version = ownVersion(req);
+    if (req.body.notes !== undefined) run('UPDATE versions SET notes = ? WHERE id = ?', str(req.body.notes, 4000), version.id);
+    if (req.body.foundersOnly !== undefined) {
+      if (req.user.role !== 'founder') throw new HttpError(403, 'Seul un fondateur change la visibilité d\'une version.');
+      run('UPDATE versions SET founders_only = ? WHERE id = ?', req.body.foundersOnly ? 1 : 0, version.id);
+    }
     res.json({ ok: true });
   });
 

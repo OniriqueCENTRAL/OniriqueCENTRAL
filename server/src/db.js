@@ -227,6 +227,10 @@ if (!hasColumn('versions', 'platform')) {
   `);
 }
 
+// Version réservée aux fondateurs : seuls eux la voient et la téléchargent (catalogue, bibliothèque) ; ni la boutique
+// ni le mail des nouvelles versions n'en parlent. La rendre publique (panel, PATCH /versions/:id) la publie pour tous.
+if (!hasColumn('versions', 'founders_only')) db.exec('ALTER TABLE versions ADD COLUMN founders_only INTEGER NOT NULL DEFAULT 0');
+
 // ALL LICENCE : une clé de pack donne une licence par plugin. Les licences d'un même pack portent sa clé ici.
 if (!hasColumn('licenses', 'bundle')) {
   db.exec('ALTER TABLE licenses ADD COLUMN bundle TEXT');
@@ -613,7 +617,7 @@ export const now = () => Date.now();
 // premier (sa dernière version, ou sa création s'il n'en a pas encore) : une publication le fait remonter en tête.
 // Toujours à la fin : les applications (catégorie « app » : STREAM, BROADCAST, PLAYER…) et les plugins des partenaires.
 export const RECENT_FIRST = "ORDER BY (products.creator <> 'onirique' OR ',' || products.category || ',' LIKE '%,app,%'), "
-  + 'MAX(products.created_at, COALESCE((SELECT MAX(v.created_at) FROM versions v WHERE v.product_id = products.id), 0)) DESC, products.id DESC';
+  + 'MAX(products.created_at, COALESCE((SELECT MAX(v.created_at) FROM versions v WHERE v.product_id = products.id AND v.founders_only = 0), 0)) DESC, products.id DESC';
 
 /** Un réglage modifiable depuis le panel admin (table settings), ou la valeur de la configuration s'il n'a jamais été changé. */
 export const setting = (key, fallback) => {

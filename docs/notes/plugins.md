@@ -17,6 +17,10 @@
 - PITCHBOX, RESOBOX, DOUBLEBOX, METERBOX, MODBOX, MIMIC : binaires sur les branches `ci-build-Windows` /
   `ci-build-macOS`, puis `deploy/publish-plugin.mjs` sur le serveur (dossiers `win/`, `mac/`, `notes.txt`).
 - Les autres : compilés sur un PC Windows, publiés avec `deploy/add-version.mjs` (aussi pour le Mac : `… mac`).
+- Mise à jour réservée aux fondateurs : `add-version.mjs … <notes> <win|mac> fondateurs` (ou `?foundersOnly=1` sur
+  `POST /api/admin/products/:id/versions`, par un fondateur). Seuls les fondateurs la voient et l'installent ; les
+  clients restent sur la version d'avant, sans mail ni remontée en boutique. `PATCH /api/admin/versions/:id`
+  `{ foundersOnly: false }` (fondateur) la rend publique : le mail des nouvelles versions part alors.
 - ONIRIQUE SESSION (dépôt `OniriqueSession`, application Python + pywebview, de Tom) : Windows en un seul .exe
   (PyInstaller `--onefile`) compilé sur un PC ; Mac à chaque envoi sur `master` par GitHub Actions (`mac.yml`), une
   .app Apple Silicon et une Intel, ouvertes une fois sur la machine de compilation (capture jointe aux artefacts). Une

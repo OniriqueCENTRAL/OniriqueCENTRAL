@@ -209,8 +209,9 @@ db.exec('CREATE TABLE IF NOT EXISTS version_mailings (product_id INTEGER NOT NUL
 if (firstRun) db.exec('INSERT OR IGNORE INTO version_mailings (product_id, version) SELECT DISTINCT product_id, version FROM versions');
 
 export function announceVersions(at = now()) {
+  // Les versions réservées aux fondateurs ne s'annoncent pas ; rendues publiques, elles partent au passage suivant.
   const fresh = all(`SELECT v.product_id, v.version, MAX(v.created_at) AS last FROM versions v
-                     WHERE NOT EXISTS (SELECT 1 FROM version_mailings m WHERE m.product_id = v.product_id AND m.version = v.version)
+                     WHERE v.founders_only = 0 AND NOT EXISTS (SELECT 1 FROM version_mailings m WHERE m.product_id = v.product_id AND m.version = v.version)
                      GROUP BY v.product_id, v.version HAVING MAX(v.created_at) <= ?`, at - UPDATE_DELAY);
   for (const { product_id: productId, version } of fresh) {
     const p = get('SELECT * FROM products WHERE id = ?', productId);
@@ -222,7 +223,7 @@ export function announceVersions(at = now()) {
     transaction(() => {
       let mailingId = null;
       if (users.length) {
-        const notes = get(`SELECT notes FROM versions WHERE product_id = ? AND version = ? AND notes != '' ORDER BY platform = 'win' DESC LIMIT 1`, productId, version)?.notes || '';
+        const notes = get(`SELECT notes FROM versions WHERE product_id = ? AND version = ? AND founders_only = 0 AND notes != '' ORDER BY platform = 'win' DESC LIMIT 1`, productId, version)?.notes || '';
         const content = {
           subject: `${p.name} ${version} est disponible`, preheader: notes.split('\n')[0].slice(0, 160), eyebrow: 'Mise à jour',
           title: `${p.name} ${version}`, text: `Bonjour {prenom},\n\nUne nouvelle version de ${p.name} est sortie. ONIRIQUE CENTRAL l'installe en un clic, depuis votre bibliothèque.${notes ? `\n\n# Nouveautés\n\n${notes}` : ''}`,

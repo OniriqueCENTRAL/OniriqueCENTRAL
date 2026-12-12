@@ -18,7 +18,7 @@ export function productPage(p, html = readSite('boutique.html')) {
   const title = `${p.name} — plugin audio · ONIRIQUE`;
   const desc = clip(`${p.tagline || ''} ${p.description || ''}`, 158);
   const image = p.image ? `${config.siteUrl}/api/media/${p.image}` : `${config.siteUrl}/assets/og-image.png`;
-  const mac = !!get(`SELECT 1 FROM versions WHERE product_id = ? AND platform = 'mac'`, p.id);
+  const mac = !!get(`SELECT 1 FROM versions WHERE product_id = ? AND platform = 'mac' AND founders_only = 0`, p.id);
   const ld = { '@context': 'https://schema.org', '@graph': [
     { '@type': 'SoftwareApplication', name: p.name, url, image, description: clip(p.description || p.tagline, 500),
       applicationCategory: 'MultimediaApplication', applicationSubCategory: 'Plugin audio VST3',
@@ -49,7 +49,7 @@ export function productPage(p, html = readSite('boutique.html')) {
 
 export function sitemap(base = readSite('sitemap.xml')) {
   // lastmod : la dernière version publiée du plugin, sinon sa mise en vente.
-  const day = (p) => new Date(get('SELECT MAX(created_at) AS t FROM versions WHERE product_id = ?', p.id)?.t || p.created_at).toISOString().slice(0, 10);
+  const day = (p) => new Date(get('SELECT MAX(created_at) AS t FROM versions WHERE product_id = ? AND founders_only = 0', p.id)?.t || p.created_at).toISOString().slice(0, 10);
   const rows = visible().map((p) => `  <url><loc>${config.siteUrl}/boutique/${encodeURIComponent(p.slug)}</loc><lastmod>${day(p)}</lastmod></url>`).join('\n');
   return base.replace('</urlset>', `${rows}\n</urlset>`);
 }

@@ -11,7 +11,8 @@
 - Annonces des sorties : `releases.js` + `artists.json` (ajouter un artiste = une ligne, puis `deploy.sh`),
   minuteur `onirique-releases.timer` le jeudi à 23 h 59.
 - Patch notes : chaque soir à 23 h 59, tous les commits de tout le monde, sauf ce qui est réservé aux fondateurs
-  (VANISH, onglet KNOB, simulation d'achat, administration). Envoi : `node deploy/patchnote.mjs <fichier>`
+  (VANISH, onglet KNOB, simulation d'achat, administration, mises à jour réservées aux fondateurs comme ONIRIQUE
+  TUNER 1.4.0 et son algorithme NEW tant qu'elles ne sont pas rendues publiques). Envoi : `node deploy/patchnote.mjs <fichier>`
   (fichier hors du dépôt) ; `--last` donne le dernier commit annoncé. Vignettes : `tools/patchnotes/render.js`.
 - Aucune mention d'outil dans les notes ; apostrophes françaises.
 
