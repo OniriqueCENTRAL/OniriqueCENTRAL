@@ -32,6 +32,11 @@ const JEUX = {
   legoat: {}, // page perso de Tom : données et scores pour ses apps
 };
 const TOP = 10;
+const ALPHABET_CODE = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sans 0/O, 1/I/L
+db.exec(`
+CREATE TABLE IF NOT EXISTS invite_codes (page TEXT NOT NULL, user_id INTEGER NOT NULL, code TEXT NOT NULL UNIQUE, PRIMARY KEY (page, user_id));
+CREATE TABLE IF NOT EXISTS invite_amis (page TEXT NOT NULL, a INTEGER NOT NULL, b INTEGER NOT NULL, d INTEGER NOT NULL, PRIMARY KEY (page, a, b));
+`);
 const TABLEAUX_MAX = 100; // par page
 const COMMENTAIRE_MAX = 40;
 const DONNEE_MAX = 200 * 1024; // caractères par clé, comme la limite du corps JSON de /api
@@ -78,7 +83,7 @@ export function mountInvites(app, { requireUser, wrap }) {
     res.setHeader('Access-Control-Allow-Origin', 'null');
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     if (req.method !== 'OPTIONS') return next();
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     res.setHeader('Access-Control-Max-Age', '600');
     res.sendStatus(204);
@@ -166,6 +171,48 @@ export function mountInvites(app, { requireUser, wrap }) {
     run(`INSERT INTO invite_donnees (page, user_id, cle, valeur, d) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT (page, user_id, cle) DO UPDATE SET valeur = excluded.valeur, d = excluded.d`, page, uid, k, valeur, Date.now());
     res.json({ ok: true });
+  }));
+
+  // Amis d'une page : chacun a un code ; entrer le code d'un autre vous lie tous les deux. Un ami lit seulement les
+  // données « public.* » de l'autre (pour Watchlister : sa watchlist, pour les soirées ciné). Jamais l'adresse mail.
+  const nomDe = (uid) => String(get('SELECT name FROM users WHERE id = ?', uid)?.name || '').trim().slice(0, 60) || `Membre ${uid}`;
+  const monCode = (page, uid) => {
+    const deja = get('SELECT code FROM invite_codes WHERE page = ? AND user_id = ?', page, uid);
+    if (deja) return deja.code;
+    for (;;) {
+      const code = Array.from(crypto.randomBytes(8), (o) => ALPHABET_CODE[o % ALPHABET_CODE.length]).join('');
+      try { run('INSERT INTO invite_codes (page, user_id, code) VALUES (?, ?, ?)', page, uid, code); return code; } catch { /* code déjà pris : un autre */ }
+    }
+  };
+  const sontAmis = (page, a, b) => !!get('SELECT 1 AS x FROM invite_amis WHERE page = ? AND a = ? AND b = ?', page, a, b);
+  app.get('/api/invites/:page/amis', wrap((req, res) => {
+    const { page } = req.params, uid = membre(req);
+    res.json({ moi: { id: uid, nom: nomDe(uid) }, code: monCode(page, uid),
+      amis: all('SELECT b FROM invite_amis WHERE page = ? AND a = ? ORDER BY d', page, uid).map((x) => ({ id: x.b, nom: nomDe(x.b) })) });
+  }));
+  app.post('/api/invites/:page/amis', wrap((req, res) => {
+    const { page } = req.params, uid = membre(req);
+    rateLimit(`invite-amis:${uid}`, 10, 60_000);
+    const code = String(req.body?.code || '').toUpperCase().replace(/[\s-]/g, '');
+    if (!/^[A-Z2-9]{8}$/.test(code)) throw new HttpError(400, 'Code : 8 lettres et chiffres.');
+    const autre = get('SELECT user_id FROM invite_codes WHERE page = ? AND code = ?', page, code)?.user_id;
+    if (!autre) throw new HttpError(404, 'Code inconnu.');
+    if (autre === uid) throw new HttpError(400, 'C\'est ton propre code.');
+    const d = Date.now();
+    run('INSERT OR IGNORE INTO invite_amis (page, a, b, d) VALUES (?, ?, ?, ?), (?, ?, ?, ?)', page, uid, autre, d, page, autre, uid, d);
+    res.json({ id: autre, nom: nomDe(autre) });
+  }));
+  app.delete('/api/invites/:page/amis/:id', wrap((req, res) => {
+    const { page } = req.params, uid = membre(req), autre = Number(req.params.id);
+    run('DELETE FROM invite_amis WHERE page = ? AND ((a = ? AND b = ?) OR (a = ? AND b = ?))', page, uid, autre, autre, uid);
+    res.json({ ok: true });
+  }));
+  app.get('/api/invites/:page/amis/:id/donnees/:cle', wrap((req, res) => {
+    const { page } = req.params, uid = membre(req), autre = Number(req.params.id), k = cleValide(req.params.cle);
+    if (!k.startsWith('public.')) throw new HttpError(403, 'Seules les données « public.* » d\'un ami se lisent.');
+    if (!sontAmis(page, uid, autre)) throw new HttpError(403, 'Pas dans tes amis.');
+    const row = get('SELECT valeur FROM invite_donnees WHERE page = ? AND user_id = ? AND cle = ?', page, autre, k);
+    res.json(row ? JSON.parse(row.valeur) : {});
   }));
 
   // Relais TMDB en lecture seule (films et séries) : la clé du serveur ne quitte jamais le serveur. Chemins listés un à un.

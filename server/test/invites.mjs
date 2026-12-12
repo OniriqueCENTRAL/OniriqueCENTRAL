@@ -104,6 +104,30 @@ try {
   assert.match((await (await api('/aide')).json()).scores.envoyer, /POST \/api\/invites\/morgane\/scores\/<tableau>/);
   assert.match((await fetch(base + '/api/invites/morgane/scores', { method: 'OPTIONS' })).headers.get('access-control-allow-methods'), /OPTIONS/);
   assert.equal((await fetch(base + '/api/invites/inconnu/scores')).status, 404);
+  // Amis : codes, lien dans les deux sens, lecture des seules données « public.* » d'un ami.
+  const regAmi = await (await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: 'ami@test.local', password: 'motdepasse2', name: 'Ami' }) })).json();
+  run("UPDATE users SET role = 'vip' WHERE email = 'ami@test.local'");
+  const cookieAmi = (await fetch(base + '/api/invites/acces', { method: 'POST', headers: { Authorization: `Bearer ${regAmi.token}` } })).headers.get('set-cookie').split(';')[0];
+  const apiAmi = (chemin, opts = {}) => fetch(base + '/api/invites/morgane' + chemin, { ...opts, headers: { 'Content-Type': 'application/json', Origin: 'null', Cookie: cookieAmi } });
+  assert.equal((await api('/amis', {}, false)).status, 401);
+  const moi = await (await api('/amis')).json();
+  assert.match(moi.code, /^[A-Z2-9]{8}$/);
+  assert.equal((await (await api('/amis')).json()).code, moi.code, 'le code ne change pas');
+  assert.deepEqual(moi.amis, []);
+  const lui = await (await apiAmi('/amis')).json();
+  assert.equal((await api('/amis', { method: 'POST', body: JSON.stringify({ code: moi.code }) })).status, 400, 'pas son propre code');
+  assert.equal((await api('/amis', { method: 'POST', body: JSON.stringify({ code: 'ZZZZZZZZ' }) })).status, 404);
+  assert.deepEqual(await (await api('/amis', { method: 'POST', body: JSON.stringify({ code: lui.code.toLowerCase().replace(/(....)/, '$1-') }) })).json(), { id: lui.moi.id, nom: 'Ami' });
+  assert.deepEqual((await (await apiAmi('/amis')).json()).amis, [{ id: moi.moi.id, nom: 'Inv' }], 'lien dans les deux sens');
+  await apiAmi('/donnees/public.watchlist', { method: 'PUT', body: JSON.stringify({ w: [['movie:1', 'Dune']] }) });
+  await apiAmi('/donnees/watchlister', { method: 'PUT', body: JSON.stringify({ secret: 1 }) });
+  assert.deepEqual(await (await api(`/amis/${lui.moi.id}/donnees/public.watchlist`)).json(), { w: [['movie:1', 'Dune']] });
+  assert.equal((await api(`/amis/${lui.moi.id}/donnees/watchlister`)).status, 403, 'données privées');
+  assert.equal((await fetch(base + '/api/invites/morgane/amis/' + lui.moi.id, { method: 'OPTIONS', headers: { Origin: 'null' } })).headers.get('access-control-allow-methods').includes('DELETE'), true);
+  assert.equal((await apiAmi(`/amis/${moi.moi.id}`, { method: 'DELETE' })).status, 200);
+  assert.equal((await api(`/amis/${lui.moi.id}/donnees/public.watchlist`)).status, 403, 'plus amis');
+  assert.deepEqual((await (await api('/amis')).json()).amis, []);
   console.log('invites : ok');
 } finally {
   server.close();
