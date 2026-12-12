@@ -32,6 +32,10 @@
   les regarder avant de publier (vêtements qui dépassent, mains, semelles). Pas de texte dans l'image, à leur demande.
   Piège : des milliers d'objets créés un par un rendent Blender très lent ; la ville est faite en un maillage par matière.
   L'intro (écran noir, trois lignes) ne passe qu'une fois par session.
+- Prods en .zip (`/api/artsolidaire/prods.zip`, avec `zipstream.js` d'ENVOI), BPM et tonalité trouvés dans le navigateur
+  au dépôt (`bpm-key-worker.js`), « Écouter l'album » (dernière version de chaque titre), pastilles des nouveautés par
+  fenêtre (heure du serveur gardée par membre dans le navigateur) et rafraîchissement toutes les 30 s, sans redessiner
+  une fenêtre où l'on écrit.
 
 ## Chiffres Spotify des profils (CaptAPI)
 - Ce sont des chiffres **publics** (auditeurs mensuels, abonnés, écoutes des titres du top, villes), pas ceux de

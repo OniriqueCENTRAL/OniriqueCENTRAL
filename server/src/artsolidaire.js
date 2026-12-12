@@ -10,6 +10,7 @@ import path from 'node:path';
 import { config } from './config.js';
 import { db, get, all, run, now, setting, transaction } from './db.js';
 import { HttpError, rateLimit, hashPassword, verifyPassword, optionalUser, isStaff } from './auth.js';
+import { writeZip, zipName } from './zipstream.js';
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS as_reglages (cle TEXT PRIMARY KEY, valeur TEXT NOT NULL);
@@ -117,8 +118,8 @@ export function mountArtSolidaire(app, { requireUser, receiveFile, wrap }) {
   app.get('/api/artsolidaire/tout', (req, res) => {
     const { m, gerant: g } = membre(req);
     res.set('Cache-Control', 'no-store').json({
-      moi: m || null, gerant: g, projet: projet(), roles: ROLES, etats: ETATS,
-      membres: all('SELECT id, nom, role, insta, charte FROM as_membres ORDER BY nom'),
+      moi: m || null, gerant: g, projet: projet(), roles: ROLES, etats: ETATS, maintenant: now(), // l'heure du serveur, pour les pastilles
+      membres: all('SELECT id, nom, role, insta, charte, cree FROM as_membres ORDER BY nom'),
       titres: all('SELECT * FROM as_titres ORDER BY ordre, id'),
       fichiers: all('SELECT id, genre, titre_id, membre_id, nom, taille, bpm, tonalite, reserve_par, cree FROM as_fichiers ORDER BY cree DESC'),
       dates: all('SELECT * FROM as_dates ORDER BY jour'),
@@ -212,6 +213,22 @@ export function mountArtSolidaire(app, { requireUser, receiveFile, wrap }) {
     supprimerFichier(f);
     res.json({ ok: true });
   });
+  // Les prods d'un coup, en .zip écrit au fil de l'envoi : celles que la page affiche (?ids=), ou toutes.
+  app.get('/api/artsolidaire/prods.zip', wrap(async (req, res) => {
+    membre(req);
+    const ids = new Set(String(req.query.ids || '').split(',').map(id).filter(Boolean));
+    const prods = all("SELECT * FROM as_fichiers WHERE genre = 'prod' ORDER BY cree").filter((f) => !ids.size || ids.has(f.id));
+    if (!prods.length) throw new HttpError(404, 'Aucune prod à télécharger.');
+    const vus = new Map(); // deux prods au même nom : la seconde prend un numéro
+    const entries = prods.map((f) => {
+      const nom = zipName(f.nom), n = (vus.get(nom.toLowerCase()) || 0) + 1;
+      vus.set(nom.toLowerCase(), n);
+      return { name: n > 1 ? nom.replace(/(\.[^.]*)?$/, ` (${n})$1`) : nom, path: path.join(dir, f.stored_as) };
+    });
+    res.writeHead(200, { 'Content-Type': 'application/zip', 'Cache-Control': 'private, no-store',
+      'Content-Disposition': `attachment; filename="prods.zip"; filename*=UTF-8''${encodeURIComponent(zipName(`${projet().nom} - prods`))}.zip` });
+    await writeZip(res, entries).catch((error) => res.destroy(error));
+  }));
   // Écoute (avec avance rapide) ou téléchargement : la clé passe dans l'adresse (?k=) pour la balise <audio>.
   app.get('/api/artsolidaire/fichiers/:id', (req, res) => {
     membre(req);

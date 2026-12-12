@@ -57,6 +57,16 @@ try {
   assert.equal((await call(`/fichiers/${prod}`, { method: 'PUT', json: { reserver: false }, h: kb })).status, 403);
   assert.equal((await call(`/fichiers/${prod}?k=${cle}`)).data, 'son', 'écoute avec la clé dans l\'adresse');
 
+  // Le pack en .zip : toutes les prods, ou celles demandées ; deux noms pareils ne s'écrasent pas.
+  const prod2 = (await call('/fichiers?genre=prod&nom=prod%20140.mp3', { body: 'autre', h: kb })).data.id;
+  assert.equal((await call('/prods.zip')).status, 401, 'pas de zip sans la clé');
+  const zip = Buffer.from(await (await fetch(`${base}/api/artsolidaire/prods.zip?k=${cle}`)).arrayBuffer()).toString('latin1');
+  assert.ok(zip.startsWith('PK\x03\x04') && zip.includes('prod 140.mp3') && zip.includes('prod 140 (2).mp3') && zip.includes('autre'));
+  const seule = Buffer.from(await (await fetch(`${base}/api/artsolidaire/prods.zip?k=${cle}&ids=${prod2}`)).arrayBuffer()).toString('latin1');
+  assert.ok(seule.includes('autre') && !seule.includes('prod 140 (2)'), 'seulement les prods demandées');
+  assert.equal((await call(`/fichiers/${prod2}`, { method: 'DELETE', h: kb })).status, 200);
+  assert.ok((await call('/tout', { h: k })).data.maintenant > 0, 'l\'heure du serveur pour les pastilles');
+
   // Tracklist : seul le gérant (mot de passe gérant ou admin ONIRIQUE) la construit.
   assert.equal((await call('/titres', { json: { nom: '100MG' }, h: ka })).status, 403);
   const t1 = (await call('/titres', { json: { nom: '100MG', prod_id: prod, artistes: 'wannacrash' }, h: kg })).data.id;

@@ -119,6 +119,9 @@ tr.sel td { background: #e3d2ff !important; }
 .lecteur .nom { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .lecteur input { width: 110px; accent-color: var(--orange); }
 .lecteur .play { width: 24px; height: 24px; }
+.icone { position: relative; }
+.pastille { position: absolute; top: 0; right: 14px; min-width: 19px; height: 19px; padding: 0 5px; border: 1.5px solid #fff; border-radius: 10px; background: #e8401f; color: #fff; font: bold 11px/16px Tahoma, Verdana, sans-serif; text-shadow: none; box-shadow: 0 1px 3px #0007; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Menu Démarrer */
 .menu { position: fixed; left: 0; bottom: 42px; width: 300px; z-index: 9001; background: #fff; border: 2px solid var(--violet); border-radius: 8px 8px 0 0; overflow: hidden; box-shadow: 4px 0 14px #0005; }
@@ -183,6 +186,7 @@ tr.sel td { background: #e3d2ff !important; }
     <div class="zone">
       <div class="lecteur" id="lecteur" hidden>
         <button class="play on" id="lecture" aria-label="Lecture ou pause">❚❚</button>
+        <button class="play" id="suivant" aria-label="Titre suivant de l’album" hidden>»</button>
         <span class="nom" id="enCours"></span>
         <input type="range" id="avance" min="0" max="1000" value="0" aria-label="Position dans le morceau">
       </div>
@@ -194,6 +198,7 @@ tr.sel td { background: #e3d2ff !important; }
 <div class="bulle" id="bulle" hidden role="status"></div>
 <audio id="audio" preload="none"></audio>
 
+<script src="assets/audio-kit.js?v=4"></script>
 <script>
 'use strict';
 const LOGO = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="#b46bff" stroke="#f3e8ff" stroke-width="3"/><path d="M58 80 34 55a14 14 0 0 1 24-17 14 14 0 0 1 24 17Z" fill="#f7e9ff" transform="rotate(12 58 55)"/><path d="M22 74 38 24h12l14 50H52l-3-11H36l-3 11Zm16-20h9l-4-17Z" fill="#fff" stroke="#6a2bd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round"/></svg>';
@@ -236,7 +241,7 @@ const options = (obj, choisi) => Object.entries(obj).map(([v, t]) => `<option va
 const S = {
   cle: localStorage.getItem('artsolidaire.cle') || '', membre: Number(localStorage.getItem('artsolidaire.membre')) || 0,
   gerant: localStorage.getItem('artsolidaire.gerant') || '', token: localStorage.getItem('onirique.token') || '',
-  d: null, admin: false, sel: 0, filtre: 'toutes', depotTitre: 0, edit: '', joue: 0,
+  d: null, admin: false, sel: 0, filtre: 'toutes', depotTitre: 0, edit: '', joue: 0, album: null, vu: null,
 };
 const garder = () => { for (const k of ['cle', 'membre', 'gerant']) S[k] ? localStorage.setItem(`artsolidaire.${k}`, S[k]) : localStorage.removeItem(`artsolidaire.${k}`); };
 const entetes = () => ({ ...(S.cle && { 'X-AS-Cle': S.cle }), ...(S.membre && { 'X-AS-Membre': String(S.membre) }), ...(S.gerant && { 'X-AS-Gerant': S.gerant }), ...(S.token && { Authorization: `Bearer ${S.token}` }) });
@@ -344,6 +349,7 @@ function bureau() {
   document.title = `${S.d.projet.nom} — espace du projet`;
   if (!F.size && innerWidth > 700) ouvrir('annonces');
   taches();
+  pastilles();
 }
 function ouvrir(id) {
   let f = F.get(id);
@@ -392,13 +398,71 @@ function glisser(el, poignee) {
 }
 function dessiner(id) {
   const f = F.get(id);
-  if (f && !f.el.hidden && S.d) { const haut = f.corps.scrollTop; f.corps.innerHTML = VUES[id](); f.corps.scrollTop = haut; }
+  if (f && !f.el.hidden && S.d) { const haut = f.corps.scrollTop; f.corps.innerHTML = VUES[id](); f.corps.scrollTop = haut; marquer(id); }
 }
 async function charger() {
   S.d = await api('/tout');
   if (S.membre && !S.d.moi) { S.membre = 0; garder(); }
   for (const id of F.keys()) dessiner(id);
+  pastilles();
 }
+
+/* ---------- Ce qui est nouveau depuis la dernière visite ---------- */
+// Par membre et par fenêtre, l'heure du serveur à laquelle on l'a regardée ; à la première visite, rien n'est « nouveau ».
+const cleVu = () => `artsolidaire.vu.${S.membre}`;
+function vus() {
+  if (S.vu?.membre !== S.membre) {
+    let v = null;
+    try { v = JSON.parse(localStorage.getItem(cleVu())); } catch {}
+    S.vu = { membre: S.membre, t: v || Object.fromEntries(APPS.map((a) => [a.id, S.d.maintenant])) };
+    if (!v) localStorage.setItem(cleVu(), JSON.stringify(S.vu.t));
+  }
+  return S.vu.t;
+}
+function marquer(id) {
+  if (!S.d?.moi || !NOUVEAU[id]) return;
+  vus()[id] = S.d.maintenant;
+  localStorage.setItem(cleVu(), JSON.stringify(S.vu.t));
+  pastilles();
+}
+const pasMoi = (x) => x.membre_id !== S.membre;
+const NOUVEAU = {
+  tracklist: (vu) => S.d.titres.filter((t) => t.cree > vu).length + S.d.fichiers.filter((f) => f.genre === 'son' && f.cree > vu && pasMoi(f)).length,
+  prods: (vu) => S.d.fichiers.filter((f) => f.genre === 'prod' && f.cree > vu && pasMoi(f)).length,
+  depot: (vu) => S.d.fichiers.filter((f) => f.genre !== 'prod' && f.cree > vu && pasMoi(f)).length,
+  equipe: (vu) => S.d.membres.filter((m) => m.cree > vu && m.id !== S.membre).length,
+  annonces: (vu) => S.d.messages.filter((m) => m.cree > vu && pasMoi(m)).length,
+};
+function pastilles() {
+  if (!S.d?.moi || $('bureau').hidden) return;
+  const vu = vus();
+  let total = 0;
+  for (const icone of $('icones').querySelectorAll('[data-ouvrir]')) {
+    const n = NOUVEAU[icone.dataset.ouvrir]?.(vu[icone.dataset.ouvrir] || 0) || 0;
+    total += n;
+    icone.querySelector('.pastille')?.remove();
+    if (n) icone.insertAdjacentHTML('beforeend', `<b class="pastille">${n > 99 ? '99+' : n}<span class="sr"> nouveauté${n > 1 ? 's' : ''}</span></b>`);
+  }
+  document.title = `${total ? `(${total}) ` : ''}${S.d.projet.nom} — espace du projet`;
+}
+// Toutes les 30 s (et au retour sur l'onglet), ce que les autres ont fait. Une fenêtre où l'on est en train d'écrire
+// ou de choisir des fichiers n'est pas redessinée, pour ne rien effacer.
+const occupe = (f) => (f.corps.contains(document.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName))
+  || [...f.corps.querySelectorAll('input, textarea, select')].some((x) => (x.type === 'file' ? x.files.length > 0
+    : x.tagName === 'SELECT' ? x.selectedIndex !== Math.max(0, [...x.options].findIndex((o) => o.defaultSelected))
+      : x.type === 'checkbox' ? x.checked !== x.defaultChecked : x.value !== x.defaultValue));
+async function rafraichir() {
+  if (document.hidden || $('bureau').hidden || !S.cle || !S.d?.moi) return;
+  let d;
+  try { d = await api('/tout'); } catch { return; }
+  const pareil = JSON.stringify({ ...d, maintenant: 0 }) === JSON.stringify({ ...S.d, maintenant: 0 });
+  S.d = d;
+  if (pareil) return;
+  for (const [id, f] of F) if (!occupe(f)) dessiner(id);
+  pastilles();
+}
+setInterval(rafraichir, 30_000);
+document.addEventListener('visibilitychange', rafraichir);
 
 /* ---------- Les vues ---------- */
 const nomDe = (id) => S.d.membres.find((m) => m.id === id)?.nom || 'Quelqu’un';
@@ -436,7 +500,10 @@ const VUES = {
           <button type="button" class="bouton" data-act="descendre" data-id="${t.id}"${i < titres.length - 1 ? '' : ' disabled'}>Descendre ↓</button>
           <button type="button" class="bouton" data-act="suppr-titre" data-id="${t.id}">Retirer le titre</button></p></form>` : ''}</div>`;
     }
+    const pistes = album().length;
     return `<h2>${esc(S.d.projet.nom)} — ${titres.length} titre${titres.length > 1 ? 's' : ''}</h2>
+      ${pistes ? `<p><button class="bouton plein" data-act="album">${S.album && !$('audio').paused ? '❚❚ Album en cours' : S.album ? '▶ Reprendre l’album' : '▶ Écouter l’album'}</button>
+        <span class="gris">la dernière version de ${pistes > 1 ? `chacun des ${pistes} titres` : 'ce titre'}, dans l’ordre de la tracklist</span></p>` : ''}
       ${titres.length ? `<div class="gris">${valides} validé${valides > 1 ? 's' : ''} sur ${titres.length}</div><div class="jauge"><i style="width:${Math.round(100 * valides / titres.length)}%"></i></div>` : ''}
       ${titres.length ? `<table><tr><th>#</th><th></th><th>Titre</th><th>Artistes</th><th>Prod</th><th>État</th></tr>${lignes}</table>` : '<p class="vide">La tracklist est vide. Le gérant ajoute les titres ici.</p>'}
       ${detail}
@@ -449,9 +516,11 @@ const VUES = {
     const onglet = (k, t) => `<button data-act="filtre" data-id="${k}" aria-pressed="${S.filtre === k}">${t}</button>`;
     return `<h2>Les prods du projet</h2><p class="gris">Écoute, et clique sur « Je la prends » pour poser dessus. Une prod prise n’est plus proposée aux autres.</p>
       <form class="boite ligne" data-form="prod"><b>Déposer des prods :</b> <input type="file" name="f" accept="audio/*" multiple required aria-label="Fichiers audio">
-        <input name="bpm" placeholder="BPM" size="4" maxlength="10" aria-label="BPM"> <input name="tonalite" placeholder="Tonalité" size="7" maxlength="20" aria-label="Tonalité">
+        <input name="bpm" placeholder="BPM" size="4" maxlength="10" aria-label="BPM (laisser vide : trouvé tout seul)" title="Laisse vide : il est trouvé tout seul">
+        <input name="tonalite" placeholder="Tonalité" size="7" maxlength="20" aria-label="Tonalité (laisser vide : trouvée toute seule)" title="Laisse vide : elle est trouvée toute seule">
         <button class="bouton plein">Envoyer</button><span class="prog" data-prog></span></form>
-      <div class="onglets">${onglet('toutes', `Toutes (${toutes.length})`)}${onglet('libres', `Libres (${toutes.filter((f) => !f.reserve_par).length})`)}${onglet('miennes', 'Les miennes')}</div>
+      <div class="onglets">${onglet('toutes', `Toutes (${toutes.length})`)}${onglet('libres', `Libres (${toutes.filter((f) => !f.reserve_par).length})`)}${onglet('miennes', 'Les miennes')}
+        ${vues.length ? `<a class="bouton petit" style="margin-left:auto" download href="/api/artsolidaire/prods.zip?k=${S.cle}${S.filtre === 'toutes' ? '' : `&ids=${vues.map((f) => f.id).join(',')}`}">Tout télécharger (.zip, ${vues.length})</a>` : ''}</div>
       ${vues.length ? `<div class="cartes">${vues.map((f) => `<div class="carte${f.reserve_par ? ' prise' : ''}">${boutonPlay(f)}<div class="infos">
         <b title="${esc(f.nom)}">${esc(f.nom.replace(/\.[^.]+$/, ''))}</b><span class="gris">par ${esc(nomDe(f.membre_id))}${f.bpm ? ` · ${esc(f.bpm)} BPM` : ''}${f.tonalite ? ` · ${esc(f.tonalite)}` : ''}</span>
         <p style="margin:6px 0 0">${f.reserve_par ? `Prise par <b style="display:inline">${esc(nomDe(f.reserve_par))}</b>${f.reserve_par === S.membre || S.d.gerant ? ` <button class="bouton petit" data-act="rendre" data-id="${f.id}">La rendre</button>` : ''}`
@@ -532,18 +601,33 @@ const VUES = {
 };
 
 /* ---------- Gestes ---------- */
-function jouer(id) {
+// piste : sa place dans l'écoute de l'album (sans elle, un fichier seul arrête l'album).
+function jouer(id, piste) {
   const a = $('audio'), f = S.d.fichiers.find((x) => x.id === id);
-  if (S.joue === id) { a.paused ? a.play() : a.pause(); return; }
+  if (piste === undefined) S.album = null;
+  $('suivant').hidden = !S.album || piste >= S.album.length - 1;
+  if (S.joue === id && piste === undefined) { a.paused ? a.play() : a.pause(); return; }
   S.joue = id;
   a.src = `/api/artsolidaire/fichiers/${id}?k=${S.cle}`;
   a.play().catch(() => bulle('Lecture impossible pour ce fichier.'));
-  $('enCours').textContent = f ? f.nom.replace(/\.[^.]+$/, '') : '';
+  $('enCours').textContent = S.album ? `${piste + 1}/${S.album.length} · ${S.album[piste].nom}` : f ? f.nom.replace(/\.[^.]+$/, '') : '';
   $('lecteur').hidden = false;
+}
+// L'album à écouter : la dernière version écoutable de chaque titre, dans l'ordre de la tracklist.
+const AUDIO = /\.(mp3|wav|m4a|aac|ogg|flac|aiff?)$/i;
+const album = () => S.d.titres.map((t) => ({ nom: t.nom, f: fichiersDe(t.id, 'son').find((f) => AUDIO.test(f.nom)) })).filter((p) => p.f);
+function pisteSuivante() {
+  const i = S.album?.findIndex((p) => p.f.id === S.joue) ?? -1;
+  if (i >= 0 && i < S.album.length - 1) jouer(S.album[i + 1].f.id, i + 1);
 }
 const ACTES = {
   choisir: (el) => { S.membre = Number(el.dataset.id); garder(); demarrer(); },
   play: (el) => jouer(Number(el.dataset.id)),
+  album: () => {
+    if (S.album) { const a = $('audio'); a.paused ? a.play() : a.pause(); return; }
+    S.album = album();
+    if (S.album.length) jouer(S.album[0].f.id, 0);
+  },
   sel: (el) => { const id = Number(el.dataset.id); S.sel = S.sel === id ? 0 : id; dessiner('tracklist'); },
   deposer: (el) => { S.depotTitre = Number(el.dataset.id); ouvrir('depot'); },
   filtre: (el) => { S.filtre = el.dataset.id; dessiner('prods'); },
@@ -564,13 +648,34 @@ function deplacer(id, sens) {
   [ids[i], ids[i + sens]] = [ids[i + sens], ids[i]];
   agir(() => api('/titres/ordre', { method: 'PUT', json: { ids } }));
 }
-async function envoyerTout(form, q) {
+// avant(fichier, dire) : ce qu'il faut ajouter à l'envoi de ce fichier (le BPM et la tonalité trouvés d'une prod).
+async function envoyerTout(form, q, avant) {
   const fichiers = [...form.f.files], prog = form.querySelector('[data-prog]'), btn = form.querySelector('button');
   btn.disabled = true;
   try {
-    for (const [i, f] of fichiers.entries()) await envoyer(f, q, (p) => { prog.textContent = `${f.name} (${i + 1}/${fichiers.length}) : ${Math.round(p * 100)} %`; });
+    for (const [i, f] of fichiers.entries()) {
+      const plus = avant ? await avant(f, (texte) => { prog.textContent = `${texte} (${i + 1}/${fichiers.length})`; }) : {};
+      await envoyer(f, { ...q, ...plus }, (p) => { prog.textContent = `${f.name} (${i + 1}/${fichiers.length}) : ${Math.round(p * 100)} %`; });
+    }
     bulle(fichiers.length > 1 ? `${fichiers.length} fichiers envoyés.` : 'Fichier envoyé.');
   } finally { btn.disabled = false; prog.textContent = ''; }
+}
+// Le tempo et la tonalité d'une prod, avec le calcul de l'outil « BPM et tonalité » du site, sur quatre minutes au plus
+// prises au milieu. Rien ne quitte le navigateur ; si l'analyse échoue, la prod part sans.
+const NOTES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+async function analyser(fichier) {
+  try {
+    const A = window.OniriqueAudio, source = await A.decode(fichier);
+    const duree = Math.min(source.duration, 240), debut = (source.duration - duree) / 2;
+    const mono = await A.render(source, { rate: 22050, channels: 1, from: debut, to: debut + duree });
+    const r = await new Promise((ok) => {
+      const w = new Worker('assets/bpm-key-worker.js?v=3'), samples = mono.getChannelData(0);
+      w.onmessage = (e) => { w.terminate(); ok(e.data || {}); };
+      w.onerror = () => { w.terminate(); ok({}); };
+      w.postMessage({ samples, sampleRate: 22050 }, [samples.buffer]);
+    });
+    return { bpm: r.tempo?.bpm >= 40 && r.tempo.bpm <= 300 ? String(Math.round(r.tempo.bpm)) : '', tonalite: r.key ? `${NOTES[r.key.tonic]} ${r.key.mode === 'major' ? 'maj' : 'min'}` : '' };
+  } catch { return {}; }
 }
 const FORMS = {
   async entrer(v) { const { cle } = await api('/entrer', { json: { password: v.password } }); S.cle = cle; garder(); demarrer(); },
@@ -587,7 +692,12 @@ const FORMS = {
   async gerant(v) { const { cle } = await api('/entrer', { json: { password: v.password, gerant: true } }); S.gerant = cle; garder(); F.get('gerant')?.el.remove(); F.delete('gerant'); taches(); await charger(); bulle('Mode gérant activé.'); },
   'titre-nouveau': (v) => agir(async () => { const { id } = await api('/titres', { json: v }); S.sel = id; }),
   titre: (v, form) => agir(() => api(`/titres/${form.dataset.id}`, { method: 'PUT', json: v })),
-  prod: (v, form) => agir(() => envoyerTout(form, { genre: 'prod', bpm: v.bpm, tonalite: v.tonalite })),
+  // Un BPM ou une tonalité laissés vides sont trouvés pour chaque prod avant l'envoi ; ce qui est tapé vaut pour toutes.
+  prod: (v, form) => agir(() => envoyerTout(form, { genre: 'prod', bpm: v.bpm, tonalite: v.tonalite }, v.bpm && v.tonalite ? null : async (f, dire) => {
+    dire(`Écoute de ${f.name} : BPM et tonalité`);
+    const r = await analyser(f);
+    return { bpm: v.bpm || r.bpm || '', tonalite: v.tonalite || r.tonalite || '' };
+  })),
   depot: (v, form) => agir(async () => { S.depotTitre = Number(v.titre); await envoyerTout(form, { genre: v.genre, titre: v.titre }); }),
   date: (v) => agir(() => api('/dates', { json: v })),
   profil: (v) => agir(() => api(`/membres/${S.membre}`, { method: 'PUT', json: v })),
@@ -659,9 +769,20 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('menu').
 // Lecteur de la barre des tâches
 const audio = $('audio');
 $('lecture').addEventListener('click', () => (audio.paused ? audio.play() : audio.pause()));
-const etatLecture = () => { $('lecture').textContent = audio.paused ? '▶' : '❚❚'; $('lecture').classList.toggle('on', !audio.paused); for (const id of ['tracklist', 'prods']) F.get(id)?.corps.querySelectorAll('.play[data-id]').forEach((b) => { const on = Number(b.dataset.id) === S.joue && !audio.paused; b.classList.toggle('on', on); b.textContent = on ? '❚❚' : '▶'; }); };
+$('suivant').addEventListener('click', pisteSuivante);
+const etatLecture = () => {
+  $('lecture').textContent = audio.paused ? '▶' : '❚❚'; $('lecture').classList.toggle('on', !audio.paused);
+  for (const id of ['tracklist', 'prods']) F.get(id)?.corps.querySelectorAll('.play[data-id]').forEach((b) => { const on = Number(b.dataset.id) === S.joue && !audio.paused; b.classList.toggle('on', on); b.textContent = on ? '❚❚' : '▶'; });
+  const b = F.get('tracklist')?.corps.querySelector('[data-act="album"]');
+  if (b) b.textContent = S.album && !audio.paused ? '❚❚ Album en cours' : S.album ? '▶ Reprendre l’album' : '▶ Écouter l’album';
+};
 audio.addEventListener('play', etatLecture);
 audio.addEventListener('pause', etatLecture);
+// La fin d'un titre de l'album lance le suivant ; après le dernier, l'album s'arrête.
+audio.addEventListener('ended', () => {
+  if (S.album && S.album.at(-1).f.id !== S.joue) return pisteSuivante();
+  S.album = null; $('suivant').hidden = true; etatLecture();
+});
 audio.addEventListener('timeupdate', () => { if (audio.duration) $('avance').value = Math.round(1000 * audio.currentTime / audio.duration); });
 $('avance').addEventListener('input', (e) => { if (audio.duration) audio.currentTime = audio.duration * e.target.value / 1000; });
 
