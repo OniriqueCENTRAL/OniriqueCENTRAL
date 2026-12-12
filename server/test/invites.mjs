@@ -10,7 +10,7 @@ Object.assign(process.env, { DATA_DIR: dataDir, PAYMENTS_MODE: 'demo', PORT: '0'
 
 const { createApp } = await import('../src/app.js');
 const { run } = await import('../src/db.js');
-const { jetonValide, cheminTmdb } = await import('../src/invites.js');
+const { jetonValide, cheminTmdb, lireRssLetterboxd } = await import('../src/invites.js');
 const server = createApp().listen(0);
 const base = `http://127.0.0.1:${server.address().port}`;
 
@@ -62,6 +62,11 @@ try {
   assert.equal((await api('/tmdb/discover/movie', {}, false)).status, 401);
   assert.equal((await api('/tmdb/account')).status, 404);
   assert.equal((await api('/tmdb/discover/movie')).status, 503);
+  // Letterboxd : lecture du flux RSS, pseudo vérifié, cookie exigé.
+  assert.deepEqual(lireRssLetterboxd('<item><letterboxd:filmTitle>Tom &amp; Jerry</letterboxd:filmTitle><letterboxd:filmYear>2021</letterboxd:filmYear><letterboxd:memberRating>4.5</letterboxd:memberRating><letterboxd:memberLike>Yes</letterboxd:memberLike><letterboxd:watchedDate>2026-12-09</letterboxd:watchedDate><tmdb:movieId>587807</tmdb:movieId></item><item><title>Une liste</title></item><item><letterboxd:filmTitle>X</letterboxd:filmTitle><tmdb:movieId>12</tmdb:movieId></item>'),
+    [{ tmdb: 587807, titre: 'Tom & Jerry', annee: '2021', note: 4.5, like: true, vu: '2026-12-09' }, { tmdb: 12, titre: 'X', annee: '', note: null, like: false, vu: '' }]);
+  assert.equal((await api('/letterboxd/tom', {}, false)).status, 401);
+  assert.equal((await api('/letterboxd/a%20b')).status, 400);
   const tout = await (await api('/scores')).json();
   assert.deepEqual(tout.serpent.map((x) => x.n), ['ABC', 'MOR']);
   assert.deepEqual(tout.flipper, []);

@@ -192,6 +192,39 @@ export function mountInvites(app, { requireUser, wrap }) {
     CACHE_TMDB.set(cle, { t: Date.now(), corps });
     res.type('json').send(corps);
   }));
+  // Letterboxd : le flux RSS public d'un membre (ses 100 derniers films vus, avec l'identifiant TMDB, sa note et son like),
+  // lu par le serveur et rendu en JSON. Seulement ce flux, prévu pour être lu par des programmes ; rien d'autre du site.
+  app.get('/api/invites/:page/letterboxd/:pseudo', wrap(async (req, res) => {
+    const uid = membre(req);
+    const pseudo = String(req.params.pseudo).toLowerCase();
+    if (!/^[a-z0-9_]{1,40}$/.test(pseudo)) throw new HttpError(400, 'Pseudo Letterboxd : lettres, chiffres et _ seulement.');
+    const cache = CACHE_LB.get(pseudo);
+    if (cache && cache.t > Date.now() - 600_000) return res.json(cache.films);
+    rateLimit(`invite-letterboxd:${uid}`, 10, 60_000);
+    const r = await fetch(`https://letterboxd.com/${pseudo}/rss/`, { headers: { 'User-Agent': 'ONIRIQUE-Watchlister/1.0 (+https://onirique.store)' }, signal: AbortSignal.timeout(15_000) });
+    if (r.status === 404) throw new HttpError(404, 'Aucun profil Letterboxd à ce nom.');
+    if (!r.ok) throw new HttpError(502, `Letterboxd répond ${r.status}.`);
+    const films = lireRssLetterboxd(await r.text());
+    if (CACHE_LB.size >= 200) CACHE_LB.delete(CACHE_LB.keys().next().value);
+    CACHE_LB.set(pseudo, { t: Date.now(), films });
+    res.json(films);
+  }));
+}
+
+const CACHE_LB = new Map(); // dix minutes par pseudo
+// Les films d'un flux RSS Letterboxd : [{ tmdb, titre, annee, note (0,5 à 5, ou null), like, vu (AAAA-MM-JJ) }].
+export function lireRssLetterboxd(xml) {
+  const champ = (item, nom) => (item.match(new RegExp(`<${nom}>([^<]*)</${nom}>`)) || [])[1];
+  const films = [];
+  for (const [, item] of String(xml).matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const tmdb = Number(champ(item, 'tmdb:movieId'));
+    if (!Number.isInteger(tmdb) || tmdb <= 0) continue; // listes et autres entrées sans film
+    const note = Number(champ(item, 'letterboxd:memberRating'));
+    films.push({ tmdb, titre: (champ(item, 'letterboxd:filmTitle') || '').replace(/&amp;/g, '&').replace(/&#039;|&apos;/g, "'").replace(/&quot;/g, '"').slice(0, 200),
+      annee: champ(item, 'letterboxd:filmYear') || '', note: note >= 0.5 && note <= 5 ? note : null,
+      like: champ(item, 'letterboxd:memberLike') === 'Yes', vu: champ(item, 'letterboxd:watchedDate') || '' });
+  }
+  return films;
 }
 
 const CACHE_TMDB = new Map(); // une heure, 2000 réponses au plus
