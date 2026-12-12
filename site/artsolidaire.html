@@ -183,7 +183,7 @@ tr.sel td { background: #e3d2ff !important; }
 @keyframes colle { from { transform: translateX(-60px) rotate(-9deg) scale(1.08); opacity: 0; } }
 .sticker .degrade { height: 64px; margin: 0 -18px 12px; background: linear-gradient(115deg, #ff7fc4, #ffc2e4 35%, #9fd0ff 65%, #2f6fe8); }
 .sticker .tete { display: flex; align-items: center; gap: 10px; }
-.sticker .tete svg { width: 56px; height: 56px; flex: none; }
+.sticker .tete svg { width: 64px; height: 64px; flex: none; filter: drop-shadow(0 3px 4px #6a2bd955); }
 .sticker h1 { margin: 0; font: 900 29px/.95 "Arial Black", "Helvetica Neue", Arial, sans-serif; letter-spacing: -.02em; }
 .sticker h1 i { display: inline-block; width: .75em; height: .55em; margin: 0 .12em; background: #ff8fd0; vertical-align: .06em; }
 .sticker .noire { margin: 12px 0 10px; padding: 4px 8px; background: #111; color: #fff; text-align: center; font: 900 12px "Arial Black", Arial, sans-serif; letter-spacing: .12em; }
@@ -259,7 +259,7 @@ tr.sel td { background: #e3d2ff !important; }
 <script src="assets/audio-kit.js?v=4"></script>
 <script>
 'use strict';
-const LOGO = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" fill="#b46bff" stroke="#f3e8ff" stroke-width="3"/><path d="M58 80 34 55a14 14 0 0 1 24-17 14 14 0 0 1 24 17Z" fill="#f7e9ff" transform="rotate(12 58 55)"/><path d="M22 74 38 24h12l14 50H52l-3-11H36l-3 11Zm16-20h9l-4-17Z" fill="#fff" stroke="#6a2bd9" stroke-width="3" paint-order="stroke" stroke-linejoin="round"/></svg>';
+const LOGO = '<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="asLogo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c890ff"/><stop offset="1" stop-color="#7434e8"/></linearGradient></defs><circle cx="50" cy="50" r="46" fill="url(#asLogo)" stroke="#f3e8ff" stroke-width="4"/><g transform="rotate(-7 50 56)"><path d="M50 84 21 55a16.5 16.5 0 0 1 29-24 16.5 16.5 0 0 1 29 24Z" fill="#fff" stroke="#3b1580" stroke-opacity=".25" stroke-width="2"/><path d="M39.5 66 50 41l10.5 25M43.5 57h13" fill="none" stroke="#6a2bd9" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M80 9q1.6 7.4 9 9-7.4 1.6-9 9-1.6-7.4-9-9 7.4-1.6 9-9Z" fill="#ff8fd0" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>';
 const I = (inner) => `<svg viewBox="0 0 48 48" aria-hidden="true">${inner}</svg>`;
 const ICONES = {
   tracklist: I('<circle cx="24" cy="24" r="20" fill="#dfe6f2" stroke="#7d8aa3" stroke-width="2"/><circle cx="24" cy="24" r="20" fill="url(#arc)" opacity=".6"/><defs><linearGradient id="arc" x1="0" x2="1"><stop offset="0" stop-color="#ff9ad8"/><stop offset=".5" stop-color="#7fd3ff"/><stop offset="1" stop-color="#ffe27a"/></linearGradient></defs><circle cx="24" cy="24" r="6" fill="#fff" stroke="#7d8aa3" stroke-width="2"/>'),
