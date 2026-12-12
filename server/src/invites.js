@@ -28,6 +28,7 @@ const JEUX = {
     'mines.facile': 'asc', 'mines.moyen': 'asc', 'mines.difficile': 'asc', golf: 'asc',
     solitaire: 'desc', serpent: 'desc', briques: 'desc', route: 'desc', flipper: 'desc',
   },
+  legoat: {}, // page perso de Tom : données et scores pour ses apps
 };
 const TOP = 10;
 const TABLEAUX_MAX = 100; // par page
