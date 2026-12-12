@@ -578,13 +578,15 @@ J = {  # articulation : (position par rapport à l'assise, rayon ou (largeur, é
     # le sweat (avec la tête et les mains) : il part de l'ourlet, au-dessus des hanches
     "ourlet": ((0, 0.01, 0.19), 0.152), "taille": ((0, 0.01, 0.33), 0.152), "poitrine": ((0, 0.06, 0.52), 0.178),
     "cou": ((0, 0.11, 0.67), 0.06), "tete": ((0, 0.17, 0.79), 0.095),
-    "epaule_g": ((-0.2, 0.05, 0.6), 0.082), "coude_g": ((-0.2, 0.28, 0.6), 0.07), "poignet_g": ((-0.42, 0.2, 0.66), 0.062),
-    "bout_g": ((-0.47, 0.2, 0.63), 0.054), "main_g": ((-0.49, 0.203, 0.6), 0.04), "doigts_g": ((-0.5, 0.206, 0.565), 0.028),
-    "epaule_d": ((0.2, 0.05, 0.6), 0.082), "coude_d": ((0.24, 0.22, 0.36), 0.07), "poignet_d": ((0.07, 0.42, 0.54), 0.062),
-    "bout_d": ((0.05, 0.43, 0.575), 0.054), "main_d": ((0.035, 0.44, 0.6), 0.04), "doigts_d": ((0.026, 0.436, 0.632), 0.028),
+    # bras gauche : le coude posé sur le genou relevé, l'avant-bras qui pend devant le tibia
+    "epaule_g": ((-0.2, 0.05, 0.6), 0.068), "coude_g": ((-0.28, 0.33, 0.52), 0.058), "poignet_g": ((-0.289, 0.4, 0.364), 0.052),
+    "bout_g": ((-0.291, 0.441, 0.332), 0.048), "main_g": ((-0.2935, 0.4655, 0.287), 0.04),
+    # bras droit : le coude contre les côtes, l'avant-bras qui remonte vers le téléphone
+    "epaule_d": ((0.2, 0.05, 0.6), 0.068), "coude_d": ((0.22, 0.19, 0.37), 0.058), "poignet_d": ((0.142, 0.304, 0.448), 0.052),
+    "bout_d": ((0.113, 0.346, 0.477), 0.048), "main_d": ((0.09, 0.38, 0.5), 0.04),
     # le pantalon : du bassin (caché sous le sweat) aux chevilles
     "bassin": ((0, 0, 0.14), 0.145),
-    "hanche_g": ((-0.1, 0, 0.1), 0.098), "genou_g": ((-0.3, 0.16, 0.5), 0.08), "cheville_g": ((-0.45, 0.12, 0.13), 0.068),
+    "hanche_g": ((-0.1, 0, 0.1), 0.098), "genou_g": ((-0.3, 0.28, 0.42), 0.08), "cheville_g": ((-0.44, 0.06, 0.12), 0.068),
     "hanche_d": ((0.1, 0.02, 0.1), 0.098), "genou_d": ((0.13, 0.43, 0.07), 0.08), "cheville_d": ((0.13, 0.49, -0.33), 0.068),
 }
 HAUT = [("ourlet", "taille", "sweat"), ("taille", "poitrine", "sweat"), ("poitrine", "cou", "sweat"), ("cou", "tete", "sweat"),
@@ -810,7 +812,7 @@ pan(P(-0.15, 0.02, 0.64), 0.62, 0.13, 2.1, 0.08)
 
 # La tête : un repère penché vers le téléphone, où l'on pose la capuche, les cheveux et le visage.
 H = P(*J["tete"][0])
-regard = Vector((0, 0.23, -0.13)).normalized()
+regard = Vector((0, 0.23, -0.2)).normalized()
 TETE = bpy.data.objects.new("tete", None)
 FOND.objects.link(TETE)
 TETE.location = H
@@ -853,7 +855,7 @@ for sx in (-1, 1):  # yeux baissés vers l'écran (paupières), sourcils
     sur_tete(sphere(0.009, (sx * 0.027, 0.103, 0.006), CHEVEUX, scale=(1.9, 0.55, 0.5)))
 
 # Les mains : poignet, paume, quatre doigts de trois phalanges et un pouce, en métaballes fines, pliés aux jointures
-def main_de(nom, W, d, n, cote, plis, plis_pouce):  # W poignet, d vers les doigts, n côté paume, cote vers le pouce
+def main_de(nom, W, d, n, cote, plis, plis_pouce, echelle=1.15):  # W poignet, d vers les doigts, n côté paume, cote vers le pouce
     mb = bpy.data.metaballs.new(nom)
     mb.resolution, mb.render_resolution, mb.threshold = 0.0025, 0.0025, 0.6
     o = bpy.data.objects.new(nom, mb)
@@ -892,6 +894,7 @@ def main_de(nom, W, d, n, cote, plis, plis_pouce):  # W poignet, d vers les doig
     o.select_set(True)
     bpy.ops.object.convert(target="MESH")
     o = bpy.context.view_layer.objects.active
+    for v in o.data.vertices: v.co = W + (v.co - W) * echelle
     o.data.materials.append(MATS["peau"])
     for poly in o.data.polygons: poly.use_smooth = True
     return o
@@ -900,8 +903,8 @@ def main_de(nom, W, d, n, cote, plis, plis_pouce):  # W poignet, d vers les doig
 def orth(v, d): return (v - d * v.dot(d)).normalized()
 
 
-d_g = vers("bout_g", "main_g")  # main gauche : pend au-dessus du genou, paume vers le corps, doigts un peu repliés
-main_de("main_g", P(*J["main_g"][0]), d_g, orth(Vector((1, 0, 0)), d_g), orth(Vector((0, 1, 0)), d_g), (22, 30, 20), (8, 15, 12))
+d_g = Vector((-0.03, 0.3, -0.95)).normalized()  # main gauche : pend devant le tibia, paume vers la jambe, doigts un peu repliés
+main_de("main_g", P(*J["main_g"][0]), d_g, orth(Vector((1, -0.3, 0)), d_g), orth(Vector((0, 1, 0)), d_g), (18, 26, 18), (8, 15, 12))
 
 # Le téléphone, coque rose, écran tourné vers le visage : sa lumière froide éclaire le nez, les mains, l'intérieur de la capuche.
 # Il repose dans la main droite : paume contre le dos de la coque, doigts à plat derrière, pouce sur le bord.

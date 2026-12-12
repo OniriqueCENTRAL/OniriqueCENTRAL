@@ -38,6 +38,8 @@
   l'image, à leur demande ; vêtements en métaballes avec des plis, jamais en blocs.
   Piège : des milliers d'objets créés un par un rendent Blender très lent ; la ville est faite en un maillage par matière.
   Piège : une métaballe de raideur 2 gonfle ses voisines (le torse faisait enfler les bras) ; raideur 8, rayon / 0,76.
+  Piège : des articulations posées à l'œil ont donné des bras impossibles (avant-bras de 39 cm, manches de 16 cm de
+  rayon, main qui pend dans le vide) ; mesurer bras 0,28, avant-bras 0,27, main 0,19, et poser le coude sur un appui.
   L'intro est un film de 5 s sur la scène même (`intro()` et `lumieres()`), une fois par session, `?intro` la rejoue :
   lune, étoiles, lanterne et bougie sont lues dans `fond-1280.webp` par zones en fractions de l'image. Nouveau décor :
   refaire ces zones et le point de départ de la caméra, sinon le film allume des lumières au mauvais endroit.
