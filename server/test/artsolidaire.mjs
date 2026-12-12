@@ -76,6 +76,19 @@ try {
   const son = (await call(`/fichiers?genre=son&titre=${t1}&nom=v1.wav`, { body: 'voix', h: ka })).data.id;
   assert.equal((await call('/fichiers?genre=son&nom=v1.wav', { body: 'voix', h: ka })).status, 400, 'une version va dans un titre');
 
+  // La pochette : le gérant seul, une vraie image, qui remplace la précédente et s'affiche dans la page.
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(20)]);
+  assert.equal((await call('/fichiers?genre=pochette&nom=cover.png', { body: png, h: ka })).status, 403, 'pas un artiste');
+  assert.equal((await call('/fichiers?genre=pochette&nom=cover.html', { body: png, h: kg })).status, 400, 'pas une page');
+  assert.equal((await call('/fichiers?genre=pochette&nom=cover.png', { body: '<script>', h: kg })).status, 400, 'le contenu compte, pas le nom');
+  const p1 = (await call('/fichiers?genre=pochette&nom=cover.png', { body: png, h: kg })).data.id;
+  const p2 = (await call('/fichiers?genre=pochette&nom=cover2.png', { body: png, h: kg })).data.id;
+  assert.deepEqual((await call('/tout', { h: k })).data.fichiers.filter((f) => f.genre === 'pochette').map((f) => f.id), [p2], 'une seule pochette');
+  assert.ok(p1 !== p2);
+  const vue = await fetch(`${base}/api/artsolidaire/fichiers/${p2}?k=${cle}`);
+  assert.ok(vue.headers.get('content-type').startsWith('image/png') && !vue.headers.get('content-disposition'), 'affichée, pas téléchargée');
+  assert.equal((await call(`/fichiers/${p2}`, { method: 'DELETE', h: kg })).status, 200);
+
   // Calendrier, annonces.
   assert.equal((await call('/dates', { json: { jour: '2027-02-13', quoi: 'Sortie' }, h: kg })).status, 201);
   assert.equal((await call('/dates', { json: { jour: 'demain', quoi: 'x' }, h: kg })).status, 400);

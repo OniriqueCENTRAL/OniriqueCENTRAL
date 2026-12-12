@@ -36,6 +36,8 @@
   au dépôt (`bpm-key-worker.js`), « Écouter l'album » (dernière version de chaque titre), pastilles des nouveautés par
   fenêtre (heure du serveur gardée par membre dans le navigateur) et rafraîchissement toutes les 30 s, sans redessiner
   une fenêtre où l'on écrit.
+- Pochette : un fichier de genre `pochette` (gérant seul, JPEG, PNG ou WebP vérifié par ses premiers octets, 20 Mo au
+  plus, une seule à la fois), seule image affichée dans la page. Le lecteur flottant de l'album se ferme en arrêtant l'album.
 
 ## Chiffres Spotify des profils (CaptAPI)
 - Ce sont des chiffres **publics** (auditeurs mensuels, abonnés, écoutes des titres du top, villes), pas ceux de

@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS as_messages (
 
 export const ROLES = ['artiste', 'beatmaker', 'gerant', 'graphiste', 'ingé son', 'autre'];
 export const ETATS = ['idee', 'maquette', 'enregistre', 'mixe', 'masterise', 'valide'];
-const GENRES = ['prod', 'son', 'fichier']; // prod à réserver, version écoutable d'un titre, stems ou session
+const GENRES = ['prod', 'son', 'fichier', 'pochette']; // prod à réserver, version écoutable d'un titre, stems ou session, pochette du projet
+const IMAGE = /\.(jpe?g|png|webp)$/i;
 const PROJET_MAX = 50e9;
 const dir = path.join(config.dataDir, 'artsolidaire');
 fs.mkdirSync(dir, { recursive: true });
@@ -165,23 +166,38 @@ export function mountArtSolidaire(app, { requireUser, receiveFile, wrap }) {
   });
 
   // Fichiers : prods, versions écoutables et stems, envoyés d'un bloc (2 Go au plus, la limite de nginx).
+  // La pochette du projet : une image (JPEG, PNG ou WebP, 20 Mo au plus) posée par le gérant, qui remplace la précédente.
   app.post('/api/artsolidaire/fichiers', wrap(async (req, res) => {
-    const { m } = ecrivain(req);
+    const { m, gerant: g } = ecrivain(req);
     const genre = GENRES.includes(req.query.genre) ? req.query.genre : 'fichier';
-    const titre = id(req.query.titre);
+    const titre = genre === 'pochette' ? 0 : id(req.query.titre);
     if (titre && !get('SELECT 1 FROM as_titres WHERE id = ?', titre)) throw new HttpError(404, 'Titre introuvable.');
-    if (genre !== 'prod' && !titre) throw new HttpError(400, 'Choisis le titre de ce fichier.');
+    if (genre !== 'prod' && genre !== 'pochette' && !titre) throw new HttpError(400, 'Choisis le titre de ce fichier.');
     const length = Number(req.headers['content-length']);
     if (!Number.isFinite(length) || length <= 0) throw new HttpError(411, 'Taille du fichier inconnue.');
+    if (genre === 'pochette') {
+      if (!g) throw new HttpError(403, 'Seul le gérant pose la pochette.');
+      if (!IMAGE.test(String(req.query.nom || ''))) throw new HttpError(400, 'La pochette doit être une image JPEG, PNG ou WebP.');
+      if (length > 20e6) throw new HttpError(413, 'Pochette trop lourde (20 Mo au plus).');
+    }
     const used = get('SELECT COALESCE(SUM(taille), 0) AS t FROM as_fichiers').t;
     if (used + length > PROJET_MAX) throw new HttpError(413, 'L\'espace du projet est plein (50 Go).');
     const disk = fs.statfsSync(config.dataDir), total = disk.blocks * disk.bsize, taken = total - disk.bavail * disk.bsize;
     if ((taken + length) / total > setting('sounds_disk_max', 0.8)) throw new HttpError(507, 'Le disque du serveur est presque plein : réessaie plus tard.');
     const stored = await receiveFile(req, dir, PROJET_MAX - used);
     const nom = clean(String(req.query.nom || ''), 200).replace(/[\\/:*?"<>|]/g, '_') || 'fichier';
+    if (genre === 'pochette') {
+      // Le contenu doit vraiment être une image, pas seulement le nom (elle s'affiche dans la page).
+      const tete = Buffer.alloc(12), fd = fs.openSync(path.join(dir, stored.storedAs), 'r');
+      fs.readSync(fd, tete, 0, 12, 0); fs.closeSync(fd);
+      const image = tete.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) || tete.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+        || (tete.toString('latin1', 0, 4) === 'RIFF' && tete.toString('latin1', 8, 12) === 'WEBP');
+      if (!image) { fs.rmSync(path.join(dir, stored.storedAs), { force: true }); throw new HttpError(400, 'Ce fichier n\'est pas une image JPEG, PNG ou WebP.'); }
+    }
     const { lastInsertRowid } = run(`INSERT INTO as_fichiers (genre, titre_id, membre_id, nom, stored_as, taille, bpm, tonalite, cree)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, genre, titre || null, m.id, nom, stored.storedAs, stored.size,
     clean(String(req.query.bpm || ''), 10), clean(String(req.query.tonalite || ''), 20), now());
+    if (genre === 'pochette') for (const f of all("SELECT * FROM as_fichiers WHERE genre = 'pochette' AND id != ?", lastInsertRowid)) supprimerFichier(f);
     res.status(201).json({ id: Number(lastInsertRowid) });
   }));
 
@@ -235,8 +251,10 @@ export function mountArtSolidaire(app, { requireUser, receiveFile, wrap }) {
     const f = get('SELECT * FROM as_fichiers WHERE id = ?', id(req.params.id));
     if (!f) throw new HttpError(404, 'Fichier introuvable.');
     const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' };
-    // Seul l'audio s'ouvre dans la page : le reste part en téléchargement (une page .html déposée ne doit pas s'exécuter ici).
-    if (req.query.dl || !/\.(mp3|wav|m4a|aac|ogg|flac|aiff?)$/i.test(f.nom)) return res.download(path.join(dir, f.stored_as), f.nom, { headers });
+    // Seuls l'audio et la pochette (vérifiée au dépôt) s'ouvrent dans la page : le reste part en téléchargement (une page
+    // .html déposée ne doit pas s'exécuter ici).
+    const affichable = /\.(mp3|wav|m4a|aac|ogg|flac|aiff?)$/i.test(f.nom) || (f.genre === 'pochette' && IMAGE.test(f.nom));
+    if (req.query.dl || !affichable) return res.download(path.join(dir, f.stored_as), f.nom, { headers });
     res.type(path.extname(f.nom)).sendFile(path.join(dir, f.stored_as), { headers });
   });
 
