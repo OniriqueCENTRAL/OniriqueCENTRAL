@@ -33,9 +33,13 @@ const JEUX = {
 };
 const TOP = 10;
 const ALPHABET_CODE = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // sans 0/O, 1/I/L
+const SALON_DUREE = 7 * 86400_000; // un salon vit une semaine
+const SALON_MAX = 20; // personnes
 db.exec(`
-CREATE TABLE IF NOT EXISTS invite_codes (page TEXT NOT NULL, user_id INTEGER NOT NULL, code TEXT NOT NULL UNIQUE, PRIMARY KEY (page, user_id));
-CREATE TABLE IF NOT EXISTS invite_amis (page TEXT NOT NULL, a INTEGER NOT NULL, b INTEGER NOT NULL, d INTEGER NOT NULL, PRIMARY KEY (page, a, b));
+DROP TABLE IF EXISTS invite_codes;
+DROP TABLE IF EXISTS invite_amis;
+CREATE TABLE IF NOT EXISTS invite_salons (page TEXT NOT NULL, code TEXT NOT NULL, createur INTEGER NOT NULL, d INTEGER NOT NULL, PRIMARY KEY (page, code));
+CREATE TABLE IF NOT EXISTS invite_salon_membres (page TEXT NOT NULL, code TEXT NOT NULL, user_id INTEGER NOT NULL, d INTEGER NOT NULL, PRIMARY KEY (page, code, user_id));
 `);
 const TABLEAUX_MAX = 100; // par page
 const COMMENTAIRE_MAX = 40;
@@ -83,7 +87,7 @@ export function mountInvites(app, { requireUser, wrap }) {
     res.setHeader('Access-Control-Allow-Origin', 'null');
     res.setHeader('Access-Control-Allow-Credentials', 'true');
     if (req.method !== 'OPTIONS') return next();
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
     res.setHeader('Access-Control-Max-Age', '600');
     res.sendStatus(204);
@@ -173,46 +177,58 @@ export function mountInvites(app, { requireUser, wrap }) {
     res.json({ ok: true });
   }));
 
-  // Amis d'une page : chacun a un code ; entrer le code d'un autre vous lie tous les deux. Un ami lit seulement les
-  // données « public.* » de l'autre (pour Watchlister : sa watchlist, pour les soirées ciné). Jamais l'adresse mail.
+  // Salons d'une page : quelqu'un crée un salon (code de 6 caractères), d'autres l'entrent ; les membres d'un salon voient
+  // les données « public.watchlist » des autres (pour les soirées ciné de Watchlister). Jamais d'adresse mail.
   const nomDe = (uid) => String(get('SELECT name FROM users WHERE id = ?', uid)?.name || '').trim().slice(0, 60) || `Membre ${uid}`;
-  const monCode = (page, uid) => {
-    const deja = get('SELECT code FROM invite_codes WHERE page = ? AND user_id = ?', page, uid);
-    if (deja) return deja.code;
-    for (;;) {
-      const code = Array.from(crypto.randomBytes(8), (o) => ALPHABET_CODE[o % ALPHABET_CODE.length]).join('');
-      try { run('INSERT INTO invite_codes (page, user_id, code) VALUES (?, ?, ?)', page, uid, code); return code; } catch { /* code déjà pris : un autre */ }
-    }
+  const codeSalon = (c) => {
+    c = String(c || '').toUpperCase().replace(/[\s-]/g, '');
+    if (!/^[A-Z2-9]{6}$/.test(c)) throw new HttpError(400, 'Code de salon : 6 lettres et chiffres.');
+    return c;
   };
-  const sontAmis = (page, a, b) => !!get('SELECT 1 AS x FROM invite_amis WHERE page = ? AND a = ? AND b = ?', page, a, b);
-  app.get('/api/invites/:page/amis', wrap((req, res) => {
+  const salonVivant = (page, code) => get('SELECT createur FROM invite_salons WHERE page = ? AND code = ? AND d > ?', page, code, Date.now() - SALON_DUREE);
+  const etatSalon = (page, code, uid) => ({
+    code, createur: salonVivant(page, code).createur, moi: uid,
+    membres: all('SELECT user_id FROM invite_salon_membres WHERE page = ? AND code = ? ORDER BY d', page, code).map(({ user_id: id }) => {
+      const row = get("SELECT valeur FROM invite_donnees WHERE page = ? AND user_id = ? AND cle = 'public.watchlist'", page, id);
+      return { id, nom: nomDe(id), liste: row ? JSON.parse(row.valeur) : {} };
+    }),
+  });
+  const estMembre = (page, code, uid) => !!get('SELECT 1 AS x FROM invite_salon_membres WHERE page = ? AND code = ? AND user_id = ?', page, code, uid);
+  app.post('/api/invites/:page/salons', wrap((req, res) => {
     const { page } = req.params, uid = membre(req);
-    res.json({ moi: { id: uid, nom: nomDe(uid) }, code: monCode(page, uid),
-      amis: all('SELECT b FROM invite_amis WHERE page = ? AND a = ? ORDER BY d', page, uid).map((x) => ({ id: x.b, nom: nomDe(x.b) })) });
+    rateLimit(`invite-salon:${uid}`, 10, 60_000);
+    const vieux = Date.now() - SALON_DUREE;
+    run('DELETE FROM invite_salon_membres WHERE (page, code) IN (SELECT page, code FROM invite_salons WHERE d <= ?)', vieux);
+    run('DELETE FROM invite_salons WHERE d <= ?', vieux);
+    let code;
+    for (;;) {
+      code = Array.from(crypto.randomBytes(6), (o) => ALPHABET_CODE[o % ALPHABET_CODE.length]).join('');
+      try { run('INSERT INTO invite_salons (page, code, createur, d) VALUES (?, ?, ?, ?)', page, code, uid, Date.now()); break; } catch { /* code pris : un autre */ }
+    }
+    run('INSERT INTO invite_salon_membres (page, code, user_id, d) VALUES (?, ?, ?, ?)', page, code, uid, Date.now());
+    res.json(etatSalon(page, code, uid));
   }));
-  app.post('/api/invites/:page/amis', wrap((req, res) => {
-    const { page } = req.params, uid = membre(req);
-    rateLimit(`invite-amis:${uid}`, 10, 60_000);
-    const code = String(req.body?.code || '').toUpperCase().replace(/[\s-]/g, '');
-    if (!/^[A-Z2-9]{8}$/.test(code)) throw new HttpError(400, 'Code : 8 lettres et chiffres.');
-    const autre = get('SELECT user_id FROM invite_codes WHERE page = ? AND code = ?', page, code)?.user_id;
-    if (!autre) throw new HttpError(404, 'Code inconnu.');
-    if (autre === uid) throw new HttpError(400, 'C\'est ton propre code.');
-    const d = Date.now();
-    run('INSERT OR IGNORE INTO invite_amis (page, a, b, d) VALUES (?, ?, ?, ?), (?, ?, ?, ?)', page, uid, autre, d, page, autre, uid, d);
-    res.json({ id: autre, nom: nomDe(autre) });
+  app.post('/api/invites/:page/salons/:code/rejoindre', wrap((req, res) => {
+    const { page } = req.params, uid = membre(req), code = codeSalon(req.params.code);
+    rateLimit(`invite-salon:${uid}`, 10, 60_000);
+    if (!salonVivant(page, code)) throw new HttpError(404, 'Salon introuvable ou expiré.');
+    if (!estMembre(page, code, uid)) {
+      if (get('SELECT COUNT(*) AS n FROM invite_salon_membres WHERE page = ? AND code = ?', page, code).n >= SALON_MAX) throw new HttpError(409, `Salon plein (${SALON_MAX} personnes).`);
+      run('INSERT INTO invite_salon_membres (page, code, user_id, d) VALUES (?, ?, ?, ?)', page, code, uid, Date.now());
+    }
+    res.json(etatSalon(page, code, uid));
   }));
-  app.delete('/api/invites/:page/amis/:id', wrap((req, res) => {
-    const { page } = req.params, uid = membre(req), autre = Number(req.params.id);
-    run('DELETE FROM invite_amis WHERE page = ? AND ((a = ? AND b = ?) OR (a = ? AND b = ?))', page, uid, autre, autre, uid);
+  app.get('/api/invites/:page/salons/:code', wrap((req, res) => {
+    const { page } = req.params, uid = membre(req), code = codeSalon(req.params.code);
+    if (!salonVivant(page, code)) throw new HttpError(404, 'Salon introuvable ou expiré.');
+    if (!estMembre(page, code, uid)) throw new HttpError(403, 'Entre le code pour rejoindre ce salon.');
+    res.json(etatSalon(page, code, uid));
+  }));
+  app.post('/api/invites/:page/salons/:code/quitter', wrap((req, res) => {
+    const { page } = req.params, uid = membre(req), code = codeSalon(req.params.code);
+    run('DELETE FROM invite_salon_membres WHERE page = ? AND code = ? AND user_id = ?', page, code, uid);
+    if (!get('SELECT 1 AS x FROM invite_salon_membres WHERE page = ? AND code = ?', page, code)) run('DELETE FROM invite_salons WHERE page = ? AND code = ?', page, code);
     res.json({ ok: true });
-  }));
-  app.get('/api/invites/:page/amis/:id/donnees/:cle', wrap((req, res) => {
-    const { page } = req.params, uid = membre(req), autre = Number(req.params.id), k = cleValide(req.params.cle);
-    if (!k.startsWith('public.')) throw new HttpError(403, 'Seules les données « public.* » d\'un ami se lisent.');
-    if (!sontAmis(page, uid, autre)) throw new HttpError(403, 'Pas dans tes amis.');
-    const row = get('SELECT valeur FROM invite_donnees WHERE page = ? AND user_id = ? AND cle = ?', page, autre, k);
-    res.json(row ? JSON.parse(row.valeur) : {});
   }));
 
   // Relais TMDB en lecture seule (films et séries) : la clé du serveur ne quitte jamais le serveur. Chemins listés un à un.

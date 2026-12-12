@@ -104,30 +104,31 @@ try {
   assert.match((await (await api('/aide')).json()).scores.envoyer, /POST \/api\/invites\/morgane\/scores\/<tableau>/);
   assert.match((await fetch(base + '/api/invites/morgane/scores', { method: 'OPTIONS' })).headers.get('access-control-allow-methods'), /OPTIONS/);
   assert.equal((await fetch(base + '/api/invites/inconnu/scores')).status, 404);
-  // Amis : codes, lien dans les deux sens, lecture des seules données « public.* » d'un ami.
+  // Salons : un code créé, d'autres le rejoignent, chacun voit la « public.watchlist » des membres, rien d'autre.
   const regAmi = await (await fetch(base + '/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: 'ami@test.local', password: 'motdepasse2', name: 'Ami' }) })).json();
   run("UPDATE users SET role = 'vip' WHERE email = 'ami@test.local'");
   const cookieAmi = (await fetch(base + '/api/invites/acces', { method: 'POST', headers: { Authorization: `Bearer ${regAmi.token}` } })).headers.get('set-cookie').split(';')[0];
   const apiAmi = (chemin, opts = {}) => fetch(base + '/api/invites/morgane' + chemin, { ...opts, headers: { 'Content-Type': 'application/json', Origin: 'null', Cookie: cookieAmi } });
-  assert.equal((await api('/amis', {}, false)).status, 401);
-  const moi = await (await api('/amis')).json();
-  assert.match(moi.code, /^[A-Z2-9]{8}$/);
-  assert.equal((await (await api('/amis')).json()).code, moi.code, 'le code ne change pas');
-  assert.deepEqual(moi.amis, []);
-  const lui = await (await apiAmi('/amis')).json();
-  assert.equal((await api('/amis', { method: 'POST', body: JSON.stringify({ code: moi.code }) })).status, 400, 'pas son propre code');
-  assert.equal((await api('/amis', { method: 'POST', body: JSON.stringify({ code: 'ZZZZZZZZ' }) })).status, 404);
-  assert.deepEqual(await (await api('/amis', { method: 'POST', body: JSON.stringify({ code: lui.code.toLowerCase().replace(/(....)/, '$1-') }) })).json(), { id: lui.moi.id, nom: 'Ami' });
-  assert.deepEqual((await (await apiAmi('/amis')).json()).amis, [{ id: moi.moi.id, nom: 'Inv' }], 'lien dans les deux sens');
-  await apiAmi('/donnees/public.watchlist', { method: 'PUT', body: JSON.stringify({ w: [['movie:1', 'Dune']] }) });
+  assert.equal((await api('/salons', { method: 'POST' }, false)).status, 401);
+  await api('/donnees/public.watchlist', { method: 'PUT', body: JSON.stringify({ w: [['movie:1', 'Dune']] }) });
+  await apiAmi('/donnees/public.watchlist', { method: 'PUT', body: JSON.stringify({ w: [['movie:1', 'Dune'], ['tv:2', 'Dark']] }) });
   await apiAmi('/donnees/watchlister', { method: 'PUT', body: JSON.stringify({ secret: 1 }) });
-  assert.deepEqual(await (await api(`/amis/${lui.moi.id}/donnees/public.watchlist`)).json(), { w: [['movie:1', 'Dune']] });
-  assert.equal((await api(`/amis/${lui.moi.id}/donnees/watchlister`)).status, 403, 'données privées');
-  assert.equal((await fetch(base + '/api/invites/morgane/amis/' + lui.moi.id, { method: 'OPTIONS', headers: { Origin: 'null' } })).headers.get('access-control-allow-methods').includes('DELETE'), true);
-  assert.equal((await apiAmi(`/amis/${moi.moi.id}`, { method: 'DELETE' })).status, 200);
-  assert.equal((await api(`/amis/${lui.moi.id}/donnees/public.watchlist`)).status, 403, 'plus amis');
-  assert.deepEqual((await (await api('/amis')).json()).amis, []);
+  const salon = await (await api('/salons', { method: 'POST' })).json();
+  assert.match(salon.code, /^[A-Z2-9]{6}$/);
+  assert.equal(salon.membres.length, 1);
+  assert.equal((await apiAmi('/salons/' + salon.code)).status, 403, 'pas encore membre');
+  assert.equal((await apiAmi('/salons/ZZZZZZ/rejoindre', { method: 'POST' })).status, 404);
+  assert.equal((await apiAmi('/salons/abc/rejoindre', { method: 'POST' })).status, 400);
+  const vu = await (await apiAmi(`/salons/${salon.code.toLowerCase().replace(/(...)/, '$1-')}/rejoindre`, { method: 'POST' })).json();
+  assert.deepEqual(vu.membres.map((m) => [m.nom, m.liste.w.length]), [['Inv', 1], ['Ami', 2]]);
+  assert.equal(JSON.stringify(vu).includes('secret') || JSON.stringify(vu).includes('@'), false, 'ni données privées ni mail');
+  assert.equal((await (await api('/salons/' + salon.code)).json()).membres.length, 2);
+  assert.equal((await (await apiAmi('/salons/' + salon.code + '/rejoindre', { method: 'POST' })).json()).membres.length, 2, 'rejoindre deux fois ne double pas');
+  await apiAmi(`/salons/${salon.code}/quitter`, { method: 'POST' });
+  assert.equal((await apiAmi('/salons/' + salon.code)).status, 403);
+  await api(`/salons/${salon.code}/quitter`, { method: 'POST' });
+  assert.equal((await api('/salons/' + salon.code)).status, 404, 'salon vide : supprimé');
   console.log('invites : ok');
 } finally {
   server.close();
