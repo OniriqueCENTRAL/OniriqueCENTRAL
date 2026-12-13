@@ -11,13 +11,13 @@ export const BASE = web ? '' : process.env.EXPO_PUBLIC_API || 'https://central.o
 export const full = (path) => (path && path.startsWith('/') ? BASE + path : path);
 export const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris';
 
-const KEY = 'onirique-token';
-// SecureStore n'existe pas dans le navigateur : l'aperçu garde le jeton dans le localStorage.
-export const token = {
-  get: () => (web ? Promise.resolve(localStorage.getItem(KEY)) : SecureStore.getItemAsync(KEY)),
-  set: (v) => (web ? Promise.resolve(localStorage.setItem(KEY, v)) : SecureStore.setItemAsync(KEY, v)),
-  clear: () => (web ? Promise.resolve(localStorage.removeItem(KEY)) : SecureStore.deleteItemAsync(KEY)),
+// SecureStore n'existe pas dans le navigateur : l'aperçu garde ses valeurs dans le localStorage.
+export const store = {
+  get: (k) => (web ? Promise.resolve(localStorage.getItem(k)) : SecureStore.getItemAsync(k)),
+  set: (k, v) => (web ? Promise.resolve(localStorage.setItem(k, v)) : SecureStore.setItemAsync(k, v)),
+  del: (k) => (web ? Promise.resolve(localStorage.removeItem(k)) : SecureStore.deleteItemAsync(k)),
 };
+export const token = { get: () => store.get('onirique-token'), set: (v) => store.set('onirique-token', v), clear: () => store.del('onirique-token') };
 
 // Une session expirée renvoie à la connexion (App.js s'y abonne).
 let onExpired = () => {};

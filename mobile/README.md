@@ -7,18 +7,26 @@ Application Expo (React Native) : un seul code pour iOS et Android. Elle parle �
 
 À l'ouverture, la connexion (avec le code à 6 chiffres si la double authentification est active), puis trois portes :
 
-- **CLOUD** (`screens/Cloud.js`) : projets et titres, recherche, lecture avec mini-lecteur (continue écran verrouillé,
-  passe au titre suivant), page d'un titre (versions, retours horodatés, paroles), lien d'écoute à partager, nouveau
-  projet, envoi d'un son ou d'une version depuis le téléphone.
-- **COCKPIT** (`screens/Cockpit.js`) : la journée (la vidéo à publier : description copiée, vidéo envoyée à TikTok par
-  le menu Partager, « c'est publié », « pas celle-là », commentaires à cocher), la semaine, les chiffres.
-- **CUT** (`screens/Cut.js`) : les vidéos montées (à publier, publiées, par son), envoi vers TikTok ou Instagram,
-  description, suppression ; la banque de fonds, nourrie depuis la galerie du téléphone.
+- **CLOUD** (`screens/Cloud.js`) : projets et titres, recherche, mini-lecteur (continue écran verrouillé, passe au
+  titre suivant) et lecteur plein écran comme sur le site : la vidéo ou l'image de fond du projet en boucle, la forme
+  d'onde qu'on touche ou fait glisser pour se déplacer (retours marqués dessus), les paroles synchronisées ligne par
+  ligne et mot à mot (toucher une ligne y saute), les retours horodatés et les versions en panneaux. Lien d'écoute à
+  partager, nouveau projet, envoi d'un son ou d'une version depuis le téléphone.
+- **COCKPIT** (`screens/Cockpit.js`) : l'anneau de la journée, la vidéo à publier en lecture (description copiée,
+  vidéo envoyée à TikTok par le menu Partager, « c'est publié », « pas celle-là »), les suivantes en carrousel, les
+  commentaires à cocher ; la semaine en colonnes ; les vues sur 7 jours.
+- **CUT** (`screens/Cut.js`) : « Créer une vidéo » en quatre étapes (un son en campagne, la phrase qui ouvre, un
+  dossier de la banque de fonds, l'aperçu) ; l'atelier du serveur la monte (`POST /api/cut/commande`, il faut le
+  pilote du Cockpit allumé) et l'appli suit la commande jusqu'à « Prête ». Les vidéos montées (à publier, publiées, par
+  son), envoi vers TikTok ou Instagram, description, suppression ; la banque de fonds, nourrie depuis la galerie.
+- **Réglages** : la couleur de l'appli, la même que celle du compte sur onirique.store (`accent` de `/api/me`) ;
+  la changer d'un côté la change de l'autre.
 
-Restent sur le site, volontairement : le montage CUT, les réglages et campagnes du Cockpit, l'édition fine du Cloud
-(crédits, splits, packs, dossiers, pages de liens), l'abonnement.
+Restent sur le site, volontairement : le montage CUT plan par plan, les réglages et campagnes du Cockpit, l'édition
+fine du Cloud (paroles, crédits, splits, packs, dossiers, pages de liens), l'abonnement.
 
-D.A : `ui.js` (couleurs « Nuit & Braise », Unbounded, Hanken Grotesk, JetBrains Mono, composants). Lecteur : `player.js`.
+D.A : `ui.js` (couleurs « Nuit & Braise » et couleur du compte via `useA()`, Unbounded, Hanken Grotesk,
+JetBrains Mono, composants animés). Effets : `fx.js` (anneau, halo, reflet, forme d'onde). Lecteur : `player.js`.
 
 ## Essayer sur ce PC, sans téléphone
 
@@ -31,8 +39,8 @@ npm run essai
 $env:ONIRIQUE_API='http://localhost:4851'; npm run web
 ```
 
-Le premier lance un serveur ONIRIQUE jetable (port 4851, compte et données d'essai dans `serveur-essai.mjs`, rien ne
-touche la production). Le second ouvre l'appli sur http://localhost:8081 : mettre la fenêtre au format téléphone.
+Le premier lance un serveur ONIRIQUE jetable (port 4851, compte et données d'essai dans `serveur-essai.mjs` : titres
+avec forme d'onde, paroles calées, vidéo de fond, banque de fonds en deux dossiers ; rien ne touche la production). Le second ouvre l'appli sur http://localhost:8081 : mettre la fenêtre au format téléphone.
 Seuls le son écran verrouillé, le menu Partager et le trousseau iOS ne s'essaient que sur un vrai appareil.
 
 Vérifier que l'appli se compile pour les deux systèmes : `npx expo export --platform ios --platform android`.

@@ -1,45 +1,79 @@
-// ONIRIQUE CLOUD sur téléphone : écouter, partager, commenter, ajouter un son ou une version. L'édition fine (crédits,
-// splits, mails de pack, pages de liens, dossiers) reste sur le site.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+// ONIRIQUE CLOUD sur téléphone : écouter (grand lecteur sur le fond vidéo du projet, paroles synchronisées qui défilent
+// mot à mot), partager, commenter au bon moment, ajouter un son ou une version. L'édition fine (crédits, splits, mails
+// de pack, pages de liens, dossiers) reste sur le site.
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
+import { VideoView, useVideoPlayer } from 'expo-video';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import { call, copy, full, shareLink, upload } from '../api';
-import { Button, C, Card, Chip, Empty, F, Failed, Field, H1, Kicker, Loading, P, Page, Row, Segments, Small, clock, plural, since, tap, useToast } from '../ui';
-import { usePlayer, MINI_HEIGHT } from '../player';
+import { Bars, Button, C, Chip, Empty, F, Failed, Field, Kicker, Loading, ND, P, Page, Press, Rise, Row, Segments, Small, clock, plural, shared, since, tap, useA, useBreath, useToast } from '../ui';
+import { Aurora, Fade, Wave } from '../fx';
+import { MINI_HEIGHT, usePlayer, versionOf } from '../player';
 
-// Une seule lecture de « Mes sons » partagée par les trois écrans du Cloud.
-let cache = null, pending = null;
-const listeners = new Set();
-const reloadSounds = () => (pending ||= call('/api/me/sounds').then((d) => { cache = d; listeners.forEach((f) => f(d)); return d; }).finally(() => { pending = null; }));
-function useSounds() {
-  const [data, setData] = useState(cache);
-  const [error, setError] = useState(null);
-  useEffect(() => {
-    listeners.add(setData);
-    reloadSounds().then(() => setError(null), setError);
-    return () => listeners.delete(setData);
-  }, []);
-  return { data, error, reload: () => reloadSounds().then(() => setError(null), setError) };
-}
+// Une seule lecture de « Mes sons » partagée par les écrans du Cloud.
+const sounds = shared('/api/me/sounds');
+const useSounds = () => sounds.use(call);
 const projectOf = (d, id) => d?.projects.find((p) => p.id === id);
 const audible = (p) => p.kind !== 'covers' && p.kind !== 'trash';
+const isVideo = (url) => /\.(mp4|webm|mov|m4v)(\?|$)/i.test(url || '');
 const pickAudio = async () => {
   const r = await DocumentPicker.getDocumentAsync({ type: 'audio/*', copyToCacheDirectory: true });
   return r.canceled ? null : r.assets[0];
 };
 
-function Cover({ project, size, radius = 12 }) {
-  if (project?.cover) return <Image source={full(project.cover)} style={{ width: size, height: size, borderRadius: radius }} transition={150} />;
+/** Les paroles au format LRC (comme le site) : [{ at, text, words }] ; at en secondes, null pour une ligne sans repère. */
+export function parseLyrics(text) {
+  const bare = (t) => t.replace(/\*\*(.+?)\*\*/g, '$1');
+  return (text || '').split('\n').map((line) => {
+    const m = line.match(/^\[(\d+):(\d{1,2}(?:\.\d+)?)\]\s?/), rest = m ? line.slice(m[0].length) : line;
+    const words = [...rest.matchAll(/<(\d+):(\d{1,2}(?:\.\d+)?)>\s*([^<]*)/g)].map((w) => ({ at: Number(w[1]) * 60 + Number(w[2]), text: bare(w[3].trim()) })).filter((w) => w.text);
+    return { at: m ? Number(m[1]) * 60 + Number(m[2]) : null, text: words.length ? words.map((w) => w.text).join(' ') : bare(rest).trim(), words: words.length ? words : null };
+  });
+}
+
+async function shareProject(p, data, toast, reload) {
+  try {
+    const existing = data.links.find((l) => l.projectId === p.id && !l.password && !(l.expiresAt && l.expiresAt < Date.now()));
+    const link = existing || await call('/api/me/sounds/links', { projectId: p.id });
+    await copy(link.url);
+    toast('Lien d’écoute copié');
+    await shareLink(link.url, p.title);
+    if (!existing) reload();
+  } catch (e) { toast(e.message, true); }
+}
+
+function Cover({ project, size, radius = 12, style }) {
+  const A = useA();
+  if (project?.cover) return <Image source={full(project.cover)} style={[{ width: size, height: size, borderRadius: radius }, style]} transition={200} />;
   return (
-    <View style={{ width: size, height: size, borderRadius: radius, backgroundColor: C.deep, borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontFamily: F.display, fontSize: size / 3, color: C.blood }}>{(project?.title || '?')[0].toUpperCase()}</Text>
+    <View style={[{ width: size, height: size, borderRadius: radius, backgroundColor: A.aLo(0.55), borderWidth: 1, borderColor: A.a(0.3), alignItems: 'center', justifyContent: 'center' }, style]}>
+      <Text style={{ fontFamily: F.display, fontSize: size / 2.6, color: A.hi }}>{(project?.title || '?')[0].toUpperCase()}</Text>
     </View>
   );
 }
 
+/** Le fond d'un projet : sa vidéo en boucle (muette), son image, ou sa pochette floutée. */
+function Backdrop({ project, dim = 0.45 }) {
+  const url = project?.background;
+  return (
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+      {isVideo(url) ? <LoopVideo url={full(url)} />
+        : url || project?.cover ? <Image source={full(url || project.cover)} blurRadius={url ? 0 : 40} style={StyleSheet.absoluteFill} contentFit="cover" transition={300} /> : null}
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(9,8,10,${dim})` }]} />
+    </View>
+  );
+}
+function LoopVideo({ url }) {
+  const v = useVideoPlayer(url, (p) => { p.loop = true; p.muted = true; p.play(); });
+  return <VideoView player={v} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} allowsPictureInPicture={false} />;
+}
+
 export function CloudList({ navigation }) {
   const { data, error, reload } = useSounds();
+  const A = useA();
   const player = usePlayer();
   const toast = useToast();
   const [tab, setTab] = useState('mine');
@@ -48,11 +82,12 @@ export function CloudList({ navigation }) {
 
   useLayoutEffect(() => {
     navigation.setOptions({ headerRight: () => (
-      <Pressable onPress={() => { tap(); setCreating((c) => (c === null ? '' : null)); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Nouveau projet">
-        <Text style={{ color: C.emberHi, fontSize: 28, lineHeight: 30 }}>+</Text>
+      <Pressable onPress={() => { tap(); setCreating((c) => (c === null ? '' : null)); }} hitSlop={10} accessibilityRole="button" accessibilityLabel="Nouveau projet"
+        style={[st.plus, { backgroundColor: A.a(0.18), borderColor: A.a(0.4) }]}>
+        <Text style={{ color: A.hi, fontSize: 22, lineHeight: 24 }}>+</Text>
       </Pressable>
     ) });
-  }, [navigation]);
+  }, [navigation, A]);
 
   const list = useMemo(() => {
     if (!data) return [];
@@ -62,7 +97,8 @@ export function CloudList({ navigation }) {
   }, [data, tab, q]);
 
   if (!data) return error ? <Failed error={error} retry={reload} /> : <Loading />;
-  const shared = data.projects.filter(audible).filter((p) => !p.mine).length;
+  const shared_ = data.projects.filter(audible).filter((p) => !p.mine).length;
+  const titles = data.projects.filter(audible).reduce((s, p) => s + p.tracks.length, 0);
   const create = async () => {
     const title = creating.trim();
     if (!title) return;
@@ -75,61 +111,66 @@ export function CloudList({ navigation }) {
   };
 
   return (
-    <Page onRefresh={reload} footer={player?.now ? MINI_HEIGHT : 0}>
-      {creating !== null && (
-        <Card glow>
-          <Field label="Nouveau projet" placeholder="Titre du projet" value={creating} onChangeText={setCreating} autoFocus onSubmitEditing={create} returnKeyType="done" />
-          <Button kind="main" label="Créer" onPress={create} />
-        </Card>
-      )}
-      <Field placeholder="Chercher un projet ou un titre" value={q} onChangeText={setQ} clearButtonMode="while-editing" accessibilityLabel="Chercher" autoCorrect={false} />
-      {shared > 0 && <Segments value={tab} onChange={setTab} items={[['mine', 'Mes projets'], ['shared', 'Partagés avec moi', shared]]} />}
-      {list.length === 0 ? (
-        <Empty title={q ? 'Rien trouvé' : 'Aucun projet'} text={q ? 'Essaie un autre mot.' : 'Crée ton premier projet avec le + en haut, puis ajoute tes sons depuis ton téléphone.'} />
-      ) : list.map((p) => (
-        <Pressable key={p.id} onPress={() => { tap(); navigation.navigate('Projet', { id: p.id }); }} accessibilityRole="button"
-          accessibilityLabel={`${p.title}, ${plural(p.tracks.length, 'titre')}`} style={({ pressed }) => [st.project, pressed && { backgroundColor: C.glassHi }]}>
-          <Cover project={p} size={64} />
-          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-            <Text style={st.pTitle} numberOfLines={1}>{p.title}</Text>
-            <Text style={st.pSub} numberOfLines={1}>{[p.mine ? p.artist : p.owner?.name, plural(p.tracks.length, 'titre')].filter(Boolean).join(' · ')}</Text>
-            <View style={{ flexDirection: 'row', gap: 6, marginTop: 2 }}>
-              {p.kind === 'pack' && <Chip label="Pack" tone="ember" />}
-              {p.collaborators.length > 0 && <Chip label={plural(p.collaborators.length + 1, 'membre')} />}
-              {p.releaseDate ? <Chip label={`Sortie ${new Date(p.releaseDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`} /> : null}
+    <View style={{ flex: 1, backgroundColor: C.night }}>
+      <Aurora height={300} strength={0.2} />
+      <Page onRefresh={reload} footer={player?.now ? MINI_HEIGHT : 0} style={{ backgroundColor: 'transparent' }}>
+        <Rise>
+          <Kicker accent>{plural(data.projects.filter(audible).length, 'projet')} · {plural(titles, 'titre')}</Kicker>
+        </Rise>
+        {creating !== null && (
+          <Rise y={-10}>
+            <View style={[st.create, { borderColor: A.a(0.4), backgroundColor: A.a(0.07) }]}>
+              <Field label="Nouveau projet" placeholder="Titre du projet" value={creating} onChangeText={setCreating} autoFocus onSubmitEditing={create} returnKeyType="done" />
+              <Button kind="main" label="Créer le projet" onPress={create} />
             </View>
-          </View>
-          {player?.now?.project?.id === p.id && player.status.playing ? <Text style={{ color: C.ember }}>♪</Text> : <Text style={st.chev}>›</Text>}
-        </Pressable>
-      ))}
-    </Page>
+          </Rise>
+        )}
+        <Field placeholder="Chercher un projet ou un titre" value={q} onChangeText={setQ} clearButtonMode="while-editing" accessibilityLabel="Chercher" autoCorrect={false} />
+        {shared_ > 0 && <Segments value={tab} onChange={setTab} items={[['mine', 'Mes projets'], ['shared', 'Partagés avec moi', shared_]]} />}
+        {list.length === 0 ? (
+          <Empty title={q ? 'Rien trouvé' : 'Aucun projet'} text={q ? 'Essaie un autre mot.' : 'Crée ton premier projet avec le + en haut, puis ajoute tes sons depuis ton téléphone.'} />
+        ) : list.map((p, i) => {
+          const on = player?.now?.project?.id === p.id;
+          return (
+            <Rise key={p.id} delay={Math.min(i, 10) * 45}>
+              <Press onPress={() => navigation.navigate('Projet', { id: p.id })} accessibilityLabel={`${p.title}, ${plural(p.tracks.length, 'titre')}`}
+                style={[st.project, on && { borderColor: A.a(0.35), backgroundColor: A.a(0.06) }]}>
+                <Cover project={p} size={66} radius={14} />
+                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                  <Text style={st.pTitle} numberOfLines={1}>{p.title}</Text>
+                  <Text style={st.pSub} numberOfLines={1}>{[p.mine ? p.artist : p.owner?.name, plural(p.tracks.length, 'titre')].filter(Boolean).join(' · ')}</Text>
+                  <View style={{ flexDirection: 'row', gap: 6, marginTop: 3 }}>
+                    {p.kind === 'pack' && <Chip label="Pack" tone="ember" />}
+                    {p.collaborators.length > 0 && <Chip label={plural(p.collaborators.length + 1, 'membre')} />}
+                    {p.releaseDate ? <Chip label={`Sortie ${new Date(p.releaseDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`} /> : null}
+                  </View>
+                </View>
+                {on ? <Bars playing={player.status.playing} color={A.hi} /> : <Text style={st.chev}>›</Text>}
+              </Press>
+            </Rise>
+          );
+        })}
+      </Page>
+    </View>
   );
 }
 
 export function Project({ route, navigation }) {
   const { data, error, reload } = useSounds();
+  const A = useA();
   const player = usePlayer();
   const toast = useToast();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const [sending, setSending] = useState(false);
   const p = projectOf(data, route.params.id);
-  const { width } = useWindowDimensions();
-  useLayoutEffect(() => { navigation.setOptions({ title: p?.title || '' }); }, [navigation, p?.title]);
+  const scrollY = useRef(new Animated.Value(0)).current;
 
   if (!data) return error ? <Failed error={error} retry={reload} /> : <Loading />;
   if (!p) return <Empty title="Projet introuvable" text="Il a peut-être été supprimé." />;
   const canAdd = p.mine || p.membersAdd;
   const playable = p.tracks.filter((t) => !t.locked && t.versions.length);
-
-  const share = async () => {
-    try {
-      const existing = data.links.find((l) => l.projectId === p.id && !l.password && !(l.expiresAt && l.expiresAt < Date.now()));
-      const link = existing || await call('/api/me/sounds/links', { projectId: p.id });
-      await copy(link.url);
-      toast('Lien d’écoute copié');
-      await shareLink(link.url, p.title);
-      if (!existing) reload();
-    } catch (e) { toast(e.message, true); }
-  };
+  const hero = Math.min(470, width * 1.15) + insets.top;
   const add = async () => {
     const file = await pickAudio();
     if (!file) return;
@@ -140,85 +181,283 @@ export function Project({ route, navigation }) {
       toast('Son ajouté');
     } catch (e) { toast(e.message, true); } finally { setSending(false); }
   };
+  const playTrack = (t) => {
+    if (t.locked) return toast('Ce son est privé.', true);
+    if (player.now?.track.id === t.id) return navigation.navigate('Lecteur');
+    player.play(t, p, playable);
+  };
 
   return (
-    <Page onRefresh={reload} footer={player?.now ? MINI_HEIGHT : 0}>
-      <View style={{ alignItems: 'center', gap: 12, paddingTop: 4 }}>
-        <Cover project={p} size={Math.min(220, width * 0.55)} radius={20} />
-        <View style={{ alignItems: 'center', gap: 4 }}>
-          <H1 style={{ textAlign: 'center', fontSize: 22, lineHeight: 28 }}>{p.title}</H1>
-          <Small>{[p.artist || p.owner?.name, plural(p.tracks.length, 'titre')].filter(Boolean).join(' · ')}</Small>
-        </View>
-      </View>
-      <View style={{ flexDirection: 'row', gap: 10 }}>
-        <Button kind="main" icon="▶" label="Écouter" style={{ flex: 1 }} disabled={!playable.length} onPress={() => player.play(playable[0], p, playable)} />
-        <Button icon="↗" label="Partager" style={{ flex: 1 }} onPress={share} />
-      </View>
-      <Card style={{ paddingVertical: 4 }}>
-        {p.tracks.length === 0 && <P muted style={{ paddingVertical: 14 }}>Aucun titre pour l’instant.</P>}
-        {p.tracks.map((t, i) => {
-          const on = player?.now?.track.id === t.id;
-          return (
-            <Row key={t.id} last={i === p.tracks.length - 1} active={on}
-              accessibilityLabel={`${on && player.status.playing ? 'Pause' : 'Écouter'} ${t.title}`}
-              onPress={() => (t.locked ? toast('Ce son est privé.', true) : on ? player.toggle() : player.play(t, p, playable))}
-              left={<Text style={[st.num, on && { color: C.ember }]}>{on && player.status.playing ? '♪' : i + 1}</Text>}
-              title={t.title}
-              detail={[t.stage && t.stage.toUpperCase(), t.bpm ? `${t.bpm} BPM` : '', t.key, t.versions.length > 1 ? plural(t.versions.length, 'version') : '', t.comments.length ? plural(t.comments.length, 'commentaire') : ''].filter(Boolean).join(' · ')}
-              right={(
-                <Pressable onPress={() => { tap(); navigation.navigate('Titre', { trackId: t.id, projectId: p.id }); }} hitSlop={12}
-                  style={st.more} accessibilityRole="button" accessibilityLabel={`Détails de ${t.title}`}>
-                  <Text style={{ color: C.haze, fontSize: 20, lineHeight: 22 }}>⋯</Text>
-                </Pressable>
-              )} />
-          );
-        })}
-      </Card>
-      {canAdd && <Button icon="＋" label={sending ? 'Envoi du son…' : 'Ajouter un son du téléphone'} busy={sending} onPress={add} />}
-      {p.collaborators.length > 0 && (
-        <Small style={{ textAlign: 'center' }}>Avec {[p.owner, ...p.collaborators].filter((x) => x).map((x) => x.name).join(', ')}</Small>
-      )}
-    </Page>
+    <View style={{ flex: 1, backgroundColor: C.night }}>
+      <Animated.View style={[st.hero, { height: hero, transform: [{ translateY: scrollY.interpolate({ inputRange: [-200, 0, 400], outputRange: [0, 0, -160], extrapolate: 'clamp' }) },
+        { scale: scrollY.interpolate({ inputRange: [-200, 0], outputRange: [1.35, 1], extrapolate: 'clamp' }) }] }]}>
+        <Backdrop project={p} dim={0.3} />
+        <Aurora height={hero} strength={0.22} />
+        <Fade from="rgba(9,8,10,0)" to={C.night} style={{ top: hero * 0.35 }} />
+      </Animated.View>
+      <Animated.ScrollView onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: ND })} scrollEventThrottle={16}
+        contentContainerStyle={{ paddingTop: hero - 250, paddingHorizontal: 18, paddingBottom: insets.bottom + 40 + (player?.now ? MINI_HEIGHT : 0), gap: 16 }}>
+        <Rise style={{ alignItems: 'center', gap: 12 }}>
+          <Cover project={p} size={136} radius={22} style={st.coverShadow} />
+          <View style={{ alignItems: 'center', gap: 4 }}>
+            <Text style={st.heroTitle} numberOfLines={2}>{p.title}</Text>
+            <Small>{[p.artist || p.owner?.name, plural(p.tracks.length, 'titre')].filter(Boolean).join(' · ')}</Small>
+          </View>
+        </Rise>
+        <Rise delay={80} style={{ flexDirection: 'row', gap: 10 }}>
+          <Button kind="main" icon="▶" label="Écouter" style={{ flex: 1 }} disabled={!playable.length} onPress={() => { player.play(playable[0], p, playable); navigation.navigate('Lecteur'); }} />
+          <Button icon="↗" label="Partager" style={{ flex: 1 }} onPress={() => shareProject(p, data, toast, reload)} />
+        </Rise>
+        <Rise delay={140} style={st.list}>
+          {p.tracks.length === 0 && <P muted style={{ padding: 16 }}>Aucun titre pour l’instant.</P>}
+          {p.tracks.map((t, i) => {
+            const on = player?.now?.track.id === t.id, v = t.versions.length ? versionOf(t) : null;
+            return (
+              <Row key={t.id} last={i === p.tracks.length - 1} active={on}
+                accessibilityLabel={on ? `Ouvrir le lecteur : ${t.title}` : `Écouter ${t.title}`} onPress={() => playTrack(t)}
+                left={<View style={st.num}>{on ? <Bars playing={player.status.playing} color={A.hi} /> : <Text style={st.numText}>{i + 1}</Text>}</View>}
+                title={t.title}
+                detail={[t.stage && t.stage.toUpperCase(), t.bpm ? `${t.bpm} BPM` : '', t.key, t.lyrics ? 'Paroles' : '', t.comments.length ? plural(t.comments.length, 'retour') : ''].filter(Boolean).join(' · ')}
+                right={v?.duration ? <Text style={[st.dur, { marginRight: 14 }]}>{clock(v.duration)}</Text> : null} />
+            );
+          })}
+        </Rise>
+        {canAdd && <Button icon="＋" label={sending ? 'Envoi du son…' : 'Ajouter un son du téléphone'} busy={sending} onPress={add} />}
+        {p.collaborators.length > 0 && <Small style={{ textAlign: 'center' }}>Avec {[p.owner, ...p.collaborators].filter(Boolean).map((x) => x.name).join(', ')}</Small>}
+      </Animated.ScrollView>
+    </View>
   );
 }
 
-export function Track({ route, navigation }) {
-  const { data, error, reload } = useSounds();
-  const player = usePlayer();
-  const toast = useToast();
-  const { width } = useWindowDimensions();
-  const [tab, setTab] = useState('comments');
-  const [comment, setComment] = useState('');
-  const [busy, setBusy] = useState(false);
-  const p = projectOf(data, route.params.projectId);
-  const t = p?.tracks.find((x) => x.id === route.params.trackId);
-  useLayoutEffect(() => { navigation.setOptions({ title: p?.title || '' }); }, [navigation, p?.title]);
-  // Ce titre jouait et le lecteur est passé au suivant : la page le suit.
-  const wasCurrent = useRef(false);
-  const nowId = player.now?.track.id;
+/** Le temps de lecture lissé entre deux nouvelles du lecteur (elles arrivent toutes les 250 ms) : les mots s'allument au bon moment. */
+function useSmoothTime(status, on) {
+  const base = useRef({ t: 0, at: 0 });
+  const [, tick] = useState(0);
+  if (base.current.t !== status.currentTime) base.current = { t: status.currentTime, at: Date.now() };
   useEffect(() => {
-    if (wasCurrent.current && nowId && nowId !== route.params.trackId) navigation.setParams({ trackId: nowId, projectId: player.now.project?.id });
-    wasCurrent.current = nowId === route.params.trackId;
-  }, [nowId, route.params.trackId]); // eslint-disable-line
+    if (!on || !status.playing) return undefined;
+    const id = setInterval(() => tick((k) => k + 1), 90);
+    return () => clearInterval(id);
+  }, [on, status.playing]);
+  return status.playing ? base.current.t + Math.min(0.3, (Date.now() - base.current.at) / 1000) : status.currentTime;
+}
 
-  if (!data) return error ? <Failed error={error} retry={reload} /> : <Loading />;
-  if (!t) return <Empty title="Titre introuvable" />;
-  const current = player.now?.track.id === t.id, st_ = player.status;
-  const pos = current ? st_.currentTime : 0, dur = current ? st_.duration || 0 : t.versions.at(-1)?.duration || 0;
-  const playable = p.tracks.filter((x) => !x.locked && x.versions.length);
-  const tabs = [['comments', t.comments.length ? `Retours · ${t.comments.length}` : 'Retours'], ['versions', 'Versions', t.versions.length > 1 ? t.versions.length : 0], ...(t.lyrics ? [['lyrics', 'Paroles']] : [])];
-  const barW = width - 36;
+/** Le grand lecteur : fond vidéo du projet, pochette ou paroles synchronisées, forme d'onde avec les retours posés dessus. */
+export function Lecteur({ navigation }) {
+  const { data, reload } = useSounds();
+  const A = useA();
+  const player = usePlayer();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const [view, setView] = useState('cover');
+  const [sheet, setSheet] = useState(null); // 'retours' | 'versions'
+  const x = player.now;
+  useEffect(() => { if (data && x) player.refresh(data.projects); }, [data]); // eslint-disable-line
+  const lines = useMemo(() => parseLyrics(x?.track.lyrics), [x?.track.lyrics]);
+  const time = useSmoothTime(player.status, view === 'lyrics');
+  const playing = player.status.playing;
+  const pop = useRef(new Animated.Value(playing ? 1 : 0)).current;
+  useEffect(() => { Animated.spring(pop, { toValue: playing ? 1 : 0, useNativeDriver: ND, speed: 12, bounciness: 8 }).start(); }, [playing, pop]);
+  const halo = useBreath(1400, playing);
 
+  if (!x) return <View style={{ flex: 1, backgroundColor: C.night }}><Empty title="Rien en lecture" action={<Button label="Fermer" onPress={() => navigation.goBack()} />} /></View>;
+  const { track: t, project: p } = x;
+  const dur = player.status.duration || versionOf(t, x.versionId)?.duration || 0;
+  const pos = player.status.currentTime;
+  const hasLyrics = lines.some((l) => l.text);
+  const coverSize = Math.min(width - 72, height * 0.36);
+  const waveW = width - 48;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: C.night }}>
+      <Backdrop project={p} dim={view === 'lyrics' ? 0.72 : 0.6} />
+      <Aurora height={height * 0.6} strength={0.2} />
+      <Fade from="rgba(9,8,10,0)" to="rgba(9,8,10,0.92)" style={{ top: height * 0.38 }} />
+      <View style={[st.top, { paddingTop: insets.top + 6 }]}>
+        <Pressable onPress={() => { tap(); navigation.goBack(); }} hitSlop={12} style={st.round} accessibilityRole="button" accessibilityLabel="Fermer le lecteur">
+          <Text style={{ color: C.bone, fontSize: 20, marginTop: -2 }}>⌄</Text>
+        </Pressable>
+        <View style={{ flex: 1, alignItems: 'center' }}>
+          <Kicker style={{ fontSize: 10.5 }}>En lecture</Kicker>
+          <Text style={st.topTitle} numberOfLines={1}>{p?.title}</Text>
+        </View>
+        <Pressable onPress={() => { tap(); data && p && shareProject(p, data, () => {}, reload); }} hitSlop={12} style={st.round} accessibilityRole="button" accessibilityLabel="Partager le lien d’écoute">
+          <Text style={{ color: C.bone, fontSize: 16 }}>↗</Text>
+        </Pressable>
+      </View>
+
+      <View style={{ flex: 1, justifyContent: 'center', overflow: 'hidden' }}>
+        {view === 'lyrics' ? <Lyrics lines={lines} time={time} onSeek={(at) => { player.seek(at); if (!playing) player.toggle(); }} title={t.title} />
+          : (
+            <Animated.View style={{ alignItems: 'center', transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }] }}>
+              <Animated.View style={[st.coverGlow, { width: coverSize, height: coverSize, borderRadius: 28, shadowColor: A.acc, opacity: halo.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }) }]} />
+              <Cover project={p} size={coverSize} radius={28} />
+            </Animated.View>
+          )}
+        {view === 'lyrics' ? <LinearGradient pointerEvents="none" colors={['rgba(9,8,10,0.9)', 'rgba(9,8,10,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 56 }} /> : null}
+      </View>
+
+      <View style={{ paddingHorizontal: 24, paddingBottom: insets.bottom + 18, gap: 14 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 12 }}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={st.title} numberOfLines={1}>{t.title}</Text>
+            <Text style={st.artist} numberOfLines={1}>{[p?.artist || p?.owner?.name, t.credits?.feat && `feat. ${t.credits.feat}`].filter(Boolean).join(' · ') || 'ONIRIQUE CLOUD'}</Text>
+          </View>
+          {x.versionId && x.versionId !== t.currentId ? <Chip label={`V${versionOf(t, x.versionId).n}`} tone="ember" /> : null}
+        </View>
+        <View>
+          <Wave peaks={versionOf(t, x.versionId)?.peaks} seed={t.id} progress={dur ? pos / dur : 0} width={waveW} height={46}
+            marks={dur ? t.comments.map((c) => c.at / dur).filter((k) => k >= 0 && k <= 1) : []} onSeek={(k) => player.seek(k * dur)} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: -6 }}>
+            <Text style={st.time}>{clock(pos)}</Text><Text style={st.time}>−{clock(Math.max(0, dur - pos))}</Text>
+          </View>
+        </View>
+        <View style={st.controls}>
+          <Ctl label="−15" a11y="Reculer de 15 secondes" onPress={() => player.seek(pos - 15)} />
+          <Ctl label="⏮" big a11y="Titre précédent" onPress={() => player.step(-1)} />
+          <Press onPress={player.toggle} scaleTo={0.9} style={[st.play, { backgroundColor: A.acc, shadowColor: A.acc }]} accessibilityLabel={playing ? 'Pause' : 'Lecture'}>
+            <Text style={{ color: A.on, fontSize: 28, marginLeft: playing ? 0 : 5 }}>{playing ? '❚❚' : '▶'}</Text>
+          </Press>
+          <Ctl label="⏭" big a11y="Titre suivant" onPress={() => player.step(1)} />
+          <Ctl label="+15" a11y="Avancer de 15 secondes" onPress={() => player.seek(pos + 15)} />
+        </View>
+        <View style={st.tools}>
+          <Tool label="Paroles" on={view === 'lyrics'} disabled={!hasLyrics} onPress={() => setView(view === 'lyrics' ? 'cover' : 'lyrics')} />
+          <Tool label={t.comments.length ? `Retours · ${t.comments.length}` : 'Retours'} onPress={() => setSheet('retours')} />
+          <Tool label={t.versions.length > 1 ? `Versions · ${t.versions.length}` : 'Versions'} onPress={() => setSheet('versions')} />
+        </View>
+      </View>
+      <Sheet open={sheet === 'retours'} onClose={() => setSheet(null)} title="Retours">
+        <Comments track={t} pos={pos} onSeek={(at) => { player.seek(at); setSheet(null); }} reload={reload} />
+      </Sheet>
+      <Sheet open={sheet === 'versions'} onClose={() => setSheet(null)} title="Versions">
+        <Versions track={t} project={p} reload={reload} onPlay={(v) => { player.play(t, p, x.queue, v.id); setSheet(null); }} current={x.versionId || t.currentId} />
+      </Sheet>
+    </View>
+  );
+}
+
+const Ctl = ({ label, a11y, onPress, big }) => (
+  <Pressable onPress={() => { tap(); onPress(); }} style={st.ctl} hitSlop={6} accessibilityRole="button" accessibilityLabel={a11y}>
+    {({ pressed }) => <Text style={{ color: pressed ? C.haze : C.bone, fontFamily: big ? undefined : F.mono, fontSize: big ? 24 : 14 }}>{label}</Text>}
+  </Pressable>
+);
+function Tool({ label, on, onPress, disabled }) {
+  const A = useA();
+  return (
+    <Pressable onPress={() => { tap(); onPress(); }} disabled={disabled} accessibilityRole="button" accessibilityState={{ selected: !!on, disabled: !!disabled }}
+      style={[st.tool, on && { backgroundColor: A.a(0.22), borderColor: A.a(0.55) }, disabled && { opacity: 0.35 }]}>
+      <Text style={[st.toolText, on && { color: C.bone }]} numberOfLines={1}>{label}</Text>
+    </Pressable>
+  );
+}
+
+/** Les paroles : la ligne chantée s'allume (mot à mot quand elles sont calées au mot) et reste au tiers de l'écran ; toucher une ligne y va. */
+function Lyrics({ lines, time, onSeek, title }) {
+  const A = useA();
+  const ref = useRef(null);
+  const ys = useRef([]);
+  const [h, setH] = useState(0);
+  const hold = useRef(0);
+  const synced = lines.some((l) => l.at != null);
+  let current = -1;
+  if (synced) for (let i = 0; i < lines.length; i++) if (lines[i].at != null && lines[i].at <= time + 0.15) current = i;
+  useEffect(() => {
+    if (current < 0 || Date.now() < hold.current || ys.current[current] == null) return;
+    ref.current?.scrollTo({ y: Math.max(0, ys.current[current] - h * 0.3), animated: true });
+  }, [current, h]);
+  if (!lines.some((l) => l.text)) return <Empty title="Pas encore de paroles" text={`Ajoute celles de « ${title} » sur le site : elles s’afficheront ici, synchronisées.`} />;
+  return (
+    <ScrollView ref={ref} onLayout={(e) => setH(e.nativeEvent.layout.height)} onScrollBeginDrag={() => { hold.current = Date.now() + 4000; }}
+      contentContainerStyle={{ paddingHorizontal: 26, paddingTop: h * 0.25, paddingBottom: h * 0.6 }} showsVerticalScrollIndicator={false}>
+      {lines.map((l, i) => (
+        <View key={i} onLayout={(e) => { ys.current[i] = e.nativeEvent.layout.y; }}>
+          <Line line={l} state={!synced ? 'plain' : i === current ? 'on' : i < current ? 'past' : 'next'} time={i === current ? time : 0} color={A.hi}
+            onPress={l.at != null ? () => onSeek(l.at) : undefined} />
+        </View>
+      ))}
+      {synced ? null : <Small style={{ marginTop: 18 }}>Paroles pas encore calées sur le son : cale-les sur le site pour qu’elles défilent.</Small>}
+    </ScrollView>
+  );
+}
+const Line = memo(function Line({ line, state, time, color, onPress }) {
+  const v = useRef(new Animated.Value(state === 'on' ? 1 : 0)).current;
+  useEffect(() => { Animated.spring(v, { toValue: state === 'on' ? 1 : 0, useNativeDriver: ND, speed: 14, bounciness: 5 }).start(); }, [state, v]);
+  if (!line.text) return <Text style={[st.line, { fontSize: 22, color: C.muted }]}>{line.at != null ? '♪' : ' '}</Text>;
+  const base = state === 'on' ? C.bone : state === 'past' ? 'rgba(244,236,236,0.32)' : state === 'plain' ? C.text : 'rgba(244,236,236,0.5)';
+  return (
+    <Pressable onPress={onPress && (() => { tap(); onPress(); })} disabled={!onPress} accessibilityRole={onPress ? 'button' : 'text'}>
+      <Animated.View style={{ transformOrigin: 'left center', transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }}>
+        <Text style={[st.line, { color: base }]}>
+          {state === 'on' && line.words
+            ? line.words.map((w, k) => <Text key={k} style={{ color: w.at <= time + 0.05 ? C.bone : 'rgba(244,236,236,0.42)', textShadowColor: w.at <= time + 0.05 ? color : 'transparent', textShadowRadius: 14 }}>{w.text}{k < line.words.length - 1 ? ' ' : ''}</Text>)
+            : line.text}
+        </Text>
+      </Animated.View>
+    </Pressable>
+  );
+});
+
+/** Une feuille qui monte du bas (retours, versions). */
+function Sheet({ open, onClose, title, children }) {
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  return (
+    <Modal visible={open} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+      <Pressable style={st.backdrop} onPress={onClose} accessibilityLabel="Fermer" />
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ maxHeight: height * 0.78 }}>
+        <View style={[st.sheet, { paddingBottom: insets.bottom + 14 }]}>
+          <View style={st.handle} />
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+            <Text style={[st.title, { flex: 1, fontSize: 18 }]}>{title}</Text>
+            <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="Fermer"><Text style={{ color: C.haze, fontSize: 22 }}>✕</Text></Pressable>
+          </View>
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 10, paddingBottom: 6 }}>{children}</ScrollView>
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+function Comments({ track: t, pos, onSeek, reload }) {
+  const A = useA();
+  const toast = useToast();
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const at = useRef(pos);
+  if (!text) at.current = pos; // le moment est pris quand on commence à écrire
   const send = async () => {
-    if (!comment.trim()) return;
+    if (!text.trim()) return;
     setBusy(true);
     try {
-      await call(`/api/me/sounds/tracks/${t.id}/comments`, { body: comment.trim(), at: Math.round(pos) });
-      setComment('');
+      await call(`/api/me/sounds/tracks/${t.id}/comments`, { body: text.trim(), at: Math.round(at.current) });
+      setText('');
       await reload();
+      toast('Retour posé');
     } catch (e) { toast(e.message, true); } finally { setBusy(false); }
   };
-  const newVersion = async () => {
+  return (
+    <>
+      {t.comments.length === 0 && <P muted>Pas encore de retour. Le tien se posera à {clock(at.current)}.</P>}
+      {[...t.comments].sort((a, b) => a.at - b.at).map((c) => (
+        <Pressable key={c.id} onPress={() => { tap(); onSeek(c.at); }} style={st.comment} accessibilityRole="button" accessibilityLabel={`Aller à ${clock(c.at)} : ${c.body}`}>
+          <View style={[st.at, { backgroundColor: A.a(0.16) }]}><Text style={[st.atText, { color: A.hi }]}>{clock(c.at)}</Text></View>
+          <View style={{ flex: 1 }}>
+            <Text style={st.author}>{c.author} <Text style={{ color: C.muted, fontFamily: undefined }}>· {since(c.createdAt)}</Text></Text>
+            <Text style={[st.body, c.resolved && { color: C.muted, textDecorationLine: 'line-through' }]}>{c.body}</Text>
+          </View>
+        </Pressable>
+      ))}
+      <Field placeholder={`Ton retour à ${clock(at.current)}`} value={text} onChangeText={setText} multiline accessibilityLabel="Ton retour" />
+      <Button kind="main" label="Poser le retour" onPress={send} busy={busy} disabled={!text.trim()} />
+    </>
+  );
+}
+
+function Versions({ track: t, project: p, reload, onPlay, current }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const add = async () => {
     const file = await pickAudio();
     if (!file) return;
     setBusy(true);
@@ -228,91 +467,52 @@ export function Track({ route, navigation }) {
       toast('Nouvelle version ajoutée');
     } catch (e) { toast(e.message, true); } finally { setBusy(false); }
   };
-
   return (
-    <Page onRefresh={reload}>
-      <View style={{ alignItems: 'center', gap: 14 }}>
-        <Cover project={p} size={Math.min(300, width - 90)} radius={24} />
-        <View style={{ alignItems: 'center', gap: 4, width: '100%' }}>
-          <Text style={st.bigTitle} numberOfLines={2}>{t.title}</Text>
-          <Small>{p.artist || p.owner?.name || p.title}</Small>
-        </View>
-      </View>
-      <View>
-        <Pressable onPress={(e) => current && dur && player.seek((e.nativeEvent.locationX / barW) * dur)} style={st.seekHit}
-          accessibilityRole="adjustable" accessibilityLabel="Position dans le titre" accessibilityValue={{ text: `${clock(pos)} sur ${clock(dur)}` }}>
-          <View style={st.seek}><View style={[st.seekFill, { width: dur ? `${Math.min(100, (pos / dur) * 100)}%` : 0 }]} /></View>
-        </Pressable>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}><Small>{clock(pos)}</Small><Small>{clock(dur)}</Small></View>
-      </View>
-      <View style={st.controls}>
-        <Ctl label="⏮" a11y="Titre précédent" onPress={() => (current ? player.step(-1) : null)} />
-        <Ctl label="−15" a11y="Reculer de 15 secondes" onPress={() => current && player.seek(pos - 15)} />
-        <Pressable onPress={() => { tap(); current ? player.toggle() : player.play(t, p, playable); }} style={st.playBig}
-          accessibilityRole="button" accessibilityLabel={current && st_.playing ? 'Pause' : 'Lecture'}>
-          <Text style={{ color: C.bone, fontSize: 26, marginLeft: current && st_.playing ? 0 : 4 }}>{current && st_.playing ? '❚❚' : '▶'}</Text>
-        </Pressable>
-        <Ctl label="+15" a11y="Avancer de 15 secondes" onPress={() => current && player.seek(pos + 15)} />
-        <Ctl label="⏭" a11y="Titre suivant" onPress={() => (current ? player.step(1) : null)} />
-      </View>
-
-      <Segments value={tab} onChange={setTab} items={tabs} />
-      {tab === 'comments' && (
-        <Card>
-          {t.comments.length === 0 && <P muted>Pas encore de commentaire. Le tien sera placé à {clock(pos)}.</P>}
-          {t.comments.map((c) => (
-            <Pressable key={c.id} onPress={() => current && player.seek(c.at)} style={st.comment} accessibilityRole="button" accessibilityLabel={`Aller à ${clock(c.at)} : ${c.body}`}>
-              <Text style={st.at}>{clock(c.at)}</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={st.author}>{c.author} <Text style={{ color: C.muted, fontFamily: undefined }}>· {since(c.createdAt)}</Text></Text>
-                <Text style={[st.body, c.resolved && { color: C.muted, textDecorationLine: 'line-through' }]}>{c.body}</Text>
-              </View>
-            </Pressable>
-          ))}
-          <Field placeholder={`Commenter à ${clock(pos)}`} value={comment} onChangeText={setComment} multiline accessibilityLabel="Ton commentaire" />
-          <Button kind="main" label="Envoyer" onPress={send} busy={busy} disabled={!comment.trim()} />
-        </Card>
-      )}
-      {tab === 'versions' && (
-        <Card style={{ paddingVertical: 4 }}>
-          {[...t.versions].reverse().map((v, i, all) => {
-            const on = current && player.now.versionId === v.id;
-            return <Row key={v.id} last={i === all.length - 1} active={on} onPress={() => player.play(t, p, playable, v.id)}
-              left={<Text style={st.num}>V{v.n}</Text>} title={v.note || v.filename} detail={`${clock(v.duration)} · ${since(v.createdAt)}${v.id === t.currentId ? ' · celle qu’on écoute' : ''}`} />;
-          })}
-          {p.mine && <Button label="Ajouter une version" icon="＋" onPress={newVersion} busy={busy} style={{ marginVertical: 10 }} />}
-        </Card>
-      )}
-      {tab === 'lyrics' && <Card><Text style={st.lyrics} selectable>{t.lyrics}</Text></Card>}
-      {(t.credits?.feat || t.bpm || t.key) ? <Kicker style={{ textAlign: 'center' }}>{[t.credits?.feat && `feat. ${t.credits.feat}`, t.bpm && `${t.bpm} BPM`, t.key].filter(Boolean).join(' · ')}</Kicker> : null}
-    </Page>
+    <>
+      {[...t.versions].reverse().map((v, i, all) => (
+        <Row key={v.id} last={i === all.length - 1} active={v.id === current} onPress={() => onPlay(v)}
+          left={<Text style={st.numText}>V{v.n}</Text>} title={v.note || v.filename}
+          detail={`${clock(v.duration)} · ${since(v.createdAt)}${v.id === t.currentId ? ' · celle qu’on écoute' : ''}`} />
+      ))}
+      {p?.mine && <Button label="Ajouter une version" icon="＋" onPress={add} busy={busy} />}
+    </>
   );
 }
 
-const Ctl = ({ label, a11y, onPress }) => (
-  <Pressable onPress={() => { tap(); onPress(); }} style={st.ctl} hitSlop={6} accessibilityRole="button" accessibilityLabel={a11y}>
-    <Text style={{ color: C.text, fontFamily: F.mono, fontSize: 15 }}>{label}</Text>
-  </Pressable>
-);
-
 const st = StyleSheet.create({
-  project: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 10, marginHorizontal: -10, borderRadius: 18 },
+  plus: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
+  create: { borderWidth: 1, borderRadius: 22, padding: 16, gap: 12 },
+  project: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 10, borderRadius: 20, borderWidth: 1, borderColor: 'transparent' },
   pTitle: { fontFamily: F.semi, fontSize: 16.5, color: C.bone },
   pSub: { fontSize: 13.5, color: C.haze },
-  chev: { fontSize: 26, color: C.muted },
-  num: { width: 26, textAlign: 'center', fontFamily: F.mono, fontSize: 13, color: C.haze },
-  more: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
-  bigTitle: { fontFamily: F.display, fontSize: 22, lineHeight: 28, color: C.bone, textAlign: 'center' },
-  seekHit: { paddingVertical: 12 },
-  seek: { height: 4, borderRadius: 2, backgroundColor: C.lineStrong, overflow: 'hidden' },
-  seekFill: { height: 4, backgroundColor: C.ember },
-  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 4 },
+  chev: { fontSize: 26, color: C.muted, marginRight: 4 },
+  hero: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
+  coverShadow: { shadowColor: '#000', shadowOpacity: 0.6, shadowRadius: 24, shadowOffset: { width: 0, height: 12 } },
+  heroTitle: { fontFamily: F.display, fontSize: 26, lineHeight: 32, color: C.bone, textAlign: 'center' },
+  list: { backgroundColor: 'rgba(18,16,18,0.7)', borderRadius: 22, borderWidth: 1, borderColor: C.line, paddingLeft: 14 },
+  num: { width: 22, alignItems: 'center' },
+  numText: { fontFamily: F.mono, fontSize: 13, color: C.haze, textAlign: 'center', minWidth: 22 },
+  dur: { fontFamily: F.mono, fontSize: 12.5, color: C.haze },
+  top: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 10 },
+  round: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.10)', alignItems: 'center', justifyContent: 'center' },
+  topTitle: { fontFamily: F.semi, fontSize: 14, color: C.bone, marginTop: 2 },
+  coverGlow: { position: 'absolute', shadowOpacity: 0.7, shadowRadius: 40, shadowOffset: { width: 0, height: 10 }, backgroundColor: C.deep },
+  title: { fontFamily: F.display, fontSize: 21, lineHeight: 27, color: C.bone },
+  artist: { fontSize: 15, color: C.text, marginTop: 2 },
+  time: { fontFamily: F.mono, fontSize: 11.5, color: C.haze },
+  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   ctl: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
-  playBig: { width: 76, height: 76, borderRadius: 38, backgroundColor: C.ember, alignItems: 'center', justifyContent: 'center',
-    shadowColor: C.ember, shadowOpacity: 0.45, shadowRadius: 20, shadowOffset: { width: 0, height: 6 }, elevation: 8 },
-  comment: { flexDirection: 'row', gap: 12, paddingVertical: 8 },
-  at: { fontFamily: F.mono, fontSize: 12.5, color: C.emberHi, width: 40, paddingTop: 2 },
+  play: { width: 78, height: 78, borderRadius: 39, alignItems: 'center', justifyContent: 'center', shadowOpacity: 0.55, shadowRadius: 22, shadowOffset: { width: 0, height: 8 }, elevation: 10 },
+  tools: { flexDirection: 'row', gap: 8 },
+  tool: { flex: 1, minHeight: 40, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.07)', borderWidth: 1, borderColor: C.line, paddingHorizontal: 6 },
+  toolText: { fontFamily: F.semi, fontSize: 13.5, color: C.text },
+  line: { fontFamily: F.semi, fontSize: 27, lineHeight: 36, fontWeight: '700', marginVertical: 7 },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.55)' },
+  sheet: { backgroundColor: '#151113', borderTopLeftRadius: 28, borderTopRightRadius: 28, borderWidth: 1, borderColor: C.lineStrong, paddingHorizontal: 18, paddingTop: 10 },
+  handle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: C.lineStrong, marginBottom: 12 },
+  comment: { flexDirection: 'row', gap: 12, paddingVertical: 6 },
+  at: { borderRadius: 8, paddingHorizontal: 7, paddingVertical: 3, alignSelf: 'flex-start', marginTop: 1 },
+  atText: { fontFamily: F.mono, fontSize: 12 },
   author: { fontFamily: F.semi, fontSize: 14, color: C.bone },
   body: { fontSize: 15, lineHeight: 21, color: C.text, marginTop: 2 },
-  lyrics: { fontSize: 16, lineHeight: 26, color: C.text },
 });

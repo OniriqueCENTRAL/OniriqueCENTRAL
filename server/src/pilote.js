@@ -280,7 +280,7 @@ export async function make(userId, need, at = now()) {
 
     // Une consigne qui nomme un dossier de la banque CUT (consignes.js) : l'atelier ne monte que ses vidéos (ou les écarte), tant qu'il en reste.
     // Choisies par l'artiste, elles passent même quand les extraits de films sont coupés : montées en série, comme un univers visuel.
-    const toldFolder = toldRules.find((r) => r.param === 'dossier');
+    const toldFolder = toldRules.find((r) => r.param === 'dossier') || (need.variant?.folder ? { op: 'privilegier', value: need.variant.folder } : null); // le dossier choisi dans l'appli
     let bank = await backgroundsOf(userId, toldFolder?.op === 'privilegier' ? toldFolder.value : null);
     const turn = get('SELECT COUNT(*) AS n FROM cut_videos WHERE user_id = ? AND made = 1', userId).n;
     // Les extraits de films d'un côté, les univers visuels de l'autre ; et ce qui a déjà été montré, pour ne pas le refaire.

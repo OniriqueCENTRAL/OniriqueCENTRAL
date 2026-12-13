@@ -12,6 +12,8 @@ import { HttpError, can, rateLimit } from './auth.js';
 import { GENES, genesOfEdit } from './apprentissage.js';
 import { activeSongs, json, newId } from './selection.js';
 import { songKey } from './cockpitsongs.js';
+import { judgedOk } from './accroches.js';
+import { MOUNTED } from './pilotregles.js';
 
 const DAY = 86_400_000;
 db.exec(`CREATE TABLE IF NOT EXISTS cut_videos (
@@ -164,11 +166,53 @@ export function winnersOf(userId, at = now()) {
   return out.sort((a, b) => b.lift - a.lift).slice(0, 12);
 }
 
+
+// ——— « Créer une vidéo » de l'appli mobile : sans vidéo d'origine, l'artiste choisit le morceau (en campagne), la phrase qui ouvre la vidéo et
+// le dossier de sa banque de fonds (ou toute la banque) ; l'atelier la monte dans la même file que les variantes, à son style (pilote.js).
+const ORDER_LABEL = 'Vidéo demandée depuis l’appli';
+const atelierOn = (userId) => get('SELECT pilot FROM cockpit_settings WHERE user_id = ?', userId)?.pilot === 1;
+export function requestOrder(userId, phraseId, folder = '', at = now()) {
+  const phrase = get('SELECT * FROM cockpit_phrases WHERE id = ? AND user_id = ? AND COALESCE(hidden, 0) = 0', phraseId, userId);
+  if (!phrase) throw new HttpError(404, 'Phrase introuvable.');
+  const song = songKey(phrase.title);
+  if (!activeSongs(userId, at).has(song)) throw new HttpError(400, 'Ce morceau n’est pas en campagne : mets-le en campagne dans le Cockpit.');
+  if (!judgedOk(phrase)) throw new HttpError(400, 'Cette phrase a été jugée trop faible pour ouvrir une vidéo : prends-en une autre.');
+  folder = String(folder || '').slice(0, 100);
+  if (folder && !get('SELECT 1 FROM cut_bg_folders WHERE user_id = ? AND name = ?', userId, folder)) throw new HttpError(400, 'Dossier de fonds introuvable.');
+  if (!atelierOn(userId)) throw new HttpError(409, 'L’atelier du Cockpit est éteint pour ton compte : rallume le pilote dans le Cockpit sur onirique.store.');
+  if (get("SELECT COUNT(*) AS n FROM cockpit_generations WHERE user_id = ? AND via = 'variante' AND status IN ('demandee', 'en cours')", userId).n >= PENDING_MAX)
+    throw new HttpError(409, `${PENDING_MAX} vidéos attendent déjà l’atelier : reviens quand elles sont prêtes.`);
+  const id = newId(), variant = { parent: null, kind: 'commande', platform: 'tiktok', genes: {}, phraseId: phrase.id, folder };
+  run("INSERT INTO cockpit_generations (id, user_id, song, phrase_id, format, via, recipe, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'variante', ?, 'demandee', ?, ?)",
+    id, userId, song, phrase.id, MOUNTED[1], JSON.stringify({ variant }), at, at);
+  return { id };
+}
+/** Ce qu'il faut à l'appli pour composer : les morceaux en campagne et leurs phrases, les dossiers de fonds, et les commandes de ces 3 jours. */
+export function orderView(userId, at = now()) {
+  const active = activeSongs(userId, at), songs = new Map();
+  for (const p of all('SELECT id, title, text, at, note FROM cockpit_phrases WHERE user_id = ? AND COALESCE(hidden, 0) = 0 ORDER BY COALESCE(note, 0) DESC, id', userId)) {
+    const key = songKey(p.title);
+    if (!active.has(key) || !judgedOk(p)) continue;
+    if (!songs.has(key)) songs.set(key, { key, title: p.title, phrases: [] });
+    songs.get(key).phrases.push({ id: p.id, text: p.text, at: p.at });
+  }
+  const bgs = all('SELECT id, folder_id, mime FROM cut_backgrounds WHERE user_id = ? ORDER BY id', userId);
+  const folders = all('SELECT id, name FROM cut_bg_folders WHERE user_id = ? ORDER BY name COLLATE NOCASE', userId).map((f) => {
+    const mine = bgs.filter((b) => b.folder_id === f.id);
+    return { name: f.name, count: mine.length, cover: (mine.find((b) => b.mime.startsWith('image/')) || mine[0])?.id || null };
+  }).filter((f) => f.count);
+  const texts = new Map(all('SELECT id, text FROM cockpit_phrases WHERE user_id = ?', userId).map((p) => [p.id, p.text]));
+  const orders = all("SELECT id, phrase_id, status, error, video_id, recipe, created_at FROM cockpit_generations WHERE user_id = ? AND via = 'variante' AND created_at > ? ORDER BY created_at DESC", userId, at - 3 * DAY)
+    .filter((g) => json(g.recipe, {}).variant?.kind === 'commande')
+    .map((g) => ({ id: g.id, status: g.status, phrase: texts.get(g.phrase_id) || '', error: g.error || null, videoId: g.video_id || null, folder: json(g.recipe, {}).variant.folder || '', createdAt: g.created_at }));
+  return { songs: [...songs.values()], folders, total: bgs.length, orders, atelier: atelierOn(userId), max: PENDING_MAX };
+}
+
 export function mountVariantes(app, { requireUser, wake = () => {} }) {
   const member = (req, _res, next) => (can(req.user, 'cockpit') ? next() : next(new HttpError(403, 'Le Cockpit est réservé aux membres ONIRIQUE et aux abonnés CLOUD qui ont pris l’option Cockpit.')));
   app.get('/api/cockpit/variantes', requireUser, member, (req, res) => {
     const pending = all("SELECT id, recipe, status, created_at FROM cockpit_generations WHERE user_id = ? AND via = 'variante' AND status IN ('demandee', 'en cours') ORDER BY created_at", req.user.id)
-      .map((g) => { const r = json(g.recipe, {}).variant || {}; return { generation: g.id, status: g.status, parent: r.parent, label: KINDS[r.kind]?.label || r.kind, platform: PLATFORMS[r.platform]?.label }; });
+      .map((g) => { const r = json(g.recipe, {}).variant || {}; return { generation: g.id, status: g.status, parent: r.parent, label: KINDS[r.kind]?.label || (r.kind === 'commande' ? ORDER_LABEL : r.kind), platform: PLATFORMS[r.platform]?.label }; });
     res.json({ winners: winnersOf(req.user.id), pending, kinds: Object.fromEntries(Object.entries(KINDS).map(([k, x]) => [k, x.label])), platforms: PLATFORMS, limits: { pending: PENDING_MAX, perParent: PER_PARENT, perRequest: PER_REQUEST } });
   });
   app.get('/api/cockpit/variantes/:id', requireUser, member, (req, res) => {
@@ -180,6 +224,13 @@ export function mountVariantes(app, { requireUser, wake = () => {} }) {
     const r = requestVariants(req.user.id, Number(req.params.id) || 0, req.body?.kinds, String(req.body?.platform || 'tiktok'));
     if (r.queued.length) wake(req.user.id);
     res.status(r.queued.length ? 201 : 200).json(r);
+  });
+  app.get('/api/cut/commande', requireUser, member, (req, res) => res.json(orderView(req.user.id)));
+  app.post('/api/cut/commande', requireUser, member, (req, res) => {
+    rateLimit(`commande:${req.user.id}`, 30, DAY);
+    const r = requestOrder(req.user.id, Number(req.body?.phraseId) || 0, req.body?.folder);
+    wake(req.user.id);
+    res.status(201).json(r);
   });
   // Annuler une variante pas encore montée (rien n'a été fabriqué).
   app.delete('/api/cockpit/variantes/demande/:generation', requireUser, member, (req, res) => {

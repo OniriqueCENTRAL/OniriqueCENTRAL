@@ -234,6 +234,28 @@ try {
     assert.equal(E.forGeneration(nova.id, 'lune'), null, 'les variantes ne déclenchent pas d’essai');
   });
 
+  await step('11 bis. appli mobile : une vidéo commandée sans vidéo d’origine, sur un morceau en campagne, avec le dossier de fonds choisi', async () => {
+    run("UPDATE cockpit_generations SET status = 'annulee' WHERE user_id = ? AND via = 'variante' AND status = 'demandee'", nova.id);
+    const folder = Number(run("INSERT INTO cut_bg_folders (user_id, name, created_at) VALUES (?, 'Nuit', ?)", nova.id, Date.now()).lastInsertRowid);
+    run("INSERT INTO cut_backgrounds (user_id, name, stored_as, mime, size, created_at, folder_id) VALUES (?, 'ville', 'bg1', 'video/mp4', 1, ?, ?)", nova.id, Date.now(), folder);
+    const got0 = await call(nova.token, 'GET', '/cut/commande'), view = got0.data;
+    assert.equal(got0.status, 200, JSON.stringify(got0.data));
+    assert.deepEqual(view.songs.map((s) => s.key), ['lune'], 'seulement les morceaux en campagne');
+    assert.equal(view.folders[0].name, 'Nuit'); assert.equal(view.folders[0].count, 1); assert.ok(view.atelier);
+    assert.equal((await call(kara.token, 'POST', '/cut/commande', { phraseId: p1 })).status, 404, 'la phrase d’un autre');
+    assert.equal((await call(nova.token, 'POST', '/cut/commande', { phraseId: p1, folder: 'Inconnu' })).status, 400);
+    assert.equal((await call(simple.token, 'GET', '/cut/commande')).status, 403);
+    assert.equal((await call(nova.token, 'POST', '/cut/commande', { phraseId: p1, folder: 'Nuit' })).status, 201);
+    assert.equal((await call(nova.token, 'GET', '/cut/commande')).data.orders[0].status, 'demandee');
+    let got = null;
+    await P.workshop(Date.now() + 11 * 60_000, async (_u, need) => { got = need; return 1; });
+    assert.ok(got?.variant && got.variant.parent === null && got.variant.folder === 'Nuit' && got.phraseId === p1 && got.format === 'Univers visuel en série');
+    run("UPDATE cockpit_settings SET pilot = 0 WHERE user_id = ?", nova.id);
+    assert.equal((await call(nova.token, 'POST', '/cut/commande', { phraseId: p1 })).status, 409, 'atelier éteint : on le dit');
+    run("UPDATE cockpit_settings SET pilot = 1 WHERE user_id = ?", nova.id);
+    run("UPDATE cockpit_generations SET status = 'annulee' WHERE user_id = ? AND via = 'variante' AND status = 'demandee'", nova.id);
+  });
+
   // ——— PHASES 5 et 6 : créateurs & UGC, réseau professionnel ———
   await step('12. UGC : jamais rattachée sur un simple nom, son officiel reconnu, confirmation et correction par l’artiste', async () => {
     run("INSERT INTO cockpit_posts (user_id, network, url, posted_at, views, song, music_id, created_at) VALUES (?, 'tiktok', 'own1', ?, 900, 'lune', '7300000000000000001', ?)", nova.id, Date.now() - 5 * DAY, Date.now());
