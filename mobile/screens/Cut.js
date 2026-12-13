@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
 import { call, copy, full, shareVideo, upload } from '../api';
 import { Button, C, Card, Chip, Empty, F, Failed, Field, H1, H2, Kicker, Loading, ND, P, Page, Press, Rise, Segments, Small, buzz, plural, shared, since, tap, useA, useBreath, useToast } from '../ui';
-import { Aurora, Fade, Shine } from '../fx';
+import { Aurora, Fade, Orbit, Shine, Sphere, Tilt, useSpin } from '../fx';
 
 const library = shared('/api/cut/library');
 const useLibrary = () => library.use(call);
@@ -58,6 +58,7 @@ function CreateCard({ onPress, orders }) {
   const off = orders && !orders.atelier;
   return (
     <Rise>
+      <Tilt x={7} y={5} duration={5200}>
       <Press onPress={onPress} style={[c.create, { borderColor: A.a(0.5) }]} accessibilityLabel="Créer une vidéo TikTok" scaleTo={0.97}>
         <LinearGradient colors={[A.a(0.55), A.aLo(0.9)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
         <Shine width={420} />
@@ -70,7 +71,21 @@ function CreateCard({ onPress, orders }) {
           <Text style={{ color: A.acc, fontSize: 30, lineHeight: 34, fontWeight: '300' }}>+</Text>
         </Animated.View>
       </Press>
+      </Tilt>
     </Rise>
+  );
+}
+
+/** Une pellicule qui défile : l'atelier travaille. */
+function Film({ height = 22 }) {
+  const A = useA();
+  const t = useSpin(1800);
+  return (
+    <View style={{ height, overflow: 'hidden', borderRadius: 4, marginTop: 8, backgroundColor: 'rgba(0,0,0,0.35)' }}>
+      <Animated.View style={{ flexDirection: 'row', gap: 4, paddingVertical: 4, transform: [{ translateX: t.interpolate({ inputRange: [0, 1], outputRange: [0, -36] }) }] }}>
+        {Array.from({ length: 16 }, (_, i) => <View key={i} style={{ width: 32, height: height - 8, borderRadius: 3, backgroundColor: i % 3 === 0 ? A.a(0.7) : A.a(0.28) }} />)}
+      </Animated.View>
+    </View>
   );
 }
 
@@ -93,7 +108,7 @@ function Orders({ data, navigation }) {
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={[c.orderState, { color: o.status === 'echec' ? C.emberHi : A.hi }]}>{ORDER[o.status]}</Text>
               <Text style={c.orderText} numberOfLines={1}>« {o.phrase} »</Text>
-              {o.status === 'echec' && o.error ? <Small numberOfLines={2}>{o.error}</Small> : busy ? <Small>Quelques minutes. Elle arrivera dans Mes vidéos.</Small> : null}
+              {o.status === 'echec' && o.error ? <Small numberOfLines={2}>{o.error}</Small> : busy ? <><Small>Quelques minutes. Elle arrivera dans Mes vidéos.</Small><Film /></> : null}
             </View>
             {o.status === 'prete' ? <Text style={{ color: C.muted, fontSize: 24 }}>›</Text> : null}
           </Press>
@@ -135,7 +150,7 @@ function Videos({ navigation }) {
           {list.map((v, i) => (
             <Rise key={v.id} delay={Math.min(i, 8) * 50} style={{ width: tile }}>
               <Press onPress={() => navigation.navigate('Video', { id: v.id })} accessibilityLabel={`${v.name}${v.tiktokAt ? ', publiée' : ''}`}>
-                <View style={[c.poster, { width: tile, height: tile * 16 / 9 }]}>
+                <View style={[c.poster, { width: tile, height: tile * 16 / 9, transform: [{ perspective: 800 }, { rotateY: i % 2 ? '-6deg' : '6deg' }] }]}>
                   <Text style={c.ph}>▶</Text>
                   <Image source={full(v.poster)} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} recyclingKey={String(v.id)} />
                   <Fade from="transparent" to="rgba(9,8,10,0.8)" style={{ top: '55%' }} />
@@ -237,8 +252,9 @@ function Backgrounds() {
   const ratio = data?.max ? Math.min(1, data.used / data.max) : 0;
   useEffect(() => { Animated.timing(fill, { toValue: ratio, duration: 900, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); }, [ratio, fill]);
   if (!data) return error ? <Failed error={error} retry={load} /> : <Loading />;
-  const list = data.backgrounds.filter((b) => folder === null || b.folderId === folder);
-  const tile = (width - 36 - 16) / 3;
+  const list = data.backgrounds;
+  const tile = (width - 36 - 24) / 4;
+  const inFolder = (b) => folder === null || b.folderId === folder;
 
   const add = async () => {
     if (ND) {
@@ -282,16 +298,17 @@ function Backgrounds() {
         </ScrollView>
       )}
       {list.length === 0 ? <Empty title="Aucun fond ici" text="Ajoute des vidéos ou des photos depuis ta galerie." /> : (
-        <View style={[c.grid, { gap: 8 }]}>
+        <Tilt x={4} y={5} duration={6000} style={[c.grid, { gap: 8 }]}>
           {list.map((b, i) => (
             <Rise key={b.id} delay={Math.min(i, 12) * 35} style={{ width: tile }}>
-              <Press onPress={() => setOpen(b)} onLongPress={() => remove(b)} accessibilityLabel={`${b.name}. Toucher pour voir, appui long pour retirer.`}>
-                <BgTile b={b} w={tile} h={tile * 1.45} />
+              <Press onPress={() => setOpen(b)} onLongPress={() => remove(b)} accessibilityLabel={`${b.name}. Toucher pour voir, appui long pour retirer.`}
+                style={{ opacity: inFolder(b) ? 1 : 0.22, transform: [{ perspective: 700 }, { rotateY: `${[16, 6, -6, -16][i % 4]}deg` }, { scale: inFolder(b) ? 1 : 0.94 }] }}>
+                <BgTile b={b} w={tile} h={tile * 1.5} />
                 <Text style={c.bgName} numberOfLines={1}>{b.name}</Text>
               </Press>
             </Rise>
           ))}
-        </View>
+        </Tilt>
       )}
       <Modal visible={!!open} transparent animationType="fade" onRequestClose={() => setOpen(null)}>
         {open && <BgPreview b={open} onClose={() => setOpen(null)} onRemove={() => remove(open)} />}
@@ -367,10 +384,9 @@ export function Creer({ navigation }) {
       await call('/api/cut/commande', { phraseId: ph.id, folder });
       buzz();
       setDone(true);
-      setTimeout(() => navigation.goBack(), 1700);
     } catch (e) { toast(e.message, true); setSending(false); }
   };
-  if (done) return <Sent phrase={ph.text} />;
+  if (done) return <Sent phrase={ph.text} onBack={() => navigation.goBack()} />;
 
   return (
     <View style={{ flex: 1, backgroundColor: C.night }}>
@@ -475,7 +491,7 @@ function FolderChoice({ name, count, items, on, onPress }) {
 function Preview({ phrase, pool, title }) {
   const A = useA();
   const { width, height } = useWindowDimensions();
-  const w = Math.min(width * 0.62, (height * 0.48) * 9 / 16), h = w * 16 / 9;
+  const w = Math.min(width * 0.56, (height * 0.44) * 9 / 16), h = w * 16 / 9;
   const words = phrase.split(/\s+/);
   const [k, setK] = useState(0);
   const [shot, setShot] = useState(0);
@@ -485,7 +501,13 @@ function Preview({ phrase, pool, title }) {
     return () => { clearInterval(t); clearInterval(u); };
   }, [words.length]);
   const b = pool[shot % Math.max(1, pool.length)];
+  const t = useSpin(12000);
+  const thumbs = pool.slice(0, 6).map((x) => <BgTile key={x.id} b={x} w={54} h={84} />);
+  const orbit = { items: thumbs, t, radius: (width - 36) / 2 - 30, top: h / 2 - 42, itemW: 54, itemH: 84 };
   return (
+    <View style={{ width: width - 36, height: h + 34, alignItems: 'center', justifyContent: 'center' }}>
+    {thumbs.length > 1 ? <Orbit {...orbit} layer="back" /> : null}
+    <Tilt x={6} y={12} duration={4800}>
     <Rise style={[c.phone, { width: w + 14, height: h + 14, borderColor: A.a(0.5), shadowColor: A.acc }]}>
       <View style={{ width: w, height: h, borderRadius: 26, overflow: 'hidden', backgroundColor: '#000' }}>
         {b ? (isImage(b) ? <Image key={b.id} source={full(b.url)} style={StyleSheet.absoluteFill} contentFit="cover" transition={400} /> : <PreviewVideo key={b.id} url={full(b.url)} />) : null}
@@ -499,24 +521,31 @@ function Preview({ phrase, pool, title }) {
         <Text style={c.sound} numberOfLines={1}>♪ {title}</Text>
       </View>
     </Rise>
+    </Tilt>
+    {thumbs.length > 1 ? <Orbit {...orbit} layer="front" /> : null}
+    </View>
   );
 }
 
-/** La commande est partie : une coche qui éclate, puis retour à CUT. */
-function Sent({ phrase }) {
+/** La commande est partie : une sphère cochée, la pellicule qui défile, et le retour à CUT. */
+function Sent({ phrase, onBack }) {
   const A = useA();
   const v = useRef(new Animated.Value(0)).current;
   useEffect(() => { Animated.spring(v, { toValue: 1, useNativeDriver: ND, speed: 8, bounciness: 14 }).start(); }, [v]);
   return (
     <View style={{ flex: 1, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center', padding: 30, gap: 16 }}>
       <Aurora height={600} strength={0.35} />
-      <Animated.View style={[c.burst, { backgroundColor: A.acc, shadowColor: A.acc, transform: [{ scale: v }] }]}>
-        <Text style={{ color: A.on, fontSize: 44, fontWeight: '700' }}>✓</Text>
+      <Animated.View style={{ transform: [{ scale: v }] }}>
+        <Tilt x={10} y={16}>
+          <Sphere size={120} hex={A.hex} style={{ shadowColor: A.acc, shadowOpacity: 0.8, shadowRadius: 40 }}><Text style={{ color: '#fff', fontSize: 48, fontWeight: '700' }}>✓</Text></Sphere>
+        </Tilt>
       </Animated.View>
       <Animated.View style={{ opacity: v, alignItems: 'center', gap: 8 }}>
         <H2 style={{ textAlign: 'center' }}>C’est parti</H2>
         <P muted style={{ textAlign: 'center' }}>L’atelier monte « {phrase} ». Elle arrive dans Mes vidéos d’ici quelques minutes.</P>
+        <View style={{ width: 220 }}><Film height={26} /></View>
       </Animated.View>
+      <Animated.View style={{ opacity: v, alignSelf: 'stretch', marginTop: 12 }}><Button kind="main" label="Retour à CUT" onPress={onBack} /></Animated.View>
     </View>
   );
 }
@@ -565,5 +594,4 @@ const c = StyleSheet.create({
   tiktokSide: { position: 'absolute', right: 10, bottom: 70, gap: 16, alignItems: 'center' },
   sound: { position: 'absolute', left: 12, right: 50, bottom: 14, color: '#fff', fontSize: 12, fontFamily: F.semi },
   footer: { flexDirection: 'row', gap: 10, paddingHorizontal: 18, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.lineStrong, backgroundColor: C.night },
-  burst: { width: 110, height: 110, borderRadius: 55, alignItems: 'center', justifyContent: 'center', shadowOpacity: 0.8, shadowRadius: 40, elevation: 14 },
 });

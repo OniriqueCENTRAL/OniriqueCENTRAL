@@ -6,7 +6,7 @@ import { NavigationContainer, DarkTheme, createNavigationContainerRef } from '@r
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { call, store, token, whenExpired } from './api';
-import { AccentProvider, C, DEFAULT_ACCENT, F, Loading, ToastHost, accentOf } from './ui';
+import { AccentProvider, C, DEFAULT_ACCENT, F, Loading, ToastHost, accentOf, setFeel } from './ui';
 import { MiniPlayer, PlayerProvider, usePlayer } from './player';
 import { Home, Login, Me } from './screens/Accueil';
 import { CloudList, Lecteur, Project } from './screens/Cloud';
@@ -30,6 +30,7 @@ export default function App() {
   const refreshMe = () => call('/api/me').then(setMe);
   useEffect(() => {
     store.get(ACCENT).then((v) => v && setAccent((x) => x || v)).catch(() => {});
+    store.get('onirique-vibrations').then((v) => setFeel(v !== 'non')).catch(() => {});
     whenExpired(() => { token.clear(); setMe(null); });
     token.get().then((t) => (t ? refreshMe().catch(() => setMe(null)) : setMe(null)));
   }, []);

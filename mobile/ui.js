@@ -14,8 +14,12 @@ export const C = {
 };
 export const F = { display: 'Unbounded', semi: 'HankenGrotesk', mono: 'JetBrainsMono' };
 export const ND = Platform.OS !== 'web'; // les animations natives n'existent pas dans le navigateur
-export const tap = () => { if (ND) Haptics.selectionAsync().catch(() => {}); };
-export const buzz = () => { if (ND) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); };
+// Les vibrations (réglables dans Réglages, gardées sur le téléphone).
+let feel = true;
+export const feelOn = () => feel;
+export const setFeel = (on) => { feel = on; };
+export const tap = () => { if (ND && feel) Haptics.selectionAsync().catch(() => {}); };
+export const buzz = () => { if (ND && feel) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}); };
 
 // ——— La couleur du compte (Paramètres du compte, sur le site comme ici) : mêmes choix et même calcul que site/assets/accent.js ———
 export const DEFAULT_ACCENT = '#e5384a';

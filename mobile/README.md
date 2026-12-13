@@ -26,9 +26,22 @@ Restent sur le site, volontairement : le montage CUT plan par plan, les réglage
 fine du Cloud (paroles, crédits, splits, packs, dossiers, pages de liens), l'abonnement.
 
 D.A : `ui.js` (couleurs « Nuit & Braise » et couleur du compte via `useA()`, Unbounded, Hanken Grotesk,
-JetBrains Mono, composants animés). Effets : `fx.js` (anneau, halo, reflet, forme d'onde). Lecteur : `player.js`.
+JetBrains Mono, composants animés). Effets : `fx.js` (anneau, halo, reflet, forme d'onde, et les pièces en 3D : vinyle,
+sphère, plan qui oscille, poussière, colonnes en relief, orbite). Lecteur : `player.js`.
 
-## Essayer sur ce PC, sans téléphone
+## Essayer avec son vrai compte, sur ce PC
+
+Depuis `mobile/` :
+
+```
+npm run vrai
+```
+
+L'appli s'ouvre sur http://localhost:8081, branchée sur le vrai serveur onirique.store : on s'y connecte avec son
+compte, comme sur le site. Rien n'est mis en ligne : la page n'existe que sur ce PC (et sur le Wi-Fi de la maison, à
+l'adresse que donne Expo). Tout ce qu'on y fait est réel : publier, commander une vidéo, changer la couleur du compte.
+
+## Essayer sur ce PC, sans téléphone ni vrai compte
 
 Deux terminaux, depuis `mobile/` :
 

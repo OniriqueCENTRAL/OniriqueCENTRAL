@@ -34,7 +34,8 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "essai": "node serveur-essai.mjs"
+    "essai": "node serveur-essai.mjs",
+    "vrai": "node vrai.mjs"
   },
   "private": true
 }

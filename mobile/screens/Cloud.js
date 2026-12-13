@@ -2,7 +2,7 @@
 // mot à mot), partager, commenter au bon moment, ajouter un son ou une version. L'édition fine (crédits, splits, mails
 // de pack, pages de liens, dossiers) reste sur le site.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { VideoView, useVideoPlayer } from 'expo-video';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as DocumentPicker from 'expo-document-picker';
 import { call, copy, full, shareLink, upload } from '../api';
 import { Bars, Button, C, Chip, Empty, F, Failed, Field, Kicker, Loading, ND, P, Page, Press, Rise, Row, Segments, Small, clock, plural, shared, since, tap, useA, useBreath, useToast } from '../ui';
-import { Aurora, Fade, Wave } from '../fx';
+import { Aurora, Fade, Tilt, Vinyl, Wave } from '../fx';
 import { MINI_HEIGHT, usePlayer, versionOf } from '../player';
 
 // Une seule lecture de « Mes sons » partagée par les écrans du Cloud.
@@ -71,6 +71,98 @@ function LoopVideo({ url }) {
   return <VideoView player={v} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} allowsPictureInPicture={false} />;
 }
 
+/** Les projets en carrousel 3D : celui du milieu de face, les autres tournés sur les côtés ; on glisse ou on touche. */
+function Flow({ list, sel, onSel, onOpen }) {
+  const A = useA();
+  const pos = useRef(new Animated.Value(sel)).current;
+  const start = useRef(sel);
+  const selRef = useRef(sel);
+  selRef.current = sel;
+  const go = (i) => {
+    const k = Math.max(0, Math.min(list.length - 1, i));
+    Animated.spring(pos, { toValue: k, useNativeDriver: ND, speed: 14, bounciness: 6 }).start();
+    if (k !== selRef.current) { tap(); onSel(k); }
+  };
+  useEffect(() => { if (sel > list.length - 1) go(list.length - 1); }, [list.length]); // eslint-disable-line
+  const pan = useRef(PanResponder.create({
+    onMoveShouldSetPanResponderCapture: (_, g) => Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy),
+    onPanResponderGrant: () => { pos.stopAnimation((v) => { start.current = v; }); },
+    onPanResponderMove: (_, g) => pos.setValue(start.current - g.dx / STEP),
+    onPanResponderRelease: (_, g) => go(Math.round(start.current - (g.dx + g.vx * 160) / STEP)),
+    onPanResponderTerminate: () => go(selRef.current),
+  })).current;
+  const near = list.map((p, i) => [p, i]).filter(([, i]) => Math.abs(i - sel) <= 3);
+  return (
+    <View style={st.flow} {...pan.panHandlers}>
+      <LinearGradient pointerEvents="none" colors={[A.a(0), A.a(0.28), A.a(0)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={st.floor} />
+      {near.sort(([, a], [, b]) => Math.abs(b - sel) - Math.abs(a - sel)).map(([p, i]) => {
+        const r = [i - 3, i - 2, i - 1, i, i + 1, i + 2, i + 3];
+        return (
+          <Animated.View key={p.id} style={[st.flowItem, {
+            opacity: pos.interpolate({ inputRange: r, outputRange: [0, 0.45, 0.75, 1, 0.75, 0.45, 0], extrapolate: 'clamp' }),
+            transform: [
+              { perspective: 900 },
+              { translateX: pos.interpolate({ inputRange: r, outputRange: [330, 220, 112, 0, -112, -220, -330], extrapolate: 'clamp' }) },
+              { rotateY: pos.interpolate({ inputRange: r, outputRange: ['-60deg', '-56deg', '-52deg', '0deg', '52deg', '56deg', '60deg'], extrapolate: 'clamp' }) },
+              { scale: pos.interpolate({ inputRange: r, outputRange: [0.8, 0.84, 0.9, 1, 0.9, 0.84, 0.8], extrapolate: 'clamp' }) },
+            ] }]}>
+            <Pressable onPress={() => (i === sel ? onOpen(p) : go(i))} accessibilityRole="button" accessibilityLabel={i === sel ? `Ouvrir ${p.title}` : `Voir ${p.title}`}>
+              <Cover project={p} size={170} radius={22} style={st.flowCover} />
+            </Pressable>
+          </Animated.View>
+        );
+      })}
+    </View>
+  );
+}
+const STEP = 112;
+
+/** Le projet choisi dans le carrousel : son titre, écouter, partager, et ses titres. */
+function Picked({ list, navigation, data, reload }) {
+  const A = useA();
+  const player = usePlayer();
+  const toast = useToast();
+  const [sel, setSel] = useState(0);
+  const p = list[Math.min(sel, list.length - 1)];
+  const playable = p.tracks.filter((t) => !t.locked && t.versions.length);
+  const open = (x) => navigation.navigate('Projet', { id: x.id });
+  const playTrack = (t) => {
+    if (t.locked) return toast('Ce son est privé.', true);
+    if (player.now?.track.id === t.id) return navigation.navigate('Lecteur');
+    player.play(t, p, playable);
+  };
+  return (
+    <>
+      <Flow list={list} sel={sel} onSel={setSel} onOpen={open} />
+      <Rise key={p.id} y={10} style={{ alignItems: 'center', gap: 4 }}>
+        <Text style={[st.heroTitle, { fontSize: 22, lineHeight: 30 }]} numberOfLines={2}>{p.title}</Text>
+        <Small>{[p.mine ? p.artist : p.owner?.name, plural(p.tracks.length, 'titre'), p.releaseDate && `sortie le ${new Date(p.releaseDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`].filter(Boolean).join(' · ')}</Small>
+        <View style={{ flexDirection: 'row', gap: 6, marginTop: 2 }}>
+          {p.kind === 'pack' && <Chip label="Pack" tone="ember" />}
+          {p.collaborators.length > 0 && <Chip label={plural(p.collaborators.length + 1, 'membre')} />}
+        </View>
+      </Rise>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button kind="main" icon="▶" label="Écouter" style={{ flex: 1 }} disabled={!playable.length} onPress={() => { player.play(playable[0], p, playable); navigation.navigate('Lecteur'); }} />
+        <Button icon="↗" label="Partager" style={{ flex: 1 }} onPress={() => shareProject(p, data, toast, reload)} />
+      </View>
+      <View style={st.list}>
+        {p.tracks.length === 0 && <P muted style={{ padding: 16 }}>Aucun titre pour l’instant.</P>}
+        {p.tracks.slice(0, 8).map((t, i) => {
+          const on = player?.now?.track.id === t.id, v = t.versions.length ? versionOf(t) : null;
+          return (
+            <Row key={t.id} active={on} onPress={() => playTrack(t)} accessibilityLabel={on ? `Ouvrir le lecteur : ${t.title}` : `Écouter ${t.title}`}
+              left={<View style={st.num}>{on ? <Bars playing={player.status.playing} color={A.hi} /> : <Text style={st.numText}>{i + 1}</Text>}</View>}
+              title={t.title} detail={[t.bpm ? `${t.bpm} BPM` : '', t.key, t.lyrics ? 'Paroles' : ''].filter(Boolean).join(' · ')}
+              right={v?.duration ? <Text style={[st.dur, { marginRight: 14 }]}>{clock(v.duration)}</Text> : null} />
+          );
+        })}
+        <Row last title="Ouvrir le projet" detail={p.tracks.length > 8 ? `Les ${p.tracks.length} titres, ajouter un son` : 'Ajouter un son, les retours'} onPress={() => open(p)} right={<Text style={st.chev}>›</Text>} />
+      </View>
+    </>
+  );
+}
+
 export function CloudList({ navigation }) {
   const { data, error, reload } = useSounds();
   const A = useA();
@@ -129,27 +221,7 @@ export function CloudList({ navigation }) {
         {shared_ > 0 && <Segments value={tab} onChange={setTab} items={[['mine', 'Mes projets'], ['shared', 'Partagés avec moi', shared_]]} />}
         {list.length === 0 ? (
           <Empty title={q ? 'Rien trouvé' : 'Aucun projet'} text={q ? 'Essaie un autre mot.' : 'Crée ton premier projet avec le + en haut, puis ajoute tes sons depuis ton téléphone.'} />
-        ) : list.map((p, i) => {
-          const on = player?.now?.project?.id === p.id;
-          return (
-            <Rise key={p.id} delay={Math.min(i, 10) * 45}>
-              <Press onPress={() => navigation.navigate('Projet', { id: p.id })} accessibilityLabel={`${p.title}, ${plural(p.tracks.length, 'titre')}`}
-                style={[st.project, on && { borderColor: A.a(0.35), backgroundColor: A.a(0.06) }]}>
-                <Cover project={p} size={66} radius={14} />
-                <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-                  <Text style={st.pTitle} numberOfLines={1}>{p.title}</Text>
-                  <Text style={st.pSub} numberOfLines={1}>{[p.mine ? p.artist : p.owner?.name, plural(p.tracks.length, 'titre')].filter(Boolean).join(' · ')}</Text>
-                  <View style={{ flexDirection: 'row', gap: 6, marginTop: 3 }}>
-                    {p.kind === 'pack' && <Chip label="Pack" tone="ember" />}
-                    {p.collaborators.length > 0 && <Chip label={plural(p.collaborators.length + 1, 'membre')} />}
-                    {p.releaseDate ? <Chip label={`Sortie ${new Date(p.releaseDate).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}`} /> : null}
-                  </View>
-                </View>
-                {on ? <Bars playing={player.status.playing} color={A.hi} /> : <Text style={st.chev}>›</Text>}
-              </Press>
-            </Rise>
-          );
-        })}
+        ) : <Picked key={tab + q} list={list} navigation={navigation} data={data} reload={reload} />}
       </Page>
     </View>
   );
@@ -229,6 +301,27 @@ export function Project({ route, navigation }) {
   );
 }
 
+/** La pochette en 3D et son vinyle : il sort sur la droite quand ça joue, tourne, et s'arrête à la pause. */
+function Deck({ project, size, playing }) {
+  const A = useA();
+  const out = useRef(new Animated.Value(playing ? 1 : 0)).current;
+  const halo = useBreath(1400, playing);
+  useEffect(() => { Animated.spring(out, { toValue: playing ? 1 : 0, useNativeDriver: ND, speed: 6, bounciness: 7 }).start(); }, [playing, out]);
+  const sleeve = size * 0.84, disc = sleeve * 0.94;
+  const slide = out.interpolate({ inputRange: [0, 1], outputRange: [sleeve * 0.16, sleeve * 0.42] });
+  return (
+    <Tilt x={8} y={10} duration={4200} style={{ width: sleeve + sleeve * 0.42, height: sleeve, alignSelf: 'center' }}>
+      <Animated.View style={[st.coverGlow, { width: sleeve, height: sleeve, borderRadius: 18, shadowColor: A.acc, opacity: halo.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] }) }]} />
+      <Animated.View style={{ position: 'absolute', top: (sleeve - disc) / 2, left: (sleeve - disc) / 2, transform: [{ translateX: slide }] }}>
+        <Vinyl size={disc} image={project?.cover ? full(project.cover) : null} spinning={playing} />
+      </Animated.View>
+      <Cover project={project} size={sleeve} radius={18} style={st.coverShadow} />
+      <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.18)', 'rgba(255,255,255,0)']} start={{ x: 0, y: 0 }} end={{ x: 0.7, y: 0.7 }}
+        style={{ position: 'absolute', width: sleeve, height: sleeve, borderRadius: 18 }} />
+    </Tilt>
+  );
+}
+
 /** Le temps de lecture lissé entre deux nouvelles du lecteur (elles arrivent toutes les 250 ms) : les mots s'allument au bon moment. */
 function useSmoothTime(status, on) {
   const base = useRef({ t: 0, at: 0 });
@@ -256,9 +349,6 @@ export function Lecteur({ navigation }) {
   const lines = useMemo(() => parseLyrics(x?.track.lyrics), [x?.track.lyrics]);
   const time = useSmoothTime(player.status, view === 'lyrics');
   const playing = player.status.playing;
-  const pop = useRef(new Animated.Value(playing ? 1 : 0)).current;
-  useEffect(() => { Animated.spring(pop, { toValue: playing ? 1 : 0, useNativeDriver: ND, speed: 12, bounciness: 8 }).start(); }, [playing, pop]);
-  const halo = useBreath(1400, playing);
 
   if (!x) return <View style={{ flex: 1, backgroundColor: C.night }}><Empty title="Rien en lecture" action={<Button label="Fermer" onPress={() => navigation.goBack()} />} /></View>;
   const { track: t, project: p } = x;
@@ -289,10 +379,7 @@ export function Lecteur({ navigation }) {
       <View style={{ flex: 1, justifyContent: 'center', overflow: 'hidden' }}>
         {view === 'lyrics' ? <Lyrics lines={lines} time={time} onSeek={(at) => { player.seek(at); if (!playing) player.toggle(); }} title={t.title} />
           : (
-            <Animated.View style={{ alignItems: 'center', transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }] }}>
-              <Animated.View style={[st.coverGlow, { width: coverSize, height: coverSize, borderRadius: 28, shadowColor: A.acc, opacity: halo.interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }) }]} />
-              <Cover project={p} size={coverSize} radius={28} />
-            </Animated.View>
+            <Deck project={p} size={coverSize} playing={playing} />
           )}
         {view === 'lyrics' ? <LinearGradient pointerEvents="none" colors={['rgba(9,8,10,0.9)', 'rgba(9,8,10,0)']} style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 56 }} /> : null}
       </View>
@@ -381,13 +468,17 @@ function Lyrics({ lines, time, onSeek, title }) {
   );
 }
 const Line = memo(function Line({ line, state, time, color, onPress }) {
-  const v = useRef(new Animated.Value(state === 'on' ? 1 : 0)).current;
-  useEffect(() => { Animated.spring(v, { toValue: state === 'on' ? 1 : 0, useNativeDriver: ND, speed: 14, bounciness: 5 }).start(); }, [state, v]);
+  // En profondeur : les lignes passées basculent vers le haut, la suivante attend penchée, celle chantée est de face.
+  const depth = { past: -1, on: 0, next: 1, plain: 0 }[state];
+  const v = useRef(new Animated.Value(depth)).current;
+  useEffect(() => { Animated.spring(v, { toValue: depth, useNativeDriver: ND, speed: 12, bounciness: 5 }).start(); }, [depth, v]);
   if (!line.text) return <Text style={[st.line, { fontSize: 22, color: C.muted }]}>{line.at != null ? '♪' : ' '}</Text>;
   const base = state === 'on' ? C.bone : state === 'past' ? 'rgba(244,236,236,0.32)' : state === 'plain' ? C.text : 'rgba(244,236,236,0.5)';
   return (
     <Pressable onPress={onPress && (() => { tap(); onPress(); })} disabled={!onPress} accessibilityRole={onPress ? 'button' : 'text'}>
-      <Animated.View style={{ transformOrigin: 'left center', transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }] }}>
+      <Animated.View style={{ transformOrigin: 'left center', transform: [{ perspective: 700 },
+        { rotateX: v.interpolate({ inputRange: [-1, 0, 1], outputRange: ['34deg', '0deg', '-16deg'] }) },
+        { scale: v.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.9, state === 'plain' ? 1 : 1.04, 0.95] }) }] }}>
         <Text style={[st.line, { color: base }]}>
           {state === 'on' && line.words
             ? line.words.map((w, k) => <Text key={k} style={{ color: w.at <= time + 0.05 ? C.bone : 'rgba(244,236,236,0.42)', textShadowColor: w.at <= time + 0.05 ? color : 'transparent', textShadowRadius: 14 }}>{w.text}{k < line.words.length - 1 ? ' ' : ''}</Text>)
@@ -487,6 +578,10 @@ const st = StyleSheet.create({
   pSub: { fontSize: 13.5, color: C.haze },
   chev: { fontSize: 26, color: C.muted, marginRight: 4 },
   hero: { position: 'absolute', top: 0, left: 0, right: 0, overflow: 'hidden' },
+  flow: { height: 210, marginHorizontal: -18, alignItems: 'center', justifyContent: 'center' },
+  flowItem: { position: 'absolute', top: 10 },
+  flowCover: { shadowColor: '#000', shadowOpacity: 0.6, shadowRadius: 22, shadowOffset: { width: 0, height: 16 }, elevation: 12 },
+  floor: { position: 'absolute', left: 30, right: 30, bottom: 2, height: 26, borderRadius: 999, opacity: 0.9 },
   coverShadow: { shadowColor: '#000', shadowOpacity: 0.6, shadowRadius: 24, shadowOffset: { width: 0, height: 12 } },
   heroTitle: { fontFamily: F.display, fontSize: 26, lineHeight: 32, color: C.bone, textAlign: 'center' },
   list: { backgroundColor: 'rgba(18,16,18,0.7)', borderRadius: 22, borderWidth: 1, borderColor: C.line, paddingLeft: 14 },

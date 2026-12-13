@@ -1,12 +1,13 @@
 // L'entrée de l'appli : la connexion, l'accueil à trois portes (CLOUD, COCKPIT, CUT) et les réglages du compte.
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Easing, KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { call, full, token, tz } from '../api';
-import { Button, C, CHOICES, Card, Chip, F, Field, Kicker, ND, P, Page, Press, Rise, Row, Small, plural, tap, useA, useBreath, useToast } from '../ui';
-import { Aurora } from '../fx';
+import { call, full, store, token, tz } from '../api';
+import { Button, C, CHOICES, Card, Chip, F, Field, Kicker, ND, P, Page, Press, Rise, Row, Small, buzz, feelOn, plural, setFeel, tap, useA, useBreath, useToast } from '../ui';
+import { Aurora, Dust, OrbitRing, Shine, Sphere, Tilt } from '../fx';
 import { usePlayer, MINI_HEIGHT } from '../player';
 
 const LOGOS = { Cloud: require('../assets/cloud.png'), Cockpit: require('../assets/cockpit.png'), Cut: require('../assets/cut.png') };
@@ -85,29 +86,88 @@ function Live({ color }) {
   );
 }
 
-/** L'accueil : trois grandes portes, avec ce qui attend derrière chacune. */
+/** Une petite flamme qui vacille (la série de jours tenus). */
+export function Flame({ color, size = 14 }) {
+  const b = useBreath(450);
+  return (
+    <Animated.View style={{ transformOrigin: 'bottom', transform: [{ scaleY: b.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.12] }) }, { rotate: b.interpolate({ inputRange: [0, 1], outputRange: ['-4deg', '4deg'] }) }] }}>
+      <Svg width={size} height={size} viewBox="0 0 24 24"><Path d="M12 2c1.5 5 6 6 6 12a6 6 0 0 1-12 0c0-3.5 2.5-5 2.5-8.5C11 7 12 9 12 11c1-2 0-6 0-9z" fill={color} /></Svg>
+    </Animated.View>
+  );
+}
+
+/** Les jours tenus d'affilée, jusqu'à aujourd'hui (aujourd'hui compte s'il est déjà tenu). */
+export const streakOf = (week, today) => {
+  const days = (week?.days || []).filter((d) => d.day <= today);
+  let k = 0;
+  for (let i = days.length - 1; i >= 0; i--) {
+    const d = days[i];
+    if (d.status === 'ok' || d.status === 'joker' || d.status === 'pause') { if (d.status === 'ok') k++; continue; }
+    if (d.day === today) continue;
+    break;
+  }
+  return k;
+};
+
+const Pill = ({ children }) => <View style={h.pill}>{children}</View>;
+
+/** Une porte : un panneau en verre teinté, le logo qui flotte devant, un reflet qui passe. */
+function Door({ d, i, hint, open, onPress }) {
+  const A = useA();
+  const { width } = useWindowDimensions();
+  const bob = useBreath(2600 + i * 300);
+  const first = i === 0;
+  return (
+    <Rise delay={220 + i * 120} y={30} style={{ flex: 1 }}>
+      <Press onPress={onPress} accessibilityLabel={`${d.name}. ${d.line}. ${hint?.text || ''}`} outer={{ flex: 1 }} scaleTo={0.96}
+        style={[h.door, { borderColor: first ? A.a(0.45) : 'rgba(255,255,255,0.08)', shadowColor: first ? A.acc : '#000' }]}>
+        <LinearGradient colors={first ? [A.a(0.42), 'rgba(20,16,20,0.95)'] : ['rgba(30,24,28,0.96)', 'rgba(16,13,16,0.96)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, { borderRadius: 30 }]} />
+        <View style={[StyleSheet.absoluteFill, { borderRadius: 30, overflow: 'hidden' }]}><Shine width={width} /></View>
+        <Animated.View style={{ transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [4, -5] }) }, { rotate: bob.interpolate({ inputRange: [0, 1], outputRange: ['-4deg', '4deg'] }) }, { scale: 1.06 }] }}>
+          <Image source={LOGOS[d.key]} style={h.doorLogo} contentFit="contain" />
+        </Animated.View>
+        <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
+          <Text style={h.doorName}>{d.name}</Text>
+          <Text style={h.doorLine} numberOfLines={2}>{hint?.line || d.line}</Text>
+          {open ? (hint ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 }}>
+              {hint.live ? <Live color={A.hi} /> : null}
+              <Text style={[h.hint, { color: A.hi }]} numberOfLines={1}>{hint.text}</Text>
+            </View>
+          ) : null) : <Chip label="Pas inclus" />}
+        </View>
+        <Text style={h.arrow}>›</Text>
+      </Press>
+    </Rise>
+  );
+}
+
+/** L'accueil : trois portes en relief qui oscillent, avec ce qui attend derrière chacune. */
 export function Home({ navigation, me }) {
   const insets = useSafeAreaInsets();
   const A = useA();
   const player = usePlayer();
   const rights = me.rights || [];
   const [hints, setHints] = useState({});
+  const [today, setToday] = useState({});
   const first = (me.user.name || '').split(/\s+/)[0];
 
   useEffect(() => {
     const load = () => {
       call('/api/me/sounds').then((d) => {
         const projects = d.projects.filter((p) => p.kind !== 'covers' && p.kind !== 'trash');
-        setHints((h) => ({ ...h, Cloud: { text: `${plural(projects.length, 'projet')} · ${plural(projects.reduce((s, p) => s + p.tracks.length, 0), 'titre')}` } }));
+        setHints((x) => ({ ...x, Cloud: { text: `${plural(projects.length, 'projet')} · ${plural(projects.reduce((s, p) => s + p.tracks.length, 0), 'titre')}` } }));
       }).catch(() => {});
       if (!rights.includes('cockpit')) return;
       call(`/api/cockpit/pilot?tz=${encodeURIComponent(tz)}`).then((d) => {
-        const ready = d.items.filter((i) => i.state === 'ready').length;
-        setHints((h) => ({ ...h, Cockpit: { text: ready ? `${plural(ready, 'vidéo')} à publier` : d.items.length ? 'L’atelier monte tes vidéos' : 'Journée à jour', live: ready > 0 } }));
+        const ready = d.items.filter((i) => i.state === 'ready').length, total = d.items.length + d.done.length;
+        setToday((x) => ({ ...x, ready }));
+        setHints((x) => ({ ...x, Cockpit: { text: total ? `${d.done.length} / ${total} publiées` : 'Journée à jour', line: ready ? 'Ta promo du jour, prête à poster' : null, live: ready > 0 } }));
       }).catch(() => {});
+      call(`/api/cockpit?tz=${encodeURIComponent(tz)}`).then((s) => setToday((x) => ({ ...x, streak: streakOf(s.week, s.today.day) }))).catch(() => {});
       call('/api/cut/library').then((d) => {
         const waiting = d.videos.filter((v) => !v.tiktokAt).length;
-        setHints((h) => ({ ...h, Cut: { text: waiting ? `${plural(waiting, 'vidéo')} en attente` : plural(d.videos.length, 'vidéo'), live: waiting > 0 } }));
+        setHints((x) => ({ ...x, Cut: { text: waiting ? `${plural(waiting, 'vidéo')} en attente` : '+ Créer une vidéo', live: waiting > 0 } }));
       }).catch(() => {});
     };
     load();
@@ -116,61 +176,69 @@ export function Home({ navigation, me }) {
 
   const doors = [
     { key: 'Cloud', name: 'CLOUD', line: 'Tes sons, tes projets, tes collabs', right: null },
-    { key: 'Cockpit', name: 'COCKPIT', line: 'Ta promo du jour, prête à poster', right: 'cockpit' },
-    { key: 'Cut', name: 'CUT', line: 'Tes TikTok, montés depuis tes fonds', right: 'cockpit' },
+    { key: 'Cockpit', name: 'COCKPIT', line: 'Ta promo du jour', right: 'cockpit' },
+    { key: 'Cut', name: 'CUT', line: 'Un son, une phrase, tes fonds : c’est monté', right: 'cockpit' },
   ];
   const hour = new Date().getHours();
+  const now = player?.now;
+  if (now && !hints.Cloud?.line) hints.Cloud = { ...hints.Cloud, line: `Reprends ${now.track.title}`, live: player.status.playing };
   return (
     <View style={{ flex: 1, backgroundColor: C.night }}>
-      <Aurora height={460} strength={0.26} />
-      <View style={{ flex: 1, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 + (player?.now ? MINI_HEIGHT : 0), paddingHorizontal: 18 }}>
+      <Aurora height={480} strength={0.34} />
+      <Dust height={520} />
+      <View style={{ flex: 1, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 12 + (now ? MINI_HEIGHT : 0), paddingHorizontal: 18 }}>
         <View style={h.top}>
           <Text style={h.brand} accessibilityRole="header">ONIRIQUE</Text>
-          <Press onPress={() => navigation.navigate('Moi')} hitSlop={10} accessibilityLabel="Réglages et compte" scaleTo={0.9}>
-            {me.user.avatar ? <Image source={full(me.user.avatar)} style={[h.avatar, { borderColor: A.a(0.6) }]} />
-              : <View style={[h.avatar, { backgroundColor: A.lo, borderColor: A.a(0.6), alignItems: 'center', justifyContent: 'center' }]}><Text style={h.initialText}>{(first[0] || 'O').toUpperCase()}</Text></View>}
+          <Press onPress={() => navigation.navigate('Moi')} hitSlop={10} accessibilityLabel="Réglages et couleur" scaleTo={0.9}>
+            <View style={[h.avatarRing, { borderColor: A.acc, shadowColor: A.acc }]}>
+              {me.user.avatar ? <Image source={full(me.user.avatar)} style={h.avatar} />
+                : <View style={[h.avatar, { backgroundColor: A.lo, alignItems: 'center', justifyContent: 'center' }]}><Text style={h.initialText}>{(first[0] || 'O').toUpperCase()}</Text></View>}
+            </View>
           </Press>
         </View>
-        <Rise delay={60}><Kicker accent style={{ marginTop: 18 }}>{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</Kicker></Rise>
+        <Rise delay={60}><Kicker accent style={{ marginTop: 16 }}>{new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</Kicker></Rise>
         <Rise delay={120}><Text style={h.hello}>{hour < 5 || hour >= 18 ? 'Bonsoir' : 'Salut'}{first ? ` ${first}` : ''}</Text></Rise>
-        <View style={{ flex: 1, gap: 12 }}>
-          {doors.map((d, i) => {
-            const open = !d.right || rights.includes(d.right), hint = hints[d.key];
-            return (
-              <Rise key={d.key} delay={200 + i * 110} style={{ flex: 1 }}>
-                <Press onPress={() => navigation.navigate(d.key)} accessibilityLabel={`${d.name}. ${d.line}. ${hint?.text || ''}`} style={[h.door, { borderColor: A.a(0.22) }]} outer={{ flex: 1 }} scaleTo={0.975}>
-                  <LinearGradient colors={[A.a(0.16), 'rgba(255,255,255,0.025)']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
-                  <LinearGradient colors={['transparent', A.aHi(0.55), 'transparent']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={h.glowLine} />
-                  <Float phase={i * 700} amp={3}><Image source={LOGOS[d.key]} style={h.doorLogo} contentFit="contain" /></Float>
-                  <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                    <Text style={h.doorName}>{d.name}</Text>
-                    <Text style={h.doorLine} numberOfLines={2}>{d.line}</Text>
-                    {open ? (hint ? (
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 }}>
-                        {hint.live ? <Live color={A.hi} /> : null}
-                        <Text style={[h.hint, { color: A.hi }]} numberOfLines={1}>{hint.text}</Text>
-                      </View>
-                    ) : null) : <Chip label="Pas inclus" />}
-                  </View>
-                  <Text style={h.arrow}>›</Text>
-                </Press>
-              </Rise>
-            );
-          })}
-        </View>
+        {(today.streak >= 2 || today.ready > 0) && (
+          <Rise delay={170} style={{ flexDirection: 'row', gap: 8, marginBottom: 14 }}>
+            {today.streak >= 2 ? <Pill><Flame color={A.hi} /><Text style={h.pillText}>Série de {today.streak} jours</Text></Pill> : null}
+            {today.ready > 0 ? <Pill><Text style={h.pillText}>{plural(today.ready, 'TikTok')} à poster</Text></Pill> : null}
+          </Rise>
+        )}
+        <Tilt x={7} y={6} duration={5200} style={{ flex: 1, gap: 14 }}>
+          {doors.map((d, i) => (
+            <Door key={d.key} d={d} i={i} hint={hints[d.key]} open={!d.right || rights.includes(d.right)} onPress={() => navigation.navigate(d.key)} />
+          ))}
+        </Tilt>
       </View>
     </View>
   );
 }
 
-/** Les réglages : le compte, la couleur de l'appli (la même que sur le site), l'abonnement, les plugins. */
+/** Un interrupteur qui glisse. */
+function Toggle({ on, onPress, label }) {
+  const A = useA();
+  const v = useRef(new Animated.Value(on ? 1 : 0)).current;
+  useEffect(() => { Animated.spring(v, { toValue: on ? 1 : 0, useNativeDriver: false, speed: 16, bounciness: 10 }).start(); }, [on, v]);
+  return (
+    <Pressable onPress={() => { onPress(); tap(); }} accessibilityRole="switch" accessibilityState={{ checked: on }} accessibilityLabel={label} hitSlop={8}>
+      <Animated.View style={[r.toggle, { backgroundColor: v.interpolate({ inputRange: [0, 1], outputRange: ['rgba(255,255,255,0.16)', A.acc] }) }]}>
+        <Animated.View style={[r.knob, { transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [0, 20] }) }] }]} />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+/** Les réglages : le compte dans une sphère de sa couleur, la couleur (la même que sur le site), les vibrations, l'abonnement. */
 export function Me({ me, onLogout, onAccent }) {
   const A = useA();
   const toast = useToast();
   const sub = me.subscription;
   const [busy, setBusy] = useState(false);
+  const [feel, setFeelState] = useState(feelOn());
   const player = usePlayer();
   const first = (me.user.name || '').split(/\s+/)[0];
+  const float = useBreath(2600);
+  const current = CHOICES.find(([hex]) => hex === A.hex);
   const logout = async () => {
     setBusy(true);
     player?.stop();
@@ -182,26 +250,47 @@ export function Me({ me, onLogout, onAccent }) {
     if (hex === A.hex) return;
     try { await onAccent(hex); toast(`${name} : sur l’appli et sur le site`); } catch (e) { toast(e.message, true); }
   };
+  const vibrations = () => { const on = !feel; setFeel(on); setFeelState(on); store.set('onirique-vibrations', on ? 'oui' : 'non').catch(() => {}); if (on) buzz(); };
   return (
     <View style={{ flex: 1, backgroundColor: C.night }}>
-      <Aurora height={360} strength={0.24} />
+      <Aurora height={420} strength={0.36} />
       <Page style={{ backgroundColor: 'transparent' }}>
-        <Rise style={{ alignItems: 'center', gap: 10, paddingVertical: 8 }}>
-          {me.user.avatar ? <Image source={full(me.user.avatar)} style={[r.avatar, { borderColor: A.acc }]} />
-            : <View style={[r.avatar, { backgroundColor: A.lo, borderColor: A.acc }]}><Text style={r.initial}>{(first[0] || 'O').toUpperCase()}</Text></View>}
+        <Rise style={{ alignItems: 'center', gap: 8, paddingTop: 6 }}>
+          <View style={{ width: 230, height: 176, alignItems: 'center', justifyContent: 'center' }}>
+            <OrbitRing size={210} color={A.a(0.7)} />
+            <Animated.View style={{ transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [5, -6] }) }] }}>
+              <Sphere size={128} hex={A.hex} style={{ shadowColor: A.acc, shadowOpacity: 0.7, shadowRadius: 30, shadowOffset: { width: 0, height: 14 } }}>
+                {me.user.avatar ? <Image source={full(me.user.avatar)} style={r.avatarImg} /> : <Text style={r.initial}>{(first[0] || 'O').toUpperCase()}</Text>}
+              </Sphere>
+            </Animated.View>
+          </View>
           <Text style={r.name}>{me.user.name}</Text>
           <Small>{me.user.email}</Small>
         </Rise>
         <Rise delay={80}>
           <Card>
-            <Kicker>Couleur de l’appli</Kicker>
-            <View style={r.swatches}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <Kicker>Couleur du compte</Kicker>
+              <Text style={{ fontFamily: F.semi, fontSize: 14, color: A.hi }}>{current ? current[1] : 'Personnalisée'}</Text>
+            </View>
+            <View style={r.swatches} accessibilityRole="radiogroup">
               {CHOICES.map(([hex, name]) => <Swatch key={hex} hex={hex} name={name} on={hex === A.hex} onPress={() => pick(hex, name)} />)}
             </View>
             <Small>La même que sur onirique.store : la changer ici la change aussi sur le site, et inversement.</Small>
           </Card>
         </Rise>
         <Rise delay={140}>
+          <Card style={{ paddingVertical: 6 }}>
+            <View style={r.line}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={r.lineTitle}>Vibrations</Text>
+                <Small>Un petit retour à chaque geste</Small>
+              </View>
+              <Toggle on={feel} onPress={vibrations} label="Vibrations" />
+            </View>
+          </Card>
+        </Rise>
+        <Rise delay={200}>
           <Card>
             <Kicker>Abonnement</Kicker>
             <P style={{ color: C.bone }}>{sub && sub.status === 'active' ? sub.planName : 'Aucun abonnement en cours'}</P>
@@ -209,7 +298,7 @@ export function Me({ me, onLogout, onAccent }) {
           </Card>
         </Rise>
         {me.licenses.length > 0 && (
-          <Rise delay={200}>
+          <Rise delay={250}>
             <Card style={{ paddingVertical: 6 }}>
               <Kicker style={{ paddingTop: 10 }}>Mes plugins</Kicker>
               {me.licenses.map((lic, i) => <Row key={lic.id} title={lic.productName} detail={lic.type === 'trial' ? 'Essai' : null} last={i === me.licenses.length - 1} />)}
@@ -222,14 +311,16 @@ export function Me({ me, onLogout, onAccent }) {
   );
 }
 
+/** Une couleur du compte : une petite sphère qui se soulève quand on la choisit. */
 function Swatch({ hex, name, on, onPress }) {
   const v = useRef(new Animated.Value(on ? 1 : 0)).current;
-  useEffect(() => { Animated.spring(v, { toValue: on ? 1 : 0, useNativeDriver: ND, speed: 16, bounciness: 10 }).start(); }, [on, v]);
+  useEffect(() => { Animated.spring(v, { toValue: on ? 1 : 0, useNativeDriver: ND, speed: 16, bounciness: 12 }).start(); }, [on, v]);
   return (
-    <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={name} style={{ alignItems: 'center', gap: 6, width: '20%', paddingVertical: 4 }}>
-      <Animated.View style={[r.ring, { borderColor: hex, opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] }]} />
-      <View style={[r.swatch, { backgroundColor: hex }]}>{on ? <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>✓</Text> : null}</View>
-      <Text style={[r.swName, on && { color: C.bone }]} numberOfLines={1}>{name}</Text>
+    <Pressable onPress={() => { tap(); onPress(); }} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={name} hitSlop={4} style={r.sw}>
+      <Animated.View style={[r.ring, { borderColor: hex, opacity: v, transform: [{ scale: v.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }) }] }]} />
+      <Animated.View style={{ transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -3] }) }] }}>
+        <Sphere size={30} hex={hex} />
+      </Animated.View>
     </Pressable>
   );
 }
@@ -243,24 +334,30 @@ const l = StyleSheet.create({
 });
 const h = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 48 },
-  brand: { fontFamily: F.display, fontSize: 17, letterSpacing: 2.6, color: C.bone },
-  avatar: { width: 40, height: 40, borderRadius: 20, borderWidth: 1.5 },
+  brand: { fontFamily: F.display, fontSize: 17, letterSpacing: 3, color: C.bone },
+  avatarRing: { width: 44, height: 44, borderRadius: 22, borderWidth: 2, alignItems: 'center', justifyContent: 'center', shadowOpacity: 0.8, shadowRadius: 12, shadowOffset: { width: 0, height: 0 } },
+  avatar: { width: 38, height: 38, borderRadius: 19 },
   initialText: { fontFamily: F.display, fontSize: 15, color: C.bone },
-  hello: { fontFamily: F.display, fontSize: 30, lineHeight: 38, color: C.bone, marginTop: 4, marginBottom: 18 },
-  door: { flex: 1, minHeight: 112, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 18, borderRadius: 28, borderWidth: 1, overflow: 'hidden', backgroundColor: C.deep },
-  glowLine: { position: 'absolute', top: 0, left: 20, right: 20, height: 1 },
-  doorLogo: { width: 76, height: 76 },
+  hello: { fontFamily: F.display, fontSize: 30, lineHeight: 38, color: C.bone, marginTop: 4, marginBottom: 12 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.06)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.1)' },
+  pillText: { fontFamily: F.semi, fontSize: 13, color: C.bone },
+  door: { flex: 1, minHeight: 112, flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, borderRadius: 30, borderWidth: 1,
+    shadowOpacity: 0.55, shadowRadius: 26, shadowOffset: { width: 0, height: 18 }, elevation: 10 },
+  doorLogo: { width: 78, height: 78 },
   doorName: { fontFamily: F.display, fontSize: 23, letterSpacing: 1.6, color: C.bone },
   doorLine: { fontSize: 14.5, lineHeight: 20, color: C.text },
   hint: { fontFamily: F.mono, fontSize: 12 },
   arrow: { fontSize: 30, color: C.muted, marginTop: -4 },
 });
 const r = StyleSheet.create({
-  avatar: { width: 84, height: 84, borderRadius: 42, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  initial: { fontFamily: F.display, fontSize: 30, color: C.bone },
-  name: { fontFamily: F.display, fontSize: 20, color: C.bone },
-  swatches: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 10, marginHorizontal: -4 },
-  ring: { position: 'absolute', top: -1, width: 50, height: 50, borderRadius: 25, borderWidth: 2 },
-  swatch: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  swName: { fontFamily: F.semi, fontSize: 11.5, color: C.haze },
+  avatarImg: { width: 96, height: 96, borderRadius: 48, borderWidth: 2, borderColor: 'rgba(255,255,255,0.5)' },
+  initial: { fontFamily: F.display, fontSize: 44, color: '#fff', textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 12 },
+  name: { fontFamily: F.display, fontSize: 21, color: C.bone },
+  swatches: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 },
+  sw: { width: 34, height: 40, alignItems: 'center', justifyContent: 'center' },
+  ring: { position: 'absolute', width: 38, height: 38, borderRadius: 19, borderWidth: 2 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
+  lineTitle: { fontFamily: F.semi, fontSize: 15.5, color: C.bone },
+  toggle: { width: 50, height: 30, borderRadius: 15, padding: 3 },
+  knob: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#fff' },
 });
