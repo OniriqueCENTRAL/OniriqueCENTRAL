@@ -163,6 +163,10 @@ try {
 
   // L'atelier : un besoin à la fois, pour le compte principal et les autres.
   await call(me.token, 'PUT', '/cockpit/settings', { tiktokHandle: 'euhz', tiktokOthers: ['euhzspam'] });
+  // La règle du juge : aucune vidéo pour une phrase notée sous 6 sur 10.
+  run('UPDATE cockpit_phrases SET note = 5 WHERE user_id = ?', me.id);
+  assert.equal(P.needsOf(me.id).length, 0, 'sous 6 : aucune vidéo');
+  run('UPDATE cockpit_phrases SET note = NULL WHERE user_id = ?', me.id);
   const needs = P.needsOf(me.id);
   assert.ok(needs.length && needs.some((n) => n.account === 'euhzspam') && needs.some((n) => n.account === ''));
   const made = [];
@@ -203,9 +207,9 @@ try {
   const seenPost = post('https://www.tiktok.com/@euhz/video/9', 'ça fait si mal..', Date.now() - 1800_000);
   P.linkPosts(me.id);
   assert.equal(get('SELECT cut_video_id FROM cockpit_posts WHERE id = ?', seenPost).cut_video_id, lone);
-  // Une vidéo déjà montée dont le juge refuse la phrase est remplacée.
+  // Une vidéo déjà montée dont le juge note la phrase sous 6 est remplacée.
   const weak = get('SELECT id, phrase_id FROM cut_videos WHERE user_id = ? AND made = 1 AND id NOT IN (SELECT cut_video_id FROM cockpit_posts WHERE cut_video_id IS NOT NULL) LIMIT 1', me.id);
-  run('UPDATE cockpit_phrases SET note = 2 WHERE id = ?', weak.phrase_id);
+  run('UPDATE cockpit_phrases SET note = 5 WHERE id = ?', weak.phrase_id);
   assert.ok(P.reject(me.id) >= 1 && !get('SELECT 1 FROM cut_videos WHERE id = ?', weak.id));
   run('UPDATE cockpit_phrases SET note = NULL WHERE id = ?', weak.phrase_id);
   // Un montage impossible repose sa phrase et le dit.

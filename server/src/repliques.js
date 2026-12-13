@@ -116,9 +116,9 @@ const stems = (text) => new Set(plain(text).split(' ').filter((w) => w.length >=
 export const affinity = (a, b) => { const A = stems(a); let k = 0; for (const w of stems(b)) if (A.has(w)) k++; return k; };
 
 /** Les répliques trouvées dans les films d'un membre, prêtes pour l'atelier ; chosen : celles qu'il a choisies dans CUT (un passage déjà choisi ne
- *  se propose pas deux fois). Une réplique refusée par le juge ou qui se repose reste de côté. */
+ *  se propose pas deux fois). Une réplique notée sous 6 sur 10 par le juge ou qui se repose reste de côté. */
 export function foundReplicas(films, chosen = [], at = now()) {
-  return films.flatMap((film) => all('SELECT * FROM cut_replicas WHERE bg_id = ? AND rest <= ? AND COALESCE(note, 5) > 3', film.id, at)
+  return films.flatMap((film) => all('SELECT * FROM cut_replicas WHERE bg_id = ? AND rest <= ? AND (note IS NULL OR note >= 6)', film.id, at)
     .map((r) => ({ key: `trouvée|${r.id}`, id: r.id, film, in: r.start, len: r.len, lines: json(r.lines, []), quote: r.quote, color: null, volume: 1.5, score: r.score + ((r.note ?? 5) - 5) * 6 })))
     .filter((r) => !chosen.some((c) => c.film.id === r.film.id && r.in < c.in + c.len && c.in < r.in + r.len));
 }

@@ -17,7 +17,7 @@ import { postSongs, songsOf, songKey } from './cockpitsongs.js';
 import { settingsOf, matchPhrase } from './cockpitauto.js';
 import { askLocal } from './cutagent.js';
 import { foundReplicas, affinity, listenNext, canListen, judgeReplicas } from './repliques.js';
-import { syncPhrases, promotable, parseLyrics, plain } from './accroches.js';
+import { syncPhrases, promotable, parseLyrics, plain, judgedOk, MIN_NOTE } from './accroches.js';
 import { MOUNTED, detectFormat, learnedFilmTags, lifts, nextFormat, bestTimes, jitter, orderPhrases, frankOpinion, EMOJIS } from './pilotregles.js';
 import { kindOf, setKind, usesOf, noteUses, freeUses, freshOf, seenIn, filmOrder, manualOf, cutsOnly, atelierPrefs, hookOf } from './extraits.js';
 import { recipesOf, publicRecipes, writeCaption } from './descriptions.js';
@@ -152,7 +152,7 @@ export function needsOf(userId, at = now()) {
   const main = c.toMount.filter((i) => i.phraseId && i.day <= last && !(i.day === x.today && late)).map((i) => { const format = x.s.pilot_films === 0 ? MOUNTED[1] : nextFormat(rankedFor(i.title), recent, busy.get(i.day)); recent.unshift(format); if (!busy.has(i.day)) busy.set(i.day, []); busy.get(i.day).push(format); return { account: '', day: i.day, format, phraseId: i.phraseId }; });
   const taken = new Set([...c.plan.items, ...c.toMount].map((i) => i.phraseId)), spare = [];
   const focus = new Set([...x.songs.values()].filter((s) => s.last_day && s.last_day <= x.today && s.last_day >= shift(x.today, -28)).map((s) => s.key));
-  const active = activeSongs(userId, at), list = c.mode.perDay ? orderPhrases(c.phrases.filter((p) => active.has(songKey(p.title))), { focus, at, keyOf: (p) => songKey(p.title), weights: rotationWeights(userId) }) : [];
+  const active = activeSongs(userId, at), list = c.mode.perDay ? orderPhrases(c.phrases.filter((p) => active.has(songKey(p.title)) && judgedOk(p)), { focus, at, keyOf: (p) => songKey(p.title), weights: rotationWeights(userId) }) : [];
   for (const account of x.others) for (let d = late ? shift(x.today, 1) : x.today; d <= last; d = shift(d, 1)) {
     if (x.posts.some((p) => p.account === account && p.day === d) || get(`SELECT 1 FROM cut_videos v WHERE v.user_id = ? AND v.account = ? AND v.scheduled_day = ? AND NOT ${postedOnTiktok}`, userId, account, d)) continue;
     const used = new Set(all('SELECT phrase_id FROM cut_videos WHERE user_id = ? AND account = ? AND created_at >= ?', userId, account, at - 14 * DAY).map((v) => v.phrase_id));
@@ -209,7 +209,7 @@ export function phraseFor(userId, phrase, e, spotOf, duration, at = now()) {
   if (fits(phrase)) return phrase;
   const key = songKey(phrase.title);
   return all('SELECT * FROM cockpit_phrases WHERE user_id = ? AND COALESCE(hidden, 0) = 0 AND (rest IS NULL OR rest < ?)', userId, at)
-    .filter((ph) => songKey(ph.title) === key && fits(ph)).sort((a, b) => (b.note ?? -1) - (a.note ?? -1) || (b.score ?? 0) - (a.score ?? 0))[0] || null;
+    .filter((ph) => songKey(ph.title) === key && fits(ph) && judgedOk(ph)).sort((a, b) => (b.note ?? -1) - (a.note ?? -1) || (b.score ?? 0) - (a.score ?? 0))[0] || null;
 }
 /** L'essai que porte la vidéo, seulement s'il a vraiment été appliqué : un réglage de réplique retiré faute de réplique, un format remplacé, une
  *  accroche ou un passage introuvables ne comptent pas (l'expérience ne s'affiche jamais « en cours » sur une vidéo qui ne la porte pas). */
@@ -243,7 +243,7 @@ export async function make(userId, need, at = now()) {
   const fitsRule = (r, ph) => (r.param === 'accroche' ? hookFits(r, ph, hookType) : (() => { const t = thirdOf(ph); return t != null && (r.op === 'eviter' ? t !== r.value : t === r.value); })());
   const phraseRules = rules.filter((r) => r.param === 'accroche' || r.param === 'passage');
   if (phraseRules.length && !other && !phraseRules.every((r) => fitsRule(r, phrase))) {
-    const pool = all('SELECT * FROM cockpit_phrases WHERE user_id = ? AND COALESCE(hidden, 0) = 0 AND (rest IS NULL OR rest < ?)', userId, at).filter((ph) => songKey(ph.title) === songOfPhrase && spotOf(ph) != null)
+    const pool = all('SELECT * FROM cockpit_phrases WHERE user_id = ? AND COALESCE(hidden, 0) = 0 AND (rest IS NULL OR rest < ?)', userId, at).filter((ph) => songKey(ph.title) === songOfPhrase && spotOf(ph) != null && judgedOk(ph))
       .sort((a, b) => (b.note ?? -1) - (a.note ?? -1) || (b.score ?? 0) - (a.score ?? 0));
     const alt = pool.find((ph) => phraseRules.every((r) => fitsRule(r, ph))) || pool.find((ph) => fitsRule(phraseRules[0], ph));
     if (alt) phrase = alt;
@@ -258,6 +258,7 @@ export async function make(userId, need, at = now()) {
   if (formatRules.length) need = { ...need, format: applyRules(formatRules, { genes: {}, format: need.format }).format };
   const toldFormat = toldRules.find((r) => r.param === 'format');
   if (toldFormat && experiment?.gene !== 'format') need = { ...need, format: applyRules([toldFormat], { genes: {}, format: need.format }).format };
+  if (!judgedOk(phrase)) throw fail(`« ${phrase.text} » : notée ${phrase.note}/10 par le juge, il faut ${MIN_NOTE} au moins pour faire une vidéo`);
   const spot = spotOf(phrase);
   if (spot == null) throw fail(`« ${phrase.title} » : paroles pas calées sur le son (bouton « Caler » dans ONIRIQUE CLOUD)`);
   const edits = all('SELECT edit FROM cut_videos WHERE user_id = ? AND edit IS NOT NULL ORDER BY created_at DESC LIMIT 30', userId).map((v) => json(v.edit, {}));
@@ -470,7 +471,7 @@ export function purge(userId, at = now()) {
   return old.length;
 }
 
-/** Le juge a noté après coup la phrase d'une vidéo pas encore publiée, et elle ne tient pas (3 sur 10 ou moins) : la vidéo est remplacée. */
+/** Le juge a noté la phrase d'une vidéo pas encore publiée sous 6 sur 10 : la vidéo est remplacée, sauf si l'artiste l'a gardée (« Garder »). */
 export function reject(userId) {
   // Une réplique déjà prise par une autre vidéo de l'atelier : la plus récente des deux est refaite.
   const told = new Set();
@@ -479,7 +480,7 @@ export function reject(userId) {
     const key = json(v.detail, {}).replica;
     if (key && told.has(key) && !v.out) { dropVideo(v, true); again++; } else if (key) told.add(key);
   }
-  const bad = all(`SELECT v.*, p.id AS pid FROM cut_videos v JOIN cockpit_phrases p ON p.id = v.phrase_id WHERE v.user_id = ? AND v.made = 1 AND p.note <= 3 AND json_extract(v.detail, '$.note') IS NULL AND NOT ${postedOnTiktok}`, userId);
+  const bad = all(`SELECT v.*, p.id AS pid FROM cut_videos v JOIN cockpit_phrases p ON p.id = v.phrase_id WHERE v.user_id = ? AND v.made = 1 AND p.note < ${MIN_NOTE} AND json_extract(v.detail, '$.keep') IS NULL AND NOT ${postedOnTiktok}`, userId);
   for (const v of bad) { run('UPDATE cockpit_phrases SET rest = ? WHERE id = ?', now() + 60 * DAY, v.pid); dropVideo(v, true); }
   return bad.length + again;
 }
@@ -552,8 +553,8 @@ export async function judge(userId, ask = askLocal) {
     properties: { id: { type: 'integer', enum: [...ids] }, note: { type: 'integer' }, raison: { type: 'string' }, emoji: { type: 'string', enum: EMOJIS } } } } } };
   const notes = cleanNotes(await ask(JUDGE, `Phrases à noter, une note par id :\n${JSON.stringify(list)}`, [], format), ids);
   for (const n of notes) run("UPDATE cockpit_phrases SET note = ?, emoji = ?, why = CASE WHEN ? != '' THEN TRIM(why || ' · juge : ' || ?, ' ·') ELSE why END WHERE id = ?", n.note, n.emoji, n.why, n.why, n.id);
-  // Une phrase que le juge a oubliée reçoit la note neutre : elle ne revient pas chaque nuit.
-  for (const id of ids) if (!notes.some((n) => n.id === id)) run('UPDATE cockpit_phrases SET note = 5 WHERE id = ?', id);
+  // Une phrase que le juge a oubliée reçoit la note neutre (le seuil) : elle ne revient pas chaque nuit, et n'est pas écartée pour autant.
+  for (const id of ids) if (!notes.some((n) => n.id === id)) run('UPDATE cockpit_phrases SET note = ? WHERE id = ?', MIN_NOTE, id);
   return notes.length;
 }
 /** Entre 1 h et 6 h (Paris), un son par tour ; une IA absente ou en panne attend la nuit suivante. */

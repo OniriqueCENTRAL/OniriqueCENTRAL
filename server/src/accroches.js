@@ -38,6 +38,10 @@ const PERSON = /\b(j|je|jsuis|moi|me|m|t|tu|toi|te|on|nous)\b/;
 const SENSITIVE = /\b(suicid\w*|me tuer|m tuer|te tuer|tuer|crever|pendre|overdose|viol|violer|violee?s?|pedo\w*|nazi\w*|facho\w*|f cho|f\*cho|hitler|porn\w*|sexe|baise\w*|encul\w*|bite|chatte|suce\w*|putes?|salope\w*|coke|cocaine|crack|heroine|codeine|lean|kalash\w*|glock|flingue\w*|negro\w*|pd|pede\w*|tapette|saute dans le vide|sauter dans le vide|ouvrir les veines|m enterrer|vais die|tranche\w*|egorge\w*|gorges?|aryen\w*|medicaments?|passerai meme pas|tirent dessus|(?:petites?|gamines?)\b.*\b1[0-7])\b/;
 const NOISE = /^(yeah|eh|hey|oh|ah|ouh|uh|han|hmm|la|na|ouais|yo|skrt|brr|prr|wouh|euh|ha|no|oui|non)$/;
 
+/** La règle du juge : aucune vidéo pour une phrase qu'il a notée sous 6 sur 10 (une phrase pas encore notée attend son tour, elle n'est pas écartée). */
+export const MIN_NOTE = 6;
+export const judgedOk = (p) => p.note == null || p.note >= MIN_NOTE;
+
 /** La note d'une phrase (0 à 100) et pourquoi ; null quand elle ne se propose pas. more : { chorus (fois chantée), start (début de partie) }. */
 export function scorePhrase(text, { chorus = 1, start = false } = {}) {
   const p = plain(text), words = p.split(' ').filter(Boolean), n = words.length;
