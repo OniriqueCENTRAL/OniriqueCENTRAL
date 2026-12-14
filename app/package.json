@@ -80,8 +80,12 @@
       "category": "public.app-category.music",
       "target": "dir",
       "identity": null,
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
         "NSMicrophoneUsageDescription": "ONIRIQUE CENTRAL utilise le micro pour enregistrer les vocaux de la messagerie.",
+        "NSCameraUsageDescription": "ONIRIQUE CENTRAL utilise la caméra quand tu la choisis comme source dans la messagerie ou les clips.",
         "NSAudioCaptureUsageDescription": "ONIRIQUE CENTRAL capte le son de l'ordinateur quand tu partages ton écran dans la WATCHPARTY."
       }
     }

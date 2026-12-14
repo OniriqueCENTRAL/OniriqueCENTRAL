@@ -41,8 +41,12 @@
 - Mises à jour signées : `release-app.sh` et `release-navigateur.sh` appellent `onirique-signer` sur le VPS (clé
   `/etc/onirique/signature-maj.pem`, root seul). La clé publique est dans `app/main/signature.js` et
   `navigateur/Installation.cs` ; une version publiée sans signature est refusée par les programmes installés.
-- Mac : en pause (voir CLAUDE.md). Quand il reprend : `git push github main`, étiquette `mac-<version>`, vérifier le
-  numéro dans l'Info.plist du zip livré (pas les dates), puis `deploy/publish-mac.sh`.
+- Mac : en pause (voir CLAUDE.md). Quand il reprend : sur le Mac, `bash deploy/build-mac.sh` (Apple Silicon, signé
+  « Developer ID » et notarisé : plus d'alerte de Gatekeeper à l'installation), livrer les deux fichiers comme il
+  l'indique, puis `deploy/publish-mac.sh`. Il faut sur ce Mac le certificat « Developer ID Application » et le profil
+  de notarisation `onirique-notary` (en tête du script). `.github/workflows/mac.yml` ne fait qu'une signature locale.
+- Piège Mac : signée par l'équipe, l'application change d'identité pour macOS ; les membres qui viennent d'une version
+  signée localement se revoient demander micro, caméra et écran une fois.
 
 ## ONIRIQUE Navigateur (`navigateur/`, .NET 9 + WebView2)
 - Publication : commit, `deploy.sh`, puis `bash deploy/release-navigateur.sh [minor]`. Mac (Swift, `navigateur/mac`) :
