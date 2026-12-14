@@ -17,6 +17,8 @@ const APPS_DIR = path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), '
 
 // Sur Mac, le dossier des Audio Units de l'utilisateur (Logic Pro, GarageBand).
 const AU_DIR = path.join(os.homedir(), 'Library', 'Audio', 'Plug-Ins', 'Components');
+// Sur Mac, le dossier des plugins AAX (Pro Tools), commun à la machine : y écrire demande le mot de passe administrateur.
+const AAX_DIR = '/Library/Application Support/Avid/Audio/Plug-Ins';
 
 const exec = (command, args) => new Promise((resolve, reject) => {
   execFile(command, args, { windowsHide: true }, (error, stdout) => (error ? reject(error) : resolve(stdout)));
@@ -219,16 +221,61 @@ async function sealMac(bundle) {
   await exec('codesign', ['--force', '--deep', '--sign', '-', bundle]).catch((error) => console.error(`Signature de ${bundle} :`, error.message));
 }
 
+/** Chemin entre apostrophes pour le shell : rien n'y est interprété. */
+const shellQuote = (value) => `'${String(value).replace(/'/g, `'\\''`)}'`;
+
 /**
- * Le .zip d'un plugin Mac : « NOM.vst3 » et souvent « NOM.component » (Audio Unit, pour Logic Pro et GarageBand).
+ * Lance des commandes shell avec les droits administrateur : macOS demande le mot de passe dans sa propre fenêtre
+ * (l'application ne le voit jamais). Refusé ou annulé : une erreur.
+ */
+async function runAsAdmin(commands) {
+  const script = commands.join(' && ').replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  try {
+    await exec('osascript', ['-e', `do shell script "${script}" with administrator privileges`]);
+  } catch {
+    throw new Error("L'installation de la version AAX (Pro Tools) a été annulée : elle demande le mot de passe administrateur du Mac.");
+  }
+}
+
+/**
+ * Les plugins AAX vont dans le dossier d'Avid, commun à la machine. Ils sont posés tels quels : leur signature (PACE
+ * et Apple, notarisée) est celle que Pro Tools vérifie ; la refaire sur place, comme pour un VST3, la détruirait.
+ */
+async function placeAax(staging, entries) {
+  const targets = entries.map((entry) => path.join(AAX_DIR, entry));
+  await runAsAdmin([
+    `mkdir -p ${shellQuote(AAX_DIR)}`,
+    ...entries.flatMap((entry, i) => [
+      `rm -rf ${shellQuote(targets[i])}`,
+      `ditto ${shellQuote(path.join(staging, entry))} ${shellQuote(targets[i])}`,
+      `xattr -dr com.apple.quarantine ${shellQuote(targets[i])}`,
+    ]),
+  ]);
+  return targets;
+}
+
+/** Retire des plugins AAX (dossier d'Avid, qui demande le mot de passe administrateur). */
+async function removeAax(targets) {
+  const present = targets.filter((t) => fs.existsSync(t));
+  if (present.length) await runAsAdmin(present.map((t) => `rm -rf ${shellQuote(t)}`));
+}
+
+const isAax = (file) => /\.aaxplugin$/i.test(file);
+
+/**
+ * Le .zip d'un plugin Mac : « NOM.vst3 », souvent « NOM.component » (Audio Unit, pour Logic Pro et GarageBand), et
+ * parfois « NOM.aaxplugin » (Pro Tools).
  * Il est ouvert dans un dossier vide, puis chaque plugin remplace entièrement l'ancien : ouvert par-dessus, il gardait
  * des fichiers de la version précédente, ce qui cassait sa signature (et le DAW ne le voyait plus).
  */
 async function installMacZip(zip) {
   const staging = path.join(app.getPath('temp'), 'onirique-central', `ouverture-${crypto.randomBytes(6).toString('hex')}`);
-  const placed = { vst3: null, units: [] };
+  const placed = { vst3: null, units: [], aax: [] };
   try {
     await unzip(zip, staging);
+    // L'AAX d'abord : si le mot de passe est refusé, rien n'a encore changé.
+    const aax = fs.readdirSync(staging).filter(isAax);
+    if (aax.length) placed.aax = await placeAax(staging, aax);
     for (const entry of fs.readdirSync(staging)) {
       const unit = /\.component$/i.test(entry);
       if (!unit && !/\.vst3$/i.test(entry)) continue;
@@ -291,8 +338,9 @@ async function install(product, onProgress) {
       await place(temp, record.path);
     } else if (ext === '.zip' && MAC) {
       const placed = await installMacZip(temp);
-      if (!placed.vst3 && !placed.units.length) throw new Error("Cette archive ne contient pas de plugin Mac (.vst3 ou .component).");
-      Object.assign(record, { path: placed.vst3 || placed.units[0], kind: 'vst3', extra: placed.units });
+      if (!placed.vst3 && !placed.units.length && !placed.aax.length) throw new Error("Cette archive ne contient pas de plugin Mac (.vst3, .component ou .aaxplugin).");
+      const all = [placed.vst3, ...placed.units, ...placed.aax].filter(Boolean);
+      Object.assign(record, { path: all[0], kind: 'vst3', extra: all.slice(1) });
     } else if (ext === '.zip') {
       await unzip(temp, store.vst3Dir);
       // « NOM.vst3.zip » contient « NOM.vst3 » : il pourra être retrouvé et désinstallé.
@@ -327,6 +375,7 @@ async function install(product, onProgress) {
 async function uninstall(product) {
   const record = store.installed[product.id];
   if (record && !record.path) throw new Error('Ce logiciel a son propre désinstallateur : retirez-le depuis « Applications installées » de Windows.');
+  if (MAC) await removeAax([record?.path, ...(record?.extra ?? [])].filter((f) => f && isAax(f)));
   if (record?.path && fs.existsSync(record.path)) {
     try {
       clear(record.path);
@@ -336,7 +385,7 @@ async function uninstall(product) {
     }
     if (fs.existsSync(record.path)) throw new Error("Le plugin n'a pas pu être supprimé.");
   }
-  for (const extra of record?.extra ?? []) fs.rmSync(extra, { recursive: true, force: true }); // la version Audio Unit
+  for (const extra of record?.extra ?? []) fs.rmSync(extra, { recursive: true, force: true }); // Audio Unit (l'AAX est déjà retiré)
   store.setInstalled(product.id, null);
 }
 
