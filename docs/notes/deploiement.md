@@ -50,6 +50,9 @@
 - Piège Mac : `build-mac.sh` lancé dans `~/Desktop/vst` (Bureau sous iCloud, même en `.nosync`) échoue à la signature
   (« detritus not allowed » : iCloud remet des attributs sur les dossiers). Le lancer depuis une copie hors du Bureau
   (`git worktree add --detach ~/onirique-central-mac HEAD`).
+- Piège téléchargements : le .dmg et l'installateur gardent la même adresse d'une version à l'autre ; sans en-tête de
+  cache, un navigateur pouvait redonner l'ancien. `location /telechargement/` de nginx (VPS, hors dépôt) envoie
+  `Cache-Control: no-cache` depuis le 14 déc. 2026 (copie d'avant : `/root/onirique.nginx.avant-cache-telechargement`).
 
 ## ONIRIQUE Navigateur (`navigateur/`, .NET 9 + WebView2)
 - Publication : commit, `deploy.sh`, puis `bash deploy/release-navigateur.sh [minor]`. Mac (Swift, `navigateur/mac`) :
