@@ -47,6 +47,9 @@
   de notarisation `onirique-notary` (en tête du script). `.github/workflows/mac.yml` ne fait qu'une signature locale.
 - Piège Mac : signée par l'équipe, l'application change d'identité pour macOS ; les membres qui viennent d'une version
   signée localement se revoient demander micro, caméra et écran une fois.
+- Piège Mac : `build-mac.sh` lancé dans `~/Desktop/vst` (Bureau sous iCloud, même en `.nosync`) échoue à la signature
+  (« detritus not allowed » : iCloud remet des attributs sur les dossiers). Le lancer depuis une copie hors du Bureau
+  (`git worktree add --detach ~/onirique-central-mac HEAD`).
 
 ## ONIRIQUE Navigateur (`navigateur/`, .NET 9 + WebView2)
 - Publication : commit, `deploy.sh`, puis `bash deploy/release-navigateur.sh [minor]`. Mac (Swift, `navigateur/mac`) :
