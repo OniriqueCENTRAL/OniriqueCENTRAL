@@ -240,24 +240,45 @@ async function runAsAdmin(commands) {
 /**
  * Les plugins AAX vont dans le dossier d'Avid, commun à la machine. Ils sont posés tels quels : leur signature (PACE
  * et Apple, notarisée) est celle que Pro Tools vérifie ; la refaire sur place, comme pour un VST3, la détruirait.
+ * D'abord sans mot de passe : ce dossier est d'ordinaire ouvert aux administrateurs du Mac. Le mot de passe n'est demandé
+ * (une fois pour tous les plugins refusés) que si macOS refuse ; le plugin posé est alors rendu à ce compte, pour que
+ * ses mises à jour suivantes n'en redemandent pas.
  */
 async function placeAax(staging, entries) {
   const targets = entries.map((entry) => path.join(AAX_DIR, entry));
-  await runAsAdmin([
-    `mkdir -p ${shellQuote(AAX_DIR)}`,
-    ...entries.flatMap((entry, i) => [
-      `rm -rf ${shellQuote(targets[i])}`,
-      `ditto ${shellQuote(path.join(staging, entry))} ${shellQuote(targets[i])}`,
-      `xattr -dr com.apple.quarantine ${shellQuote(targets[i])}`,
-    ]),
-  ]);
+  const refused = [];
+  for (const [i, entry] of entries.entries()) {
+    try {
+      fs.mkdirSync(AAX_DIR, { recursive: true });
+      fs.rmSync(targets[i], { recursive: true, force: true });
+      await exec('ditto', [path.join(staging, entry), targets[i]]);
+      await exec('xattr', ['-dr', 'com.apple.quarantine', targets[i]]);
+    } catch {
+      refused.push(i);
+    }
+  }
+  if (refused.length) {
+    const owner = `${process.getuid()}:${process.getgid()}`;
+    await runAsAdmin([
+      `mkdir -p ${shellQuote(AAX_DIR)}`,
+      ...refused.flatMap((i) => [
+        `rm -rf ${shellQuote(targets[i])}`,
+        `ditto ${shellQuote(path.join(staging, entries[i]))} ${shellQuote(targets[i])}`,
+        `xattr -dr com.apple.quarantine ${shellQuote(targets[i])}`,
+        `chown -R ${owner} ${shellQuote(targets[i])}`,
+      ]),
+    ]);
+  }
   return targets;
 }
 
-/** Retire des plugins AAX (dossier d'Avid, qui demande le mot de passe administrateur). */
+/** Retire des plugins AAX : sans mot de passe si possible, sinon une seule demande pour tous. */
 async function removeAax(targets) {
-  const present = targets.filter((t) => fs.existsSync(t));
-  if (present.length) await runAsAdmin(present.map((t) => `rm -rf ${shellQuote(t)}`));
+  const refused = targets.filter((t) => {
+    try { fs.rmSync(t, { recursive: true, force: true }); } catch { /* repris avec le mot de passe */ }
+    return fs.existsSync(t);
+  });
+  if (refused.length) await runAsAdmin(refused.map((t) => `rm -rf ${shellQuote(t)}`));
 }
 
 const isAax = (file) => /\.aaxplugin$/i.test(file);
