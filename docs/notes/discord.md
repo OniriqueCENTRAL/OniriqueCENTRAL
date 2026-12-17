@@ -19,6 +19,11 @@
   Toujours `etat` puis `essai` avant `appliquer` ; rien n'est supprimé sauf ce que le plan nomme dans « supprimer ».
   Le bot doit être Administrateur avec son rôle tout en haut. Un salon recréé change d'id : revoir `ANNOUNCE_CHANNEL_ID`
   (`releases.js`) et `/etc/onirique/patchnote-channel`.
+- Second bot (autre application, autre jeton, même code) : `ssh -t root@212.227.165.177 onirique-discord nouveau`,
+  puis `BOT=nouveau node deploy/discord-build.mjs …` ; plan du nouveau serveur : `deploy/discord/nouveau-serveur.json`.
+- Arrivée : salon « vérification » → bouton « Entrer » → captcha (instrument à cliquer) → rôle « Membre » (`verify.js`).
+  Vocaux à soi : rejoindre « ➕ Créer ton salon » crée un vocal où seule la personne a des droits, `/inviter` pour
+  ouvrir, supprimé une fois vide (`rooms.js`). Un serveur sans ces salons n'est pas concerné.
 - Aucune mention d'outil dans les notes ; apostrophes françaises.
 
 ## Pièges

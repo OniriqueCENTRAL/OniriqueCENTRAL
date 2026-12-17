@@ -6,8 +6,10 @@
 //
 // Le jeton reste sur le VPS (/etc/onirique/discord-bot.env, posé par onirique-discord). Le bot doit avoir la
 // permission Administrateur et son rôle tout en haut de la liste des rôles. Plusieurs serveurs : GUILD_ID=… devant.
+// Un autre bot que le premier (onirique-discord <nom>) : BOT=<nom> devant.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
 
 const HOST = 'root@212.227.165.177';
 const [mode, file] = process.argv.slice(2);
@@ -15,10 +17,19 @@ if (!['etat', 'essai', 'appliquer'].includes(mode) || (mode !== 'etat' && !file)
   console.error('Usage : node deploy/discord-build.mjs etat | essai plan.json | appliquer plan.json');
   process.exit(1);
 }
-const input = mode === 'etat' ? '' : JSON.stringify(JSON.parse(fs.readFileSync(file, 'utf8')));
+let input = '';
+if (mode !== 'etat') {
+  const plan = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+  // L'icône du serveur : un fichier à côté du plan, envoyé en data:.
+  const icon = plan.serveur?.icone;
+  if (icon && !icon.startsWith('data:')) plan.serveur.icone = `data:image/png;base64,${fs.readFileSync(path.resolve(path.dirname(file), icon)).toString('base64')}`;
+  input = JSON.stringify(plan);
+}
 const guild = /^\d+$/.test(process.env.GUILD_ID || '') ? `GUILD_ID=${process.env.GUILD_ID} ` : '';
-const command = `[ -f /etc/onirique/discord-bot.env ] || { echo "Pas de jeton : lancer onirique-discord sur le VPS." >&2; exit 1; }
-set -a; . /etc/onirique/discord-bot.env; set +a; cd /opt/onirique-discord-bot && ${guild}node build.js ${mode}`;
+const bot = /^[a-z0-9-]{1,20}$/.test(process.env.BOT || '') ? `-${process.env.BOT}` : '';
+const env = `/etc/onirique/discord-bot${bot}.env`;
+const command = `[ -f ${env} ] || { echo "Pas de jeton : lancer onirique-discord${bot.replace('-', ' ')} sur le VPS." >&2; exit 1; }
+set -a; . ${env}; set +a; cd /opt/onirique-discord-bot && ${guild}node build.js ${mode}`;
 try {
   process.stdout.write(execFileSync('ssh', ['-o', 'BatchMode=yes', HOST, command], { input, encoding: 'utf8', stdio: ['pipe', 'pipe', 'inherit'] }));
 } catch (e) {

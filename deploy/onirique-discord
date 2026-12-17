@@ -3,6 +3,8 @@
 #   ssh -t root@… onirique-discord   demande le jeton du bot, puis l'allume (il redémarre tout seul, et au démarrage du VPS)
 #   onirique-discord off    l'éteint et retire le jeton
 #   journalctl -u onirique-discord-bot -f     ce qu'il raconte
+#   onirique-discord <nom> [off]    un autre bot (autre application Discord, autre jeton), même code, à côté du premier :
+#                                   jeton dans discord-bot-<nom>.env, service onirique-discord-bot-<nom>
 #
 # À faire avant, sur discord.com/developers/applications : New Application « ONIRIQUE » ; Bot > Reset Token (le jeton) ;
 # puis OAuth2 > URL Generator : scopes « bot » et « applications.commands », permission « Administrator » (le bot construit
@@ -10,14 +12,21 @@
 # ouvrir l'adresse générée pour inviter le bot sur le serveur Discord.
 set -euo pipefail
 
-ENVFILE=/etc/onirique/discord-bot.env
-UNIT=/etc/systemd/system/onirique-discord-bot.service
 stop() { echo "$1" >&2; exit 1; }
+NAME=''
+if [ -n "${1:-}" ] && [ "$1" != off ]; then
+  [[ $1 =~ ^[a-z0-9-]{1,20}$ ]] || stop "Nom de bot : minuscules, chiffres et tirets (ex. onirique-discord nouveau)."
+  NAME=$1; shift
+fi
+SUFFIX=${NAME:+-$NAME}
+SERVICE=onirique-discord-bot$SUFFIX
+ENVFILE=/etc/onirique/discord-bot$SUFFIX.env
+UNIT=/etc/systemd/system/$SERVICE.service
 
 if [ "${1:-}" = off ]; then
-  systemctl disable --now onirique-discord-bot 2>/dev/null || true
+  systemctl disable --now "$SERVICE" 2>/dev/null || true
   rm -f "$ENVFILE"
-  echo "Bot musique éteint."
+  echo "Bot $SERVICE éteint."
   exit 0
 fi
 
@@ -37,22 +46,25 @@ code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bot $TOKEN" htt
 # se met à jour chaque nuit.
 [ -x /opt/yt-dlp/bin/yt-dlp ] || { apt-get install -y -q python3-venv > /dev/null; python3 -m venv /opt/yt-dlp; }
 /opt/yt-dlp/bin/pip install -q -U "yt-dlp[default]"
-printf '#!/bin/sh\n/opt/yt-dlp/bin/pip install -q -U "yt-dlp[default]" && systemctl try-restart onirique-discord-bot\n' > /etc/cron.daily/onirique-yt-dlp
+printf '#!/bin/sh\n/opt/yt-dlp/bin/pip install -q -U "yt-dlp[default]" && systemctl try-restart "onirique-discord-bot*"\n' > /etc/cron.daily/onirique-yt-dlp
 chmod 755 /etc/cron.daily/onirique-yt-dlp
 
 mkdir -p /etc/onirique
 printf "DISCORD_BOT_TOKEN='%s'\n" "$TOKEN" > "$ENVFILE"
 chown root:central "$ENVFILE"; chmod 640 "$ENVFILE"
-cat > "$UNIT" <<'UNIT'
+# Chaque bot a son dossier d'état (votes, vocaux à soi) : STATE_DIR.
+cat > "$UNIT" <<UNIT
 [Unit]
-Description=ONIRIQUE bot musique Discord
+Description=ONIRIQUE bot Discord $SERVICE
 After=network-online.target onirique-central.service
 Wants=network-online.target
 
 [Service]
 User=central
 WorkingDirectory=/opt/onirique-discord-bot
-EnvironmentFile=/etc/onirique/discord-bot.env
+EnvironmentFile=$ENVFILE
+Environment=STATE_DIR=/var/lib/$SERVICE
+StateDirectory=$SERVICE
 ExecStart=/usr/bin/env node bot.js
 Restart=always
 RestartSec=5
@@ -60,6 +72,7 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 UNIT
+if [ -z "$NAME" ]; then
 # Les nouvelles sorties Spotify des artistes (server/discord-bot/releases.js) : chaque jeudi à 23 h 59, heure de
 # Paris, le bot vérifie chaque minute jusqu'à 00 h 06 et annonce dans #annonces ce qui vient de sortir.
 cat > /etc/systemd/system/onirique-releases.service <<'UNIT'
@@ -85,11 +98,12 @@ OnCalendar=Thu *-*-* 23:59:00 Europe/Paris
 [Install]
 WantedBy=timers.target
 UNIT
+fi
 systemctl daemon-reload
-systemctl enable -q --now onirique-releases.timer
-systemctl enable -q onirique-discord-bot
-systemctl restart onirique-discord-bot
+[ -n "$NAME" ] || systemctl enable -q --now onirique-releases.timer
+systemctl enable -q "$SERVICE"
+systemctl restart "$SERVICE"
 sleep 5
-systemctl is-active -q onirique-discord-bot || stop "Le bot ne démarre pas : journalctl -u onirique-discord-bot"
-journalctl -u onirique-discord-bot -n 3 --no-pager -o cat
+systemctl is-active -q "$SERVICE" || stop "Le bot ne démarre pas : journalctl -u $SERVICE"
+journalctl -u "$SERVICE" -n 3 --no-pager -o cat
 echo "C'est bon : le bot est en ligne. Sur Discord, dans un salon vocal : /play <lien d'écoute ONIRIQUE>."

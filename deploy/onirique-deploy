@@ -98,7 +98,10 @@ if [ -d "$work/server/discord-bot" ]; then
     bot_changed=1
     (cd "$bot" && sudo -u central env HOME=/tmp npm ci --omit=dev > /dev/null) || echo "ATTENTION : dépendances du bot Discord non installées."
   fi
-  if [ -n "$bot_changed" ] && systemctl is-enabled -q onirique-discord-bot 2>/dev/null; then systemctl restart onirique-discord-bot; fi
+  # Tous les bots allumés (onirique-discord, onirique-discord <nom>) partagent ce code.
+  if [ -n "$bot_changed" ]; then
+    for unit in $(systemctl list-unit-files 'onirique-discord-bot*.service' --state=enabled --no-legend 2>/dev/null | awk '{print $1}'); do systemctl restart "$unit"; done
+  fi
 fi
 
 # Réseau, pour l'envoi de fichiers : des tampons TCP plus grands (un envoi lointain remplit mieux la ligne) et BBR,

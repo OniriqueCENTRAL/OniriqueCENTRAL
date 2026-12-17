@@ -10,6 +10,8 @@ import {
 import { tracksOf } from './tracks.js';
 import { resourceOf } from './audio.js';
 import { VOTE_COMMANDS, startVote, watchMutes } from './votes.js';
+import { ensurePanels, onVerifyButton } from './verify.js';
+import { ROOM_COMMANDS, cleanRooms, onRoomVoice, invite } from './rooms.js';
 
 const API = (process.env.ONIRIQUE_API || 'http://127.0.0.1:4850').replace(/\/+$/, '');
 const COLOR = 0xE23444;
@@ -26,6 +28,7 @@ const COMMANDS = [
   { name: 'stop', description: 'Arrête la musique et quitte le salon' },
   { name: 'file', description: 'Montre le titre en cours et ce qui suit' },
   ...VOTE_COMMANDS,
+  ...ROOM_COMMANDS,
 ];
 
 const embed = (title, description) => new EmbedBuilder().setColor(COLOR).setTitle(title).setDescription(description || null);
@@ -147,16 +150,20 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBit
 client.once('clientReady', async () => {
   await client.application.commands.set(COMMANDS);
   watchMutes(client);
+  await ensurePanels(client); // message du salon « vérification » (verify.js)
+  await cleanRooms(client);   // vocaux à soi restés vides (rooms.js)
   console.log(`Connecté en tant que ${client.user.tag} sur ${client.guilds.cache.size} serveur(s).`);
 });
 
 client.on('interactionCreate', async (i) => {
+  if (i.guildId && i.isButton() && i.customId.startsWith('verif:')) return onVerifyButton(i).catch((e) => console.error('Vérification :', e.message));
   if (!i.isChatInputCommand() || !i.guildId) return;
   const q = queues.get(i.guildId);
   const private_ = (content) => i.reply({ content, flags: MessageFlags.Ephemeral });
   try {
     if (i.commandName === 'play') return await play(i);
     if (i.commandName === 'mute' || i.commandName === 'ban') return await startVote(i);
+    if (i.commandName === 'inviter') return await invite(i);
     if (i.commandName === 'file') {
       if (!q?.current) return private_('La file est vide.');
       const rest = q.tracks.slice(0, 10).map((t, n) => `${n + 1}. ${line(t)}`).join('\n');
@@ -198,6 +205,10 @@ client.on('voiceStateUpdate', (before, after) => {
     say(q, '👋 Plus personne dans le salon : musique arrêtée.');
   }, ALONE_TIMEOUT);
 });
+
+// Salon « vérification » créé pendant que le bot tourne (deploy/discord-build.mjs) : le message y est posé tout de suite.
+client.on('channelCreate', () => ensurePanels(client));
+client.on('voiceStateUpdate', (before, after) => onRoomVoice(before, after).catch((e) => console.error('Salons :', e.message)));
 
 client.on('error', (e) => console.error('Discord :', e.message));
 process.on('unhandledRejection', (e) => console.error('Non géré :', e));

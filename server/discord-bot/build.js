@@ -5,7 +5,8 @@
 //   node build.js appliquer  applique le plan
 //
 // Plan (JSON) :
-// { "roles": [ { "name": "Fondateur", "color": "#E5384A", "hoist": true, "mentionable": false, "perms": ["Administrator"] }, … ],
+// { "serveur": { "nom": "ONIRIQUE", "icone": "icone.png" },   (icône : chemin à côté du plan, lue par discord-build.mjs)
+//   "roles": [ { "name": "Fondateur", "color": "#E5384A", "hoist": true, "mentionable": false, "perms": ["Administrator"] }, … ],
 //   "categories": [ { "name": "ACCUEIL", "perms": { "@everyone": { "deny": ["SendMessages"] } },
 //                     "channels": [ { "name": "annonces", "type": "text", "topic": "…", "slowmode": 0, "perms": { … } }, … ] } ],
 // Un salon avec « "herite": false » ne prend pas les permissions de sa catégorie.
@@ -16,7 +17,7 @@
 // - Noms des permissions : ceux de discord.js (PermissionFlagsBits : ViewChannel, SendMessages, ManageRoles…).
 // - Rien n'est supprimé sauf ce que « supprimer » nomme. Ce qui n'est pas dans le plan reste tel quel.
 // Les permissions de Discord (mêmes noms que PermissionFlagsBits de discord.js), recopiées pour tourner sans dépendance.
-const PermissionFlagsBits = {
+export const PermissionFlagsBits = {
   CreateInstantInvite: 1n, KickMembers: 2n, BanMembers: 4n, Administrator: 8n, ManageChannels: 16n, ManageGuild: 32n,
   AddReactions: 64n, ViewAuditLog: 128n, PrioritySpeaker: 256n, Stream: 512n, ViewChannel: 1024n,
   SendMessages: 2048n, SendTTSMessages: 4096n, ManageMessages: 8192n, EmbedLinks: 16384n, AttachFiles: 32768n,
@@ -120,6 +121,14 @@ export async function build(plan, api, { guildId, botId, dry = false }) {
   const channels = await api.get(`/guilds/${guildId}/channels`);
   const errors = check(plan, roles.map((r) => r.name));
   if (errors.length) throw new Error('Plan refusé :\n- ' + errors.join('\n- '));
+
+  // Nom et icône du serveur (l'icône, une image en data:, est renvoyée à chaque passage).
+  if (plan.serveur) {
+    const g = await api.get(`/guilds/${guildId}`), body = {};
+    if (plan.serveur.nom && plan.serveur.nom !== g.name) body.name = plan.serveur.nom;
+    if (plan.serveur.icone) body.icon = plan.serveur.icone;
+    if (Object.keys(body).length) await (dry ? log.push(`serveur : ${Object.keys(body).join(', ')}`) : api.patch(`/guilds/${guildId}`, body).then(() => log.push(`serveur : ${Object.keys(body).join(', ')}`)));
+  }
 
   const me = await api.get(`/guilds/${guildId}/members/${botId}`);
   const top = Math.max(0, ...roles.filter((r) => me.roles.includes(r.id)).map((r) => r.position));

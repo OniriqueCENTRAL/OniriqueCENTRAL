@@ -107,3 +107,23 @@ const opts = { guildId: G, botId: BOT };
   assert.equal(again.categories.find((c) => c.name === 'STUDIO').channels.find((c) => c.name === 'modo-only').herite, false);
 }
 console.log('Constructeur de serveur : ok');
+
+// Captcha et vocaux à soi (welcome-rules.js).
+{
+  const { challenge, ICONS, roomOverwrites, OWNER } = await import('./welcome-rules.js');
+  const { PermissionFlagsBits: P } = await import('./build.js');
+  for (let n = 0; n < 200; n++) {
+    const { choices, answer } = challenge();
+    assert.equal(new Set(choices).size, 5);
+    assert.ok(choices.includes(answer) && choices.every((c) => c >= 0 && c < ICONS.length));
+  }
+  // La catégorie ouvre aux membres : dans le salon créé, personne n'entre sauf la propriétaire ; ses droits à elle restent.
+  const ow = roomOverwrites([{ id: 'membre', type: 0, allow: P.ViewChannel | P.Connect, deny: 0n }, { id: 'u9', type: 1, allow: P.Connect, deny: 0n }], 'g', 'moi');
+  assert.deepEqual(ow, [
+    { id: 'membre', type: 0, allow: P.ViewChannel, deny: P.Connect },
+    { id: 'g', type: 0, allow: 0n, deny: P.Connect },
+    { id: 'moi', type: 1, allow: OWNER, deny: 0n },
+  ]);
+  assert.ok(OWNER & P.ManageRoles && OWNER & P.MoveMembers);
+}
+console.log('Captcha et vocaux à soi : ok');

@@ -1,0 +1,71 @@
+{
+  "serveur": { "nom": "ONIRIQUE", "icone": "icone.png" },
+  "roles": [
+    { "name": "Fondateur", "color": "#E5384A", "hoist": true, "perms": ["Administrator"] },
+    { "name": "Modération", "color": "#FF8E9A", "hoist": true, "mentionable": true,
+      "perms": ["ViewChannel", "SendMessages", "ReadMessageHistory", "AddReactions", "EmbedLinks", "AttachFiles", "UseExternalEmojis",
+        "Connect", "Speak", "Stream", "UseVAD", "UseApplicationCommands", "CreatePublicThreads", "SendMessagesInThreads", "ChangeNickname",
+        "KickMembers", "ModerateMembers", "ManageMessages", "ManageThreads", "ManageNicknames", "MuteMembers", "DeafenMembers", "MoveMembers", "ViewAuditLog"] },
+    { "name": "Artiste", "color": "#FFB3BB", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "Beatmaker", "color": "#EFCF8E", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "Ingé son", "color": "#C79A4C", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "Membre", "color": "#D9C6C9",
+      "perms": ["ViewChannel", "SendMessages", "ReadMessageHistory", "AddReactions", "EmbedLinks", "AttachFiles", "UseExternalEmojis",
+        "UseExternalStickers", "Connect", "Speak", "Stream", "UseVAD", "UseApplicationCommands", "CreatePublicThreads",
+        "SendMessagesInThreads", "ChangeNickname", "SendVoiceMessages", "UseSoundboard"] },
+    { "name": "@everyone", "perms": [] }
+  ],
+  "categories": [
+    {
+      "name": "◢ ACCUEIL",
+      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] },
+        "Modération": { "allow": ["SendMessages"] } },
+      "channels": [
+        { "name": "vérification", "herite": false, "topic": "Clique sur Entrer pour ouvrir le serveur.",
+          "perms": { "@everyone": { "allow": ["ViewChannel", "ReadMessageHistory"], "deny": ["SendMessages", "AddReactions", "CreatePublicThreads"] },
+            "Membre": { "deny": ["ViewChannel"] } } },
+        { "name": "règles", "topic": "À lire avant tout. Le respect d'abord, la musique ensuite." },
+        { "name": "annonces", "topic": "Les nouvelles d'ONIRIQUE : sorties, plugins, événements." },
+        { "name": "sorties", "topic": "Les nouveaux sons des artistes ONIRIQUE, dès leur sortie." }
+      ]
+    },
+    {
+      "name": "◢ COMMUNAUTÉ",
+      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"] } },
+      "channels": [
+        { "name": "général", "topic": "On parle de tout, surtout de son." },
+        { "name": "présentations", "slowmode": 60, "topic": "Qui tu es, ce que tu fais, ton meilleur son." },
+        { "name": "collabs", "slowmode": 30, "topic": "Cherche un beatmaker, un ingé, un feat. Dis ce que tu proposes." },
+        { "name": "médias", "topic": "Photos, clips, studio, coulisses." }
+      ]
+    },
+    {
+      "name": "◢ MUSIQUE",
+      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"] } },
+      "channels": [
+        { "name": "partage-tes-sons", "slowmode": 120, "topic": "Un son par message, avec son lien. On écoute avant de répondre." },
+        { "name": "feedback", "slowmode": 30, "topic": "Demande des retours sur ton mix, ton beat, ton texte. Rends la pareille." },
+        { "name": "prods", "slowmode": 60, "topic": "Les beatmakers posent leurs prods ici." },
+        { "name": "bot-musique", "topic": "/play pour lancer un son dans le vocal Écoute." },
+        { "name": "🎧 Écoute", "type": "voice" }
+      ]
+    },
+    {
+      "name": "◢ VOCAUX",
+      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"] } },
+      "channels": [
+        { "name": "➕ Créer ton salon", "type": "voice" },
+        { "name": "Général", "type": "voice" },
+        { "name": "🎙️ Studio", "type": "voice", "userLimit": 6 }
+      ]
+    },
+    {
+      "name": "◢ STAFF",
+      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "deny": ["ViewChannel"] }, "Modération": { "allow": ["ViewChannel"] } },
+      "channels": [
+        { "name": "staff", "topic": "Entre modos." },
+        { "name": "Staff", "type": "voice" }
+      ]
+    }
+  ]
+}
