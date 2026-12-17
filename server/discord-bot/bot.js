@@ -17,6 +17,7 @@ import { ROOM_COMMANDS, cleanRooms, onRoomVoice, invite, expel, setOpen, roomOwn
 import { onJobs } from './metiers.js';
 import { watchShop } from './boutique.js';
 import { SORTIE_COMMANDS, onSortie, warmSorties } from './sorties.js';
+import { onGuardMessage } from './garde.js';
 import { VILLE_COMMANDS, onVille, pushSnapshot, onVoiceMove } from './ville.js';
 
 const API = (process.env.ONIRIQUE_API || 'http://127.0.0.1:4850').replace(/\/+$/, '');
@@ -152,7 +153,13 @@ async function play(i) {
   if (!q.current) next(i.guildId);
 }
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
+// Lire le texte des messages (garde.js) demande l'option « Message Content » du portail développeur : sans elle, Discord
+// refuserait la connexion, donc on ne la demande que si l'application l'a (bits 18 et 19 de ses drapeaux).
+const appFlags = await fetch('https://discord.com/api/v10/applications/@me', { headers: { Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}` } })
+  .then((r) => r.json()).then((a) => a.flags || 0).catch(() => 0);
+const intents = [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMessages];
+if (appFlags & (3 << 18)) intents.push(GatewayIntentBits.MessageContent);
+const client = new Client({ intents });
 
 client.once('clientReady', async () => {
   // Commandes posées sur chaque serveur (visibles tout de suite) ; les globales, que Discord tardait à montrer, sont vidées
@@ -234,6 +241,8 @@ for (const event of ['roleCreate', 'roleUpdate', 'roleDelete']) client.on(event,
 client.on('voiceStateUpdate', (before, after) => onVoiceMove(before, after, API, roomOwner));
 for (const event of ['channelCreate', 'channelUpdate', 'channelDelete']) client.on(event, () => pushSnapshot(client, API, roomOwner));
 client.on('voiceStateUpdate', (before, after) => onRoomVoice(before, after).catch((e) => console.error('Salons :', e.message)));
+
+client.on('messageCreate', onGuardMessage); // liens d'arnaque, slowmode, retour contre retour (garde.js)
 
 client.on('guildCreate', (guild) => guild.commands.set(COMMANDS).catch((e) => console.error(`Commandes (${guild.name}) :`, e.message)));
 client.on('error', (e) => console.error('Discord :', e.message));

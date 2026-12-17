@@ -128,3 +128,24 @@ onVoiceMove({ channelId: 'V1', member: voiceMember('U1') }, { channelId: null, c
 await new Promise((r) => setTimeout(r, 10));
 assert.deepEqual(posted.map((p) => [p.type, p.member.id, p.channel?.id ?? null]), [['move', 'U1', 'V1'], ['move', 'U1', null]]);
 console.log('Ville en direct : OK');
+
+// Garde : liens d'arnaque, salon qui s'emballe, retour contre retour.
+const G = await import('./garde-rules.js');
+assert.ok(G.isScam('Free nitro ici https://dlscord-gift.com/abc'));
+assert.ok(G.isScam('https://steamcomunity.ru/trade'));
+assert.ok(G.isScam('Nitro gratuit pour toi : https://bit.ly/x'));
+assert.ok(!G.isScam('Mon son : https://onirique.store/ecoute?t=1 et https://discord.gg/abc'));
+assert.ok(!G.isScam('nitro gratuit sans lien'));
+assert.ok(!G.isScam('https://www.youtube.com/watch?v=1 https://open.spotify.com/track/2'));
+const t = []; let hit = false;
+for (let k = 0; k < G.BURST; k++) hit = G.burst(t, 1000 + k * 100);
+assert.ok(hit);
+assert.ok(!G.burst([1000], 1000 + G.WINDOW + 1));
+const me = { credits: 0, posted: false, given: [] };
+assert.ok(G.onSong(me));                       // premier son offert
+assert.ok(!G.onSong(me));                      // le deuxième demande un avis
+assert.ok(!G.onReview(me, 's1', 'feu 🔥'));   // trop court
+assert.ok(G.onReview(me, 's1', 'x'.repeat(G.REVIEW_MIN)));
+assert.ok(!G.onReview(me, 's1', 'y'.repeat(G.REVIEW_MIN))); // même son : une seule fois
+assert.ok(G.onSong(me) && !G.onSong(me));
+console.log('Garde : OK');

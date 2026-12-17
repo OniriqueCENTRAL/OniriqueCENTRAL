@@ -18,6 +18,15 @@ export const verifyPanel = () => ({
     new ButtonBuilder().setCustomId('verif:start').setLabel('Entrer').setEmoji('🎧').setStyle(ButtonStyle.Danger))],
 });
 
+// Les trois premiers pas, avec un lien vers chaque salon (son nom s'il n'existe pas).
+export function welcomeSteps(guild) {
+  const at = (word) => { const c = guild.channels.cache.find((ch) => ch.name?.includes(word)); return c ? `<#${c.id}>` : `**${word}**`; };
+  return 'Tous les salons sont ouverts. Trois pas pour bien commencer :\n\n'
+    + `**1.** Choisis tes métiers dans ${at('tes-rôles')} : les autres savent ce que tu fais.\n`
+    + `**2.** Présente-toi dans ${at('présentations')} : qui tu es, ce que tu cherches.\n`
+    + `**3.** Poste ton premier son dans ${at('partage-tes-sons')}. Ensuite, c’est retour contre retour : un avis donné sur le son de quelqu’un = un son posté.`;
+}
+
 const pending = new Map(); // `${serveur}:${membre}` → { nonce, answer, until }
 const blocked = new Map(); // `${serveur}:${membre}` → fin de l'attente
 
@@ -54,5 +63,8 @@ export async function onVerifyButton(i) {
     console.error('Vérification, rôle :', e.message);
     return i.update({ ...same, embeds: [note('Le bot ne peut pas donner le rôle (son rôle doit être au-dessus de « Membre ») : préviens un admin.')] });
   }
-  return i.update({ ...same, embeds: [card({ image: 'bienvenue', title: 'Bienvenue chez ONIRIQUE', text: 'Tous les salons sont ouverts. Passe par **tes-rôles** pour afficher tes métiers.' })] });
+  // L'accueil guidé : trois étapes, ici et en message privé (s'il est ouvert) pour le retrouver plus tard.
+  const welcome = { embeds: [card({ image: 'bienvenue', title: 'Bienvenue chez ONIRIQUE', text: welcomeSteps(i.guild) })] };
+  i.user.send(welcome).catch(() => {});
+  return i.update({ ...same, ...welcome });
 }

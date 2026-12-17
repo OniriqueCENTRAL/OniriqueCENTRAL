@@ -27,6 +27,10 @@
 - Second bot (autre application, autre jeton, même code) : `ssh -t root@212.227.165.177 onirique-discord nouveau`,
   puis `BOT=nouveau node deploy/discord-build.mjs …` ; plan du nouveau serveur : `deploy/discord/nouveau-serveur.json`.
 - Arrivée : salon « vérification » → bouton « Entrer » → captcha (instrument à cliquer) → rôle « Membre » (`verify.js`).
+  Garde par le bot (`garde.js`, règles dans `garde-rules.js`) : liens d'arnaque retirés, slowmode de 5 min quand un salon
+  s'emballe, « retour contre retour » dans partage-tes-sons (un avis de 40 caractères en réponse = un son, le premier offert ;
+  compte dans `STATE_DIR/retours.json`). Lire les messages demande « Message Content » (ONIPEAK l'a, l'ancien bot non :
+  le bot ne demande l'option que si l'application l'a). Après le captcha, accueil guidé en 3 étapes (ici et en privé).
   Vocaux à soi : rejoindre « ➕ Créer ton salon » crée un vocal ouvert à tous où seule la personne a des droits, `/fermer` et
   `/ouvrir` pour le fermer (invités seulement, `/inviter`) ou le rouvrir, `/expulser` pour sortir quelqu'un et lui fermer l'entrée, supprimé une fois vide (`rooms.js`). Sur le nouveau
   serveur, aucun rôle n'a de droit de modération (expulser, rendre muet, déplacer, gérer…) : seuls la personne dans son
