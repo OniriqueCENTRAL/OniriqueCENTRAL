@@ -14,7 +14,7 @@ import { onVerifyButton } from './verify.js';
 import { ensurePanels } from './panneaux.js';
 import { card, note, privateNote } from './look.js';
 import { ROOM_COMMANDS, cleanRooms, onRoomVoice, invite } from './rooms.js';
-import { onJobSelect } from './metiers.js';
+import { onJobs } from './metiers.js';
 
 const API = (process.env.ONIRIQUE_API || 'http://127.0.0.1:4850').replace(/\/+$/, '');
 const MAX_QUEUE = 200;          // titres en attente par serveur
@@ -159,7 +159,7 @@ client.once('clientReady', async () => {
 
 client.on('interactionCreate', async (i) => {
   if (i.guildId && i.isButton() && i.customId.startsWith('verif:')) return onVerifyButton(i).catch((e) => console.error('Vérification :', e.message));
-  if (i.guildId && i.isStringSelectMenu() && i.customId === 'metiers:pick') return onJobSelect(i).catch((e) => console.error('Métiers :', e.message));
+  if (i.guildId && (i.isButton() || i.isStringSelectMenu()) && i.customId.startsWith('metiers:')) return onJobs(i).catch((e) => console.error('Métiers :', e.message));
   if (!i.isChatInputCommand() || !i.guildId) return;
   const q = queues.get(i.guildId);
   const private_ = (content) => i.reply(privateNote(content));

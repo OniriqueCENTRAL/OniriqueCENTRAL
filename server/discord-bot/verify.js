@@ -1,9 +1,9 @@
 // Vérification à l'arrivée : le panneau du salon « vérification » (panneaux.js) a un bouton « Entrer ». Il ouvre un
 // petit captcha (cliquer l'instrument demandé parmi cinq, boutons mélangés) ; réussi, il donne le rôle « Membre »,
-// qui ouvre le reste du serveur. Raté : 30 s d'attente.
+// qui ouvre le reste du serveur (avec les séparateurs MÉTIERS et MEMBRES). Raté : 30 s d'attente.
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from 'discord.js';
 import { randomBytes } from 'node:crypto';
-import { ICONS, challenge } from './welcome-rules.js';
+import { ICONS, challenge, baseRoles } from './welcome-rules.js';
 import { card, note, privateNote } from './look.js';
 
 export const MEMBER_ROLE = 'Membre';
@@ -48,7 +48,8 @@ export async function onVerifyButton(i) {
     return i.update({ ...same, embeds: [note('Raté. Réessaie dans 30 s avec **Entrer**.')] });
   }
   try {
-    await i.member.roles.add(role, 'Vérification réussie');
+    // Membre, et les séparateurs qui rangent le profil (welcome-rules.js).
+    await i.member.roles.add(baseRoles([...i.guild.roles.cache.values()], [...i.member.roles.cache.keys()]), 'Vérification réussie');
   } catch (e) {
     console.error('Vérification, rôle :', e.message);
     return i.update({ ...same, embeds: [note('Le bot ne peut pas donner le rôle (son rôle doit être au-dessus de « Membre ») : préviens un admin.')] });

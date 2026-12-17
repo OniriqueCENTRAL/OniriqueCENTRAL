@@ -25,18 +25,32 @@ export function roomOverwrites(parent, guildId, ownerId) {
   return out;
 }
 
-// Les rôles métiers (menu du salon « tes-rôles ») : ceux rangés sous le séparateur « ━━ MÉTIERS ━━ », jusqu'au
-// séparateur suivant (un nom qui commence par ━). Discord limite un menu à 25 choix.
-export function jobRoles(roles) {
-  const sorted = [...roles].sort((a, b) => b.position - a.position);
-  const start = sorted.findIndex((r) => r.name.startsWith('━') && r.name.includes('MÉTIERS'));
+// L'ordre des rôles comme Discord l'affiche : position, puis, à égalité, le plus ancien (identifiant le plus petit) en haut.
+const byRank = (a, b) => (b.position - a.position) || (a.id.length - b.id.length) || a.id.localeCompare(b.id);
+const separator = (roles, word) => roles.find((r) => r.name.startsWith('━') && r.name.includes(word));
+
+// Les rôles rangés sous un séparateur (« ━━ MÉTIERS ━━ », « ━━ ÉQUIPE ━━ »), jusqu'au séparateur suivant.
+export function rolesUnder(roles, word) {
+  const sorted = [...roles].sort(byRank);
+  const start = sorted.indexOf(separator(roles, word));
   const out = [];
   if (start < 0) return out;
   for (const r of sorted.slice(start + 1)) {
     if (r.name.startsWith('━') || r.position === 0) break;
     if (!r.managed) out.push(r);
   }
-  return out.slice(0, 25);
+  return out;
+}
+
+// Les métiers du menu du salon « tes-rôles ». Discord limite un menu à 25 choix.
+export const jobRoles = (roles) => rolesUnder(roles, 'MÉTIERS').slice(0, 25);
+
+// Ce qu'un membre vérifié doit avoir et n'a pas encore : Membre, les séparateurs MÉTIERS et MEMBRES (ils rangent son
+// profil), et ÉQUIPE s'il a un rôle d'équipe. Rend des identifiants de rôles.
+export function baseRoles(roles, has) {
+  const team = rolesUnder(roles, 'ÉQUIPE').some((r) => has.includes(r.id));
+  return [roles.find((r) => r.name === 'Membre'), separator(roles, 'MÉTIERS'), separator(roles, 'MEMBRES'), team && separator(roles, 'ÉQUIPE')]
+    .filter(Boolean).map((r) => r.id).filter((id) => !has.includes(id));
 }
 
 // « 🎤 Artiste » → { emoji: '🎤', label: 'Artiste' } ; sans emoji devant, le nom entier.

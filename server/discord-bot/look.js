@@ -8,7 +8,7 @@
 import { EmbedBuilder, MessageFlags } from 'discord.js';
 
 export const COLOR = 0xE5384A;
-const V = '?v=1';
+const V = '?v=2';
 const IMG = 'https://onirique.store/assets/discord';
 export const LOGO = `${IMG}/logo.png${V}`;
 export const FOOT = `${IMG}/pied.png${V}`;

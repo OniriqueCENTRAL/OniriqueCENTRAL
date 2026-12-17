@@ -141,3 +141,25 @@ console.log('Captcha et vocaux à soi : ok');
   assert.deepEqual(splitEmoji('Label / A&R'), { emoji: null, label: 'Label / A&R' });
 }
 console.log('Métiers : ok');
+
+// Rôles à égalité avec celui du bot : refus clair, rien n'est touché.
+{
+  const { s, api } = fakeGuild();
+  s.roles.find((r) => r.name === 'Vieux').position = 2;
+  await assert.rejects(build(plan, api, opts), /égalité avec : Vieux/);
+  assert.equal(s.calls, 0);
+}
+// Membre et séparateurs aux présents ; rien en double, et ÉQUIPE seulement pour l'équipe.
+{
+  const { giveBase } = await import('./build.js');
+  const roles = [['g', '@everyone', 0], ['m', 'Membre', 1], ['sm', '━━ MEMBRES ━━', 2], ['a', '🎤 Artiste', 3], ['sj', '━━ MÉTIERS ━━', 4], ['o', '🔥 ONIRIQUE', 5], ['se', '━━ ÉQUIPE ━━', 6]]
+    .map(([id, name, position]) => ({ id, name, position }));
+  const members = [{ user: { id: '1', username: 'nova' }, roles: [] }, { user: { id: '2', username: 'oni' }, roles: ['o', 'm'] },
+    { user: { id: '3', username: 'bot', bot: true }, roles: [] }, { user: { id: '4', username: 'ok' }, roles: ['m', 'sm', 'sj'] }];
+  const put = [];
+  const api = { get: async (p) => (p.endsWith('/roles') ? roles : members), put: async (p) => put.push(p) };
+  assert.deepEqual(await giveBase(api, 'g'), ['nova : Membre, ━━ MÉTIERS ━━, ━━ MEMBRES ━━', 'oni : ━━ MÉTIERS ━━, ━━ MEMBRES ━━, ━━ ÉQUIPE ━━']);
+  assert.equal(put.length, 6);
+  assert.ok(put.includes('/guilds/g/members/2/roles/se'));
+}
+console.log('Rôles de base : ok');

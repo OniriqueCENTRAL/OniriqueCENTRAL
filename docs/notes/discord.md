@@ -25,7 +25,9 @@
   Vocaux à soi : rejoindre « ➕ Créer ton salon » crée un vocal où seule la personne a des droits, `/inviter` pour
   ouvrir, supprimé une fois vide (`rooms.js`). Un serveur sans ces salons n'est pas concerné.
 - Métiers : les rôles rangés sous le séparateur « ━━ MÉTIERS ━━ » forment le menu du salon « tes-rôles » (`metiers.js`) ;
-  ajouter un métier = créer le rôle à cet endroit.
+  ajouter un métier = créer le rôle à cet endroit. Le bouton ouvre un menu privé déjà coché avec les métiers de la personne.
+- La vérification donne Membre et les séparateurs MÉTIERS et MEMBRES (ÉQUIPE en plus pour l'équipe). Aux personnes déjà
+  là : `BOT=nouveau node deploy/discord-build.mjs membres` (option « Server Members Intent » du bot à activer avant).
 - Tous les messages du bot sont des embeds construits par `look.js` ; panneaux fixes (vérification, règles, métiers,
   vocaux) dans `panneaux.js`, refaits au démarrage. Images dans `site/assets/discord/` : `logo.png` 256², `pied.png`
   64², `bandeau-{verification,bienvenue,regles,metiers,vocaux,musique}.png` 1200 × 400 ; remplacer une image = monter
@@ -36,6 +38,9 @@
 - Aucune mention d'outil dans les notes ; apostrophes françaises.
 
 ## Pièges
+- Des rôles créés quand le rôle du bot est encore en bas restent tous à la même position que lui : le bot ne peut
+  plus ni les ranger ni les donner. Le propriétaire glisse le rôle du bot tout en haut, puis on relance « appliquer ».
+- Un panneau posé avant que ses images existent garde l'image cassée (cache de Discord) : monter `V` dans `look.js`.
 - discord.js refuse un embed au texte vide (« Received one or more errors ») : ne jamais en construire un avec ''.
 - Poser les panneaux à chaque création de salon, en parallèle, les a postés en double : une seule pose à la fois (`panneaux.js`).
 - yt-dlp : le client `android_vr` répond 403.

@@ -3,6 +3,7 @@
 //   node deploy/discord-build.mjs etat > plan.json          le serveur tel qu'il est, au format du plan
 //   node deploy/discord-build.mjs essai plan.json           ce qui changerait, sans rien toucher
 //   node deploy/discord-build.mjs appliquer plan.json       applique le plan
+//   node deploy/discord-build.mjs membres                   Membre et les séparateurs à tous ceux déjà sur le serveur
 //
 // Le jeton reste sur le VPS (/etc/onirique/discord-bot.env, posé par onirique-discord). Le bot doit avoir la
 // permission Administrateur et son rôle tout en haut de la liste des rôles. Plusieurs serveurs : GUILD_ID=… devant.
@@ -13,12 +14,13 @@ import path from 'node:path';
 
 const HOST = 'root@212.227.165.177';
 const [mode, file] = process.argv.slice(2);
-if (!['etat', 'essai', 'appliquer'].includes(mode) || (mode !== 'etat' && !file)) {
-  console.error('Usage : node deploy/discord-build.mjs etat | essai plan.json | appliquer plan.json');
+const alone = mode === 'etat' || mode === 'membres';
+if (!['etat', 'essai', 'appliquer', 'membres'].includes(mode) || (!alone && !file)) {
+  console.error('Usage : node deploy/discord-build.mjs etat | membres | essai plan.json | appliquer plan.json');
   process.exit(1);
 }
 let input = '';
-if (mode !== 'etat') {
+if (!alone) {
   const plan = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
   // L'icône du serveur : un fichier à côté du plan, envoyé en data:.
   const icon = plan.serveur?.icone;

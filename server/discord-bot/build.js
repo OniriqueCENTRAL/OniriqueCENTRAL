@@ -132,6 +132,10 @@ export async function build(plan, api, { guildId, botId, dry = false }) {
 
   const me = await api.get(`/guilds/${guildId}/members/${botId}`);
   const top = Math.max(0, ...roles.filter((r) => me.roles.includes(r.id)).map((r) => r.position));
+  // Le bot ne range et ne donne que les rôles strictement sous le sien : à égalité (rôles empilés à la même position),
+  // rien ne marche. Un rôle humain au-dessus du bot est normal : il est laissé tel quel.
+  const level = roles.filter((r) => !r.managed && r.id !== guildId && r.position === top).map((r) => r.name);
+  if (level.length) throw new Error(`Le rôle du bot n'est pas tout en haut (à égalité avec : ${level.slice(0, 5).join(', ')}${level.length > 5 ? '…' : ''}). Sur Discord : Paramètres du serveur › Rôles, glisse le rôle du bot tout en haut, puis relance.`);
   let fake = 0;
   const send = async (what, fn) => { log.push(what); return dry ? { id: `nouveau-${++fake}` } : fn(); };
 
@@ -167,6 +171,12 @@ export async function build(plan, api, { guildId, botId, dry = false }) {
   const pos = (id) => now.find((r) => r.id === id)?.position;
   const misplaced = order.some((id, n) => pos(id) === undefined || (n > 0 && !(pos(order[n - 1]) > pos(id))));
   if (wanted.length && misplaced) await send('rôles rangés dans l’ordre du plan', () => api.patch(`/guilds/${guildId}/roles`, wanted));
+  // Discord pose parfois les rôles neufs à la même position que celui du bot : il faut alors le remonter à la main.
+  if (!dry && order.length) {
+    const after = await api.get(`/guilds/${guildId}/roles`);
+    const botTop = Math.max(0, ...after.filter((r) => me.roles.includes(r.id)).map((r) => r.position));
+    if (after.some((r) => order.includes(r.id) && r.position >= botTop)) log.push('⚠️ des rôles sont à égalité avec celui du bot : glisse le rôle du bot tout en haut (Paramètres › Rôles), puis relance « appliquer » pour les ranger.');
+  }
 
   // Catégories et salons
   const overwrites = (...layers) => {
@@ -230,10 +240,32 @@ export async function build(plan, api, { guildId, botId, dry = false }) {
   return log;
 }
 
+// Membre et les séparateurs (welcome-rules.js) à toutes les personnes déjà sur le serveur. Il faut l'option
+// « Server Members Intent » du bot (portail des développeurs Discord, onglet Bot) pour lire la liste des membres.
+export async function giveBase(api, guildId, { dry = false } = {}) {
+  const { baseRoles } = await import('./welcome-rules.js');
+  const roles = await api.get(`/guilds/${guildId}/roles`);
+  const log = [];
+  let after = '0';
+  for (;;) {
+    const page = await api.get(`/guilds/${guildId}/members?limit=1000&after=${after}`);
+    for (const m of page) {
+      if (m.user.bot) continue;
+      const give = baseRoles(roles, m.roles);
+      if (!give.length) continue;
+      log.push(`${m.user.username} : ${give.map((id) => roles.find((r) => r.id === id).name).join(', ')}`);
+      if (!dry) for (const id of give) await api.put(`/guilds/${guildId}/members/${m.user.id}/roles/${id}`);
+    }
+    if (page.length < 1000) break;
+    after = page.at(-1).user.id;
+  }
+  return log;
+}
+
 // Ligne de commande (sur le VPS, jeton dans l'environnement).
 if (process.argv[1]?.endsWith('build.js')) {
   const mode = process.argv[2];
-  if (!['etat', 'essai', 'appliquer'].includes(mode)) { console.error('Usage : node build.js etat|essai|appliquer < plan.json'); process.exit(1); }
+  if (!['etat', 'essai', 'appliquer', 'membres'].includes(mode)) { console.error('Usage : node build.js etat|essai|appliquer < plan.json, ou membres'); process.exit(1); }
   const call = (method) => async (path, body) => {
     for (;;) {
       const res = await fetch(`https://discord.com/api/v10${path}`, { method, headers: { Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}`, 'Content-Type': 'application/json', 'X-Audit-Log-Reason': 'Construction du serveur (plan ONIRIQUE)' }, body: body && JSON.stringify(body) });
@@ -242,12 +274,20 @@ if (process.argv[1]?.endsWith('build.js')) {
       return res.status === 204 ? null : res.json();
     }
   };
-  const api = { get: call('GET'), post: call('POST'), patch: call('PATCH'), del: call('DELETE') };
+  const api = { get: call('GET'), post: call('POST'), patch: call('PATCH'), put: call('PUT'), del: call('DELETE') };
   const bot = await api.get('/users/@me');
   const guilds = await api.get('/users/@me/guilds');
   const guildId = process.env.GUILD_ID || (guilds.length === 1 ? guilds[0].id : null);
   if (!guildId) { console.error(`Le bot est sur ${guilds.length} serveur(s) : ${guilds.map((g) => `${g.name} (${g.id})`).join(', ') || 'aucun'}. Précise GUILD_ID.`); process.exit(1); }
-  if (mode === 'etat') {
+  if (mode === 'membres') {
+    try {
+      const log = await giveBase(api, guildId);
+      console.log(log.length ? log.join('\n') : 'Tout le monde a déjà Membre et les séparateurs.');
+    } catch (e) {
+      console.error(/403|50001/.test(e.message) ? 'Discord refuse la liste des membres : active « Server Members Intent » dans l’onglet Bot du portail des développeurs.' : e.message);
+      process.exit(1);
+    }
+  } else if (mode === 'etat') {
     const state = { guildId, roles: await api.get(`/guilds/${guildId}/roles`), channels: await api.get(`/guilds/${guildId}/channels`) };
     console.log(JSON.stringify(exportPlan(state), null, 2));
   } else {
