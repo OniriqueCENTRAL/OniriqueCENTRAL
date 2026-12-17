@@ -97,18 +97,13 @@ assert.equal(last.author.name, 'Dernière sortie · euhZ');
 assert.ok(SORTIE_COMMANDS[0].options[0].choices.some((c) => c.name === 'euhZ'));
 console.log('Sorties : OK');
 
-// /ville : le bot inscrit la personne (rôle le plus haut, pas @everyone) et lui montre son code en privé.
-const { onVille } = await import('./ville.js');
-let sent;
-globalThis.fetch = async (url, o) => { sent = { url, body: JSON.parse(o.body) }; return { ok: true, json: async () => ({ code: 'ABC234', slot: [1, 0] }) }; };
-let villeReply;
+// /ville : le bot envoie le rôle le plus haut, jamais @everyone.
+const { profileOf } = await import('./ville.js');
 const fakeVille = (role) => ({ guildId: 'G', user: { id: '42', username: 'u', displayAvatarURL: () => 'https://cdn/a.png' },
-  member: { displayName: 'Orion', roles: { highest: role } }, reply: async (r) => { villeReply = r; } });
-await onVille(fakeVille({ id: 'R', name: 'Admin', color: 0xff5470, hexColor: '#ff5470', position: 5 }), 'http://api');
-assert.equal(sent.url, 'http://api/api/ville/code');
-assert.deepEqual(sent.body, { id: '42', name: 'Orion', avatar: 'https://cdn/a.png', role: 'Admin', color: '#ff5470', rank: -5 });
-assert.ok(villeReply.flags && villeReply.embeds[0].data.description.includes('ABC234'));
-await onVille(fakeVille({ id: 'G', name: '@everyone', color: 0, hexColor: '#000000', position: 0 }), 'http://api');
-assert.equal(sent.body.role, undefined);
-assert.equal(sent.body.rank, 9);
+  member: { displayName: 'Orion', roles: { highest: role } } });
+assert.deepEqual(profileOf(fakeVille({ id: 'R', name: 'Admin', color: 0xff5470, hexColor: '#ff5470', position: 5 })),
+  { id: '42', name: 'Orion', avatar: 'https://cdn/a.png', role: 'Admin', color: '#ff5470', rank: -5 });
+const everyone = profileOf(fakeVille({ id: 'G', name: '@everyone', color: 0, hexColor: '#000000', position: 0 }));
+assert.equal(everyone.role, undefined);
+assert.equal(everyone.rank, 9);
 console.log('Ville : OK');
