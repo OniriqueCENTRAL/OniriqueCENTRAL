@@ -40,7 +40,7 @@ export async function onVerifyButton(i) {
 
   const [, , nonce, pick] = i.customId.split(':');
   const p = pending.get(id);
-  const { flags, ...same } = privateNote(''); // une mise à jour garde le message privé tel quel
+  const same = { content: '', components: [] }; // une mise à jour garde le message privé tel quel
   if (!p || p.nonce !== nonce || p.until < Date.now()) return i.update({ ...same, embeds: [note('Captcha expiré : reclique sur **Entrer**.')] });
   pending.delete(id);
   if (Number(pick) !== p.answer) {

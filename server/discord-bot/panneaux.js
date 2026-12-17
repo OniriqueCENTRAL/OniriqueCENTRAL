@@ -16,7 +16,19 @@ const PANELS = [
   ['cmds-vocaux', 'vocaux', roomsPanel],
 ];
 
-export async function ensurePanels(client) {
+// Une seule pose à la fois, et les demandes rapprochées (40 salons créés d'un coup) n'en font qu'une : sinon deux
+// poses en même temps ne voient pas le panneau de l'autre et le postent deux fois.
+let running = null, again = false;
+export function ensurePanels(client) {
+  if (running) { again = true; return running; }
+  running = (async () => {
+    do { again = false; await new Promise((r) => setTimeout(r, 2000)); await placeAll(client); } while (again);
+    running = null;
+  })();
+  return running;
+}
+
+async function placeAll(client) {
   for (const guild of client.guilds.cache.values()) {
     for (const [word, id, make] of PANELS) {
       const channel = guild.channels.cache.find((c) => c.type === ChannelType.GuildText && key(c.name).includes(word));

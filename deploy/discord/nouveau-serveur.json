@@ -1,5 +1,5 @@
 {
-  "serveur": { "nom": "ONIRIQUE", "icone": "icone.png" },
+  "serveur": { "icone": "icone.png" },
   "roles": [
     { "name": "━━━━━ ÉQUIPE ━━━━━", "perms": [] },
     { "name": "👑 Fondateur", "color": "#E5384A", "hoist": true, "perms": ["Administrator"] },
@@ -40,7 +40,7 @@
   "categories": [
     {
       "name": "◦.✧───⊱ ACCUEIL ⊰───✧.◦",
-      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] },
+      "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] },
         "🔥 ONIRIQUE": { "allow": ["SendMessages"] }, "🛡️ Modération": { "allow": ["SendMessages"] } },
       "channels": [
         { "name": "✅・vérification", "herite": false, "topic": "Clique sur Entrer pour ouvrir le serveur.",
@@ -56,7 +56,7 @@
     },
     {
       "name": "◦.✧───⊱ ONIRIQUE ⊰───✧.◦",
-      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"] },
+      "perms": { "Membre": { "allow": ["ViewChannel"] },
         "🔥 ONIRIQUE": { "allow": ["SendMessages"] } },
       "channels": [
         { "name": "🌐・site", "topic": "Les nouveautés d'onirique.store.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
@@ -71,7 +71,7 @@
     },
     {
       "name": "◦.✧───⊱ GÉNÉRAL ⊰───✧.◦",
-      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"] } },
+      "perms": { "Membre": { "allow": ["ViewChannel"] } },
       "channels": [
         { "name": "💬・général", "topic": "On parle de tout, surtout de son." },
         { "name": "👋・présentations", "slowmode": 60, "topic": "Qui tu es, ce que tu fais, ton meilleur son." },
@@ -82,7 +82,7 @@
     },
     {
       "name": "◦.✧───⊱ ENTRAIDE ⊰───✧.◦",
-      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"] } },
+      "perms": { "Membre": { "allow": ["ViewChannel"] } },
       "channels": [
         { "name": "🥇・pépite-du-mois", "topic": "Le son du mois, choisi par l'équipe.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] }, "🔥 ONIRIQUE": { "allow": ["SendMessages"] } } },
         { "name": "🎵・partage-tes-sons", "slowmode": 120, "topic": "Un son par message, avec son lien. On écoute avant de répondre." },
@@ -95,7 +95,7 @@
     },
     {
       "name": "◦.✧───⊱ ÉCOUTE ⊰───✧.◦",
-      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"] } },
+      "perms": { "Membre": { "allow": ["ViewChannel"] } },
       "channels": [
         { "name": "🎶・bot-musique", "topic": "/play pour lancer un son dans le vocal Écoute." },
         { "name": "🎧 ・ Écoute", "type": "voice" }
@@ -103,7 +103,7 @@
     },
     {
       "name": "◦.✧───⊱ VOCAUX ⊰───✧.◦",
-      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"] } },
+      "perms": { "Membre": { "allow": ["ViewChannel"] } },
       "channels": [
         { "name": "🔇・no-micro", "topic": "Pour écrire quand on est en vocal sans micro." },
         { "name": "📢 ・ Général", "type": "voice" },
@@ -113,7 +113,7 @@
     },
     {
       "name": "◦.✧───⊱ VOCAUX PRIVÉS ⊰───✧.◦",
-      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"] } },
+      "perms": { "Membre": { "allow": ["ViewChannel"] } },
       "channels": [
         { "name": "💾・cmds-vocaux", "topic": "/inviter @membre pour laisser quelqu'un entrer dans ton salon." },
         { "name": "🎛️ ・ Créer ton salon", "type": "voice" }
@@ -121,7 +121,7 @@
     },
     {
       "name": "◦.✧───⊱ ABSENTS ⊰───✧.◦",
-      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"], "deny": ["Speak"] } },
+      "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["Speak"] } },
       "channels": [
         { "name": "💤 ・ AFK", "type": "voice" }
       ]
