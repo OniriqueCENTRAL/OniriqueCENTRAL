@@ -153,7 +153,10 @@ async function play(i) {
 const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates] });
 
 client.once('clientReady', async () => {
-  await client.application.commands.set(COMMANDS);
+  // Commandes posées sur chaque serveur (visibles tout de suite) ; les globales, que Discord tardait à montrer, sont vidées
+  // pour ne pas les avoir en double.
+  for (const guild of client.guilds.cache.values()) await guild.commands.set(COMMANDS).catch((e) => console.error(`Commandes (${guild.name}) :`, e.message));
+  await client.application.commands.set([]);
   watchMutes(client);
   await ensurePanels(client); // vérification, règles, métiers, vocaux à soi (panneaux.js)
   await cleanRooms(client);   // vocaux à soi restés vides (rooms.js)
@@ -224,6 +227,7 @@ const refreshJobs = () => { clearTimeout(jobsTimer); jobsTimer = setTimeout(() =
 for (const event of ['roleCreate', 'roleUpdate', 'roleDelete']) client.on(event, refreshJobs);
 client.on('voiceStateUpdate', (before, after) => onRoomVoice(before, after).catch((e) => console.error('Salons :', e.message)));
 
+client.on('guildCreate', (guild) => guild.commands.set(COMMANDS).catch((e) => console.error(`Commandes (${guild.name}) :`, e.message)));
 client.on('error', (e) => console.error('Discord :', e.message));
 process.on('unhandledRejection', (e) => console.error('Non géré :', e));
 
