@@ -31,6 +31,8 @@ const load = () => { try { return JSON.parse(readFileSync(FILE, 'utf8')); } catc
 const rooms = load();
 const save = () => { try { writeFileSync(`${FILE}.tmp`, JSON.stringify(rooms)); renameSync(`${FILE}.tmp`, FILE); } catch (e) { console.error('Salons :', e.message); } };
 const creating = new Set();
+// Propriétaire d'un salon vocal à soi (la ville du jeu en fait sa maison), ou null.
+export const roomOwner = (id) => rooms[id] || null;
 
 async function drop(channel) {
   delete rooms[channel.id]; save();

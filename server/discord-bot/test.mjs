@@ -107,3 +107,24 @@ const everyone = profileOf(fakeVille({ id: 'G', name: '@everyone', color: 0, hex
 assert.equal(everyone.role, undefined);
 assert.equal(everyone.rank, 9);
 console.log('Ville : OK');
+
+// Ville en direct : chaque salon vocal est une maison ; un salon à soi appartient à sa propriétaire.
+const { snapshotOf, onVoiceMove } = await import('./ville.js');
+const owner = (id) => (id === 'V2' ? 'U1' : null);
+const voiceMember = (id, bot = false) => ({ id, displayName: `n${id}`, user: { bot }, displayAvatarURL: () => `https://cdn/${id}.png` });
+const v1 = { id: 'V1', name: 'Général', type: 2, rawPosition: 1 }, v2 = { id: 'V2', name: '🎧 ・ nU1', type: 2, rawPosition: 3 };
+const guild = { channels: { cache: new Map([['T', { id: 'T', name: 'texte', type: 0 }], ['V1', v1], ['V2', v2]]) },
+  voiceStates: { cache: new Map([['U1', { channel: v2, member: voiceMember('U1') }], ['B', { channel: v1, member: voiceMember('B', true) }]]) } };
+const snap = snapshotOf([guild], owner);
+assert.deepEqual(snap.channels.map((c) => [c.id, c.owner]), [['V1', null], ['V2', 'U1']]);
+assert.deepEqual(snap.presence, [{ id: 'U1', name: 'nU1', avatar: 'https://cdn/U1.png', channel: { id: 'V2', name: '🎧 ・ nU1', owner: 'U1', position: 3 } }]);
+const posted = [];
+globalThis.fetch = async (url, o) => { posted.push(JSON.parse(o.body)); return { ok: true }; };
+onVoiceMove({ channelId: 'V2', member: voiceMember('U1') }, { channelId: 'V2', channel: v2, member: voiceMember('U1') }, 'http://api', owner);
+onVoiceMove({ channelId: 'V1', member: voiceMember('B', true) }, { channelId: null, channel: null, member: voiceMember('B', true) }, 'http://api', owner);
+assert.equal(posted.length, 0); // micro coupé, bot : rien
+onVoiceMove({ channelId: 'V2' }, { channelId: 'V1', channel: v1, member: voiceMember('U1') }, 'http://api', owner);
+onVoiceMove({ channelId: 'V1', member: voiceMember('U1') }, { channelId: null, channel: null, member: null }, 'http://api', owner);
+await new Promise((r) => setTimeout(r, 10));
+assert.deepEqual(posted.map((p) => [p.type, p.member.id, p.channel?.id ?? null]), [['move', 'U1', 'V1'], ['move', 'U1', null]]);
+console.log('Ville en direct : OK');

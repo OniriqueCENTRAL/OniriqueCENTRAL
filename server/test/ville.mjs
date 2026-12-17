@@ -77,6 +77,40 @@ try {
     await join('111111'); // un membre déjà là reçoit toujours son code
   });
 
+  await step('avatar : seules les valeurs connues sont gardées, les autres joueurs le voient', async () => {
+    const jeton = await login('222222');
+    const { look } = await call('PUT', '/api/ville/look', { jeton, body: { look: { sex: 'f', hair: 'hair_buns', top: 'veste', skin: '#E0AC8A', top_col: 'rouge', pirate: 1, beard: false } } });
+    assert.deepEqual(look, { sex: 'f', hair: 'hair_buns', top: 'veste', skin: '#e0ac8a', beard: false });
+    assert.deepEqual((await call('GET', '/api/ville')).members.find((m) => m.id === '222222').look, look);
+    await call('PUT', '/api/ville/look', { body: { look: {} }, expect: 401 });
+    await call('PUT', '/api/ville/look', { jeton, body: { look: [] }, expect: 400 });
+  });
+
+  await step('en direct : le bot envoie les salons vocaux, le jeu reçoit chaque déplacement', async () => {
+    await call('POST', '/api/ville/direct', { body: { type: 'move' }, headers: { 'X-Forwarded-For': '1.2.3.4' }, expect: 403 });
+    const room = { id: '700000', name: '🎧 ・ m111111', owner: '111111', position: 4 };
+    await call('POST', '/api/ville/direct', { body: { type: 'snapshot', channels: [{ id: '600000', name: 'Général', position: 1 }],
+      presence: [{ id: '111111', name: 'm111111', channel: room }] } });
+    const stream = await fetch(`${base}/api/ville/direct`);
+    assert.ok(stream.headers.get('content-type').startsWith('text/event-stream'));
+    const reader = stream.body.getReader();
+    let text = '';
+    const until = async (needle) => { while (!text.includes(needle)) text += new TextDecoder().decode((await reader.read()).value); };
+    await until('\n\n');
+    const first = JSON.parse(text.match(/^event: snapshot\ndata: (.*)$/m)[1]);
+    assert.deepEqual(first.presence, [{ id: '111111', name: 'm111111', avatar: null, channel: '700000' }]);
+    assert.equal(first.channels.find((c) => c.id === '700000').owner, '111111');
+    await call('POST', '/api/ville/direct', { body: { type: 'move', member: { id: '111111', name: 'm111111' }, channel: { id: '600000', name: 'Général' } } });
+    await until('event: move');
+    await until('}\n\n');
+    const move = JSON.parse(text.match(/^event: move\ndata: (.*)$/m)[1]);
+    assert.equal(move.from, '700000');
+    assert.equal(move.to.id, '600000');
+    await call('POST', '/api/ville/direct', { body: { type: 'move', member: { id: '111111' }, channel: null } });
+    await call('POST', '/api/ville/direct', { body: { type: 'saut' }, expect: 400 });
+    await reader.cancel();
+  });
+
   console.log(`ville : ${passed} vérifications réussies`);
 } finally {
   server.close();

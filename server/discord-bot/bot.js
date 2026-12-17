@@ -13,11 +13,11 @@ import { VOTE_COMMANDS, startVote, watchMutes } from './votes.js';
 import { onVerifyButton } from './verify.js';
 import { ensurePanels } from './panneaux.js';
 import { card, note, privateNote } from './look.js';
-import { ROOM_COMMANDS, cleanRooms, onRoomVoice, invite, expel, setOpen } from './rooms.js';
+import { ROOM_COMMANDS, cleanRooms, onRoomVoice, invite, expel, setOpen, roomOwner } from './rooms.js';
 import { onJobs } from './metiers.js';
 import { watchShop } from './boutique.js';
 import { SORTIE_COMMANDS, onSortie, warmSorties } from './sorties.js';
-import { VILLE_COMMANDS, onVille } from './ville.js';
+import { VILLE_COMMANDS, onVille, pushSnapshot, onVoiceMove } from './ville.js';
 
 const API = (process.env.ONIRIQUE_API || 'http://127.0.0.1:4850').replace(/\/+$/, '');
 const MAX_QUEUE = 200;          // titres en attente par serveur
@@ -162,6 +162,7 @@ client.once('clientReady', async () => {
   watchMutes(client);
   await ensurePanels(client); // vérification, règles, métiers, vocaux à soi (panneaux.js)
   await cleanRooms(client);   // vocaux à soi restés vides (rooms.js)
+  pushSnapshot(client, API, roomOwner); // qui est dans quel vocal, pour la ville du jeu (ville.js)
   watchShop(client);          // forum des plugins et annonces de la boutique (boutique.js)
   warmSorties();              // cache des sorties des artistes pour /sortie (sorties.js)
   console.log(`Connecté en tant que ${client.user.tag} sur ${client.guilds.cache.size} serveur(s).`);
@@ -229,6 +230,9 @@ client.on('channelCreate', () => ensurePanels(client));
 let jobsTimer;
 const refreshJobs = () => { clearTimeout(jobsTimer); jobsTimer = setTimeout(() => ensurePanels(client), 5000); };
 for (const event of ['roleCreate', 'roleUpdate', 'roleDelete']) client.on(event, refreshJobs);
+// SIMCICOUILLE : les salons vocaux sont les maisons de la ville ; chaque déplacement part en direct vers le jeu.
+client.on('voiceStateUpdate', (before, after) => onVoiceMove(before, after, API, roomOwner));
+for (const event of ['channelCreate', 'channelUpdate', 'channelDelete']) client.on(event, () => pushSnapshot(client, API, roomOwner));
 client.on('voiceStateUpdate', (before, after) => onRoomVoice(before, after).catch((e) => console.error('Salons :', e.message)));
 
 client.on('guildCreate', (guild) => guild.commands.set(COMMANDS).catch((e) => console.error(`Commandes (${guild.name}) :`, e.message)));

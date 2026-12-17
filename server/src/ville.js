@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS ville_codes (
   expires_at INTEGER NOT NULL
 );
 `);
+if (!get(`SELECT 1 FROM pragma_table_info('ville_membres') WHERE name = 'look'`)) db.exec('ALTER TABLE ville_membres ADD COLUMN look TEXT');
 
 const GRID = 3;                 // comme game.gd : cases de -3 à 3, le centre (Grande Place) exclu
 const CODE_MS = 10 * 60_000;
@@ -51,7 +52,36 @@ function memberOf(req) {
   if (!m) throw new HttpError(401, 'Connecte-toi avec le code donné par /ville sur Discord.');
   return m;
 }
-const lastUpdate = () => get('SELECT MAX(updated_at) AS t FROM ville_membres').t || 0;
+// L'apparence de l'avatar (scripts/player/human.gd du jeu) : seules ces valeurs sont gardées.
+const COLOR = /^#[0-9a-f]{6}$/i;
+const LOOK = {
+  sex: ['m', 'f'], hair: ['', 'hair_long', 'hair_buns', 'hair_buzzedfemale', 'hair_simpleparted', 'hair_buzzed'],
+  top: ['tshirt', 'debardeur', 'sweat', 'chemise', 'veste'], bottom: ['jean', 'jogging', 'short', 'jupe'],
+};
+function cleanLook(look) {
+  if (!look || typeof look !== 'object' || Array.isArray(look)) throw new HttpError(400, 'Apparence invalide.');
+  const out = {};
+  for (const [k, choices] of Object.entries(LOOK)) if (choices.includes(look[k])) out[k] = look[k];
+  for (const k of ['skin', 'hair_col', 'top_col', 'bottom_col', 'shoe_col']) if (COLOR.test(look[k])) out[k] = look[k].toLowerCase();
+  if (typeof look.beard === 'boolean') out.beard = look.beard;
+  return out;
+}
+
+// --- En direct : le bot envoie qui est dans quel salon vocal ; le jeu le reçoit par un flux (text/event-stream).
+// Rien n'est gardé en base : au redémarrage, le bot renvoie tout (snapshot).
+const presence = new Map(); // id Discord → { id, name, avatar, channel }
+const channels = new Map(); // id du salon vocal → { id, name, owner, position }
+const streams = new Set();
+const MAX_STREAMS = 300;
+const SNOWFLAKE = /^\d{5,25}$/;
+const write = (res, type, data) => { if (!res.writableEnded && !res.destroyed) res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`); };
+const broadcast = (type, data) => { for (const res of streams) write(res, type, data); };
+const snapshot = () => ({ channels: [...channels.values()], presence: [...presence.values()] });
+const channelOf = (c) => (c && SNOWFLAKE.test(c.id) ? { id: c.id, name: clean(c.name, 100) || 'Salon',
+  owner: SNOWFLAKE.test(c.owner) ? c.owner : null, position: Number.isInteger(c.position) ? c.position : 0 } : null);
+const personOf = (m) => ({ id: clean(m?.id, 30), name: clean(m?.name, 40) || 'Membre', avatar: clean(m?.avatar, 300) || null });
+
+const lastUpdate =() => get('SELECT MAX(updated_at) AS t FROM ville_membres').t || 0;
 
 export function mountVille(app) {
   // La ville entière. ?depuis=<updated> : rien de plus si rien n'a changé (le jeu la relit régulièrement).
@@ -62,7 +92,7 @@ export function mountVille(app) {
     const rows = all('SELECT * FROM ville_membres ORDER BY rank, name');
     res.json({
       updated,
-      members: rows.map((m) => ({ id: m.discord_id, name: m.name, avatar: m.avatar, role: m.role, color: m.color, rank: m.rank })),
+      members: rows.map((m) => ({ id: m.discord_id, name: m.name, avatar: m.avatar, role: m.role, color: m.color, rank: m.rank, look: m.look ? JSON.parse(m.look) : null })),
       slots: Object.fromEntries(rows.map((m) => [m.discord_id, [m.slot_x, m.slot_z]])),
       layouts: Object.fromEntries(rows.map((m) => [m.discord_id, JSON.parse(m.layout)])),
     });
@@ -122,5 +152,50 @@ export function mountVille(app) {
     if (taken().has(`${x},${z}`) && !(m.slot_x === x && m.slot_z === z)) throw new HttpError(409, 'Cet emplacement est déjà pris.');
     run('UPDATE ville_membres SET slot_x = ?, slot_z = ?, updated_at = ? WHERE discord_id = ?', x, z, now(), m.discord_id);
     res.json({ ok: true, updated: lastUpdate() });
+  });
+
+  // Son avatar : coupe, couleurs, vêtements. Les autres joueurs le voient changer tout de suite.
+  app.put('/api/ville/look', (req, res) => {
+    const m = memberOf(req);
+    const look = cleanLook(req.body?.look);
+    run('UPDATE ville_membres SET look = ?, updated_at = ? WHERE discord_id = ?', JSON.stringify(look), now(), m.discord_id);
+    broadcast('look', { id: m.discord_id, look });
+    res.json({ ok: true, look, updated: lastUpdate() });
+  });
+
+  // Le bot : { type: 'snapshot', channels, presence } au démarrage, puis { type: 'move', member, channel } à chaque
+  // changement de salon vocal (channel null : la personne a quitté le vocal).
+  app.post('/api/ville/direct', (req, res) => {
+    if (!isLocal(req)) throw new HttpError(403, 'Réservé au bot Discord.');
+    const b = req.body || {};
+    if (b.type === 'snapshot') {
+      channels.clear();
+      presence.clear();
+      for (const c of Array.isArray(b.channels) ? b.channels : []) { const ch = channelOf(c); if (ch) channels.set(ch.id, ch); }
+      for (const p of Array.isArray(b.presence) ? b.presence : []) {
+        const who = personOf(p), ch = channelOf(p.channel);
+        if (SNOWFLAKE.test(who.id) && ch) { channels.set(ch.id, ch); presence.set(who.id, { ...who, channel: ch.id }); }
+      }
+      broadcast('snapshot', snapshot());
+      return res.json({ ok: true });
+    }
+    if (b.type !== 'move') throw new HttpError(400, 'Événement inconnu.');
+    const who = personOf(b.member), to = channelOf(b.channel);
+    if (!SNOWFLAKE.test(who.id)) throw new HttpError(400, 'Membre invalide.');
+    const from = presence.get(who.id)?.channel || null;
+    if (to) { channels.set(to.id, to); presence.set(who.id, { ...who, channel: to.id }); } else presence.delete(who.id);
+    broadcast('move', { member: who, from, to });
+    res.json({ ok: true });
+  });
+
+  // Le jeu s'abonne : d'abord tout l'état, puis chaque déplacement et chaque changement d'avatar.
+  app.get('/api/ville/direct', (req, res) => {
+    if (streams.size >= MAX_STREAMS) throw new HttpError(503, 'Trop de joueurs connectés, réessaie dans un instant.');
+    res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
+    res.flushHeaders();
+    streams.add(res);
+    write(res, 'snapshot', snapshot());
+    const ping = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n'); }, 25_000);
+    req.on('close', () => { clearInterval(ping); streams.delete(res); });
   });
 }
