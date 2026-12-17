@@ -59,12 +59,12 @@
       "perms": { "Membre": { "allow": ["ViewChannel"] },
         "🔥 ONIRIQUE": { "allow": ["SendMessages"] } },
       "channels": [
-        { "name": "🌐・site", "topic": "Les nouveautés d'onirique.store.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
-        { "name": "📱・application", "topic": "L'application ONIRIQUE : versions, nouveautés.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
-        { "name": "🔌・plugins", "topic": "Les plugins ONIRIQUE : sorties et mises à jour.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
+        { "name": "🌐・site", "topic": "onirique.store : boutique, outils, cloud, compte.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
+        { "name": "📱・application", "topic": "Télécharger ONIRIQUE CENTRAL et le Navigateur ONIRIQUE.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
+        { "name": "🔌・plugins", "type": "forum", "topic": "Un fil par plugin ONIRIQUE : sa fiche, ses mises à jour. Pose tes questions sur un plugin dans son fil.", "perms": { "Membre": { "allow": ["ViewChannel", "SendMessagesInThreads"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
         { "name": "📝・patch-notes", "topic": "Chaque soir, tout ce qui a changé.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
-        { "name": "🛒・boutique", "topic": "Questions sur un achat, une licence, un pack." },
-        { "name": "🆘・aide", "slowmode": 30, "topic": "Un souci avec le site, l'appli ou un plugin ? Explique ici (système, DAW, version)." },
+        { "name": "🛒・boutique", "topic": "Chaque changement de la boutique : nouveaux plugins, prix, promos, versions.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
+        { "name": "🆘・aide", "topic": "Les tutoriels et le support d'onirique.store.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
         { "name": "🐛・bugs", "slowmode": 30, "topic": "Un bug : ce que tu as fait, ce qui s'est passé, une capture." },
         { "name": "💡・idées", "slowmode": 60, "topic": "Une idée pour le site, l'appli ou un plugin." }
       ]
@@ -134,5 +134,6 @@
         { "name": "🛡️ ・ Staff", "type": "voice" }
       ]
     }
-  ]
+  ],
+  "supprimer": { "salons": ["🔌・plugins"] }
 }

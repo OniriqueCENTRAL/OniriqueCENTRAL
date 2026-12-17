@@ -15,6 +15,7 @@ import { ensurePanels } from './panneaux.js';
 import { card, note, privateNote } from './look.js';
 import { ROOM_COMMANDS, cleanRooms, onRoomVoice, invite } from './rooms.js';
 import { onJobs } from './metiers.js';
+import { watchShop } from './boutique.js';
 
 const API = (process.env.ONIRIQUE_API || 'http://127.0.0.1:4850').replace(/\/+$/, '');
 const MAX_QUEUE = 200;          // titres en attente par serveur
@@ -154,6 +155,7 @@ client.once('clientReady', async () => {
   watchMutes(client);
   await ensurePanels(client); // vérification, règles, métiers, vocaux à soi (panneaux.js)
   await cleanRooms(client);   // vocaux à soi restés vides (rooms.js)
+  watchShop(client);          // forum des plugins et annonces de la boutique (boutique.js)
   console.log(`Connecté en tant que ${client.user.tag} sur ${client.guilds.cache.size} serveur(s).`);
 });
 

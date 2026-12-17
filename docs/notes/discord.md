@@ -36,8 +36,15 @@
   fond d'invitation) sortent de `tools/discord-embeds/images.html`, à partir du glyphe des logos Discord : modifier la
   page puis `app/node_modules/electron/dist/electron.exe tools/patchnotes/render.js tools/discord-embeds/images.html site/assets/discord`.
 - Aucune mention d'outil dans les notes ; apostrophes françaises.
+- Catégorie ONIRIQUE du nouveau serveur : panneaux à boutons-liens dans « site », « application » et « aide »
+  (`liens.js`, posés par `panneaux.js`) ; forum « plugins » (un fil par plugin) et annonces du salon « boutique » tirés de
+  `/api/catalog` toutes les 10 minutes (`boutique.js`, état dans `STATE_DIR/boutique.json`). « bugs » et « idées » restent
+  des salons libres. Patch notes : `/etc/onirique/patchnote-channel` = 📝・patch-notes du nouveau serveur, envoyées par le
+  bot « nouveau » ; la tâche du soir lance le `patchnote.mjs` d'origin/main (le dossier partagé peut être en retard).
 
 ## Pièges
+- Appliquer tout le plan recrée ce qui a été retiré à la main sur Discord : pour ne changer qu'une catégorie, partir de
+  `etat` et n'y remplacer que cette catégorie.
 - Des rôles créés quand le rôle du bot est encore en bas restent tous à la même position que lui : le bot ne peut
   plus ni les ranger ni les donner, et le glisser sur Discord ne change rien (il y paraît déjà en haut). « appliquer » les
   renumérote alors tous, bot compris.

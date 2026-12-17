@@ -1,11 +1,12 @@
 // Les panneaux fixes du serveur : chacun vit dans le salon dont le nom contient un mot (« vérification », « règles »,
-// « tes-rôles », « cmds-vocaux »). Au démarrage, à la création d'un salon et quand les rôles changent, le bot pose
+// « tes-rôles », « cmds-vocaux », « site », « application », « aide »). Au démarrage, à la création d'un salon et quand les rôles changent, le bot pose
 // le panneau s'il manque, ou refait le sien (texte, images, menu à jour). Un serveur sans ces salons n'a rien.
 import { ChannelType } from 'discord.js';
 import { verifyPanel } from './verify.js';
 import { jobsPanel } from './metiers.js';
 import { roomsPanel } from './rooms.js';
 import { rulesPanel } from './regles.js';
+import { sitePanel, appPanel, helpPanel } from './liens.js';
 
 const key = (name) => String(name).trim().toLowerCase().replace(/\s+/g, '-');
 // [mot du salon, repère du panneau, (serveur) → message ou null]
@@ -14,6 +15,9 @@ const PANELS = [
   ['règles', 'regles', rulesPanel],
   ['tes-rôles', 'metiers', jobsPanel],
   ['cmds-vocaux', 'vocaux', roomsPanel],
+  ['site', 'site', sitePanel],
+  ['application', 'application', appPanel],
+  ['aide', 'aide', helpPanel],
 ];
 
 // Une seule pose à la fois, et les demandes rapprochées (40 salons créés d'un coup) n'en font qu'une : sinon deux

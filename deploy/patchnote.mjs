@@ -42,9 +42,10 @@ for (const embed of embeds) {
   if (last && last.embeds.length < 10 && last.size + size <= 5800) { last.embeds.push(embed); last.size += size; }
   else messages.push({ embeds: [embed], size });
 }
-// Envoyée par le bot ONIRIQUE dans le salon des patch notes (/etc/onirique/patchnote-channel : celui du webhook) ;
-// sans bot (onirique-discord off), par le webhook lui-même.
-const SEND = `if [ -f /etc/onirique/discord-bot.env ] && [ -s /etc/onirique/patchnote-channel ]; then . /etc/onirique/discord-bot.env;
+// Envoyée par un bot dans le salon des patch notes (/etc/onirique/patchnote-channel) : celui du nouveau serveur
+// (📝・patch-notes, bot « nouveau ») quand il existe, sinon le premier bot ; sans bot, par le webhook de l'ancien salon.
+const SEND = `BOTENV=/etc/onirique/discord-bot-nouveau.env; [ -f $BOTENV ] || BOTENV=/etc/onirique/discord-bot.env;
+if [ -f $BOTENV ] && [ -s /etc/onirique/patchnote-channel ]; then . $BOTENV;
   curl -sS -f -o /dev/null -H "Authorization: Bot $DISCORD_BOT_TOKEN" -H "Content-Type: application/json" --data-binary @- "https://discord.com/api/v10/channels/$(cat /etc/onirique/patchnote-channel)/messages";
 else curl -sS -f -o /dev/null -H "Content-Type: application/json" --data-binary @- "$(cat /etc/onirique/discord-webhook)"; fi`;
 for (const m of messages) ssh(SEND, JSON.stringify({ embeds: m.embeds, allowed_mentions: { parse: [] } }));
