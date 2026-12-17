@@ -27,8 +27,8 @@
 - Second bot (autre application, autre jeton, même code) : `ssh -t root@212.227.165.177 onirique-discord nouveau`,
   puis `BOT=nouveau node deploy/discord-build.mjs …` ; plan du nouveau serveur : `deploy/discord/nouveau-serveur.json`.
 - Arrivée : salon « vérification » → bouton « Entrer » → captcha (instrument à cliquer) → rôle « Membre » (`verify.js`).
-  Vocaux à soi : rejoindre « ➕ Créer ton salon » crée un vocal où seule la personne a des droits, `/inviter` pour
-  ouvrir, `/expulser` pour sortir quelqu'un et lui fermer l'entrée, supprimé une fois vide (`rooms.js`). Sur le nouveau
+  Vocaux à soi : rejoindre « ➕ Créer ton salon » crée un vocal ouvert à tous où seule la personne a des droits, `/fermer` et
+  `/ouvrir` pour le fermer (invités seulement, `/inviter`) ou le rouvrir, `/expulser` pour sortir quelqu'un et lui fermer l'entrée, supprimé une fois vide (`rooms.js`). Sur le nouveau
   serveur, aucun rôle n'a de droit de modération (expulser, rendre muet, déplacer, gérer…) : seuls la personne dans son
   vocal à soi et les votes /mute et /ban en ont. Ne pas en remettre dans le plan. Un serveur sans ces salons n'est pas concerné.
 - Métiers : les rôles rangés sous le séparateur « ━━ MÉTIERS ━━ » forment le menu du salon « tes-rôles » (`metiers.js`) ;

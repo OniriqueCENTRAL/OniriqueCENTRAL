@@ -112,7 +112,7 @@
       "name": "◦.✧───⊱ VOCAUX PRIVÉS ⊰───✧.◦",
       "perms": { "Membre": { "allow": ["ViewChannel"] } },
       "channels": [
-        { "name": "💾・cmds-vocaux", "topic": "/inviter @membre pour laisser quelqu'un entrer dans ton salon." },
+        { "name": "💾・cmds-vocaux", "topic": "Ton salon est ouvert à tous : /fermer, /ouvrir, /inviter @membre, /expulser @membre." },
         { "name": "🎛️ ・ Créer ton salon", "type": "voice" }
       ]
     },

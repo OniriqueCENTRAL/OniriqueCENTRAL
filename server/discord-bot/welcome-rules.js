@@ -16,11 +16,10 @@ const ROLE = 0, MEMBER = 1; // types de permissions de Discord
 export const OWNER = P.ViewChannel | P.Connect | P.Speak | P.Stream | P.UseVAD | P.ManageChannels | P.ManageRoles
   | P.MoveMembers | P.MuteMembers | P.DeafenMembers | P.PrioritySpeaker;
 
-// Permissions du salon créé : celles de la catégorie, sans le droit d'entrer pour personne, sauf la propriétaire.
-// parent : [{ id, type, allow, deny }] (bigint) ; rend la même forme.
+// Permissions du salon créé : celles de la catégorie (ouvert à tous, la propriétaire le ferme avec /fermer),
+// plus les droits de la propriétaire. parent : [{ id, type, allow, deny }] (bigint) ; rend la même forme.
 export function roomOverwrites(parent, guildId, ownerId) {
-  const out = parent.filter((o) => o.type === ROLE).map((o) => ({ ...o, allow: o.allow & ~P.Connect, deny: o.deny | P.Connect }));
-  if (!out.some((o) => o.id === guildId)) out.push({ id: guildId, type: ROLE, allow: 0n, deny: P.Connect });
+  const out = parent.filter((o) => o.type === ROLE);
   out.push({ id: ownerId, type: MEMBER, allow: OWNER, deny: 0n });
   return out;
 }
