@@ -219,7 +219,7 @@ export async function build(plan, api, { guildId, botId, dry = false }) {
   // Suppressions : seulement ce qui est nommé.
   for (const name of plan.supprimer?.salons || []) {
     const cur = channels.find((c) => key(c.name) === key(name) && !used.has(c.id));
-    if (cur) await send(`salon supprimé : ${cur.name}`, () => api.del(`/channels/${cur.id}`));
+    if (cur) { used.add(cur.id); await send(`salon supprimé : ${cur.name}`, () => api.del(`/channels/${cur.id}`)); }
     else log.push(`(salon « ${name} » introuvable, rien à supprimer)`);
   }
   for (const name of plan.supprimer?.roles || []) {

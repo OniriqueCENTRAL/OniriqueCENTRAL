@@ -1,18 +1,27 @@
-// Salons vocaux à soi : rejoindre « ➕ Créer ton salon » crée un vocal privé au nom de la personne, dans la même
+// Salons vocaux à soi : rejoindre « Créer ton salon » crée un vocal privé au nom de la personne, dans la même
 // catégorie, et l'y emmène. Elle seule y a des droits (entrer, parler, gérer le salon et ses permissions, déplacer et
 // rendre muet) ; les autres le voient mais n'entrent que si elle les invite (/inviter). Vide, le salon est supprimé.
 // Les salons créés sont notés dans STATE_DIR/salons.json pour être nettoyés après un redémarrage du bot.
-import { ChannelType, MessageFlags } from 'discord.js';
+import { ChannelType } from 'discord.js';
+import { card, note, privateNote } from './look.js';
 import { roomOverwrites } from './welcome-rules.js';
 import { readFileSync, writeFileSync, renameSync } from 'node:fs';
 
-export const HUB = '➕ Créer ton salon';
+export const HUB = 'Créer ton salon'; // le vocal dont le nom le contient (« 🎛️ ・ Créer ton salon »)
 const FILE = `${process.env.STATE_DIR || '/var/lib/onirique-discord-bot'}/salons.json`;
 const key = (name) => String(name).trim().toLowerCase().replace(/\s+/g, '-');
 
 export const ROOM_COMMANDS = [
   { name: 'inviter', description: 'Ouvre ton salon vocal à quelqu’un', options: [{ name: 'membre', description: 'La personne à laisser entrer', type: 6, required: true }] },
 ];
+
+const HOW = '**1.** Rejoins le vocal **Créer ton salon** : ton salon se crée et tu y es emmené.\n'
+  + '**2.** Personne d’autre ne peut y entrer. Tape `/inviter @quelqu’un` pour lui ouvrir.\n'
+  + '**3.** Tu le gères : nom, limite de places, déplacer ou rendre muet.\n'
+  + '**4.** Quand tout le monde est parti, il disparaît.';
+
+// Le panneau du salon « cmds-vocaux » (panneaux.js).
+export const roomsPanel = () => ({ embeds: [card({ id: 'vocaux', image: 'vocaux', title: 'Ton salon vocal à toi', text: HOW })] });
 
 const load = () => { try { return JSON.parse(readFileSync(FILE, 'utf8')); } catch { return {}; } }; // salon → propriétaire
 const rooms = load();
@@ -37,7 +46,7 @@ export async function cleanRooms(client) {
 export async function onRoomVoice(before, after) {
   if (before.channel && rooms[before.channel.id] && before.channelId !== after.channelId && before.channel.members.size === 0) await drop(before.channel);
   const hub = after.channel;
-  if (!hub || before.channelId === after.channelId || key(hub.name) !== key(HUB) || !after.member) return;
+  if (!hub || before.channelId === after.channelId || rooms[hub.id] || !key(hub.name).includes(key(HUB)) || !after.member) return;
   const member = after.member, guild = hub.guild;
   // Déjà un salon à soi : on y retourne au lieu d'en créer un second.
   const mine = Object.entries(rooms).find(([id, owner]) => owner === member.id && guild.channels.cache.has(id));
@@ -47,11 +56,13 @@ export async function onRoomVoice(before, after) {
   try {
     const parent = [...(hub.parent?.permissionOverwrites.cache.values() || [])].map((o) => ({ id: o.id, type: o.type, allow: o.allow.bitfield, deny: o.deny.bitfield }));
     const room = await guild.channels.create({
-      name: `🎧・${member.displayName}`.slice(0, 100), type: ChannelType.GuildVoice, parent: hub.parentId,
+      name: `🎧 ・ ${member.displayName}`.slice(0, 100), type: ChannelType.GuildVoice, parent: hub.parentId,
       permissionOverwrites: roomOverwrites(parent, guild.id, member.id), reason: `Salon vocal de ${member.user.tag}`,
     });
     rooms[room.id] = member.id; save();
     await member.voice.setChannel(room).catch(() => drop(room)); // parti entre-temps : le salon ne reste pas
+    // Le mode d'emploi dans la discussion du vocal.
+    room.send({ content: `${member}`, embeds: [card({ image: 'vocaux', title: 'Ton salon est prêt', text: HOW })], allowedMentions: { users: [member.id] } }).catch(() => {});
   } catch (e) {
     console.error('Salons, création :', e.message);
   } finally {
@@ -62,8 +73,8 @@ export async function onRoomVoice(before, after) {
 // /inviter @membre : la propriétaire ouvre son salon à quelqu'un.
 export async function invite(i) {
   const room = Object.entries(rooms).find(([id, owner]) => owner === i.user.id && i.guild.channels.cache.has(id));
-  if (!room) return i.reply({ content: `Tu n’as pas de salon : rejoins **${HUB}** pour en créer un.`, flags: MessageFlags.Ephemeral });
+  if (!room) return i.reply(privateNote(`Tu n’as pas de salon : rejoins **${HUB}** pour en créer un.`));
   const guest = i.options.getUser('membre', true);
   await i.guild.channels.cache.get(room[0]).permissionOverwrites.edit(guest.id, { ViewChannel: true, Connect: true, Speak: true, Stream: true, UseVAD: true });
-  return i.reply({ content: `${guest} peut entrer dans <#${room[0]}>.`, allowedMentions: { users: [guest.id] } });
+  return i.reply({ content: `${guest}`, embeds: [note(`${guest} peut entrer dans <#${room[0]}>.`)], allowedMentions: { users: [guest.id] } });
 }

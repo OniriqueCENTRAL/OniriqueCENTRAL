@@ -24,6 +24,12 @@
 - Arrivée : salon « vérification » → bouton « Entrer » → captcha (instrument à cliquer) → rôle « Membre » (`verify.js`).
   Vocaux à soi : rejoindre « ➕ Créer ton salon » crée un vocal où seule la personne a des droits, `/inviter` pour
   ouvrir, supprimé une fois vide (`rooms.js`). Un serveur sans ces salons n'est pas concerné.
+- Métiers : les rôles rangés sous le séparateur « ━━ MÉTIERS ━━ » forment le menu du salon « tes-rôles » (`metiers.js`) ;
+  ajouter un métier = créer le rôle à cet endroit.
+- Tous les messages du bot sont des embeds construits par `look.js` ; panneaux fixes (vérification, règles, métiers,
+  vocaux) dans `panneaux.js`, refaits au démarrage. Images dans `site/assets/discord/` : `logo.png` 256², `pied.png`
+  64², `bandeau-{verification,bienvenue,regles,metiers,vocaux,musique}.png` 1200 × 400 ; remplacer une image = monter
+  `V` dans `look.js` (cache de Discord).
 - Aucune mention d'outil dans les notes ; apostrophes françaises.
 
 ## Pièges

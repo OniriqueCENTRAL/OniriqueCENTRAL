@@ -24,3 +24,23 @@ export function roomOverwrites(parent, guildId, ownerId) {
   out.push({ id: ownerId, type: MEMBER, allow: OWNER, deny: 0n });
   return out;
 }
+
+// Les rôles métiers (menu du salon « tes-rôles ») : ceux rangés sous le séparateur « ━━ MÉTIERS ━━ », jusqu'au
+// séparateur suivant (un nom qui commence par ━). Discord limite un menu à 25 choix.
+export function jobRoles(roles) {
+  const sorted = [...roles].sort((a, b) => b.position - a.position);
+  const start = sorted.findIndex((r) => r.name.startsWith('━') && r.name.includes('MÉTIERS'));
+  const out = [];
+  if (start < 0) return out;
+  for (const r of sorted.slice(start + 1)) {
+    if (r.name.startsWith('━') || r.position === 0) break;
+    if (!r.managed) out.push(r);
+  }
+  return out.slice(0, 25);
+}
+
+// « 🎤 Artiste » → { emoji: '🎤', label: 'Artiste' } ; sans emoji devant, le nom entier.
+export function splitEmoji(name) {
+  const m = name.match(/^(\S+)\s+(.+)$/);
+  return m && !/[\p{L}\p{N}]/u.test(m[1]) ? { emoji: m[1], label: m[2] } : { emoji: null, label: name };
+}

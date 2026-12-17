@@ -127,3 +127,17 @@ console.log('Constructeur de serveur : ok');
   assert.ok(OWNER & P.ManageRoles && OWNER & P.MoveMembers);
 }
 console.log('Captcha et vocaux à soi : ok');
+
+// Métiers : les rôles entre « ━━ MÉTIERS ━━ » et le séparateur suivant ; l'emoji devant sert d'icône.
+{
+  const { jobRoles, splitEmoji } = await import('./welcome-rules.js');
+  const roles = [['@everyone', 0], ['Membre', 1], ['━━ MEMBRES ━━', 2], ['👂 Auditeur', 3], ['🥁 Beatmaker', 4], ['🎤 Artiste', 5], ['━━ MÉTIERS ━━', 6], ['💎 Pépite', 7]]
+    .map(([name, position]) => ({ id: name, name, position }));
+  roles.push({ id: 'bot', name: 'Bot', position: 4.5, managed: true });
+  assert.deepEqual(jobRoles(roles).map((r) => r.name), ['🎤 Artiste', '🥁 Beatmaker', '👂 Auditeur']);
+  assert.deepEqual(jobRoles(roles.filter((r) => !r.name.includes('MÉTIERS'))), []);
+  assert.deepEqual(splitEmoji('🎚️ Ingé son'), { emoji: '🎚️', label: 'Ingé son' });
+  assert.deepEqual(splitEmoji('Ingé son'), { emoji: null, label: 'Ingé son' });
+  assert.deepEqual(splitEmoji('Label / A&R'), { emoji: null, label: 'Label / A&R' });
+}
+console.log('Métiers : ok');

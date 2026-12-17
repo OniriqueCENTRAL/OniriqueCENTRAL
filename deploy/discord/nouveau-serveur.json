@@ -1,14 +1,36 @@
 {
   "serveur": { "nom": "ONIRIQUE", "icone": "icone.png" },
   "roles": [
-    { "name": "Fondateur", "color": "#E5384A", "hoist": true, "perms": ["Administrator"] },
-    { "name": "Modération", "color": "#FF8E9A", "hoist": true, "mentionable": true,
+    { "name": "━━━━━ ÉQUIPE ━━━━━", "perms": [] },
+    { "name": "👑 Fondateur", "color": "#E5384A", "hoist": true, "perms": ["Administrator"] },
+    { "name": "🔥 ONIRIQUE", "color": "#E23444", "hoist": true, "mentionable": true,
+      "perms": ["ViewChannel", "SendMessages", "ReadMessageHistory", "AddReactions", "EmbedLinks", "AttachFiles", "UseExternalEmojis",
+        "Connect", "Speak", "Stream", "UseVAD", "UseApplicationCommands", "CreatePublicThreads", "SendMessagesInThreads", "ChangeNickname",
+        "MentionEveryone", "ManageMessages", "ManageThreads", "ManageEvents", "CreateEvents", "PrioritySpeaker",
+        "KickMembers", "ModerateMembers", "ManageNicknames", "MuteMembers", "DeafenMembers", "MoveMembers", "ViewAuditLog"] },
+    { "name": "🛡️ Modération", "color": "#FF8E9A", "hoist": true, "mentionable": true,
       "perms": ["ViewChannel", "SendMessages", "ReadMessageHistory", "AddReactions", "EmbedLinks", "AttachFiles", "UseExternalEmojis",
         "Connect", "Speak", "Stream", "UseVAD", "UseApplicationCommands", "CreatePublicThreads", "SendMessagesInThreads", "ChangeNickname",
         "KickMembers", "ModerateMembers", "ManageMessages", "ManageThreads", "ManageNicknames", "MuteMembers", "DeafenMembers", "MoveMembers", "ViewAuditLog"] },
-    { "name": "Artiste", "color": "#FFB3BB", "hoist": true, "mentionable": true, "perms": [] },
-    { "name": "Beatmaker", "color": "#EFCF8E", "hoist": true, "mentionable": true, "perms": [] },
-    { "name": "Ingé son", "color": "#C79A4C", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "💎 Pépite", "color": "#EFCF8E", "hoist": true, "perms": [] },
+
+    { "name": "━━━━━ MÉTIERS ━━━━━", "perms": [] },
+    { "name": "🎤 Artiste", "color": "#FFB3BB", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "🥁 Beatmaker", "color": "#F2A65A", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "🎚️ Ingé son", "color": "#C79A4C", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "🎹 Compositeur", "color": "#E8B4A0", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "✍️ Auteur / Topliner", "color": "#F4ECEC", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "🎧 DJ", "color": "#B98AF0", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "💼 Manager", "color": "#8FB8DE", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "🏷️ Label / A&R", "color": "#7FC8A9", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "🎬 Vidéaste / Clippeur", "color": "#D98CB3", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "🎨 Graphiste", "color": "#A8D672", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "📸 Photographe", "color": "#CDB8BB", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "📻 Curateur playlist", "color": "#6FC3D9", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "📱 Créateur de contenu", "color": "#FFD27A", "hoist": true, "mentionable": true, "perms": [] },
+    { "name": "👂 Auditeur", "color": "#A8939A", "hoist": true, "perms": [] },
+
+    { "name": "━━━━━ MEMBRES ━━━━━", "perms": [] },
     { "name": "Membre", "color": "#D9C6C9",
       "perms": ["ViewChannel", "SendMessages", "ReadMessageHistory", "AddReactions", "EmbedLinks", "AttachFiles", "UseExternalEmojis",
         "UseExternalStickers", "Connect", "Speak", "Stream", "UseVAD", "UseApplicationCommands", "CreatePublicThreads",
@@ -17,54 +39,100 @@
   ],
   "categories": [
     {
-      "name": "◢ ACCUEIL",
+      "name": "◦.✧───⊱ ACCUEIL ⊰───✧.◦",
       "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] },
-        "Modération": { "allow": ["SendMessages"] } },
+        "🔥 ONIRIQUE": { "allow": ["SendMessages"] }, "🛡️ Modération": { "allow": ["SendMessages"] } },
       "channels": [
-        { "name": "vérification", "herite": false, "topic": "Clique sur Entrer pour ouvrir le serveur.",
+        { "name": "✅・vérification", "herite": false, "topic": "Clique sur Entrer pour ouvrir le serveur.",
           "perms": { "@everyone": { "allow": ["ViewChannel", "ReadMessageHistory"], "deny": ["SendMessages", "AddReactions", "CreatePublicThreads"] },
             "Membre": { "deny": ["ViewChannel"] } } },
-        { "name": "règles", "topic": "À lire avant tout. Le respect d'abord, la musique ensuite." },
-        { "name": "annonces", "topic": "Les nouvelles d'ONIRIQUE : sorties, plugins, événements." },
-        { "name": "sorties", "topic": "Les nouveaux sons des artistes ONIRIQUE, dès leur sortie." }
+        { "name": "📜・règles", "topic": "À lire avant tout. Le respect d'abord, la musique ensuite." },
+        { "name": "🎭・tes-rôles", "topic": "Choisis tes métiers : ils s'affichent à côté de ton nom." },
+        { "name": "📢・annonces", "topic": "Les nouvelles du serveur." },
+        { "name": "💿・sorties", "topic": "Les nouveaux sons des artistes ONIRIQUE, dès leur sortie." },
+        { "name": "🎉・giveaways" },
+        { "name": "🚀・boost", "topic": "Merci à celles et ceux qui boostent le serveur." }
       ]
     },
     {
-      "name": "◢ COMMUNAUTÉ",
+      "name": "◦.✧───⊱ ONIRIQUE ⊰───✧.◦",
+      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"] },
+        "🔥 ONIRIQUE": { "allow": ["SendMessages"] } },
+      "channels": [
+        { "name": "🌐・site", "topic": "Les nouveautés d'onirique.store.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
+        { "name": "📱・application", "topic": "L'application ONIRIQUE : versions, nouveautés.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
+        { "name": "🔌・plugins", "topic": "Les plugins ONIRIQUE : sorties et mises à jour.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
+        { "name": "📝・patch-notes", "topic": "Chaque soir, tout ce qui a changé.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
+        { "name": "🛒・boutique", "topic": "Questions sur un achat, une licence, un pack." },
+        { "name": "🆘・aide", "slowmode": 30, "topic": "Un souci avec le site, l'appli ou un plugin ? Explique ici (système, DAW, version)." },
+        { "name": "🐛・bugs", "slowmode": 30, "topic": "Un bug : ce que tu as fait, ce qui s'est passé, une capture." },
+        { "name": "💡・idées", "slowmode": 60, "topic": "Une idée pour le site, l'appli ou un plugin." }
+      ]
+    },
+    {
+      "name": "◦.✧───⊱ GÉNÉRAL ⊰───✧.◦",
       "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"] } },
       "channels": [
-        { "name": "général", "topic": "On parle de tout, surtout de son." },
-        { "name": "présentations", "slowmode": 60, "topic": "Qui tu es, ce que tu fais, ton meilleur son." },
-        { "name": "collabs", "slowmode": 30, "topic": "Cherche un beatmaker, un ingé, un feat. Dis ce que tu proposes." },
-        { "name": "médias", "topic": "Photos, clips, studio, coulisses." }
+        { "name": "💬・général", "topic": "On parle de tout, surtout de son." },
+        { "name": "👋・présentations", "slowmode": 60, "topic": "Qui tu es, ce que tu fais, ton meilleur son." },
+        { "name": "💡・suggestions", "slowmode": 60, "topic": "Une idée pour le serveur." },
+        { "name": "📷・médias", "topic": "Photos, clips, studio, coulisses." },
+        { "name": "💾・cmds", "topic": "Les commandes des bots, ici." }
       ]
     },
     {
-      "name": "◢ MUSIQUE",
+      "name": "◦.✧───⊱ ENTRAIDE ⊰───✧.◦",
       "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"] } },
       "channels": [
-        { "name": "partage-tes-sons", "slowmode": 120, "topic": "Un son par message, avec son lien. On écoute avant de répondre." },
-        { "name": "feedback", "slowmode": 30, "topic": "Demande des retours sur ton mix, ton beat, ton texte. Rends la pareille." },
-        { "name": "prods", "slowmode": 60, "topic": "Les beatmakers posent leurs prods ici." },
-        { "name": "bot-musique", "topic": "/play pour lancer un son dans le vocal Écoute." },
-        { "name": "🎧 Écoute", "type": "voice" }
+        { "name": "🥇・pépite-du-mois", "topic": "Le son du mois, choisi par l'équipe.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] }, "🔥 ONIRIQUE": { "allow": ["SendMessages"] } } },
+        { "name": "🎵・partage-tes-sons", "slowmode": 120, "topic": "Un son par message, avec son lien. On écoute avant de répondre." },
+        { "name": "🥁・beatmaking", "topic": "Prods, drums, samples, sound design." },
+        { "name": "🎚️・mixage-et-mastering", "topic": "Demande des retours sur ton mix, donne les tiens." },
+        { "name": "✍️・écriture", "topic": "Textes, toplines, placements." },
+        { "name": "🎬・montage-vidéo", "topic": "Clips, visualizers, TikTok." },
+        { "name": "🤝・collabs", "slowmode": 30, "topic": "Cherche un beatmaker, un ingé, un feat. Dis ce que tu proposes." }
       ]
     },
     {
-      "name": "◢ VOCAUX",
+      "name": "◦.✧───⊱ ÉCOUTE ⊰───✧.◦",
       "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"] } },
       "channels": [
-        { "name": "➕ Créer ton salon", "type": "voice" },
-        { "name": "Général", "type": "voice" },
-        { "name": "🎙️ Studio", "type": "voice", "userLimit": 6 }
+        { "name": "🎶・bot-musique", "topic": "/play pour lancer un son dans le vocal Écoute." },
+        { "name": "🎧 ・ Écoute", "type": "voice" }
       ]
     },
     {
-      "name": "◢ STAFF",
-      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "deny": ["ViewChannel"] }, "Modération": { "allow": ["ViewChannel"] } },
+      "name": "◦.✧───⊱ VOCAUX ⊰───✧.◦",
+      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"] } },
       "channels": [
-        { "name": "staff", "topic": "Entre modos." },
-        { "name": "Staff", "type": "voice" }
+        { "name": "🔇・no-micro", "topic": "Pour écrire quand on est en vocal sans micro." },
+        { "name": "📢 ・ Général", "type": "voice" },
+        { "name": "🎙️ ・ Studio", "type": "voice", "userLimit": 6 },
+        { "name": "🎮 ・ Gaming", "type": "voice" }
+      ]
+    },
+    {
+      "name": "◦.✧───⊱ VOCAUX PRIVÉS ⊰───✧.◦",
+      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"] } },
+      "channels": [
+        { "name": "💾・cmds-vocaux", "topic": "/inviter @membre pour laisser quelqu'un entrer dans ton salon." },
+        { "name": "🎛️ ・ Créer ton salon", "type": "voice" }
+      ]
+    },
+    {
+      "name": "◦.✧───⊱ ABSENTS ⊰───✧.◦",
+      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "allow": ["ViewChannel"], "deny": ["Speak"] } },
+      "channels": [
+        { "name": "💤 ・ AFK", "type": "voice" }
+      ]
+    },
+    {
+      "name": "◦.✧───⊱ STAFF ⊰───✧.◦",
+      "perms": { "@everyone": { "deny": ["ViewChannel"] }, "Membre": { "deny": ["ViewChannel"] },
+        "🔥 ONIRIQUE": { "allow": ["ViewChannel"] }, "🛡️ Modération": { "allow": ["ViewChannel"] } },
+      "channels": [
+        { "name": "🛡️・général-staff", "topic": "Entre l'équipe et les modos." },
+        { "name": "🛡️ ・ Staff", "type": "voice" }
       ]
     }
   ]

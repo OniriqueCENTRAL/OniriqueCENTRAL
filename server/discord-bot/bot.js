@@ -2,7 +2,7 @@
 // un lien d'écoute ONIRIQUE (un titre, un projet ou un pack entier) ou l'adresse d'un fichier audio, dans le salon
 // vocal de la personne. Une file par serveur Discord. /mute et /ban : votes de modération (votes.js).
 // Tourne sur le VPS à côté de l'API (service onirique-discord-bot, réglé par deploy/onirique-discord).
-import { Client, GatewayIntentBits, EmbedBuilder, MessageFlags } from 'discord.js';
+import { Client, GatewayIntentBits } from 'discord.js';
 import {
   joinVoiceChannel, createAudioPlayer, AudioPlayerStatus,
   VoiceConnectionStatus, entersState, NoSubscriberBehavior,
@@ -10,11 +10,13 @@ import {
 import { tracksOf } from './tracks.js';
 import { resourceOf } from './audio.js';
 import { VOTE_COMMANDS, startVote, watchMutes } from './votes.js';
-import { ensurePanels, onVerifyButton } from './verify.js';
+import { onVerifyButton } from './verify.js';
+import { ensurePanels } from './panneaux.js';
+import { card, note, privateNote } from './look.js';
 import { ROOM_COMMANDS, cleanRooms, onRoomVoice, invite } from './rooms.js';
+import { onJobSelect } from './metiers.js';
 
 const API = (process.env.ONIRIQUE_API || 'http://127.0.0.1:4850').replace(/\/+$/, '');
-const COLOR = 0xE23444;
 const MAX_QUEUE = 200;          // titres en attente par serveur
 const LOAD_TIMEOUT = 30_000;    // un titre qui ne démarre pas en 30 s est passé
 const ALONE_TIMEOUT = 60_000;   // seul dans le salon depuis 1 min : le bot s'en va
@@ -31,9 +33,9 @@ const COMMANDS = [
   ...ROOM_COMMANDS,
 ];
 
-const embed = (title, description) => new EmbedBuilder().setColor(COLOR).setTitle(title).setDescription(description || null);
+const embed = (title, description) => card({ title, text: description }); // D.A commune : look.js
 const line = (t) => `**${t.title.slice(0, 120)}**${t.artist ? ` · ${t.artist.slice(0, 60)}` : ''}`;
-const say = (q, message) => q.channel.send(typeof message === 'string' ? message : { embeds: [message] }).catch(() => {});
+const say = (q, message) => q.channel.send({ embeds: [typeof message === 'string' ? note(message) : message] }).catch(() => {});
 const botChannelId = (q) => q.connection.joinConfig.channelId;
 
 // Quitter le salon et oublier la file ; sans danger si c'est déjà fait.
@@ -111,37 +113,37 @@ async function play(i) {
   const voice = i.member?.voice?.channel;
   let q = queues.get(i.guildId);
   const refused = notHere(i, q);
-  if (refused) return i.reply({ content: refused, flags: MessageFlags.Ephemeral });
+  if (refused) return i.reply(privateNote(refused));
   // Salon plein (limite de places) ou sans droit Se connecter : Discord ignore la demande sans rien répondre.
   if (!q && !voice.joinable) {
     const why = voice.full ? `**${voice.name}** est plein (${voice.userLimit} places) : agrandis la limite, ou donne au bot la permission « Déplacer des membres ».` : `Le bot n'a pas le droit de se connecter à **${voice.name}**.`;
-    return i.reply({ content: why, flags: MessageFlags.Ephemeral });
+    return i.reply(privateNote(why));
   }
   await i.deferReply();
   let tracks;
   try {
     tracks = await tracksOf(i.options.getString('son', true), API);
   } catch (e) {
-    return i.editReply(`⚠️ ${e.message || 'Impossible de lire ce son.'}`);
+    return i.editReply({ embeds: [note(`⚠️ ${e.message || 'Impossible de lire ce son.'}`)] });
   }
   q = queues.get(i.guildId);
-  if (q && notHere(i, q)) return i.editReply(notHere(i, q)); // la recherche a pris du temps : la situation a pu changer
+  if (q && notHere(i, q)) return i.editReply({ embeds: [note(notHere(i, q))] }); // la recherche a pris du temps : la situation a pu changer
   if (!q) {
     q = createQueue(i, voice);
     try {
       await entersState(q.connection, VoiceConnectionStatus.Ready, 20_000);
     } catch {
       leave(i.guildId);
-      return i.editReply('⚠️ Impossible de rejoindre le salon vocal, réessaie dans un instant.');
+      return i.editReply({ embeds: [note('⚠️ Impossible de rejoindre le salon vocal, réessaie dans un instant.')] });
     }
-    if (queues.get(i.guildId) !== q) return i.editReply('⏹ Musique arrêtée entre-temps.');
+    if (queues.get(i.guildId) !== q) return i.editReply({ embeds: [note('⏹ Musique arrêtée entre-temps.')] });
   }
   const room = MAX_QUEUE - q.tracks.length;
-  if (room <= 0) return i.editReply(`⚠️ La file est pleine (${MAX_QUEUE} titres).`);
+  if (room <= 0) return i.editReply({ embeds: [note(`⚠️ La file est pleine (${MAX_QUEUE} titres).`)] });
   const added = tracks.slice(0, room);
   q.tracks.push(...added);
   const cut = tracks.length > added.length ? ` (${tracks.length - added.length} laissés de côté : file pleine)` : '';
-  await i.editReply({ embeds: [embed('ONIRIQUE', added.length > 1 ? `${added.length} titres ajoutés : ${line(added[0])}…${cut}` : `Ajouté : ${line(added[0])}`)] });
+  await i.editReply({ embeds: [embed('Ajouté à la file', added.length > 1 ? `${added.length} titres ajoutés : ${line(added[0])}…${cut}` : `Ajouté : ${line(added[0])}`)] });
   if (!q.current) next(i.guildId);
 }
 
@@ -150,16 +152,17 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBit
 client.once('clientReady', async () => {
   await client.application.commands.set(COMMANDS);
   watchMutes(client);
-  await ensurePanels(client); // message du salon « vérification » (verify.js)
+  await ensurePanels(client); // vérification, règles, métiers, vocaux à soi (panneaux.js)
   await cleanRooms(client);   // vocaux à soi restés vides (rooms.js)
   console.log(`Connecté en tant que ${client.user.tag} sur ${client.guilds.cache.size} serveur(s).`);
 });
 
 client.on('interactionCreate', async (i) => {
   if (i.guildId && i.isButton() && i.customId.startsWith('verif:')) return onVerifyButton(i).catch((e) => console.error('Vérification :', e.message));
+  if (i.guildId && i.isStringSelectMenu() && i.customId === 'metiers:pick') return onJobSelect(i).catch((e) => console.error('Métiers :', e.message));
   if (!i.isChatInputCommand() || !i.guildId) return;
   const q = queues.get(i.guildId);
-  const private_ = (content) => i.reply({ content, flags: MessageFlags.Ephemeral });
+  const private_ = (content) => i.reply(privateNote(content));
   try {
     if (i.commandName === 'play') return await play(i);
     if (i.commandName === 'mute' || i.commandName === 'ban') return await startVote(i);
@@ -177,18 +180,18 @@ client.on('interactionCreate', async (i) => {
       case 'skip':
         q.skipping = true;
         q.player.stop(true); // passe en Idle, qui lance le suivant
-        return i.reply('⏭ Titre suivant.');
+        return i.reply({ embeds: [note('⏭ Titre suivant.')] });
       case 'pause':
-        if (q.player.state.status === AudioPlayerStatus.Paused) { q.player.unpause(); return i.reply('▶ Reprise.'); }
+        if (q.player.state.status === AudioPlayerStatus.Paused) { q.player.unpause(); return i.reply({ embeds: [note('▶ Reprise.')] }); }
         q.player.pause();
-        return i.reply('⏸ En pause.');
+        return i.reply({ embeds: [note('⏸ En pause.')] });
       case 'stop':
         leave(i.guildId);
-        return i.reply('⏹ Musique arrêtée.');
+        return i.reply({ embeds: [note('⏹ Musique arrêtée.')] });
     }
   } catch (e) {
     console.error(e);
-    const msg = { content: 'Une erreur est survenue, réessaie.', flags: MessageFlags.Ephemeral };
+    const msg = privateNote('Une erreur est survenue, réessaie.');
     (i.deferred || i.replied ? i.followUp(msg) : i.reply(msg)).catch(() => {});
   }
 });
@@ -208,6 +211,10 @@ client.on('voiceStateUpdate', (before, after) => {
 
 // Salon « vérification » créé pendant que le bot tourne (deploy/discord-build.mjs) : le message y est posé tout de suite.
 client.on('channelCreate', () => ensurePanels(client));
+// Un métier ajouté, renommé ou retiré : les panneaux se refont (attente courte, la construction crée les rôles d'un coup).
+let jobsTimer;
+const refreshJobs = () => { clearTimeout(jobsTimer); jobsTimer = setTimeout(() => ensurePanels(client), 5000); };
+for (const event of ['roleCreate', 'roleUpdate', 'roleDelete']) client.on(event, refreshJobs);
 client.on('voiceStateUpdate', (before, after) => onRoomVoice(before, after).catch((e) => console.error('Salons :', e.message)));
 
 client.on('error', (e) => console.error('Discord :', e.message));
