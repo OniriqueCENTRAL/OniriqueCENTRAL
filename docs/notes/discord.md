@@ -36,6 +36,8 @@
 - Aucune mention d'outil dans les notes ; apostrophes françaises.
 
 ## Pièges
+- discord.js refuse un embed au texte vide (« Received one or more errors ») : ne jamais en construire un avec ''.
+- Poser les panneaux à chaque création de salon, en parallèle, les a postés en double : une seule pose à la fois (`panneaux.js`).
 - yt-dlp : le client `android_vr` répond 403.
 - Pages publiques Spotify : seul l'en-tête `User-Agent: Mozilla/5.0` reçoit la page complète.
 - `/play` : « YouTube bloque le bot » = l'adresse du VPS est bloquée et les cookies du compte de secours sont absents
