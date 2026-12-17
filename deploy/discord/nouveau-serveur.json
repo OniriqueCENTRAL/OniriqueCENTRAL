@@ -105,7 +105,6 @@
       "name": "◦.✧───⊱ VOCAUX ⊰───✧.◦",
       "perms": { "Membre": { "allow": ["ViewChannel"] } },
       "channels": [
-        { "name": "🔇・no-micro", "topic": "Pour écrire quand on est en vocal sans micro." },
         { "name": "📢 ・ Général", "type": "voice" },
         { "name": "🎙️ ・ Studio", "type": "voice", "userLimit": 6 },
         { "name": "🎮 ・ Gaming", "type": "voice" }
