@@ -132,10 +132,6 @@ export async function build(plan, api, { guildId, botId, dry = false }) {
 
   const me = await api.get(`/guilds/${guildId}/members/${botId}`);
   const top = Math.max(0, ...roles.filter((r) => me.roles.includes(r.id)).map((r) => r.position));
-  // Le bot ne range et ne donne que les rôles strictement sous le sien : à égalité (rôles empilés à la même position),
-  // rien ne marche. Un rôle humain au-dessus du bot est normal : il est laissé tel quel.
-  const level = roles.filter((r) => !r.managed && r.id !== guildId && r.position === top).map((r) => r.name);
-  if (level.length) throw new Error(`Le rôle du bot n'est pas tout en haut (à égalité avec : ${level.slice(0, 5).join(', ')}${level.length > 5 ? '…' : ''}). Sur Discord : Paramètres du serveur › Rôles, glisse le rôle du bot tout en haut, puis relance.`);
   let fake = 0;
   const send = async (what, fn) => { log.push(what); return dry ? { id: `nouveau-${++fake}` } : fn(); };
 
@@ -166,12 +162,18 @@ export async function build(plan, api, { guildId, botId, dry = false }) {
   // Ordre du plan, juste sous le rôle du bot.
   // Les rôles créés ont poussé celui du bot vers le haut : positions relues.
   const now = dry ? roles : await api.get(`/guilds/${guildId}/roles`);
-  const topNow = Math.max(0, ...now.filter((r) => me.roles.includes(r.id)).map((r) => r.position));
-  const wanted = order.map((id, n) => ({ id, position: topNow - 1 - n })).filter((p) => p.position > 0);
+  const botRole = now.filter((r) => me.roles.includes(r.id)).sort((a, b) => b.position - a.position)[0];
+  const topNow = botRole?.position || 0;
   const pos = (id) => now.find((r) => r.id === id)?.position;
-  const misplaced = order.some((id, n) => pos(id) === undefined || (n > 0 && !(pos(order[n - 1]) > pos(id))));
+  // Créés quand le rôle du bot était en bas, Discord les laisse tous à sa position : le bot ne peut alors ni les ranger
+  // ni les donner. On renumérote alors tout, bot compris, en haut : Discord l'accepte tant qu'ils sont à égalité.
+  const tied = botRole && order.some((id) => pos(id) === topNow);
+  const wanted = tied
+    ? [{ id: botRole.id, position: order.length + 1 }, ...order.map((id, n) => ({ id, position: order.length - n }))]
+    : order.map((id, n) => ({ id, position: topNow - 1 - n })).filter((p) => p.position > 0);
+  const misplaced = tied || order.some((id, n) => pos(id) === undefined || (n > 0 && !(pos(order[n - 1]) > pos(id))));
   if (wanted.length && misplaced) await send('rôles rangés dans l’ordre du plan', () => api.patch(`/guilds/${guildId}/roles`, wanted));
-  // Discord pose parfois les rôles neufs à la même position que celui du bot : il faut alors le remonter à la main.
+  // Toujours à égalité après ça (refus de Discord) : le propriétaire doit glisser le rôle du bot tout en haut.
   if (!dry && order.length) {
     const after = await api.get(`/guilds/${guildId}/roles`);
     const botTop = Math.max(0, ...after.filter((r) => me.roles.includes(r.id)).map((r) => r.position));

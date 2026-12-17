@@ -142,12 +142,13 @@ console.log('Captcha et vocaux à soi : ok');
 }
 console.log('Métiers : ok');
 
-// Rôles à égalité avec celui du bot : refus clair, rien n'est touché.
+// Rôles empilés à la position du bot (créés quand il était en bas) : tout est renuméroté, le bot en haut.
 {
   const { s, api } = fakeGuild();
-  s.roles.find((r) => r.name === 'Vieux').position = 2;
-  await assert.rejects(build(plan, api, opts), /égalité avec : Vieux/);
-  assert.equal(s.calls, 0);
+  s.roles.forEach((r) => { if (r.id !== G) r.position = 1; });
+  await build(plan, api, opts);
+  const at = (n) => s.roles.find((r) => r.name === n).position;
+  assert.ok(at('ONIRIQUE') > at('Modo') && at('Modo') > at('Membre') && at('Membre') > 0, JSON.stringify(s.roles.map((r) => [r.name, r.position])));
 }
 // Membre et séparateurs aux présents ; rien en double, et ÉQUIPE seulement pour l'équipe.
 {

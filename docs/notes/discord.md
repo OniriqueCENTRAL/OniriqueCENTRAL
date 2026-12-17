@@ -39,7 +39,8 @@
 
 ## Pièges
 - Des rôles créés quand le rôle du bot est encore en bas restent tous à la même position que lui : le bot ne peut
-  plus ni les ranger ni les donner. Le propriétaire glisse le rôle du bot tout en haut, puis on relance « appliquer ».
+  plus ni les ranger ni les donner, et le glisser sur Discord ne change rien (il y paraît déjà en haut). « appliquer » les
+  renumérote alors tous, bot compris.
 - Un panneau posé avant que ses images existent garde l'image cassée (cache de Discord) : monter `V` dans `look.js`.
 - discord.js refuse un embed au texte vide (« Received one or more errors ») : ne jamais en construire un avec ''.
 - Poser les panneaux à chaque création de salon, en parallèle, les a postés en double : une seule pose à la fois (`panneaux.js`).
