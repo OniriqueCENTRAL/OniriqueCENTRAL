@@ -1,5 +1,5 @@
 // Le captcha d'arrivée (verify.js) et les permissions des vocaux à soi (rooms.js), sans dépendance pour être testés.
-import { PermissionFlagsBits as P } from './build.js';
+import { PermissionFlagsBits as P } from './permissions.js';
 
 export const ICONS = [['🎧', 'le casque'], ['🎹', 'le piano'], ['🥁', 'la batterie'], ['🎸', 'la guitare'], ['🎤', 'le micro'],
   ['🎻', 'le violon'], ['🎷', 'le saxophone'], ['🎺', 'la trompette'], ['📻', 'la radio'], ['💿', 'le disque']];
