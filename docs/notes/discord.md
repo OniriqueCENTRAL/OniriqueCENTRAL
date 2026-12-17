@@ -30,6 +30,9 @@
   vocaux) dans `panneaux.js`, refaits au démarrage. Images dans `site/assets/discord/` : `logo.png` 256², `pied.png`
   64², `bandeau-{verification,bienvenue,regles,metiers,vocaux,musique}.png` 1200 × 400 ; remplacer une image = monter
   `V` dans `look.js` (cache de Discord).
+- Ces images et leurs variantes (bandeaux d'annonces, filets de fin d'embed, icônes, bannière du serveur et du bot,
+  fond d'invitation) sortent de `tools/discord-embeds/images.html`, à partir du glyphe des logos Discord : modifier la
+  page puis `app/node_modules/electron/dist/electron.exe tools/patchnotes/render.js tools/discord-embeds/images.html site/assets/discord`.
 - Aucune mention d'outil dans les notes ; apostrophes françaises.
 
 ## Pièges

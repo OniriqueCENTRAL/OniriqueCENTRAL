@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Discord ONIRIQUE : images des embeds</title>
+<!-- Images du serveur Discord (embeds du bot, serveur, profil du bot), tirées du glyphe des logos Discord. Rendu :
+     app/node_modules/electron/dist/electron.exe tools/patchnotes/render.js tools/discord-embeds/images.html site/assets/discord -->
+<style>
+@font-face { font-family: "Unbounded"; font-weight: 200 900; src: url(../../site/assets/fonts/Unbounded-latin.woff2) format("woff2"); }
+@font-face { font-family: "Hanken Grotesk"; font-weight: 100 900; src: url(../../site/assets/fonts/HankenGrotesk-latin.woff2) format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 100 800; src: url(../../site/assets/fonts/JetBrainsMono-latin.woff2) format("woff2"); }
+:root { --night: #0d0809; --ember: #E5384A; --blood: #7a0d1c; --pink: #ffb3bb; --bone: #F4ECEC; --haze: #A8939A; }
+* { box-sizing: border-box; }
+html, body { margin: 0; overflow: hidden; background: var(--night); color: var(--bone); }
+.vue { display: none; position: relative; overflow: hidden; background: var(--night); }
+.vue.on { display: block; }
+.vue > svg.g { position: absolute; inset: 0; }
+.braise { background: var(--ember); color: var(--night); }
+
+/* Textes */
+.texte { position: absolute; left: 88px; top: 50%; transform: translateY(-50%); }
+.sur { font: 600 20px "JetBrains Mono", monospace; letter-spacing: .32em; text-transform: uppercase; color: var(--haze); }
+.sur b { color: var(--ember); font-weight: 700; }
+.braise .sur { color: var(--blood); } .braise .sur b { color: var(--night); }
+h1 { margin: 18px 0 0; font: 900 104px/.95 "Unbounded", sans-serif; letter-spacing: -.015em; }
+h1 em { font-style: normal; color: var(--ember); }
+.braise h1 em { color: var(--bone); }
+.texte p { margin: 18px 0 0; font: 400 28px/1.3 "Hanken Grotesk", sans-serif; color: #D9C6C9; }
+.braise .texte p { color: var(--night); opacity: .8; }
+.filet { position: absolute; left: 88px; bottom: 44px; width: 220px; height: 3px; background: linear-gradient(90deg, var(--ember), transparent); }
+.braise .filet { background: linear-gradient(90deg, var(--night), transparent); }
+
+/* Pieds */
+.pied .mot { position: absolute; top: 50%; transform: translateY(-50%); font: 600 22px "JetBrains Mono", monospace; letter-spacing: .34em; text-transform: uppercase; color: var(--haze); }
+.pied .mot b { color: var(--bone); font-weight: 700; }
+.braise.pied .mot { color: var(--blood); } .braise.pied .mot b { color: var(--night); }
+.trait { position: absolute; top: 50%; height: 2px; }
+
+/* Icônes et pictogrammes */
+svg.picto { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <filter id="paper" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="3" seed="13"/>
+      <feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .07 0"/>
+    </filter>
+    <filter id="fibre" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".004 .25" numOctaves="2" seed="14"/>
+      <feColorMatrix values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .10 0"/>
+    </filter>
+  </defs>
+</svg>
+
+<div id="vues"></div>
+
+<script>
+// Le glyphe : 985 × 895 px ; l'anneau a son centre vers (275, 385).
+const GW = 985, GH = 895, RING = [275, 385];
+const C = { night: '#0d0809', ember: '#E5384A', blood: '#7a0d1c', bone: '#F4ECEC', pink: '#ffb3bb' };
+let n = 0;
+
+// Le glyphe encré, comme dans discord-logo/*.svg : couche décalée dessous, couche pleine dessus, grain papier.
+// (cx, cy) du glyphe placé en (x, y) de l'image, z pixels d'image par pixel du glyphe.
+function glyph(w, h, { x, y, cx = GW / 2, cy = GH / 2, z = 1, fill = C.ember, under = C.bone, dx = 5, dy = 6, rot = 0, opacity = 1, grain = true }) {
+  const id = `v${n++}`, s = n * 7;
+  const ix = x - cx * z, iy = y - cy * z, sc = Math.max(3, 5 * Math.min(z, 2.4));
+  return `<svg class="g" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns:xlink="http://www.w3.org/1999/xlink" style="opacity:${opacity}">
+  <defs>
+    <mask id="m${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${w}" height="${h}">
+      <image x="${ix}" y="${iy}" width="${GW * z}" height="${GH * z}" href="glyphe.png" transform="rotate(${rot} ${x} ${y})"/>
+    </mask>
+    <filter id="i${id}" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="${(.035 / Math.max(z, .5)).toFixed(4)}" numOctaves="3" seed="${s}" result="wob"/>
+      <feDisplacementMap in="SourceGraphic" in2="wob" scale="${sc}" result="spread"/>
+      <feTurbulence type="fractalNoise" baseFrequency="${(.55 / Math.max(z, .6)).toFixed(4)}" numOctaves="2" seed="${s + 1}" result="n"/>
+      <feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -18 13" result="holes"/>
+      <feComposite in="spread" in2="holes" operator="in"/>
+    </filter>
+  </defs>
+  ${under ? `<g filter="url(#i${id})"><g transform="translate(${dx} ${dy})" mask="url(#m${id})"><rect width="${w}" height="${h}" fill="${under}"/></g></g>` : ''}
+  <g filter="url(#i${id})"><g mask="url(#m${id})"><rect width="${w}" height="${h}" fill="${fill}"/></g></g>
+</svg>`;
+}
+const grain = (w, h) => `<svg class="g" width="${w}" height="${h}"><rect width="${w}" height="${h}" filter="url(#fibre)"/><rect width="${w}" height="${h}" filter="url(#paper)"/></svg>`;
+const star = (x, y, r, color) => `<svg class="g" style="inset:auto;left:${x - r}px;top:${y - r}px;width:${2 * r}px;height:${2 * r}px" viewBox="0 0 24 24"><path fill="${color}" d="M12 0 L13.2 10.8 L24 12 L13.2 13.2 L12 24 L10.8 13.2 L0 12 L10.8 10.8 Z"/></svg>`;
+// Les deux styles des logos : « nuit » (bot : braise sur noir, liseré crème) et « braise » (serveur : noir sur rouge, liseré sang).
+const STYLE = { nuit: { fill: C.ember, under: C.bone }, braise: { fill: C.night, under: C.blood } };
+
+const vues = [];
+function vue(id, w, h, cls, html) { vues.push(`<section class="vue ${cls}" id="${id}" style="width:${w}px;height:${h}px" data-w="${w}" data-h="${h}">${html}${grain(w, h)}</section>`); }
+
+// En-tête et pied de chaque embed (server/discord-bot/look.js) : logo.png 256 × 256 (logo du bot), pied.png 64 × 64 (logo du serveur).
+vue('logo', 256, 256, 'nuit', glyph(256, 256, { ...STYLE.nuit, x: 128, y: 128, cx: RING[0], cy: RING[1], z: .9, dx: 2, dy: 3 }));
+vue('pied', 64, 64, 'braise', glyph(64, 64, { ...STYLE.braise, x: 32, y: 32, z: .062, dx: 1, dy: 1 }));
+
+// Bandeaux des panneaux (image d'embed, 1200 × 400) : texte à gauche, glyphe coupé à droite, styles alternés.
+// Les six premiers sont ceux que le bot pose (look.js) ; les autres servent aux annonces faites à la main.
+const BANDEAUX = [
+  ['verification', 'braise', 'Vérification', 'Un clic, un instrument, et le serveur s’ouvre.'],
+  ['bienvenue', 'nuit', 'Bienvenue', 'Le serveur du collectif. Présente-toi, écoute, partage.'],
+  ['regles', 'braise', 'Les règles', 'À lire avant d’écrire. Elles protègent tout le monde.'],
+  ['metiers', 'nuit', 'Tes métiers', 'Dis ce que tu fais : beatmaker, ingé, rappeur…'],
+  ['vocaux', 'braise', 'Ton vocal', 'Un salon à toi, ouvert à qui tu invites.'],
+  ['musique', 'nuit', 'En écoute', 'Le bot joue tes sons dans le salon vocal.'],
+  ['annonces', 'braise', 'Annonces', 'Ce qui sort, ce qui change, ce qui arrive.'],
+  ['sorties', 'nuit', 'Nouvelle sortie', 'Les sons du collectif, dès leur sortie.'],
+  ['evenement', 'braise', 'Événement', 'Écoutes, lives et watchparties.'],
+  ['plugins', 'nuit', 'Plugins', 'Les outils ONIRIQUE et leurs nouveautés.'],
+  ['support', 'braise', 'Support', 'Un souci avec un plugin ou un achat ? On t’aide.'],
+  ['concours', 'nuit', 'Concours', 'Participe, partage, gagne.'],
+];
+BANDEAUX.forEach(([id, st, title, line], i) => {
+  const long = title.length > 11;
+  vue(`bandeau-${id}`, 1200, 400, st,
+    glyph(1200, 400, { ...STYLE[st], x: (long ? 1150 : 1080) + (i % 3) * 25, y: 200 + (i % 2 ? -20 : 25), cx: 560, cy: 470, z: .66 + (i % 3) * .05, rot: [-6, 4, -2][i % 3], dx: 6, dy: 7 }) +
+    `<div class="texte" style="left:72px"><div class="sur"><b>ONIRIQUE</b> · ${id === 'sorties' ? 'Collectif' : 'Discord'}</div><h1 style="font-size:${long ? 70 : 88}px">${title}<em>.</em></h1><p style="font-size:24px;max-width:560px">${line}</p></div><div class="filet" style="left:72px"></div>`);
+});
+// Bandeaux sans texte, pour n'importe quel embed.
+vue('bandeau-nuit', 1200, 400, 'nuit', glyph(1200, 400, { ...STYLE.nuit, x: 600, y: 200, z: 1.3, rot: -4, dx: 7, dy: 8 }));
+vue('bandeau-braise', 1200, 400, 'braise', glyph(1200, 400, { ...STYLE.braise, x: 600, y: 200, z: 1.3, rot: 3, dx: 10, dy: 12 }));
+vue('bandeau-anneau', 1200, 400, 'nuit', glyph(1200, 400, { ...STYLE.nuit, x: 380, y: 215, cx: RING[0], cy: RING[1], z: 1.7, dx: 7, dy: 8 }) + star(1020, 110, 30, C.bone) + star(1090, 300, 14, C.ember));
+vue('bandeau-sceau', 1200, 400, 'braise', glyph(1200, 400, { ...STYLE.braise, x: 840, y: 215, cx: RING[0], cy: RING[1], z: 1.7, dx: 10, dy: 12 }) + star(170, 120, 28, C.night) + star(240, 290, 13, C.blood));
+
+// Filets de fin d'embed : bandeaux fins 1600 × 120 ou 1600 × 48, à mettre en image du dernier embed.
+const ringIcon = (x, y, z, st) => glyph(1600, 120, { ...STYLE[st], x, y, cx: RING[0], cy: RING[1], z, dx: 2, dy: 3 });
+vue('filet-nuit', 1600, 120, 'pied nuit', ringIcon(100, 60, .42, 'nuit') +
+  `<div class="trait" style="left:250px;width:780px;background:linear-gradient(90deg,${C.ember},transparent)"></div><div class="mot" style="right:72px"><b>ONIRIQUE</b> · onirique.store</div>`);
+vue('filet-braise', 1600, 120, 'braise pied', ringIcon(100, 60, .42, 'braise') +
+  `<div class="trait" style="left:250px;width:780px;background:linear-gradient(90deg,${C.night},transparent)"></div><div class="mot" style="right:72px"><b>ONIRIQUE</b> · onirique.store</div>`);
+vue('filet-signature', 1600, 120, 'pied nuit', glyph(1600, 120, { ...STYLE.nuit, x: 800, y: 60, z: .11, dx: 1, dy: 1 }) +
+  `<div class="trait" style="left:80px;width:600px;background:linear-gradient(270deg,${C.ember},transparent)"></div><div class="trait" style="right:80px;width:600px;background:linear-gradient(90deg,${C.ember},transparent)"></div>`);
+vue('filet-etoile', 1600, 48, 'pied nuit', star(800, 24, 14, C.ember) +
+  `<div class="trait" style="left:40px;width:730px;height:2px;margin-top:-1px;background:linear-gradient(270deg,${C.ember},transparent)"></div><div class="trait" style="right:40px;width:730px;height:2px;margin-top:-1px;background:linear-gradient(90deg,${C.ember},transparent)"></div>`);
+vue('filet-etoile-braise', 1600, 48, 'braise pied', star(800, 24, 14, C.night) +
+  `<div class="trait" style="left:40px;width:730px;margin-top:-1px;background:linear-gradient(270deg,${C.night},transparent)"></div><div class="trait" style="right:40px;width:730px;margin-top:-1px;background:linear-gradient(90deg,${C.night},transparent)"></div>`);
+
+// Icônes d'auteur et de pied (icon_url) : 256 × 256, Discord les arrondit.
+const P = {
+  annonce: '<path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z"/><path d="M15 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
+  sortie: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3a9 9 0 0 1 9 9"/>',
+  musique: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  alerte: '<path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17v.5"/>',
+  ok: '<path d="M5 12.5 10 17.5 19 7"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  evenement: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  support: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z"/>',
+};
+vue('icone-serveur', 256, 256, 'braise', glyph(256, 256, { ...STYLE.braise, x: 128, y: 128, z: .24, dx: 2, dy: 3 }));
+Object.entries(P).forEach(([id, d], i) => {
+  const st = i % 2 ? 'braise' : 'nuit', s = STYLE[st];
+  vue(`icone-${id}`, 256, 256, st, glyph(256, 256, { ...s, x: 128, y: 128, cx: RING[0], cy: RING[1], z: 1.05, dx: 2, dy: 3 }) +
+    `<svg class="picto" width="104" height="104" viewBox="0 0 24 24" style="stroke:${st === 'nuit' ? C.bone : C.night}">${d}</svg>`);
+});
+
+// Serveur et bot : bannière du serveur (960 × 540), fond d'invitation (1920 × 1080), bannière du profil du bot (680 × 240).
+vue('banniere-serveur', 960, 540, 'nuit',
+  `<div style="position:absolute;inset:0;background:radial-gradient(520px 380px at 50% 58%,rgba(229,56,74,.28),transparent 70%)"></div>` +
+  glyph(960, 540, { ...STYLE.nuit, x: 480, y: 270, z: .5, dx: 4, dy: 5 }));
+vue('fond-invitation', 1920, 1080, 'braise',
+  glyph(1920, 1080, { ...STYLE.braise, x: 1480, y: 560, z: 1.15, rot: -5, dx: 12, dy: 14 }) +
+  `<div class="texte" style="left:120px"><div class="sur" style="font-size:30px"><b>ONIRIQUE</b> · Discord</div><h1 style="font-size:150px">Rejoins<br>le collectif<em>.</em></h1></div>`);
+vue('banniere-bot', 680, 240, 'nuit',
+  glyph(680, 240, { ...STYLE.nuit, x: 500, y: 120, cx: RING[0], cy: RING[1], z: 1.5, dx: 4, dy: 5 }) + star(110, 70, 18, C.bone) + star(170, 170, 9, C.ember));
+
+document.getElementById('vues').innerHTML = vues.join('');
+window.ids = [...document.querySelectorAll('.vue')].map((v) => v.id);
+window.show = (id) => {
+  document.querySelectorAll('.vue').forEach((v) => v.classList.toggle('on', v.id === id));
+  const v = document.getElementById(id);
+  return [+v.dataset.w, +v.dataset.h];
+};
+</script>
+</body>
+</html>
