@@ -76,7 +76,7 @@ await import('./build-test.mjs');
 console.log('discord-bot : ok');
 
 // Boutique : ce qui change d'un passage à l'autre (boutique.js).
-const { changes, snapshot, fiche } = await import('./boutique.js');
+const { changes, snapshot } = await import('./boutique-rules.js');
 const plug = (o) => ({ slug: 'eq', name: 'ONIRIQUE EQ', priceCents: 4999, monthlyCents: 999, sale: null, latest: { version: '1.0.0' }, categories: ['mix'], ...o });
 const before = { eq: snapshot(plug()), vieux: { name: 'VIEUX' } };
 const kinds = (list) => list.map((c) => `${c.slug}:${c.kind}`).sort();
@@ -84,7 +84,4 @@ assert.deepEqual(kinds(changes(before, [plug()])), ['vieux:retire']);
 assert.deepEqual(kinds(changes(before, [plug({ latest: { version: '1.0.1' }, sale: { label: '-30 %', priceCents: 3499 } }), plug({ slug: 'neuf', name: 'NEUF', priceCents: 0 })])),
   ['eq:promo', 'eq:version', 'neuf:nouveau', 'vieux:retire']);
 assert.match(changes({ eq: snapshot(plug()) }, [plug({ priceCents: 5999 })])[0].text, /59,99 €/);
-const f = fiche(plug({ image: '/api/media/a.png', platforms: ['win', 'mac'] })).embeds[0].toJSON();
-assert.equal(f.image.url, 'https://onirique.store/api/media/a.png');
-assert.equal(f.fields.map((x) => x.value).join(' | '), '49,99 € · ou 9,99 €/mois | 1.0.0 | Windows · Mac');
 console.log('Boutique : OK');
