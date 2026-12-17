@@ -1,0 +1,83 @@
+// SIMCICOUILLE, la ville partagée, sur une base jetable : node test/ville.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'onirique-central-ville-'));
+Object.assign(process.env, { DATA_DIR: dataDir, PAYMENTS_MODE: 'demo', PORT: '0', ADMIN_EMAIL: '', ADMIN_PASSWORD: '',
+  SMTP_HOST: 'test', MAIL_FROM: 'support@test.local', SITE_URL: 'https://site.test', PUBLIC_URL: 'https://site.test' });
+
+const { createApp } = await import('../src/app.js');
+const server = createApp().listen(0);
+const base = `http://127.0.0.1:${server.address().port}`;
+
+async function call(method, route, { jeton, body, expect = 200, headers = {} } = {}) {
+  const response = await fetch(base + route, {
+    method, headers: { ...(jeton ? { 'X-Ville-Jeton': jeton } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await response.json();
+  assert.equal(response.status, expect, `${method} ${route} → ${response.status} ${JSON.stringify(data)}`);
+  return data;
+}
+let passed = 0;
+async function step(name, fn) { await fn(); passed++; console.log(`  ok  ${name}`); }
+const join = async (id, extra = {}) => (await call('POST', '/api/ville/code', { body: { id, name: `m${id}`, rank: 3, ...extra } }));
+const login = async (id) => (await call('POST', '/api/ville/connexion', { body: { code: (await join(id)).code } })).jeton;
+
+try {
+  await step('le code n’est donné qu’au bot, pas à ce qui passe par nginx', async () => {
+    await call('POST', '/api/ville/code', { body: { id: '123456789' }, headers: { 'X-Forwarded-For': '1.2.3.4' }, expect: 403 });
+    await call('POST', '/api/ville/code', { body: { id: 'abc' }, expect: 400 });
+  });
+
+  let a, b;
+  await step('/ville inscrit le membre près du centre, le code s’échange une seule fois', async () => {
+    const { code, slot } = await join('111111', { color: '#ff5470', role: 'Admin' });
+    assert.match(code, /^[A-Z2-9]{6}$/);
+    assert.equal(Math.max(Math.abs(slot[0]), Math.abs(slot[1])), 1);
+    a = (await call('POST', '/api/ville/connexion', { body: { code: code.toLowerCase() } })).jeton;
+    await call('POST', '/api/ville/connexion', { body: { code }, expect: 400 });
+    b = await login('222222');
+    const ville = await call('GET', '/api/ville');
+    assert.equal(ville.members.length, 2);
+    assert.notDeepEqual(ville.slots['111111'], ville.slots['222222']);
+    assert.equal(ville.members.find((m) => m.id === '111111').color, '#ff5470');
+  });
+
+  await step('chacun ne modifie que son quartier', async () => {
+    await call('PUT', '/api/ville/quartier', { body: { layout: [] }, expect: 401 });
+    await call('PUT', '/api/ville/quartier', { jeton: 'faux', body: { layout: [] }, expect: 401 });
+    await call('PUT', '/api/ville/quartier', { jeton: a, body: { layout: 'x' }, expect: 400 });
+    const { updated } = await call('PUT', '/api/ville/quartier', { jeton: a, body: { layout: [{ id: 'donut-shop', x: 3, z: 4, r: 1 }] } });
+    const ville = await call('GET', '/api/ville');
+    assert.deepEqual(ville.layouts['111111'], [{ id: 'donut-shop', x: 3, z: 4, r: 1 }]);
+    assert.deepEqual(ville.layouts['222222'], []);
+    assert.deepEqual(await call('GET', `/api/ville?depuis=${updated}`), { updated });
+  });
+
+  await step('déménager : case libre seulement, jamais le centre', async () => {
+    const ville = await call('GET', '/api/ville');
+    await call('PUT', '/api/ville/emplacement', { jeton: a, body: { slot: ville.slots['222222'] }, expect: 409 });
+    await call('PUT', '/api/ville/emplacement', { jeton: a, body: { slot: [0, 0] }, expect: 400 });
+    await call('PUT', '/api/ville/emplacement', { jeton: a, body: { slot: [3, 3] } });
+    assert.deepEqual((await call('GET', '/api/ville')).slots['111111'], [3, 3]);
+  });
+
+  await step('se reconnecter rend l’ancien jeton inutile', async () => {
+    await login('111111');
+    await call('PUT', '/api/ville/quartier', { jeton: a, body: { layout: [] }, expect: 401 });
+    await call('PUT', '/api/ville/quartier', { jeton: b, body: { layout: [] } });
+  });
+
+  await step('48 quartiers au plus', async () => {
+    for (let i = 0; i < 46; i++) await join(String(300000 + i));
+    await call('POST', '/api/ville/code', { body: { id: '999999' }, expect: 409 });
+    await join('111111'); // un membre déjà là reçoit toujours son code
+  });
+
+  console.log(`ville : ${passed} vérifications réussies`);
+} finally {
+  server.close();
+}

@@ -8,6 +8,8 @@
   et être placé au-dessus des rôles visés. Mutes en cours : `/var/lib/onirique-discord-bot/mutes.json`.
 - Musique : `/play` (yt-dlp dans `/opt/yt-dlp`, mis à jour chaque nuit par `/etc/cron.daily/onirique-yt-dlp`),
   avec les cookies du compte YouTube de secours du Downloader (`onirique-youtube-cookies`).
+- SIMCICOUILLE (jeu Godot, dépôt `mtheo54/SIMCICOUILLE`) : `/ville` donne un code à usage unique (`discord-bot/ville.js`),
+  le jeu l'échange contre un jeton ; la ville partagée vit dans `server/src/ville.js` (`/api/ville`).
 - Annonces des sorties : `releases.js` + `artists.json` (ajouter un artiste = une ligne, puis `deploy.sh`),
   minuteur `onirique-releases.timer` le jeudi à 23 h 59, par le bot « nouveau » dans 💿・sorties du nouveau serveur
   (son jeton passe devant celui du premier bot dans `onirique-releases.service`).

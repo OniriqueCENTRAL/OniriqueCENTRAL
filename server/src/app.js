@@ -66,6 +66,7 @@ import { ownsGoogleState, googleMailerCallback } from './packsend.js';
 import { mountPush } from './push.js';
 import { mountDocs } from './docs.js';
 import { mountTierList } from './tierlist.js';
+import { mountVille } from './ville.js';
 import { mountBuilder, BUILDER_SLUG, builderAccess } from './builder.js';
 import { mountHm } from './hm.js';
 import { mountWatchparty } from './watchparty.js';
@@ -721,6 +722,7 @@ export function createApp() {
   // Les clips partagés depuis ONIRIQUE CENTRAL (page /clip, lue par Discord).
   mountClips(app, { receiveFile, wrap });
   mountTierList(app, { requireUser, receiveImage, removeMedia, wrap });
+  mountVille(app);
   mountBuilder(app, { requireUser });
   mountHm(app, { requireUser });
   mountWatchparty(app);

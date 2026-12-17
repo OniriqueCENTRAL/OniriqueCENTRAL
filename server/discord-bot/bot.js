@@ -17,6 +17,7 @@ import { ROOM_COMMANDS, cleanRooms, onRoomVoice, invite, expel } from './rooms.j
 import { onJobs } from './metiers.js';
 import { watchShop } from './boutique.js';
 import { SORTIE_COMMANDS, onSortie, warmSorties } from './sorties.js';
+import { VILLE_COMMANDS, onVille } from './ville.js';
 
 const API = (process.env.ONIRIQUE_API || 'http://127.0.0.1:4850').replace(/\/+$/, '');
 const MAX_QUEUE = 200;          // titres en attente par serveur
@@ -34,6 +35,7 @@ const COMMANDS = [
   ...VOTE_COMMANDS,
   ...ROOM_COMMANDS,
   ...SORTIE_COMMANDS,
+  ...VILLE_COMMANDS,
 ];
 
 const embed = (title, description) => card({ title, text: description }); // D.A commune : look.js
@@ -177,6 +179,7 @@ client.on('interactionCreate', async (i) => {
     if (i.commandName === 'inviter') return await invite(i);
     if (i.commandName === 'expulser') return await expel(i);
     if (i.commandName === 'sortie') return await onSortie(i);
+    if (i.commandName === 'ville') return await onVille(i, API);
     if (i.commandName === 'file') {
       if (!q?.current) return private_('La file est vide.');
       const rest = q.tracks.slice(0, 10).map((t, n) => `${n + 1}. ${line(t)}`).join('\n');
