@@ -5,7 +5,8 @@
 #   journalctl -u onirique-discord-bot -f     ce qu'il raconte
 #
 # À faire avant, sur discord.com/developers/applications : New Application « ONIRIQUE » ; Bot > Reset Token (le jeton) ;
-# puis OAuth2 > URL Generator : scopes « bot » et « applications.commands », permissions « Connect » et « Speak » ;
+# puis OAuth2 > URL Generator : scopes « bot » et « applications.commands », permission « Administrator » (le bot construit
+# le serveur : deploy/discord-build.mjs) ; son rôle ensuite tout en haut de la liste des rôles ;
 # ouvrir l'adresse générée pour inviter le bot sur le serveur Discord.
 set -euo pipefail
 

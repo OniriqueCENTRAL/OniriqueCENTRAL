@@ -14,6 +14,11 @@
   (VANISH, onglet KNOB, simulation d'achat, administration, mises à jour réservées aux fondateurs comme ONIRIQUE
   TUNER 1.4.0 et son algorithme NEW tant qu'elles ne sont pas rendues publiques). Envoi : `node deploy/patchnote.mjs <fichier>`
   (fichier hors du dépôt) ; `--last` donne le dernier commit annoncé. Vignettes : `tools/patchnotes/render.js`.
+- Construire le serveur (rôles, catégories, salons, permissions) : un plan JSON, puis
+  `node deploy/discord-build.mjs etat|essai|appliquer plan.json` (format en tête de `server/discord-bot/build.js`).
+  Toujours `etat` puis `essai` avant `appliquer` ; rien n'est supprimé sauf ce que le plan nomme dans « supprimer ».
+  Le bot doit être Administrateur avec son rôle tout en haut. Un salon recréé change d'id : revoir `ANNOUNCE_CHANNEL_ID`
+  (`releases.js`) et `/etc/onirique/patchnote-channel`.
 - Aucune mention d'outil dans les notes ; apostrophes françaises.
 
 ## Pièges

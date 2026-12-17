@@ -72,4 +72,5 @@ assert.deepEqual(loadMutes(mutesFile), []);
 saveMutes([{ guildId: 'g', userId: 'u', until: 1000 }], mutesFile);
 assert.deepEqual(loadMutes(mutesFile), [{ guildId: 'g', userId: 'u', until: 1000 }]);
 
+await import('./build-test.mjs');
 console.log('discord-bot : ok');
