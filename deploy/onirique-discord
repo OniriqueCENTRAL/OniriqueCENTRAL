@@ -74,7 +74,8 @@ WantedBy=multi-user.target
 UNIT
 if [ -z "$NAME" ]; then
 # Les nouvelles sorties Spotify des artistes (server/discord-bot/releases.js) : chaque jeudi à 23 h 59, heure de
-# Paris, le bot vérifie chaque minute jusqu'à 00 h 06 et annonce dans #annonces ce qui vient de sortir.
+# Paris, le bot vérifie chaque minute jusqu'à 00 h 06 et annonce ce qui vient de sortir : par le bot du nouveau serveur
+# s'il existe, dans son salon 💿・sorties (releases.js).
 cat > /etc/systemd/system/onirique-releases.service <<'UNIT'
 [Unit]
 Description=ONIRIQUE annonce des nouvelles sorties Spotify
@@ -85,6 +86,7 @@ Type=oneshot
 User=central
 WorkingDirectory=/opt/onirique-discord-bot
 EnvironmentFile=/etc/onirique/discord-bot.env
+EnvironmentFile=-/etc/onirique/discord-bot-nouveau.env
 StateDirectory=onirique-discord-bot
 ExecStart=/usr/bin/env node releases.js watch
 UNIT

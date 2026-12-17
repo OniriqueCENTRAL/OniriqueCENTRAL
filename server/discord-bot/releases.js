@@ -1,4 +1,4 @@
-// Les nouvelles sorties des artistes ONIRIQUE (artists.json, comptes Spotify), annoncées par le bot dans #annonces :
+// Les nouvelles sorties des artistes ONIRIQUE (artists.json, comptes Spotify), annoncées par le bot dans 💿・sorties :
 // pochette, titre, durée et lien d'écoute. Lit les pages publiques de Spotify (sans clé d'API).
 //
 //   node releases.js watch    vérifie chaque minute pendant 7 min (lancé le jeudi à 23 h 59, heure de Paris, par
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const STATE = process.env.RELEASES_STATE || '/var/lib/onirique-discord-bot/releases.json';
-const CHANNEL = process.env.ANNOUNCE_CHANNEL_ID || '1394729494740340818'; // #annonces du serveur ONIRIQUE
+const CHANNEL = process.env.ANNOUNCE_CHANNEL_ID || '1583236710525964420'; // 💿・sorties du nouveau serveur (bot « nouveau »)
 const WEB = 'https://open.spotify.com';
 const LOGO = 'https://onirique.store/assets/logo-small.png';
 const COLOR = 0xE23444;

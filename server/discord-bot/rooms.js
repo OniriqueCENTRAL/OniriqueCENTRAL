@@ -1,6 +1,7 @@
 // Salons vocaux à soi : rejoindre « Créer ton salon » crée un vocal privé au nom de la personne, dans la même
 // catégorie, et l'y emmène. Elle seule y a des droits (entrer, parler, gérer le salon et ses permissions, déplacer et
-// rendre muet) ; les autres le voient mais n'entrent que si elle les invite (/inviter). Vide, le salon est supprimé.
+// rendre muet) ; les autres le voient mais n'entrent que si elle les invite (/inviter), et /expulser les en sort.
+// Ce sont les seuls droits de modération du serveur : aucun rôle n'en a. Vide, le salon est supprimé.
 // Les salons créés sont notés dans STATE_DIR/salons.json pour être nettoyés après un redémarrage du bot.
 import { ChannelType } from 'discord.js';
 import { card, note, privateNote } from './look.js';
@@ -13,11 +14,12 @@ const key = (name) => String(name).trim().toLowerCase().replace(/\s+/g, '-');
 
 export const ROOM_COMMANDS = [
   { name: 'inviter', description: 'Ouvre ton salon vocal à quelqu’un', options: [{ name: 'membre', description: 'La personne à laisser entrer', type: 6, required: true }] },
+  { name: 'expulser', description: 'Sort quelqu’un de ton salon vocal et lui en ferme l’entrée', options: [{ name: 'membre', description: 'La personne à sortir', type: 6, required: true }] },
 ];
 
 const HOW = '**1.** Rejoins le vocal **Créer ton salon** : ton salon se crée et tu y es emmené.\n'
   + '**2.** Personne d’autre ne peut y entrer. Tape `/inviter @quelqu’un` pour lui ouvrir.\n'
-  + '**3.** Tu le gères : nom, limite de places, déplacer ou rendre muet.\n'
+  + '**3.** Tu le gères : nom, limite de places, rendre muet. `/expulser @quelqu’un` le sort et lui ferme l’entrée.\n'
   + '**4.** Quand tout le monde est parti, il disparaît.';
 
 // Le panneau du salon « cmds-vocaux » (panneaux.js).
@@ -77,4 +79,17 @@ export async function invite(i) {
   const guest = i.options.getUser('membre', true);
   await i.guild.channels.cache.get(room[0]).permissionOverwrites.edit(guest.id, { ViewChannel: true, Connect: true, Speak: true, Stream: true, UseVAD: true });
   return i.reply({ content: `${guest}`, embeds: [note(`${guest} peut entrer dans <#${room[0]}>.`)], allowedMentions: { users: [guest.id] } });
+}
+
+// /expulser @membre : la propriétaire sort quelqu'un de son salon et lui en ferme l'entrée (seulement dans ce salon).
+export async function expel(i) {
+  const room = Object.entries(rooms).find(([id, owner]) => owner === i.user.id && i.guild.channels.cache.has(id));
+  if (!room) return i.reply(privateNote(`Tu n’as pas de salon : rejoins **${HUB}** pour en créer un.`));
+  const guest = i.options.getUser('membre', true);
+  if (guest.id === i.user.id) return i.reply(privateNote('C’est ton salon : tu ne peux pas t’en expulser.'));
+  const channel = i.guild.channels.cache.get(room[0]);
+  await channel.permissionOverwrites.edit(guest.id, { Connect: false });
+  const member = await i.guild.members.fetch(guest.id).catch(() => null);
+  if (member && (member.voice.channelId === channel.id || channel.members.has(member.id))) await member.voice.disconnect('Expulsé du salon par sa propriétaire');
+  return i.reply(privateNote(`${guest} ne peut plus entrer dans <#${room[0]}>.`));
 }

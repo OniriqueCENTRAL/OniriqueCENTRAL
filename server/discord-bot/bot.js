@@ -13,7 +13,7 @@ import { VOTE_COMMANDS, startVote, watchMutes } from './votes.js';
 import { onVerifyButton } from './verify.js';
 import { ensurePanels } from './panneaux.js';
 import { card, note, privateNote } from './look.js';
-import { ROOM_COMMANDS, cleanRooms, onRoomVoice, invite } from './rooms.js';
+import { ROOM_COMMANDS, cleanRooms, onRoomVoice, invite, expel } from './rooms.js';
 import { onJobs } from './metiers.js';
 import { watchShop } from './boutique.js';
 import { SORTIE_COMMANDS, onSortie, warmSorties } from './sorties.js';
@@ -172,6 +172,7 @@ client.on('interactionCreate', async (i) => {
     if (i.commandName === 'play') return await play(i);
     if (i.commandName === 'mute' || i.commandName === 'ban') return await startVote(i);
     if (i.commandName === 'inviter') return await invite(i);
+    if (i.commandName === 'expulser') return await expel(i);
     if (i.commandName === 'sortie') return await onSortie(i);
     if (i.commandName === 'file') {
       if (!q?.current) return private_('La file est vide.');

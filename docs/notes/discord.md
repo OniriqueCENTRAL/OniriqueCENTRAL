@@ -9,7 +9,8 @@
 - Musique : `/play` (yt-dlp dans `/opt/yt-dlp`, mis à jour chaque nuit par `/etc/cron.daily/onirique-yt-dlp`),
   avec les cookies du compte YouTube de secours du Downloader (`onirique-youtube-cookies`).
 - Annonces des sorties : `releases.js` + `artists.json` (ajouter un artiste = une ligne, puis `deploy.sh`),
-  minuteur `onirique-releases.timer` le jeudi à 23 h 59.
+  minuteur `onirique-releases.timer` le jeudi à 23 h 59, par le bot « nouveau » dans 💿・sorties du nouveau serveur
+  (son jeton passe devant celui du premier bot dans `onirique-releases.service`).
 - `/sortie` (`sorties.js`) : la dernière sortie de chaque artiste d'`artists.json` (option « artiste » pour un seul), postée
   en embeds dans le salon ; 1 fois par minute et par serveur. Albums déjà lus gardés dans `STATE_DIR/sorties.json`, rempli au démarrage.
 - Patch notes : chaque soir à 23 h 59, tous les commits de tout le monde, sauf ce qui est réservé aux fondateurs
@@ -25,7 +26,9 @@
   puis `BOT=nouveau node deploy/discord-build.mjs …` ; plan du nouveau serveur : `deploy/discord/nouveau-serveur.json`.
 - Arrivée : salon « vérification » → bouton « Entrer » → captcha (instrument à cliquer) → rôle « Membre » (`verify.js`).
   Vocaux à soi : rejoindre « ➕ Créer ton salon » crée un vocal où seule la personne a des droits, `/inviter` pour
-  ouvrir, supprimé une fois vide (`rooms.js`). Un serveur sans ces salons n'est pas concerné.
+  ouvrir, `/expulser` pour sortir quelqu'un et lui fermer l'entrée, supprimé une fois vide (`rooms.js`). Sur le nouveau
+  serveur, aucun rôle n'a de droit de modération (expulser, rendre muet, déplacer, gérer…) : seuls la personne dans son
+  vocal à soi et les votes /mute et /ban en ont. Ne pas en remettre dans le plan. Un serveur sans ces salons n'est pas concerné.
 - Métiers : les rôles rangés sous le séparateur « ━━ MÉTIERS ━━ » forment le menu du salon « tes-rôles » (`metiers.js`) ;
   ajouter un métier = créer le rôle à cet endroit. Le bouton ouvre un menu privé déjà coché avec les métiers de la personne.
 - La vérification donne Membre et les séparateurs MÉTIERS et MEMBRES (ÉQUIPE en plus pour l'équipe). Aux personnes déjà
