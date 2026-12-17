@@ -85,3 +85,14 @@ assert.deepEqual(kinds(changes(before, [plug({ latest: { version: '1.0.1' }, sal
   ['eq:promo', 'eq:version', 'neuf:nouveau', 'vieux:retire']);
 assert.match(changes({ eq: snapshot(plug()) }, [plug({ priceCents: 5999 })])[0].text, /59,99 €/);
 console.log('Boutique : OK');
+
+// /sortie : la plus récente des sorties de l'artiste, présentée comme la dernière (sorties.js).
+process.env.STATE_DIR = mkdtempSync(`${(await import('node:os')).tmpdir()}/sorties-`);
+const { latestOf, latestMessage, SORTIE_COMMANDS } = await import('./sorties.js');
+const vieux = { ...single, id: 'V', date: '2024-01-01' }, neuf = { ...single, id: 'N', date: '2026-12-01' };
+assert.equal(latestOf([vieux, null, neuf]).id, 'N');
+assert.equal(latestOf([null]), null);
+const last = latestMessage(neuf, { id: 'ART', name: 'euhZ' }).embeds[0];
+assert.equal(last.author.name, 'Dernière sortie · euhZ');
+assert.ok(SORTIE_COMMANDS[0].options[0].choices.some((c) => c.name === 'euhZ'));
+console.log('Sorties : OK');

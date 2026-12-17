@@ -22,7 +22,7 @@ const COLOR = 0xE23444;
 const HEADERS = { 'User-Agent': 'Mozilla/5.0' };
 const TYPES = { single: 'Single', ep: 'EP', album: 'Album', compilation: 'Compilation' };
 
-async function page(url) {
+export async function page(url) {
   const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(15000) });
   if (!res.ok) throw new Error(`${url} : ${res.status}`);
   return res.text();

@@ -10,6 +10,8 @@
   avec les cookies du compte YouTube de secours du Downloader (`onirique-youtube-cookies`).
 - Annonces des sorties : `releases.js` + `artists.json` (ajouter un artiste = une ligne, puis `deploy.sh`),
   minuteur `onirique-releases.timer` le jeudi à 23 h 59.
+- `/sortie` (`sorties.js`) : la dernière sortie de chaque artiste d'`artists.json` (option « artiste » pour un seul), postée
+  en embeds dans le salon ; 1 fois par minute et par serveur. Albums déjà lus gardés dans `STATE_DIR/sorties.json`, rempli au démarrage.
 - Patch notes : chaque soir à 23 h 59, tous les commits de tout le monde, sauf ce qui est réservé aux fondateurs
   (VANISH, onglet KNOB, simulation d'achat, administration, mises à jour réservées aux fondateurs comme ONIRIQUE
   TUNER 1.4.0 et son algorithme NEW tant qu'elles ne sont pas rendues publiques). Envoi : `node deploy/patchnote.mjs <fichier>`

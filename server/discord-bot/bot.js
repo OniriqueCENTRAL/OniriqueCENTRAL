@@ -16,6 +16,7 @@ import { card, note, privateNote } from './look.js';
 import { ROOM_COMMANDS, cleanRooms, onRoomVoice, invite } from './rooms.js';
 import { onJobs } from './metiers.js';
 import { watchShop } from './boutique.js';
+import { SORTIE_COMMANDS, onSortie, warmSorties } from './sorties.js';
 
 const API = (process.env.ONIRIQUE_API || 'http://127.0.0.1:4850').replace(/\/+$/, '');
 const MAX_QUEUE = 200;          // titres en attente par serveur
@@ -32,6 +33,7 @@ const COMMANDS = [
   { name: 'file', description: 'Montre le titre en cours et ce qui suit' },
   ...VOTE_COMMANDS,
   ...ROOM_COMMANDS,
+  ...SORTIE_COMMANDS,
 ];
 
 const embed = (title, description) => card({ title, text: description }); // D.A commune : look.js
@@ -156,6 +158,7 @@ client.once('clientReady', async () => {
   await ensurePanels(client); // vérification, règles, métiers, vocaux à soi (panneaux.js)
   await cleanRooms(client);   // vocaux à soi restés vides (rooms.js)
   watchShop(client);          // forum des plugins et annonces de la boutique (boutique.js)
+  warmSorties();              // cache des sorties des artistes pour /sortie (sorties.js)
   console.log(`Connecté en tant que ${client.user.tag} sur ${client.guilds.cache.size} serveur(s).`);
 });
 
@@ -169,6 +172,7 @@ client.on('interactionCreate', async (i) => {
     if (i.commandName === 'play') return await play(i);
     if (i.commandName === 'mute' || i.commandName === 'ban') return await startVote(i);
     if (i.commandName === 'inviter') return await invite(i);
+    if (i.commandName === 'sortie') return await onSortie(i);
     if (i.commandName === 'file') {
       if (!q?.current) return private_('La file est vide.');
       const rest = q.tracks.slice(0, 10).map((t, n) => `${n + 1}. ${line(t)}`).join('\n');
