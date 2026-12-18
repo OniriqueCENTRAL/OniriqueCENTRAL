@@ -63,6 +63,7 @@ const COLOR = /^#[0-9a-f]{6}$/i;
 const LOOK = {
   sex: ['m', 'f'], hair: ['', 'hair_long', 'hair_buns', 'hair_buzzedfemale', 'hair_simpleparted', 'hair_buzzed'],
   top: ['tshirt', 'debardeur', 'sweat', 'chemise', 'veste'], bottom: ['jean', 'jogging', 'short', 'jupe'],
+  style: ['', 'affaires', 'costard', 'decontracte', 'capuche', 'punk', 'rock', 'citadine', 'robe'],
 };
 function cleanLook(look) {
   if (!look || typeof look !== 'object' || Array.isArray(look)) throw new HttpError(400, 'Apparence invalide.');
