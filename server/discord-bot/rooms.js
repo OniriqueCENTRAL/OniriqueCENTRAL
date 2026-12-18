@@ -1,7 +1,8 @@
 // Salons vocaux à soi : rejoindre « Créer ton salon » crée un vocal privé au nom de la personne, dans la même
 // catégorie, et l'y emmène. Elle seule y a des droits (gérer le salon et ses permissions, déplacer et rendre muet).
 // Il est ouvert à tous ; /fermer n'y laisse entrer que les invités (/inviter), /ouvrir le rouvre, /expulser sort quelqu'un.
-// Ce sont les seuls droits de modération du serveur : aucun rôle n'en a. Vide, le salon est supprimé.
+// Ce sont les seuls droits de modération du serveur : aucun rôle n'en a. Vide, le salon est supprimé, sauf si sa
+// propriétaire a acheté sa maison dans le jeu ONIROPOLIS (l'API le garde : voir setKept).
 // Les salons créés sont notés dans STATE_DIR/salons.json pour être nettoyés après un redémarrage du bot.
 import { ChannelType } from 'discord.js';
 import { card, note, privateNote } from './look.js';
@@ -33,8 +34,12 @@ const save = () => { try { writeFileSync(`${FILE}.tmp`, JSON.stringify(rooms)); 
 const creating = new Set();
 // Propriétaire d'un salon vocal à soi (la ville du jeu en fait sa maison), ou null.
 export const roomOwner = (id) => rooms[id] || null;
+// Salon acheté dans le jeu ? (branché par bot.js sur l'API ; par défaut, aucun)
+let kept = async () => false;
+export const setKept = (fn) => { kept = fn; };
 
 async function drop(channel) {
+  if (await kept(channel.id).catch(() => false)) return; // maison achetée : le salon reste, même vide
   delete rooms[channel.id]; save();
   await channel.delete('Salon vocal à soi, vide').catch((e) => console.error('Salons, suppression :', e.message));
 }

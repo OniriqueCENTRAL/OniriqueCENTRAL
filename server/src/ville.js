@@ -1,4 +1,4 @@
-// SIMCICOUILLE, la ville du serveur Discord (jeu Godot, dépôt mtheo54/SIMCICOUILLE) : une seule ville partagée,
+// ONIROPOLIS (ex-SIMCICOUILLE), la ville du serveur Discord (jeu Godot, dépôt mtheo54/SIMCICOUILLE) : une seule ville partagée,
 // gardée ici. Un quartier par membre Discord. La commande /ville du bot demande un code à usage unique (appel local,
 // depuis le VPS seulement) ; le jeu l'échange contre un jeton qui ne permet de modifier que le quartier de ce membre.
 // Tout le monde peut regarder la ville.
@@ -19,6 +19,12 @@ CREATE TABLE IF NOT EXISTS ville_membres (
   layout     TEXT NOT NULL DEFAULT '[]',
   token_hash TEXT,
   updated_at INTEGER NOT NULL
+);
+-- Salons vocaux à soi achetés dans le jeu par leur propriétaire : le bot ne les supprime plus quand ils se vident.
+CREATE TABLE IF NOT EXISTS ville_salons_gardes (
+  channel_id TEXT PRIMARY KEY,
+  discord_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS ville_codes (
   code       TEXT PRIMARY KEY,
@@ -72,11 +78,17 @@ function cleanLook(look) {
 const presence = new Map(); // id Discord → { id, name, avatar, channel }
 const channels = new Map(); // id du salon vocal → { id, name, owner, position }
 const streams = new Set();
+// Dans le salon à soi de quelqu'un, on reste dans son quartier : seul le propriétaire laisse sortir (salon → membres libres).
+// Quitter le salon remet à zéro.
+const libres = new Map();
 const MAX_STREAMS = 300;
 const SNOWFLAKE = /^\d{5,25}$/;
 const write = (res, type, data) => { if (!res.writableEnded && !res.destroyed) res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`); };
 const broadcast = (type, data) => { for (const res of streams) write(res, type, data); };
-const snapshot = () => ({ channels: [...channels.values()], presence: [...presence.values()] });
+const snapshot = () => ({ channels: [...channels.values()], presence: [...presence.values()],
+  libres: Object.fromEntries([...libres].map(([c, set]) => [c, [...set]])) });
+// Après un snapshot ou un départ : on ne garde libres que ceux qui sont encore dans le salon.
+const pruneLibres = () => { for (const [c, set] of libres) { for (const id of set) if (presence.get(id)?.channel !== c) set.delete(id); if (!set.size) libres.delete(c); } };
 const channelOf = (c) => (c && SNOWFLAKE.test(c.id) ? { id: c.id, name: clean(c.name, 100) || 'Salon',
   owner: SNOWFLAKE.test(c.owner) ? c.owner : null, position: Number.isInteger(c.position) ? c.position : 0 } : null);
 const personOf = (m) => ({ id: clean(m?.id, 30), name: clean(m?.name, 40) || 'Membre', avatar: clean(m?.avatar, 300) || null });
@@ -176,6 +188,7 @@ export function mountVille(app) {
         const who = personOf(p), ch = channelOf(p.channel);
         if (SNOWFLAKE.test(who.id) && ch) { channels.set(ch.id, ch); presence.set(who.id, { ...who, channel: ch.id }); }
       }
+      pruneLibres();
       broadcast('snapshot', snapshot());
       return res.json({ ok: true });
     }
@@ -184,8 +197,37 @@ export function mountVille(app) {
     if (!SNOWFLAKE.test(who.id)) throw new HttpError(400, 'Membre invalide.');
     const from = presence.get(who.id)?.channel || null;
     if (to) { channels.set(to.id, to); presence.set(who.id, { ...who, channel: to.id }); } else presence.delete(who.id);
+    if (from && from !== to?.id) pruneLibres();
     broadcast('move', { member: who, from, to });
     res.json({ ok: true });
+  });
+
+  // Le propriétaire d'un salon à soi laisse sortir de son quartier (libre: true) ou y retient (false) quelqu'un de son vocal.
+  app.post('/api/ville/sortie', (req, res) => {
+    const m = memberOf(req);
+    const id = clean(req.body?.membre, 30), libre = req.body?.libre !== false;
+    const p = presence.get(id);
+    if (!p) throw new HttpError(404, 'Cette personne n’est pas dans un vocal.');
+    if (channels.get(p.channel)?.owner !== m.discord_id) throw new HttpError(403, 'Seul le propriétaire du salon peut laisser sortir.');
+    if (libre) { if (!libres.has(p.channel)) libres.set(p.channel, new Set()); libres.get(p.channel).add(id); } else libres.get(p.channel)?.delete(id);
+    pruneLibres();
+    broadcast('sortie', { channel: p.channel, member: id, libre });
+    res.json({ ok: true });
+  });
+
+  // Le propriétaire achète sa maison dans le jeu : son salon à soi ne disparaît plus quand il se vide.
+  app.put('/api/ville/salon-garde', (req, res) => {
+    const m = memberOf(req);
+    const id = clean(req.body?.salon, 30);
+    if (channels.get(id)?.owner !== m.discord_id) throw new HttpError(403, 'Tu ne peux garder que ton propre salon vocal.');
+    run('INSERT OR IGNORE INTO ville_salons_gardes (channel_id, discord_id, created_at) VALUES (?, ?, ?)', id, m.discord_id, now());
+    res.json({ ok: true });
+  });
+
+  // Le bot, avant de supprimer un salon vide : est-il gardé ?
+  app.get('/api/ville/salon-garde/:id', (req, res) => {
+    if (!isLocal(req)) throw new HttpError(403, 'Réservé au bot Discord.');
+    res.json({ garde: Boolean(get('SELECT 1 FROM ville_salons_gardes WHERE channel_id = ?', clean(req.params.id, 30))) });
   });
 
   // Le jeu s'abonne : d'abord tout l'état, puis chaque déplacement et chaque changement d'avatar.

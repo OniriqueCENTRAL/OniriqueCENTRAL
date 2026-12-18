@@ -111,6 +111,35 @@ try {
     await reader.cancel();
   });
 
+  await step('salon à soi : seul le propriétaire laisse sortir de son quartier, et garde son salon', async () => {
+    const owner = await login('111111'), guest = await login('222222');
+    const room = { id: '700000', name: '🎧 ・ m111111', owner: '111111', position: 4 };
+    await call('POST', '/api/ville/direct', { body: { type: 'move', member: { id: '111111' }, channel: room } });
+    await call('POST', '/api/ville/direct', { body: { type: 'move', member: { id: '222222' }, channel: room } });
+    await call('POST', '/api/ville/sortie', { body: { membre: '222222' }, expect: 401 });
+    await call('POST', '/api/ville/sortie', { jeton: guest, body: { membre: '222222' }, expect: 403 });
+    await call('POST', '/api/ville/sortie', { jeton: owner, body: { membre: '999999' }, expect: 404 });
+    await call('POST', '/api/ville/sortie', { jeton: owner, body: { membre: '222222' } });
+    const stream = await fetch(`${base}/api/ville/direct`);
+    const reader = stream.body.getReader();
+    const first = new TextDecoder().decode((await reader.read()).value);
+    assert.match(first, /"libres":\{"700000":\["222222"\]\}/);
+    await reader.cancel();
+    // quitter le salon remet à zéro
+    await call('POST', '/api/ville/direct', { body: { type: 'move', member: { id: '222222' }, channel: null } });
+    await call('POST', '/api/ville/direct', { body: { type: 'move', member: { id: '222222' }, channel: room } });
+    const again = await fetch(`${base}/api/ville/direct`);
+    const r2 = again.body.getReader();
+    assert.match(new TextDecoder().decode((await r2.read()).value), /"libres":\{\}/);
+    await r2.cancel();
+    // garder son salon : le sien seulement, et le bot seul le demande
+    assert.equal((await call('GET', '/api/ville/salon-garde/700000')).garde, false);
+    await call('PUT', '/api/ville/salon-garde', { jeton: guest, body: { salon: '700000' }, expect: 403 });
+    await call('PUT', '/api/ville/salon-garde', { jeton: owner, body: { salon: '700000' } });
+    assert.equal((await call('GET', '/api/ville/salon-garde/700000')).garde, true);
+    await call('GET', '/api/ville/salon-garde/700000', { headers: { 'X-Forwarded-For': '1.2.3.4' }, expect: 403 });
+  });
+
   console.log(`ville : ${passed} vérifications réussies`);
 } finally {
   server.close();

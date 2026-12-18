@@ -13,7 +13,7 @@ import { VOTE_COMMANDS, startVote, watchMutes } from './votes.js';
 import { onVerifyButton } from './verify.js';
 import { ensurePanels } from './panneaux.js';
 import { card, note, privateNote } from './look.js';
-import { ROOM_COMMANDS, cleanRooms, onRoomVoice, invite, expel, setOpen, roomOwner } from './rooms.js';
+import { ROOM_COMMANDS, cleanRooms, onRoomVoice, invite, expel, setOpen, roomOwner, setKept } from './rooms.js';
 import { onJobs } from './metiers.js';
 import { watchShop } from './boutique.js';
 import { SORTIE_COMMANDS, onSortie, warmSorties } from './sorties.js';
@@ -168,6 +168,8 @@ client.once('clientReady', async () => {
   await client.application.commands.set([]);
   watchMutes(client);
   await ensurePanels(client); // vérification, règles, métiers, vocaux à soi (panneaux.js)
+  // un salon dont la propriétaire a acheté la maison dans le jeu n'est jamais supprimé (server/src/ville.js)
+  setKept((id) => fetch(`${API}/api/ville/salon-garde/${id}`).then((r) => r.json()).then((d) => d.garde === true));
   await cleanRooms(client);   // vocaux à soi restés vides (rooms.js)
   pushSnapshot(client, API, roomOwner); // qui est dans quel vocal, pour la ville du jeu (ville.js)
   watchShop(client);          // forum des plugins et annonces de la boutique (boutique.js)
