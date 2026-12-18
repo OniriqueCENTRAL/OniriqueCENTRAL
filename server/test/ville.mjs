@@ -27,6 +27,10 @@ const join = async (id, extra = {}) => (await call('POST', '/api/ville/code', { 
 const login = async (id) => (await call('POST', '/api/ville/connexion', { body: { code: (await join(id)).code } })).jeton;
 
 try {
+  await step('API redémarrée : elle redemande tout l’état au bot', async () => {
+    assert.equal((await call('POST', '/api/ville/direct', { body: { type: 'ping' } })).snapshot, true);
+  });
+
   await step('le code n’est donné qu’au bot, pas à ce qui passe par nginx', async () => {
     await call('POST', '/api/ville/code', { body: { id: '123456789' }, headers: { 'X-Forwarded-For': '1.2.3.4' }, expect: 403 });
     await call('POST', '/api/ville/code', { body: { id: 'abc' }, expect: 400 });
@@ -119,6 +123,7 @@ try {
     assert.equal(move.to.id, '600000');
     await call('POST', '/api/ville/direct', { body: { type: 'move', member: { id: '111111' }, channel: null } });
     await call('POST', '/api/ville/direct', { body: { type: 'saut' }, expect: 400 });
+    assert.equal((await call('POST', '/api/ville/direct', { body: { type: 'ping' } })).snapshot, false); // le bot a déjà tout envoyé
     await reader.cancel();
   });
 

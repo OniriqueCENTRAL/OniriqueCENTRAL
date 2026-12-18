@@ -18,7 +18,7 @@ import { onJobs } from './metiers.js';
 import { watchShop } from './boutique.js';
 import { SORTIE_COMMANDS, onSortie, warmSorties } from './sorties.js';
 import { onGuardMessage } from './garde.js';
-import { VILLE_COMMANDS, onVille, pushSnapshot, onVoiceMove } from './ville.js';
+import { VILLE_COMMANDS, onVille, pushSnapshot, onVoiceMove, watchSnapshot } from './ville.js';
 
 const API = (process.env.ONIRIQUE_API || 'http://127.0.0.1:4850').replace(/\/+$/, '');
 const MAX_QUEUE = 200;          // titres en attente par serveur
@@ -172,6 +172,7 @@ client.once('clientReady', async () => {
   setKept((id) => fetch(`${API}/api/ville/salon-garde/${id}`).then((r) => r.json()).then((d) => d.garde === true));
   await cleanRooms(client);   // vocaux à soi restés vides (rooms.js)
   pushSnapshot(client, API, roomOwner); // qui est dans quel vocal, pour la ville du jeu (ville.js)
+  watchSnapshot(client, API, roomOwner);
   watchShop(client);          // forum des plugins et annonces de la boutique (boutique.js)
   warmSorties();              // cache des sorties des artistes pour /sortie (sorties.js)
   console.log(`Connecté en tant que ${client.user.tag} sur ${client.guilds.cache.size} serveur(s).`);

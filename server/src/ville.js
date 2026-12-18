@@ -84,6 +84,8 @@ const libres = new Map();
 // Où se promène chaque joueur connecté (le jeu l'envoie quelques fois par seconde) : les autres le voient bouger.
 const positions = new Map(); // id Discord → { id, p: [x, y, z], r, t }
 const POS_TTL = 30_000;
+// Rien n'est gardé en base : après un redémarrage de l'API, on redemande tout au bot (réponse « snapshot: true »).
+let snapshotSeen = false;
 const MAX_STREAMS = 300;
 const SNOWFLAKE = /^\d{5,25}$/;
 const write = (res, type, data) => { if (!res.writableEnded && !res.destroyed) res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`); };
@@ -205,10 +207,12 @@ export function mountVille(app) {
         const who = personOf(p), ch = channelOf(p.channel);
         if (SNOWFLAKE.test(who.id) && ch) { channels.set(ch.id, ch); presence.set(who.id, { ...who, channel: ch.id }); }
       }
+      snapshotSeen = true;
       pruneLibres();
       broadcast('snapshot', snapshot());
       return res.json({ ok: true });
     }
+    if (b.type === 'ping') return res.json({ ok: true, snapshot: !snapshotSeen });
     if (b.type !== 'move') throw new HttpError(400, 'Événement inconnu.');
     const who = personOf(b.member), to = channelOf(b.channel);
     if (!SNOWFLAKE.test(who.id)) throw new HttpError(400, 'Membre invalide.');
@@ -216,7 +220,7 @@ export function mountVille(app) {
     if (to) { channels.set(to.id, to); presence.set(who.id, { ...who, channel: to.id }); ensureOwner(to, who); } else presence.delete(who.id);
     if (from && from !== to?.id) pruneLibres();
     broadcast('move', { member: who, from, to });
-    res.json({ ok: true });
+    res.json({ ok: true, snapshot: !snapshotSeen });
   });
 
   // Le propriétaire d'un salon à soi laisse sortir de son quartier (libre: true) ou y retient (false) quelqu'un de son vocal.

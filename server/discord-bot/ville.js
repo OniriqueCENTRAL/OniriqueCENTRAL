@@ -28,7 +28,8 @@ export async function onVille(i, api) {
 // et le jeu fait marcher l'avatar d'une maison à l'autre quand quelqu'un change de salon.
 const VOICE = new Set([2, 13]); // vocal, conférence
 const post = (api, body) => fetch(`${api}/api/ville/direct`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  .then((r) => { if (!r.ok) console.error('Ville en direct :', r.status); }).catch((e) => console.error('Ville en direct :', e.message));
+  .then((r) => { if (!r.ok) console.error('Ville en direct :', r.status); return r.ok && r.json ? r.json().catch(() => ({})) : {}; })
+  .catch((e) => { console.error('Ville en direct :', e.message); return {}; });
 export const channelInfo = (c, owner) => (c ? { id: c.id, name: c.name, owner: owner(c.id), position: c.rawPosition ?? c.position ?? 0 } : null);
 export const personInfo = (m) => ({ id: m.id, name: m.displayName, avatar: m.displayAvatarURL?.({ extension: 'png', size: 128 }) ?? null });
 
@@ -50,8 +51,15 @@ export function pushSnapshot(client, api, owner) {
   snapTimer = setTimeout(() => post(api, snapshotOf(client.guilds.cache.values(), owner)), 1500);
 }
 
+// L'API ne garde rien en base : redémarrée, elle demande tout l'état (réponse « snapshot: true »). On lui demande
+// toutes les 30 s si elle l'a, et après chaque déplacement.
+export function watchSnapshot(client, api, owner) {
+  setInterval(() => post(api, { type: 'ping' }).then((d) => { if (d?.snapshot) pushSnapshot(client, api, owner); }), 30_000);
+}
+
 export function onVoiceMove(before, after, api, owner) {
   const member = after.member || before.member;
   if (!member || member.user.bot || before.channelId === after.channelId) return; // micro coupé, caméra… : pas un déplacement
-  post(api, { type: 'move', member: personInfo(member), channel: channelInfo(after.channel, owner) });
+  post(api, { type: 'move', member: personInfo(member), channel: channelInfo(after.channel, owner) })
+    .then((d) => { if (d?.snapshot) pushSnapshot(member.client, api, owner); });
 }
