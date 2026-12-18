@@ -71,8 +71,19 @@ try {
     await call('PUT', '/api/ville/quartier', { jeton: b, body: { layout: [] } });
   });
 
+  await step('le propriétaire d’un salon à soi reçoit un quartier, même sans /ville', async () => {
+    const before = (await call('GET', '/api/ville')).members.length;
+    await call('POST', '/api/ville/direct', { body: { type: 'move', member: { id: '333333', name: 'Omyll' },
+      channel: { id: '710000', name: '🎧 ・ Omyll', owner: '333333', position: 5 } } });
+    const ville = await call('GET', '/api/ville');
+    assert.equal(ville.members.length, before + 1);
+    assert.equal(ville.members.find((m) => m.id === '333333').name, 'Omyll');
+    assert.ok(ville.slots['333333']);
+    await call('POST', '/api/ville/direct', { body: { type: 'move', member: { id: '333333' }, channel: null } });
+  });
+
   await step('48 quartiers au plus', async () => {
-    for (let i = 0; i < 46; i++) await join(String(300000 + i));
+    for (let i = 0; i < 45; i++) await join(String(300000 + i)); // 2 inscrits + 1 propriétaire de salon
     await call('POST', '/api/ville/code', { body: { id: '999999' }, expect: 409 });
     await join('111111'); // un membre déjà là reçoit toujours son code
   });
@@ -138,6 +149,23 @@ try {
     await call('PUT', '/api/ville/salon-garde', { jeton: owner, body: { salon: '700000' } });
     assert.equal((await call('GET', '/api/ville/salon-garde/700000')).garde, true);
     await call('GET', '/api/ville/salon-garde/700000', { headers: { 'X-Forwarded-For': '1.2.3.4' }, expect: 403 });
+  });
+
+  await step('position : chaque joueur connecté voit les autres se promener', async () => {
+    const owner = await login('111111');
+    await call('PUT', '/api/ville/position', { body: { p: [1, 2, 3] }, expect: 401 });
+    await call('PUT', '/api/ville/position', { jeton: owner, body: { p: [1, 2] }, expect: 400 });
+    await call('PUT', '/api/ville/position', { jeton: owner, body: { p: [1, 2, 1e9] }, expect: 400 });
+    await call('PUT', '/api/ville/position', { jeton: owner, body: { p: [10.123, 20, -30], r: 1.5 } });
+    const stream = await fetch(`${base}/api/ville/direct`);
+    const reader = stream.body.getReader();
+    assert.match(new TextDecoder().decode((await reader.read()).value), /"positions":\[\{"id":"111111","p":\[10.12,20,-30\],"r":1.5\}\]/);
+    await reader.cancel();
+    await call('PUT', '/api/ville/position', { jeton: owner, body: { p: null } });
+    const again = await fetch(`${base}/api/ville/direct`);
+    const r2 = again.body.getReader();
+    assert.match(new TextDecoder().decode((await r2.read()).value), /"positions":\[\]/);
+    await r2.cancel();
   });
 
   console.log(`ville : ${passed} vérifications réussies`);

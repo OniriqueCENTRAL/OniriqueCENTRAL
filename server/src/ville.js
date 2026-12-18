@@ -81,12 +81,27 @@ const streams = new Set();
 // Dans le salon à soi de quelqu'un, on reste dans son quartier : seul le propriétaire laisse sortir (salon → membres libres).
 // Quitter le salon remet à zéro.
 const libres = new Map();
+// Où se promène chaque joueur connecté (le jeu l'envoie quelques fois par seconde) : les autres le voient bouger.
+const positions = new Map(); // id Discord → { id, p: [x, y, z], r, t }
+const POS_TTL = 30_000;
 const MAX_STREAMS = 300;
 const SNOWFLAKE = /^\d{5,25}$/;
 const write = (res, type, data) => { if (!res.writableEnded && !res.destroyed) res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`); };
 const broadcast = (type, data) => { for (const res of streams) write(res, type, data); };
 const snapshot = () => ({ channels: [...channels.values()], presence: [...presence.values()],
-  libres: Object.fromEntries([...libres].map(([c, set]) => [c, [...set]])) });
+  libres: Object.fromEntries([...libres].map(([c, set]) => [c, [...set]])),
+  positions: [...positions.values()].filter((x) => Date.now() - x.t < POS_TTL).map(({ id, p, r }) => ({ id, p, r })) });
+// Le propriétaire d'un salon vocal à soi reçoit un quartier dans la ville, même sans avoir fait /ville : c'est là que
+// ceux de son vocal restent. who : sa fiche (nom, avatar) s'il est dans le vocal.
+function ensureOwner(ch, who) {
+  if (!ch?.owner || get('SELECT 1 FROM ville_membres WHERE discord_id = ?', ch.owner)) return;
+  const used = taken();
+  const slot = SLOTS.find((s) => !used.has(s.join(',')));
+  if (!slot) return;
+  const name = (who?.id === ch.owner && who.name) || ch.name.replace(/^[^\p{L}\p{N}]+/u, '').trim() || 'Membre';
+  run('INSERT INTO ville_membres (discord_id, name, avatar, slot_x, slot_z, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ch.owner, name.slice(0, 40), who?.id === ch.owner ? who.avatar : null, ...slot, now());
+}
 // Après un snapshot ou un départ : on ne garde libres que ceux qui sont encore dans le salon.
 const pruneLibres = () => { for (const [c, set] of libres) { for (const id of set) if (presence.get(id)?.channel !== c) set.delete(id); if (!set.size) libres.delete(c); } };
 const channelOf = (c) => (c && SNOWFLAKE.test(c.id) ? { id: c.id, name: clean(c.name, 100) || 'Salon',
@@ -184,6 +199,8 @@ export function mountVille(app) {
       channels.clear();
       presence.clear();
       for (const c of Array.isArray(b.channels) ? b.channels : []) { const ch = channelOf(c); if (ch) channels.set(ch.id, ch); }
+      const people = (Array.isArray(b.presence) ? b.presence : []).map(personOf);
+      for (const ch of channels.values()) ensureOwner(ch, people.find((p) => p.id === ch.owner));
       for (const p of Array.isArray(b.presence) ? b.presence : []) {
         const who = personOf(p), ch = channelOf(p.channel);
         if (SNOWFLAKE.test(who.id) && ch) { channels.set(ch.id, ch); presence.set(who.id, { ...who, channel: ch.id }); }
@@ -196,7 +213,7 @@ export function mountVille(app) {
     const who = personOf(b.member), to = channelOf(b.channel);
     if (!SNOWFLAKE.test(who.id)) throw new HttpError(400, 'Membre invalide.');
     const from = presence.get(who.id)?.channel || null;
-    if (to) { channels.set(to.id, to); presence.set(who.id, { ...who, channel: to.id }); } else presence.delete(who.id);
+    if (to) { channels.set(to.id, to); presence.set(who.id, { ...who, channel: to.id }); ensureOwner(to, who); } else presence.delete(who.id);
     if (from && from !== to?.id) pruneLibres();
     broadcast('move', { member: who, from, to });
     res.json({ ok: true });
@@ -212,6 +229,26 @@ export function mountVille(app) {
     if (libre) { if (!libres.has(p.channel)) libres.set(p.channel, new Set()); libres.get(p.channel).add(id); } else libres.get(p.channel)?.delete(id);
     pruneLibres();
     broadcast('sortie', { channel: p.channel, member: id, libre });
+    res.json({ ok: true });
+  });
+
+  // Sa position dans la ville, quand on s'y promène : { p: [x, y, z], r: orientation } ; p: null quand on s'arrête.
+  app.put('/api/ville/position', (req, res) => {
+    const m = memberOf(req);
+    const p = req.body?.p, r = Number(req.body?.r ?? 0);
+    if (p === null) {
+      positions.delete(m.discord_id);
+      broadcast('pos', { id: m.discord_id, p: null, r: 0 });
+      return res.json({ ok: true });
+    }
+    if (!Array.isArray(p) || p.length !== 3 || !p.every((v) => Number.isFinite(v) && Math.abs(v) < 10_000) || !Number.isFinite(r)) {
+      throw new HttpError(400, 'Position invalide.');
+    }
+    const last = positions.get(m.discord_id), t = Date.now();
+    if (last && t - last.t < 150) return res.json({ ok: true }); // pas plus de ~6 par seconde
+    const pos = { id: m.discord_id, p: p.map((v) => Math.round(v * 100) / 100), r: Math.round(r * 1000) / 1000 };
+    positions.set(m.discord_id, { ...pos, t });
+    broadcast('pos', pos);
     res.json({ ok: true });
   });
 
