@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Signe les mises à jour de l'application ONIRIQUE CENTRAL et d'ONIRIQUE Navigateur. À lancer en root sur le VPS
+// Signe les mises à jour de l'application ONIRIQUE CENTRAL, d'ONIRIQUE Navigateur et d'ONIROPOLIS (jeu et lanceur). À lancer en root sur le VPS
 // (release-app.sh et release-navigateur.sh l'appellent eux-mêmes après l'envoi du fichier).
 //
 // La clé privée (ECDSA P-256) vit dans /etc/onirique, lisible par root seul : le service de l'API (compte central) ne
@@ -16,7 +16,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 
 const CLE = process.env.ONIRIQUE_CLE_SIGNATURE || '/etc/onirique/signature-maj.pem';
-const PRODUITS = ['ONIRIQUE CENTRAL', 'ONIRIQUE Navigateur'];
+const PRODUITS = ['ONIRIQUE CENTRAL', 'ONIRIQUE Navigateur', 'ONIROPOLIS', 'ONIROPOLIS Lanceur'];
 const stop = (texte) => { console.error(texte); process.exit(1); };
 
 function clePrivee(creer) {

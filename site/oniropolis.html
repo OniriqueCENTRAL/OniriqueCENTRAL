@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ONIROPOLIS — le jeu du serveur Discord ONIRIQUE</title>
+<meta name="description" content="La ville du serveur Discord ONIRIQUE : chaque salon vocal est une maison, chaque catégorie un quartier. Gratuit, pour Windows, avec mises à jour automatiques.">
+<meta property="og:title" content="ONIROPOLIS">
+<meta property="og:description" content="La ville du serveur Discord ONIRIQUE. Gratuit, pour Windows, avec mises à jour automatiques.">
+<meta property="og:image" content="https://onirique.store/assets/oniropolis/banniere.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#09080A">
+<link rel="canonical" href="https://onirique.store/oniropolis">
+<link rel="icon" type="image/png" href="assets/oniropolis/icone.png">
+<link rel="stylesheet" href="assets/fonts.css">
+<link rel="stylesheet" href="assets/pages.css?v=3">
+<style>
+main { padding-block: clamp(28px, 6vw, 64px); overflow-x: clip; }
+.banniere { display: block; width: 100%; height: auto; border-radius: var(--r-card); border: 1px solid var(--line); box-shadow: 0 30px 60px rgba(0,0,0,.5); }
+h1.cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.telecharger { margin-top: clamp(20px, 4vw, 32px); padding: clamp(20px, 3vw, 28px); border: 1px solid var(--line); border-radius: var(--r-card); background: var(--glass), rgba(14,10,12,.55); box-shadow: var(--glass-shadow); display: flex; flex-wrap: wrap; gap: 16px 24px; align-items: center; justify-content: space-between; }
+.bouton { display: inline-flex; align-items: center; gap: 12px; padding: 16px 26px; border-radius: 999px; background: linear-gradient(180deg, rgb(var(--acc)), #a11d35); color: #fff; text-decoration: none; font: 700 15px/1 var(--f-display); letter-spacing: .04em; box-shadow: 0 10px 30px rgba(var(--acc), .35), inset 0 1px 0 rgba(255,255,255,.25); transition: transform .15s, box-shadow .15s; }
+.bouton:hover { color: #fff; transform: translateY(-1px); box-shadow: 0 14px 36px rgba(var(--acc), .45), inset 0 1px 0 rgba(255,255,255,.25); }
+.bouton svg { width: 18px; height: 18px; }
+.infos { margin: 0; color: var(--haze); font: 500 13px/1.6 var(--f-mono); letter-spacing: .04em; }
+.etat { margin: 6px 0 0; color: var(--mist); font-size: 15px; }
+
+.atouts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-top: 18px; padding: 0; list-style: none; }
+.atouts li { margin: 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: rgba(255,255,255,.02); }
+.atouts strong { display: block; margin-bottom: 4px; font: 700 15px/1.3 var(--f-display); }
+.atouts span { color: var(--haze); font-size: 15px; line-height: 1.55; }
+
+ol.etapes { counter-reset: etape; padding: 0; list-style: none; }
+ol.etapes li { counter-increment: etape; position: relative; padding-left: 46px; margin-bottom: 14px; }
+ol.etapes li::before { content: counter(etape); position: absolute; left: 0; top: 2px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; border: 1px solid rgba(var(--acc), .5); color: var(--ember-text); font: 600 13px/1 var(--f-mono); }
+.touches { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 28px; padding: 0; list-style: none; }
+.touches li { margin: 0; display: flex; gap: 12px; align-items: baseline; }
+kbd { min-width: 34px; padding: 4px 8px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 6px; background: rgba(255,255,255,.04); font: 600 13px/1.2 var(--f-mono); text-align: center; }
+.discret { color: var(--haze); font-size: 14px; }
+@media (max-width: 560px) { .atouts, .touches { grid-template-columns: 1fr; } .telecharger { justify-content: center; text-align: center; } }
+@media (prefers-reduced-motion: reduce) { .bouton { transition: none; } }
+</style>
+
+<header>
+  <div class="wrap">
+    <a class="brand" href="/"><img src="assets/logo-small.png" alt="Logo Onirique" width="160" height="145">ONIRIQUE</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <h1 class="cache">ONIROPOLIS</h1>
+  <img class="banniere" src="assets/oniropolis/banniere.png" width="1600" height="640"
+    alt="ONIROPOLIS, le jeu du serveur Discord ONIRIQUE : la ville de nuit vue du ciel, avec l’Assemblée au centre.">
+
+  <div class="telecharger">
+    <div>
+      <a class="bouton" id="telecharger" href="telechargement/ONIROPOLIS-Setup.exe" download="ONIROPOLIS-Setup.exe">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>
+        Télécharger ONIROPOLIS
+      </a>
+      <p class="etat" id="etat" aria-live="polite"></p>
+    </div>
+    <p class="infos">Windows 10 et 11 · gratuit · installateur 50&nbsp;Mo, puis le jeu (environ 900&nbsp;Mo)</p>
+  </div>
+
+  <ul class="atouts">
+    <li><strong>La ville du serveur</strong><span>Chaque catégorie du Discord est un quartier, chaque salon vocal une maison. Quand quelqu’un change de salon, son avatar traverse la ville en direct.</span></li>
+    <li><strong>L’Assemblée</strong><span>Au centre, le salon conférence : chacun prend un siège, et qui parle monte à la tribune.</span></li>
+    <li><strong>Ta maison, ton style</strong><span>Un avatar à ta façon, des onirs à gagner (chasse aux braises), une maison à acheter et à décorer.</span></li>
+    <li><strong>Mises à jour automatiques</strong><span>Le lanceur se met à jour tout seul et t’annonce chaque nouvelle version du jeu : un clic sur METTRE À JOUR, et c’est fait.</span></li>
+  </ul>
+
+  <h2>Installer</h2>
+  <ol class="etapes">
+    <li>Ouvre <strong>ONIROPOLIS-Setup.exe</strong>. Si Windows affiche « Windows a protégé votre ordinateur », clique sur « Informations complémentaires », puis « Exécuter quand même ».</li>
+    <li>Le lanceur s’installe tout seul (sans droits administrateur), avec un raccourci sur le Bureau et dans le menu Démarrer, puis télécharge le jeu.</li>
+    <li>Clique sur <strong>JOUER</strong>. La prochaine fois, ouvre simplement ONIROPOLIS depuis le Bureau.</li>
+  </ol>
+
+  <h2>Entrer dans la ville avec /ville</h2>
+  <ol class="etapes">
+    <li>Sur le serveur Discord ONIRIQUE, tape la commande <code>/ville</code> dans n’importe quel salon : le bot te répond, à toi seul, avec un code.</li>
+    <li>Dans le jeu, colle ce code dans « Code de /ville », puis clique sur « Connexion ». Le code sert une seule fois et dure 10 minutes.</li>
+    <li>C’est tout : le jeu te reconnaît ensuite à chaque lancement. Rejoins un salon vocal sur Discord, et ton avatar entre dans la maison correspondante.</li>
+  </ol>
+
+  <h2>Les touches</h2>
+  <ul class="touches">
+    <li><kbd>ZQSD</kbd> Se déplacer</li>
+    <li><kbd>Maj</kbd> Courir</li>
+    <li><kbd>Espace</kbd> Sauter, frein à main</li>
+    <li><kbd>E</kbd> Entrer, s’asseoir, monter en voiture</li>
+    <li><kbd>C</kbd> Mon avatar</li>
+    <li><kbd>B</kbd> Décorer sa maison</li>
+    <li><kbd>H</kbd> Revenir à son quartier</li>
+    <li><kbd>Échap</kbd> Menu et réglages</li>
+  </ul>
+  <p class="discret">Toutes les touches se changent dans Réglages, ainsi que la qualité graphique (de Bas à Ultra).</p>
+
+  <h2>À savoir</h2>
+  <p>Pour désinstaller : Paramètres de Windows, Applications, puis ONIROPOLIS (tu peux garder ou effacer tes sauvegardes).</p>
+  <p class="discret">ONIROPOLIS est en cours de création : des choses vont bouger souvent. Un bug, une idée ? Dis-le dans les salons 🐛・bugs et 💡・idées du Discord.</p>
+</main>
+<script>
+// Ouverte depuis le bouton du Discord : le téléchargement part tout seul, une fois par visite.
+const lien = document.getElementById('telecharger');
+if (!sessionStorage.getItem('oniropolis-telecharge')) {
+  sessionStorage.setItem('oniropolis-telecharge', '1');
+  setTimeout(() => {
+    lien.click();
+    document.getElementById('etat').textContent = 'Le téléchargement a démarré. Sinon, clique sur le bouton.';
+  }, 800);
+}
+</script>
