@@ -85,6 +85,8 @@ function cleanLook(look) {
   for (const [k, choices] of Object.entries(LOOK)) if (choices.includes(look[k])) out[k] = look[k];
   for (const k of ['skin', 'hair_col', 'top_col', 'bottom_col', 'shoe_col']) if (COLOR.test(look[k])) out[k] = look[k].toLowerCase();
   if (typeof look.beard === 'boolean') out.beard = look.beard;
+  // personnage MakeHuman du jeu (0.1.15) : son identifiant, la liste vit dans le jeu (Human.PERSOS)
+  if (typeof look.perso === 'string' && /^[a-z][a-z0-9_]{0,39}$/.test(look.perso)) out.perso = look.perso;
   return out;
 }
 

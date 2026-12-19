@@ -97,6 +97,9 @@ try {
     const { look } = await call('PUT', '/api/ville/look', { jeton, body: { look: { sex: 'f', hair: 'hair_buns', top: 'veste', skin: '#E0AC8A', style: 'punk', top_col: 'rouge', pirate: 1, beard: false } } });
     assert.deepEqual(look, { sex: 'f', hair: 'hair_buns', top: 'veste', style: 'punk', skin: '#e0ac8a', beard: false });
     assert.deepEqual((await call('GET', '/api/ville')).members.find((m) => m.id === '222222').look, look);
+    const p = await call('PUT', '/api/ville/look', { jeton, body: { look: { perso: 'femme_pull', hair_col: '#B5895A' } } });
+    assert.deepEqual(p.look, { perso: 'femme_pull', hair_col: '#b5895a' });
+    assert.deepEqual((await call('PUT', '/api/ville/look', { jeton, body: { look: { perso: '../x' } } })).look, {});
     await call('PUT', '/api/ville/look', { body: { look: {} }, expect: 401 });
     await call('PUT', '/api/ville/look', { jeton, body: { look: [] }, expect: 400 });
   });
