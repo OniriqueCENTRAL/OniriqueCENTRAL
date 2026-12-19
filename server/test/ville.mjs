@@ -69,6 +69,28 @@ try {
     assert.deepEqual((await call('GET', '/api/ville')).slots['111111'], [3, 3]);
   });
 
+  await step('parcelles : libres, voisines de son terrain, trois au plus, et chacun ne modifie que les siennes', async () => {
+    const slot = (x, z, jeton = a, expect = 200) => call('POST', '/api/ville/parcelle', { jeton, body: { slot: [x, z] }, expect });
+    await slot(3, 2, null, 401);
+    await slot(1, 3, a, 409);                  // ne touche pas [3, 3]
+    await slot(2, 2, a, 409);                  // en diagonale
+    await slot(3, 4, a, 400);                  // hors de la ville
+    assert.equal((await slot(3, 2)).n, 1);
+    await slot(3, 2, a, 409);                  // déjà prise
+    assert.equal((await slot(3, 1)).n, 2);     // touche la première parcelle
+    const { updated } = await call('PUT', '/api/ville/quartier', { jeton: a, body: { parcelle: 2, layout: [{ t: 'achat' }, { t: 'tree', x: 1, z: 1 }] } });
+    await call('PUT', '/api/ville/quartier', { jeton: b, body: { parcelle: 2, layout: [] }, expect: 404 });
+    await call('PUT', '/api/ville/quartier', { jeton: a, body: { parcelle: '2 OR 1', layout: [] }, expect: 404 });
+    const ville = await call('GET', '/api/ville');
+    assert.equal(ville.updated, updated);
+    assert.deepEqual(ville.parcelles.map((p) => [p.id, p.n, p.slot, p.layout.length]), [['111111', 1, [3, 2], 1], ['111111', 2, [3, 1], 2]]);
+    assert.deepEqual(ville.layouts['111111'], [{ id: 'donut-shop', x: 3, z: 4, r: 1 }]); // le quartier, lui, n'a pas bougé
+    await slot(3, 0);
+    await slot(3, -1, a, 409);                 // trois au plus
+    await call('PUT', '/api/ville/emplacement', { jeton: b, body: { slot: [3, 1] }, expect: 409 });
+    await call('PUT', '/api/ville/emplacement', { jeton: a, body: { slot: [-3, -3] }, expect: 409 });
+  });
+
   await step('se reconnecter rend l’ancien jeton inutile', async () => {
     await login('111111');
     await call('PUT', '/api/ville/quartier', { jeton: a, body: { layout: [] }, expect: 401 });
@@ -87,7 +109,12 @@ try {
   });
 
   await step('48 quartiers au plus', async () => {
-    for (let i = 0; i < 45; i++) await join(String(300000 + i)); // 2 inscrits + 1 propriétaire de salon
+    for (let i = 0; i < 34; i++) await join(String(300000 + i)); // 2 inscrits + 1 propriétaire de salon + 3 parcelles : 40 prises
+    const jeton = await login('300000'), [x, z] = (await call('GET', '/api/ville')).slots['300000'];
+    const codes = await Promise.all([[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => fetch(base + '/api/ville/parcelle', { method: 'POST',
+      headers: { 'X-Ville-Jeton': jeton, 'Content-Type': 'application/json' }, body: JSON.stringify({ slot: [x + dx, z + dz] }) }).then((r) => r.status)));
+    assert.ok(codes.every((c) => c !== 200), 'les huit dernières cases restent aux nouveaux membres');
+    for (let i = 34; i < 42; i++) await join(String(300000 + i));
     await call('POST', '/api/ville/code', { body: { id: '999999' }, expect: 409 });
     await join('111111'); // un membre déjà là reçoit toujours son code
   });

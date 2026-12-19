@@ -40,6 +40,17 @@ CREATE TABLE IF NOT EXISTS ville_journal (
   last_at    INTEGER NOT NULL,
   UNIQUE (version, kind, message)
 );
+-- Parcelles voisines achetées dans le jeu pour agrandir son quartier : chacune est un quartier de plus, numéroté (n).
+CREATE TABLE IF NOT EXISTS ville_parcelles (
+  slot_x     INTEGER NOT NULL,
+  slot_z     INTEGER NOT NULL,
+  discord_id TEXT NOT NULL,
+  n          INTEGER NOT NULL,
+  layout     TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (slot_x, slot_z),
+  UNIQUE (discord_id, n)
+);
 CREATE TABLE IF NOT EXISTS ville_codes (
   code       TEXT PRIMARY KEY,
   discord_id TEXT NOT NULL,
@@ -49,6 +60,8 @@ CREATE TABLE IF NOT EXISTS ville_codes (
 if (!get(`SELECT 1 FROM pragma_table_info('ville_membres') WHERE name = 'look'`)) db.exec('ALTER TABLE ville_membres ADD COLUMN look TEXT');
 
 const GRID = 3;                 // comme game.gd : cases de -3 à 3, le centre (Grande Place) exclu
+const PARCELLES_MAX = 3;        // par membre, comme LAND_MAX dans eco.gd
+const RESERVE = 8;              // cases toujours gardées pour les nouveaux membres
 const CODE_MS = 10 * 60_000;
 const LAYOUT_MAX = 150_000;     // octets de JSON pour un quartier
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -64,7 +77,7 @@ const SLOTS = [];
 for (let x = -GRID; x <= GRID; x++) for (let z = -GRID; z <= GRID; z++) if (x || z) SLOTS.push([x, z]);
 const score = ([x, z]) => Math.max(Math.abs(x), Math.abs(z)) * 10 + Math.hypot(x, z) + (z > 0 ? 0.1 : 0);
 SLOTS.sort((a, b) => score(a) - score(b));
-const taken = () => new Set(all('SELECT slot_x, slot_z FROM ville_membres').map((r) => `${r.slot_x},${r.slot_z}`));
+const taken = () => new Set(all('SELECT slot_x, slot_z FROM ville_membres UNION ALL SELECT slot_x, slot_z FROM ville_parcelles').map((r) => `${r.slot_x},${r.slot_z}`));
 
 function memberOf(req) {
   const token = clean(req.headers['x-ville-jeton'], 100);
@@ -131,7 +144,8 @@ const channelOf = (c) => (c && SNOWFLAKE.test(c.id) ? { id: c.id, name: clean(c.
   owner: SNOWFLAKE.test(c.owner) ? c.owner : null, position: Number.isInteger(c.position) ? c.position : 0 } : null);
 const personOf = (m) => ({ id: clean(m?.id, 30), name: clean(m?.name, 40) || 'Membre', avatar: clean(m?.avatar, 300) || null });
 
-const lastUpdate =() => get('SELECT MAX(updated_at) AS t FROM ville_membres').t || 0;
+const lastUpdate = () => get('SELECT MAX(t) AS t FROM (SELECT MAX(updated_at) AS t FROM ville_membres UNION ALL SELECT MAX(updated_at) FROM ville_parcelles)').t || 0;
+const parcellesOf = (id) => all('SELECT slot_x, slot_z, n FROM ville_parcelles WHERE discord_id = ? ORDER BY n', id);
 
 export function mountVille(app) {
   // La ville entière. ?depuis=<updated> : rien de plus si rien n'a changé (le jeu la relit régulièrement).
@@ -145,6 +159,7 @@ export function mountVille(app) {
       members: rows.map((m) => ({ id: m.discord_id, name: m.name, avatar: m.avatar, role: m.role, color: m.color, rank: m.rank, look: m.look ? JSON.parse(m.look) : null })),
       slots: Object.fromEntries(rows.map((m) => [m.discord_id, [m.slot_x, m.slot_z]])),
       layouts: Object.fromEntries(rows.map((m) => [m.discord_id, JSON.parse(m.layout)])),
+      parcelles: all('SELECT * FROM ville_parcelles ORDER BY discord_id, n').map((p) => ({ id: p.discord_id, n: p.n, slot: [p.slot_x, p.slot_z], layout: JSON.parse(p.layout) })),
     });
   });
 
@@ -183,15 +198,35 @@ export function mountVille(app) {
     res.json({ jeton: token, id: row.discord_id });
   });
 
-  // Son quartier : la liste des placements, au format de game.gd (layouts[id]).
+  // Son quartier, ou l'une de ses parcelles (parcelle: n) : la liste des placements, au format de game.gd (layouts[id]).
   app.put('/api/ville/quartier', (req, res) => {
     const m = memberOf(req);
     const layout = req.body?.layout;
     if (!Array.isArray(layout)) throw new HttpError(400, 'Quartier invalide.');
     const json = JSON.stringify(layout);
     if (json.length > LAYOUT_MAX) throw new HttpError(413, 'Quartier trop chargé.');
-    run('UPDATE ville_membres SET layout = ?, updated_at = ? WHERE discord_id = ?', json, now(), m.discord_id);
+    const n = req.body.parcelle;
+    if (n === undefined) run('UPDATE ville_membres SET layout = ?, updated_at = ? WHERE discord_id = ?', json, now(), m.discord_id);
+    else if (!Number.isInteger(n) || !run('UPDATE ville_parcelles SET layout = ?, updated_at = ? WHERE discord_id = ? AND n = ?', json, now(), m.discord_id, n).changes) {
+      throw new HttpError(404, 'Cette parcelle n’est pas à toi.');
+    }
     res.json({ ok: true, updated: lastUpdate() });
+  });
+
+  // Acheter une parcelle libre qui touche son terrain (par un côté). Le prix se paie dans le jeu, où vit l'économie.
+  app.post('/api/ville/parcelle', (req, res) => {
+    const m = memberOf(req);
+    const [x, z] = Array.isArray(req.body?.slot) ? req.body.slot : [];
+    if (!SLOTS.some((s) => s[0] === x && s[1] === z)) throw new HttpError(400, 'Emplacement invalide.');
+    const mine = parcellesOf(m.discord_id), used = taken();
+    if (mine.length >= PARCELLES_MAX) throw new HttpError(409, 'Tu as déjà toutes les parcelles possibles.');
+    if (used.has(`${x},${z}`)) throw new HttpError(409, 'Cette parcelle est déjà prise.');
+    if (![m, ...mine].some((s) => Math.abs(s.slot_x - x) + Math.abs(s.slot_z - z) === 1)) throw new HttpError(409, 'Cette parcelle ne touche pas ton terrain.');
+    if (SLOTS.length - used.size <= RESERVE) throw new HttpError(409, 'Les dernières cases sont gardées pour les nouveaux habitants.');
+    const n = (mine.at(-1)?.n || 0) + 1;
+    run('INSERT INTO ville_parcelles (slot_x, slot_z, discord_id, n, layout, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      x, z, m.discord_id, n, JSON.stringify([{ t: 'achat', le: Math.floor(now() / 1000) }]), now());
+    res.json({ ok: true, n, updated: lastUpdate() });
   });
 
   // Déménager son quartier sur une case libre.
@@ -199,6 +234,7 @@ export function mountVille(app) {
     const m = memberOf(req);
     const [x, z] = Array.isArray(req.body?.slot) ? req.body.slot : [];
     if (!SLOTS.some((s) => s[0] === x && s[1] === z)) throw new HttpError(400, 'Emplacement invalide.');
+    if (parcellesOf(m.discord_id).length) throw new HttpError(409, 'Avec des parcelles autour, ton quartier ne déménage plus.');
     if (taken().has(`${x},${z}`) && !(m.slot_x === x && m.slot_z === z)) throw new HttpError(409, 'Cet emplacement est déjà pris.');
     run('UPDATE ville_membres SET slot_x = ?, slot_z = ?, updated_at = ? WHERE discord_id = ?', x, z, now(), m.discord_id);
     res.json({ ok: true, updated: lastUpdate() });
