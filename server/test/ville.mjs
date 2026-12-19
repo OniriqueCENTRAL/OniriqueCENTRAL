@@ -173,6 +173,33 @@ try {
     await r2.cancel();
   });
 
+  await step('le salon à soi ne retient que si son propriétaire a le jeu ouvert', async () => {
+    const owner = await login('111111');
+    const watch = await fetch(`${base}/api/ville/direct`);
+    const rw = watch.body.getReader();
+    let text = new TextDecoder().decode((await rw.read()).value);
+    assert.match(text, /"enjeu":\[\]/);
+    const play = await fetch(`${base}/api/ville/direct`, { headers: { 'X-Ville-Jeton': owner } });
+    const rp = play.body.getReader();
+    assert.match(new TextDecoder().decode((await rp.read()).value), /"enjeu":\["111111"\]/);
+    while (!text.includes('event: enjeu')) text += new TextDecoder().decode((await rw.read()).value);
+    assert.match(text, /event: enjeu\ndata: \{"id":"111111","on":true\}/);
+    await rp.cancel();
+    while (!text.includes('"on":false')) text += new TextDecoder().decode((await rw.read()).value);
+    await rw.cancel();
+  });
+
+  await step('journal du jeu : erreurs regroupées, plantage gardé, lecture depuis le VPS seulement', async () => {
+    const e = { kind: 'erreur', message: 'Invalid access to property "x"', detail: 'res://scripts/world/world.gd:12' };
+    await call('POST', '/api/ville/journal', { body: { version: '0.1.12', system: 'Windows', entries: [e, { ...e, count: 3 }, { kind: 'bidon', message: 'x' }] } });
+    await call('POST', '/api/ville/journal', { body: { version: '0.1.12', entries: [{ kind: 'plantage', message: 'partie précédente interrompue', detail: 'x'.repeat(40_000) }] } });
+    await call('GET', '/api/ville/journal', { headers: { 'X-Forwarded-For': '1.2.3.4' }, expect: 403 });
+    const { entries } = await call('GET', '/api/ville/journal');
+    assert.equal(entries.length, 2);
+    assert.equal(entries.find((x) => x.kind === 'erreur').count, 4);
+    assert.equal(entries.find((x) => x.kind === 'plantage').detail.length, 16_000);
+  });
+
   console.log(`ville : ${passed} vérifications réussies`);
 } finally {
   server.close();

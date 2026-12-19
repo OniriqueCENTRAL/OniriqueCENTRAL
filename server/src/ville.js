@@ -26,6 +26,20 @@ CREATE TABLE IF NOT EXISTS ville_salons_gardes (
   discord_id TEXT NOT NULL,
   created_at INTEGER NOT NULL
 );
+-- Journal du jeu : erreurs de script et plantages envoyés par les joueurs, regroupés par message et par version.
+CREATE TABLE IF NOT EXISTS ville_journal (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  version    TEXT NOT NULL,
+  kind       TEXT NOT NULL,
+  message    TEXT NOT NULL,
+  detail     TEXT,
+  system     TEXT,
+  discord_id TEXT,
+  count      INTEGER NOT NULL DEFAULT 1,
+  first_at   INTEGER NOT NULL,
+  last_at    INTEGER NOT NULL,
+  UNIQUE (version, kind, message)
+);
 CREATE TABLE IF NOT EXISTS ville_codes (
   code       TEXT PRIMARY KEY,
   discord_id TEXT NOT NULL,
@@ -85,6 +99,9 @@ const libres = new Map();
 // Où se promène chaque joueur connecté (le jeu l'envoie quelques fois par seconde) : les autres le voient bouger.
 const positions = new Map(); // id Discord → { id, p: [x, y, z], r, t }
 const POS_TTL = 30_000;
+// Qui a le jeu ouvert (flux en direct ouvert avec son jeton) : un salon à soi ne retient les gens dans le quartier de
+// son propriétaire que pendant que celui-ci joue. id Discord → nombre de flux ouverts (plusieurs fenêtres possibles).
+const ingame = new Map();
 // Rien n'est gardé en base : après un redémarrage de l'API, on redemande tout au bot (réponse « snapshot: true »).
 let snapshotSeen = false;
 const MAX_STREAMS = 300;
@@ -93,7 +110,8 @@ const write = (res, type, data) => { if (!res.writableEnded && !res.destroyed) r
 const broadcast = (type, data) => { for (const res of streams) write(res, type, data); };
 const snapshot = () => ({ channels: [...channels.values()], presence: [...presence.values()],
   libres: Object.fromEntries([...libres].map(([c, set]) => [c, [...set]])),
-  positions: [...positions.values()].filter((x) => Date.now() - x.t < POS_TTL).map(({ id, p, r }) => ({ id, p, r })) });
+  positions: [...positions.values()].filter((x) => Date.now() - x.t < POS_TTL).map(({ id, p, r }) => ({ id, p, r })),
+  enjeu: [...ingame.keys()] });
 // Le propriétaire d'un salon vocal à soi reçoit un quartier dans la ville, même sans avoir fait /ville : c'est là que
 // ceux de son vocal restent. who : sa fiche (nom, avatar) s'il est dans le vocal.
 function ensureOwner(ch, who) {
@@ -277,9 +295,53 @@ export function mountVille(app) {
     if (streams.size >= MAX_STREAMS) throw new HttpError(503, 'Trop de joueurs connectés, réessaie dans un instant.');
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', Connection: 'keep-alive' });
     res.flushHeaders();
+    let who = null;
+    try { who = memberOf(req).discord_id; } catch { /* regarder la ville sans être connecté */ }
+    if (who) {
+      ingame.set(who, (ingame.get(who) || 0) + 1);
+      if (ingame.get(who) === 1) broadcast('enjeu', { id: who, on: true });
+    }
     streams.add(res);
     write(res, 'snapshot', snapshot());
     const ping = setInterval(() => { if (!res.writableEnded) res.write(': ping\n\n'); }, 25_000);
-    req.on('close', () => { clearInterval(ping); streams.delete(res); });
+    req.on('close', () => {
+      clearInterval(ping);
+      streams.delete(res);
+      if (who && ingame.has(who)) {
+        if (ingame.get(who) > 1) ingame.set(who, ingame.get(who) - 1);
+        else { ingame.delete(who); broadcast('enjeu', { id: who, on: false }); }
+      }
+    });
+  });
+
+  // Le jeu envoie ses erreurs et, au lancement suivant, la fin du journal d'une partie qui s'est mal terminée.
+  // Sans compte (on peut regarder la ville sans se connecter) ; borné par adresse et par taille.
+  app.post('/api/ville/journal', (req, res) => {
+    rateLimit(`ville-journal:${req.ip}`, 60, 60 * 60_000);
+    const list = Array.isArray(req.body?.entries) ? req.body.entries.slice(0, 20) : [];
+    const version = clean(req.body?.version, 20) || '?';
+    const system = clean(req.body?.system, 120);
+    let who = null;
+    try { who = memberOf(req).discord_id; } catch { /* anonyme */ }
+    let kept = 0;
+    for (const e of list) {
+      const kind = ['erreur', 'avertissement', 'plantage'].includes(e?.kind) ? e.kind : null;
+      const message = clean(e?.message, 500);
+      if (!kind || !message) continue;
+      const detail = typeof e.detail === 'string' ? e.detail.slice(0, kind === 'plantage' ? 16_000 : 2_000) : null;
+      const n = Math.min(Math.max(parseInt(e.count, 10) || 1, 1), 10_000);
+      run(`INSERT INTO ville_journal (version, kind, message, detail, system, discord_id, count, first_at, last_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (version, kind, message) DO UPDATE SET count = count + excluded.count,
+        last_at = excluded.last_at, detail = COALESCE(excluded.detail, detail), system = excluded.system`,
+        version, kind, message, detail, system, who, n, now(), now());
+      kept++;
+    }
+    res.json({ ok: true, kept });
+  });
+
+  // Lecture du journal, depuis le VPS seulement (pour corriger le jeu) : les plus récents d'abord.
+  app.get('/api/ville/journal', (req, res) => {
+    if (!isLocal(req)) throw new HttpError(403, 'Réservé au serveur.');
+    res.json({ entries: all('SELECT * FROM ville_journal ORDER BY last_at DESC LIMIT 200') });
   });
 }
