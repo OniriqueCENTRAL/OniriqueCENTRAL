@@ -129,6 +129,11 @@ export const config = {
   lrclibApi: (env.LRCLIB_API || 'https://lrclib.net/api').replace(/\/+$/, ''),
   appleTeamId: env.APPLE_TEAM_ID || '',
   appleMusicKeyId: env.APPLE_MUSIC_KEY_ID || '',
+  // Les notifications de l'application iPhone (apns.js), réglées par onirique-notifs : l'identifiant de la clé
+  // « Apple Push Notifications service » (la clé elle-même dans keys/apple-push.p8) et l'identifiant de l'application.
+  applePushKeyId: env.APPLE_PUSH_KEY_ID || '',
+  apnsTopic: env.APNS_TOPIC || 'store.onirique.app',
+  apnsOrigin: (env.APNS_ORIGIN || '').replace(/\/+$/, ''), // seulement pour les essais : un faux serveur d'Apple
   // Activations simultanées par défaut, et marge laissée hors ligne aux abonnés.
   defaultMaxActivations: 2,
   subscriptionGraceDays: 3,

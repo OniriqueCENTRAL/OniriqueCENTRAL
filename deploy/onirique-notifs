@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Branche les notifications de l'application iPhone (le serveur les remet à Apple, server/src/apns.js). Sur le VPS, en root :
+#   onirique-notifs        demande l'identifiant de la clé, puis la clé (.p8) à coller
+#   onirique-notifs off    retire la clé (l'iPhone ne reçoit plus rien, le reste continue)
+#
+# À faire avant, sur developer.apple.com > Certificates, IDs & Profiles > Keys > « + » : une clé avec « Apple Push
+# Notifications service (APNs) », environnement « Sandbox & Production », portée « Team Scoped (All Topics) ».
+# Télécharger le .p8 (une seule fois possible) et noter le Key ID. Le Team ID est en haut à droite du compte.
+set -euo pipefail
+
+ENVFILE=/opt/onirique-central/server/.env
+KEYS=/var/lib/onirique-central/keys
+stop() { echo "$1" >&2; exit 1; }
+ask() {
+  local v=''
+  while :; do
+    read -r -p "$1" v
+    v=${v//[[:space:]]/}
+    [[ $v =~ $2 ]] && break
+    [ -z "$v" ] || echo "Ça ne ressemble pas à la bonne valeur, recolle-la." >&2
+  done
+  printf '%s' "$v"
+}
+
+if [ "${1:-}" = off ]; then
+  sed -i '/^APPLE_PUSH_KEY_ID=/d' "$ENVFILE"
+  rm -f "$KEYS/apple-push.p8"
+else
+  TEAM=$(grep -oP "^APPLE_TEAM_ID='\K[A-Z0-9]{10}" "$ENVFILE" || true)
+  [ -n "$TEAM" ] || TEAM=$(ask "Team ID Apple : " '^[A-Z0-9]{10}$')
+  KEY=$(ask "Key ID de la clé de notifications : " '^[A-Z0-9]{10}$')
+  echo "Colle la clé (le contenu du fichier .p8, de -----BEGIN à -----END), puis Entrée et Ctrl+D :"
+  P8=$(cat)
+  [[ $P8 == *"-----BEGIN PRIVATE KEY-----"* && $P8 == *"-----END PRIVATE KEY-----"* ]] || stop "Ce n'est pas une clé .p8 : rien n'a changé."
+  printf '%s\n' "$P8" | openssl pkey -noout 2>/dev/null || stop "La clé collée est abîmée (une ligne manque ?) : rien n'a changé."
+  mkdir -p "$KEYS"
+  printf '%s\n' "$P8" > "$KEYS/apple-push.p8"
+  chown central:central "$KEYS/apple-push.p8"; chmod 600 "$KEYS/apple-push.p8"
+  sed -i '/^APPLE_TEAM_ID=/d; /^APPLE_PUSH_KEY_ID=/d' "$ENVFILE"
+  printf "APPLE_TEAM_ID='%s'\nAPPLE_PUSH_KEY_ID='%s'\n" "$TEAM" "$KEY" >> "$ENVFILE"
+fi
+
+chown central:central "$ENVFILE"; chmod 600 "$ENVFILE"
+systemctl restart onirique-central
+sleep 3
+systemctl is-active -q onirique-central || stop "Le serveur n'a pas redémarré : journalctl -u onirique-central"
+if [ "${1:-}" = off ]; then echo "Notifications iPhone retirées."
+else echo "C'est bon : dans l'application iPhone, Réglages > Notifications > « M'envoyer une notification d'essai »."; fi

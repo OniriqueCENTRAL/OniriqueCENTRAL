@@ -1,9 +1,10 @@
 // Les notifications d'ONIRIQUE CLOUD : sur le téléphone ou l'ordinateur (Web Push, Android et iPhone depuis l'icône
-// de l'écran d'accueil) et par e-mail, chaque membre choisissant lesquelles il reçoit.
+// de l'écran d'accueil), dans l'application iPhone (apns.js) et par e-mail, chaque membre choisissant lesquelles il reçoit.
 import webpush from 'web-push';
 import { config } from './config.js';
 import { db, get, all, run, now, setting, setSetting } from './db.js';
 import { HttpError } from './auth.js';
+import { pushIos, addIosDevice, removeIosDevice } from './apns.js';
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS push_subscriptions (
@@ -53,6 +54,7 @@ export function push(userId, { title, body, url }) {
       else console.error('Notification :', error.statusCode || error.message);
     });
   }
+  pushIos(userId, { title, body, url }).catch((error) => console.error('Notification iPhone :', error.message));
 }
 
 const str = (value, max) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
@@ -72,6 +74,18 @@ export function mountPush(app, { requireUser }) {
   });
   app.delete('/api/me/push', requireUser, (req, res) => {
     run('DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?', str(req.body?.endpoint, 1000), req.user.id);
+    res.json({ ok: true });
+  });
+  // L'application iPhone donne le jeton qu'Apple lui a remis, et dit si c'est une version Xcode (sandbox) ou TestFlight
+  // et App Store (production).
+  app.post('/api/me/push/ios', requireUser, (req, res) => {
+    const token = str(req.body?.token, 200).toLowerCase(), env = req.body?.env === 'sandbox' ? 'sandbox' : 'production';
+    if (!/^[0-9a-f]{32,200}$/.test(token)) throw new HttpError(400, 'Jeton invalide.');
+    addIosDevice(req.user.id, token, env);
+    res.status(201).json({ ok: true });
+  });
+  app.delete('/api/me/push/ios', requireUser, (req, res) => {
+    removeIosDevice(req.user.id, str(req.body?.token, 200).toLowerCase());
     res.json({ ok: true });
   });
   // Une notification d'essai, pour vérifier que l'appareil la reçoit.
