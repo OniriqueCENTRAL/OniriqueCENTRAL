@@ -135,6 +135,12 @@ try {
     const listed = (await call('GET', '/api/admin/products', { token: admin })).find((p) => p.id === product.id);
     assert.deepEqual(listed.licensed, { win: true }, 'la version Mac a été retirée : seul Windows est annoncé');
     assert.equal(listed.versions[0].licensed, true);
+    // Une version d'avant versions.scan : rien d'annoncé tout de suite, le fichier est lu dans un fil à part, puis gardé.
+    run('UPDATE versions SET scan = NULL WHERE id = ?', version.id);
+    const licensedNow = async () => (await call('GET', '/api/admin/products', { token: admin })).find((p) => p.id === product.id).versions[0].licensed;
+    assert.equal(await licensedNow(), null);
+    for (let i = 0; i < 100 && !get('SELECT scan FROM versions WHERE id = ?', version.id).scan; i++) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(await licensedNow(), true);
     const evil = new URLSearchParams({ version: '1.0.1', filename: '..\\..\\evil.bat' });
     await call('POST', `/api/admin/products/${product.id}/versions?${evil}`, { token: admin, raw: binary, expect: 400 });
   });

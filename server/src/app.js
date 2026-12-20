@@ -13,7 +13,8 @@ import {
   createVerifyToken, consumeVerifyToken, mustVerify, shouldConfirm, requireTwoFactor, DECOY_HASH,
 } from './auth.js';
 import { mailEnabled, sendMail } from './mail.js';
-import { embedsLicenseKey, MISSING_LICENSE } from './plugincheck.js';
+import { MISSING_LICENSE } from './plugincheck.js';
+import { scanFile } from './versionscan.js';
 import { popularity } from './popularity.js';
 import { searchReferences, referencePreview } from './reference.js';
 import { diskSpace } from './disk.js';
@@ -125,30 +126,37 @@ export function compareVersions(a, b) {
   return 0;
 }
 
-// Les formats livrés dans le .zip d'une version Mac (VST3, Audio Unit…), lus une fois dans les noms de l'archive.
-const zipFormats = new Map();
+// Ce que contient le fichier d'une version (versionscan.js), gardé en base (versions.scan) : calculé une fois par fichier,
+// dans un fil à part. Recalculé en mémoire à chaque démarrage, il figeait l'API 20 s à plus d'une minute (6 Go relus).
+// Un fichier remplacé change de taille : il est relu.
+const scanKey = (v) => `${v.stored_as}:${v.size}`;
+const scanOf = (v) => { try { const s = JSON.parse(v.scan || 'null'); return s?.key === scanKey(v) ? s : null; } catch { return null; } };
+const scanJob = (file, filename, platform) => scanFile({ file, filename, platform, publicKeyPem });
+let scanLine = Promise.resolve();
+const scanning = new Set();
+function queueScan(v) {
+  if (scanning.has(v.id)) return;
+  scanning.add(v.id);
+  scanLine = scanLine.then(() => scanJob(path.join(config.filesDir, v.stored_as), v.filename, v.platform))
+    .then((s) => run('UPDATE versions SET scan = ? WHERE id = ? AND stored_as = ? AND size = ?', JSON.stringify({ key: scanKey(v), ...s }), v.id, v.stored_as, v.size))
+    .catch((error) => console.error(`Analyse de la version ${v.id} :`, error.message))
+    .finally(() => scanning.delete(v.id));
+}
+
+// Les formats livrés dans le .zip d'une version Mac (VST3, Audio Unit…) ; pas encore lus : rien d'annoncé, le temps de la lecture.
 function versionFormats(v) {
   if (v.platform !== 'mac' || !/\.zip$/i.test(v.filename)) return undefined;
-  const key = `${v.stored_as}:${v.size}`; // un fichier remplacé change de taille : il est relu
-  if (!zipFormats.has(key)) {
-    let data = Buffer.alloc(0);
-    try { data = fs.readFileSync(path.join(config.filesDir, v.stored_as)); } catch { /* fichier absent : aucun format annoncé */ }
-    zipFormats.set(key, [['VST3', '.vst3/'], ['AAX', '.aaxplugin/'], ['AU', '.component/']].filter(([, mark]) => data.includes(mark)).map(([name]) => name));
-  }
-  return zipFormats.get(key);
+  const s = scanOf(v);
+  if (!s) queueScan(v);
+  return s?.formats ?? undefined;
 }
 
 // Une version vérifie-t-elle sa licence ? true / false d'après le contenu du fichier (voir plugincheck.js), null quand
-// il ne se lit pas (installateur). Calculé une fois par fichier : il faut le lire en entier.
-const licenseChecks = new Map();
+// il ne se lit pas (installateur) ou pas encore.
 function versionLicensed(v) {
-  const key = `${v.stored_as}:${v.size}`;
-  if (!licenseChecks.has(key)) {
-    let result = null;
-    try { result = embedsLicenseKey(fs.readFileSync(path.join(config.filesDir, v.stored_as)), v.filename, publicKeyPem); } catch { /* fichier absent */ }
-    licenseChecks.set(key, result);
-  }
-  return licenseChecks.get(key);
+  const s = scanOf(v);
+  if (!s) queueScan(v);
+  return s ? s.licensed : null;
 }
 
 /** Un fondateur tel que l'affichent les crédits : pseudo d'ingé (sinon nom, jamais l'e-mail), Instagram, photo. */
@@ -1848,13 +1856,15 @@ export function createApp() {
     }
     const file = await receiveFile(req, config.filesDir, 2 * 1024 ** 3);
     const stored = path.join(config.filesDir, file.storedAs);
-    if (product.price_cents > 0 && embedsLicenseKey(fs.readFileSync(stored), filename, publicKeyPem) === false) {
+    const scan = await scanJob(stored, filename, platform);
+    if (product.price_cents > 0 && scan.licensed === false) {
       fs.rmSync(stored, { force: true });
       throw new HttpError(400, MISSING_LICENSE);
     }
     const { lastInsertRowid } = run(
-      'INSERT INTO versions (product_id, version, notes, filename, stored_as, size, sha256, created_at, platform, founders_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      product.id, version, str(req.query.notes, 4000), filename, file.storedAs, file.size, file.sha256, now(), platform, foundersOnly ? 1 : 0);
+      'INSERT INTO versions (product_id, version, notes, filename, stored_as, size, sha256, created_at, platform, founders_only, scan) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      product.id, version, str(req.query.notes, 4000), filename, file.storedAs, file.size, file.sha256, now(), platform, foundersOnly ? 1 : 0,
+      JSON.stringify({ key: `${file.storedAs}:${file.size}`, ...scan }));
     res.status(201).json(versionView(get('SELECT * FROM versions WHERE id = ?', lastInsertRowid)));
   }));
 

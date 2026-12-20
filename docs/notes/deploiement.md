@@ -105,7 +105,10 @@
   signée qui change à chaque réponse (le navigateur retélécharge tout : `signedUntil()`), filtrer une grande liste pour chaque ligne d'une autre.
 - Administration : chaque rubrique s'affiche depuis la réserve du navigateur (`onirique-admin`), se relit derrière et ne se redessine que si la réponse a changé. Une nouvelle
   rubrique s'ajoute avec `add(onglet, [chargement])`.
-- Un calcul de plus d'une seconde dans l'API fige tout le site, connexion comprise (gels de 90 s le 20/12/2026 pendant la lecture
-  de la boîte mail du panel ; suspect : la conversion HTML → texte de mailparser, retirée). Le journal du serveur note
-  « Serveur bloqué N ms » et les demandes en cours : `journalctl -u onirique-central | grep bloqué`.
+- Un calcul de plus d'une seconde dans l'API fige tout le site, connexion comprise. Le 20/12/2026 : 20 s après chaque démarrage
+  (le premier catalogue relisait les 6 Go de fichiers de versions ; c'est maintenant `versions.scan`, calculé une fois dans un fil
+  à part par `versionscan.js`), et jusqu'à 90 s dans le panel (même relecture pour la licence, et mailparser). Le journal note
+  « Serveur bloqué N ms » et les demandes en cours (`journalctl -u onirique-central | grep bloqué`) ; sans demande en cours,
+  `touch /var/lib/onirique-central/profil-demarrage` (chown central) avant une mise en ligne profile les 90 premières secondes
+  dans `profil-demarrage.cpuprofile`.
 - `site/index.html` a été modifié à la main et `site/onirique.html` est en retard : relancer `build.ps1` effacerait ces changements.

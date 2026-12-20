@@ -230,6 +230,8 @@ if (!hasColumn('versions', 'platform')) {
 // Version réservée aux fondateurs : seuls eux la voient et la téléchargent (catalogue, bibliothèque) ; ni la boutique
 // ni le mail des nouvelles versions n'en parlent. La rendre publique (panel, PATCH /versions/:id) la publie pour tous.
 if (!hasColumn('versions', 'founders_only')) db.exec('ALTER TABLE versions ADD COLUMN founders_only INTEGER NOT NULL DEFAULT 0');
+// Ce que contient le fichier (formats d'un .zip Mac, module de licence), calculé une fois : voir versionscan.js.
+if (!hasColumn('versions', 'scan')) db.exec('ALTER TABLE versions ADD COLUMN scan TEXT');
 
 // ALL LICENCE : une clé de pack donne une licence par plugin. Les licences d'un même pack portent sa clé ici.
 if (!hasColumn('licenses', 'bundle')) {
