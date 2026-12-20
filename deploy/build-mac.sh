@@ -36,15 +36,11 @@ npm run sync-player
 rm -rf dist/mac-arm64 dist/ONIRIQUE-CENTRAL.dmg dist/ONIRIQUE-CENTRAL-mac.zip dist/notarisation
 mkdir -p dist/notarisation
 
-# Mêmes réglages que la construction Windows, sauf : l'Electron de castlabs (Widevine) pour Mac, pris sur ses versions
-# publiées (le dossier local electronDist ne sert qu'à Windows), sans signature VMP (voir app/build/mac-drop-sig.js),
-# et signé avec le certificat de l'équipe. La notarisation est faite plus bas, à la main, pour en voir le rapport.
+# Mêmes réglages que la construction Windows, sauf : Electron pour Mac téléchargé (le dossier local electronDist ne
+# sert qu'à Windows), et signé avec le certificat de l'équipe. La notarisation est faite plus bas, à la main, pour en voir le rapport.
 node -e "
   const p = require('./package.json').build;
-  delete p.electronDist; delete p.afterSign;
-  p.electronVersion += '+wvcus';
-  p.electronDownload = { mirror: 'https://github.com/castlabs/electron-releases/releases/download/', customDir: 'v' + p.electronVersion };
-  p.afterPack = 'build/mac-drop-sig.js';
+  delete p.electronDist;
   p.mac.identity = process.argv[1];
   p.mac.notarize = false;
   require('fs').writeFileSync('dist/notarisation/config.json', JSON.stringify(p, null, 2));

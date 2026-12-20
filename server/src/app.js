@@ -706,7 +706,7 @@ export function createApp() {
   mountSounds(cloud, { requireUser: cloudUser, receiveFile, receiveImage, removeMedia, wrap });
   app.use(cloud);
   mountMcp(app, { cloud, requireUser, requireVerified });
-  // Spotify, Deezer et Apple Music dans les playlists d'ONIRIQUE CLOUD (comptes liés, titres mêlés aux sons du CLOUD).
+  // Deezer dans les playlists d'ONIRIQUE CLOUD (profils liés, titres mêlés aux sons du CLOUD).
   mountPlatforms(app, { requireUser, wrap });
   mountTransfer(app, { wrap });
   mountShopPages(app, { wrap });

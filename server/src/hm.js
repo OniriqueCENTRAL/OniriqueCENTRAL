@@ -53,7 +53,7 @@ const need = (room, userId, perm) => {
 
 /**
  * Ce que le lecteur doit jouer, vérifié : un son du CLOUD (son adresse signée, qui prouve l'accès de celui qui l'ajoute)
- * ou un titre d'une plateforme (Spotify, Deezer, Apple Music), joué par le compte de chaque auditeur.
+ * ou un titre d'une plateforme (Deezer).
  */
 export function cleanItem(raw) {
   if (!raw || typeof raw !== 'object') throw new HttpError(400, 'Son illisible.');
@@ -63,17 +63,16 @@ export function cleanItem(raw) {
     lyrics: typeof raw.lyrics === 'string' ? raw.lyrics.slice(0, 20000) : '',
     peaks: Array.isArray(raw.peaks) && raw.peaks.length <= 2000 && raw.peaks.every((p) => typeof p === 'number' && p >= 0 && p <= 1)
       ? raw.peaks.map((p) => Math.round(p * 1000) / 1000) : [] };
-  // Un titre de plateforme : le moteur (lecteur complet ou lecteur intégré de Spotify) se choisit chez chaque auditeur,
-  // selon son compte ; seule la plateforme est gardée.
-  if (['spotify', 'spotifyEmbed', 'deezer', 'apple'].includes(raw.engine)) {
+  // Un titre de plateforme joué par son lecteur : seule la plateforme est gardée.
+  if (raw.engine === 'deezer') {
     const extId = String(raw.extId || '');
     if (!/^[\w.-]{1,64}$/.test(extId)) throw new HttpError(400, 'Titre de plateforme illisible.');
     // L'extrait (secours, et source de la forme d'onde) : une adresse publique, ou celle, signée, du serveur.
     // shortcut: l'adresse signée expire au bout de 6 h ; un HM plus long perd l'extrait de ses plus vieux sons.
     const url = typeof raw.url === 'string' && raw.url.length <= 1000 && (raw.url.startsWith('https://') || PREVIEW.test(raw.url)) ? raw.url : null;
-    return { ...base, engine: raw.engine === 'spotifyEmbed' ? 'spotify' : raw.engine, extId, url };
+    return { ...base, engine: raw.engine, extId, url };
   }
-  // L'extrait d'une plateforme sans lecteur ici (Apple Music non connecté…) : son adresse publique, ou celle, signée, du serveur.
+  // L'extrait d'une plateforme : son adresse publique, ou celle, signée, du serveur.
   if (typeof raw.url === 'string' && raw.url.length <= 1000 && (raw.url.startsWith('https://') || PREVIEW.test(raw.url))) return { ...base, url: raw.url };
   // Un son du CLOUD : l'adresse que le lecteur de celui qui l'ajoute a reçue, signée par le serveur ; acceptée jusqu'à
   // 30 jours après son expiration, la page de CLOUD restant ouverte des heures dans l'application.

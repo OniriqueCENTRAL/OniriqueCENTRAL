@@ -14,7 +14,7 @@
 //   OniriquePlayer.tint(url)     → Promise<{ accent, glow, deep } | null>, les couleurs tirées d'une pochette
 //   OniriquePlayer.stageLabel(s) → « Maquette », « V2 », « Final », le texte libre du membre, ou rien
 //   OniriquePlayer.releaseLabel(d) → « Date de sortie prévue : 4 décembre 2026 » (à venir) ou « Date de sortie : … » (passée)
-//   OniriquePlayer.engines       les lecteurs des plateformes (assets/platforms.js) : un titre { engine: "spotify", extId }
+//   OniriquePlayer.engines       les lecteurs des plateformes (assets/platforms.js) : un titre { engine, extId }
 //                                se joue en entier par le compte de l'auditeur, sous la même interface ; sans compte
 //                                (ou si la plateforme refuse), son url (l'extrait de 30 s) prend le relais.
 //   OniriquePlayer.icon(name)    → une icône SVG (play, pause, prev, next, shuffle, repeat, repeat1, queue, volume, mute,

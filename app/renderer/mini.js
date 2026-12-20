@@ -14,7 +14,7 @@ window.oniriqueMini.onState((s) => {
   if (s.cover && $("cover").src !== s.cover) $("cover").src = s.cover;
   $("toggle").innerHTML = s.playing ? PAUSE : PLAY;
   $("toggle").setAttribute("aria-label", s.playing ? "Pause" : "Lecture");
-  // Le lecteur intégré de Spotify garde son propre volume : le curseur n'a alors rien à régler.
+  // Sans réglage de volume dans la page, le curseur n'a rien à régler.
   $("vol").disabled = s.volume == null;
   if (!dragging && s.volume != null) { $("vol").value = s.volume; $("vol").style.setProperty("--p", Math.round(s.volume * 100) + "%"); }
   if (s.accent) document.documentElement.style.setProperty("--acc", s.accent);

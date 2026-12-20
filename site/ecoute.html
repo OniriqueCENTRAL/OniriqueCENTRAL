@@ -235,8 +235,7 @@ main.wrap:has(.album > .side > :not([hidden])) { max-width: 1320px; }
 <dialog id="buy"></dialog>
 <dialog id="tool"></dialog>
 <script src="assets/sounds-player.js?v=32"></script>
-<script src="assets/platforms.js?v=22"></script>
-<script src="assets/hm.js?v=16"></script>
+<script src="assets/hm.js?v=17"></script>
 <script src="assets/ratings.js?v=2"></script>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -295,11 +294,6 @@ const player = OP.create({
   },
   onChange: (t) => { document.querySelectorAll(".trk").forEach((row) => row.classList.toggle("now", Number(row.dataset.id) === t.trackId)); renderLyrics(); },
 });
-// Les titres Spotify d’une playlist, en entier par le lecteur intégré de Spotify, pour qui a lié son compte Spotify.
-window.OniriquePlatforms?.setup({ el, icon, player, changed() {},
-  api: (method, path, body) => fetch("/api" + path, { method, body: body ? JSON.stringify(body) : undefined,
-    headers: { ...(session ? { Authorization: "Bearer " + session } : {}), ...(body ? { "Content-Type": "application/json" } : {}) } })
-    .then((r) => (!r.ok ? Promise.reject(new Error("Erreur " + r.status)) : r.status === 204 ? null : r.json())) });
 
 // Pendant un HM (CLOUD ouvert dans l’application ou un autre onglet), ce qu’on lance ici part dans sa file.
 window.OniriqueHM?.forward({ player, token: session, el });
@@ -421,10 +415,9 @@ function show(data) {
     url: t.version.url, downloadUrl: t.version.downloadUrl, duration: t.version.duration, peaks: t.version.peaks, comments: t.comments, credits: t.credits || {}, lyrics: t.lyrics || "", bpm: t.bpm, musicKey: t.key, offers: t.offers || [], private: !!t.private }));
   // Les sons privés d’un autre : visibles à leur place, grisés, sans rien pour les écouter.
   const hiddenItems = (data.hidden || []).map((t) => ({ position: t.position, key: "h" + t.id, title: t.title, hidden: true, locked: true }));
-  // Une playlist : ses titres Spotify à leur place. Sans compte de la plateforme lié, ils sont grisés et ne se lisent pas.
+  // Une playlist : ses titres de plateformes à leur place (leur extrait). Sans compte de la plateforme lié, ils sont grisés.
   const platformItems = (data.items || []).map((x) => ({ position: x.position, key: "x" + x.id, title: x.title, artist: x.artist, subtitle: x.artist, cover: x.cover,
-    url: x.listen, duration: x.duration, peaks: null, comments: [], credits: {}, lyrics: "", offers: [], platform: x.platform, locked: !x.playable,
-    engine: x.playable && x.platform === "spotify" && x.extId && OP.engines.spotifyEmbed ? window.OniriquePlatforms.playerItem({ platform: "spotify" }).engine : null, extId: x.extId }));
+    url: x.listen, duration: x.duration, peaks: null, comments: [], credits: {}, lyrics: "", offers: [], platform: x.platform, locked: !x.playable }));
   const rows = [...cloudItems, ...platformItems, ...hiddenItems].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   items = rows.filter((it) => !it.locked);
   renderAbout(data.about, data.owner, data.collabAbouts);
@@ -618,8 +611,6 @@ $("buy").addEventListener("click", (event) => { if (event.target === $("buy")) $
 async function open(password) {
   try {
     const data = await api("", password ? { password } : {});
-    // Dans l’application, le compte Spotify de l’auditeur (accès complet) : ses titres passent par le lecteur Spotify complet.
-    if (window.oniriqueApp && session && (data.items || []).some((x) => x.platform === "spotify")) await window.OniriquePlatforms?.load().catch(() => {});
     show(data);
   } catch (error) {
     if (error.account) {

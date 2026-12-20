@@ -20,7 +20,7 @@ import { mountPackSend, recipientFor, trackRecipient, coverPalette } from './pac
 import { writeZip, zipName, zipSize } from './zipstream.js';
 import { mountBeatTube } from './beattube.js';
 import { mountBeatScan, queueScan, scansOf, scanConfigured } from './beatscan.js';
-import { nextPosition, firstPosition, shareItems } from './platforms.js'; // la fin d'une playlist compte aussi ses titres Spotify, Deezer, Apple Music
+import { nextPosition, firstPosition, shareItems } from './platforms.js'; // la fin d'une playlist compte aussi ses titres Deezer
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS sound_projects (
@@ -1815,7 +1815,7 @@ export function mountSounds(app, { requireUser, receiveFile, receiveImage, remov
       download, about: aboutOf(p.user_id, false), contact: p.kind === 'pack' ? p.author_instagram || null : null,
       tag: p.kind === 'pack' ? tagOf(p.user_id) : null,
       collabAbouts: aboutsOf(all('SELECT u.id, u.name FROM sound_collabs c JOIN users u ON u.id = c.user_id WHERE c.project_id = ? ORDER BY c.created_at', p.id)),
-      // Une playlist : ses titres Spotify (ou Deezer, Apple Music) aussi, à leur place parmi les sons du CLOUD.
+      // Une playlist : ses titres Deezer aussi, à leur place parmi les sons du CLOUD.
       items: p.kind === 'playlist' && !link.track_id ? shareItems(p.id, optionalUser(req)?.id) : [],
       // Un pack de pochettes : ses visuels (copies filigranées) au lieu de sons.
       kind: p.kind, visuals: link.track_id ? [] : visualsOf(p),

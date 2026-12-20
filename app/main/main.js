@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Menu, Notification, Tray, WebContentsView, clipboard, components, desktopCapturer, dialog, ipcMain, nativeImage, session, shell } = require('electron');
+const { app, BrowserWindow, Menu, Notification, Tray, WebContentsView, clipboard, desktopCapturer, dialog, ipcMain, nativeImage, session, shell } = require('electron');
 const { spawn, execFile } = require('node:child_process');
 const { autoUpdater } = require('electron-updater');
 const macUpdate = require('./mac-update');
@@ -44,7 +44,7 @@ function revive(web) {
  */
 function setAudioDevices(web) {
   const devices = { mic: store.prefs.mic || '', speaker: store.prefs.speaker || '', camera: store.prefs.camera || '' };
-  // Dans chaque cadre de la page : les lecteurs Spotify (et YouTube, Twitch…) jouent dans le leur, qui ne voit les sorties
+  // Dans chaque cadre de la page : les lecteurs intégrés (YouTube, Twitch…) jouent dans le leur, qui ne voit les sorties
   // audio par leur nom qu'avec « microphone » dans son attribut allow (le micro reste refusé hors du site, voir toolView).
   const code = `(() => {
     window.__oniriqueAudio = ${JSON.stringify(devices)};
@@ -87,9 +87,9 @@ const TOOL_PAGES = { cut: 'cut.html', cloud: 'mes-sons.html', carte: 'carte.html
 // Les pages du site qui ont leur propre écran dans l'application.
 const APP_ROUTES = { compte: 'account', boutique: 'plugins', cut: 'cut', 'mes-sons': 'cloud', carte: 'carte', watchparty: 'watchparty', session: 'session' };
 const TOOL_SKIN = fs.readFileSync(path.join(__dirname, 'tool-skin.css'), 'utf8');
-// Les connexions aux plateformes (Spotify, Apple Music, et les comptes Google, Apple ou Facebook qu'elles proposent)
-// restent dans l'application : la vue y passe, ou une petite fenêtre s'ouvre (MusicKit), puis on revient au CLOUD.
-const AUTH_HOSTS = /^(accounts\.spotify\.com|challenge\.spotify\.com|[a-z0-9-]+\.apple\.com|accounts\.google\.com|(www|m)\.facebook\.com)$/;
+// Les connexions aux comptes Google ou Facebook restent dans l'application : la vue y passe, ou une petite fenêtre
+// s'ouvre, puis on revient à la page.
+const AUTH_HOSTS = /^(accounts\.google\.com|(www|m)\.facebook\.com)$/;
 // La connexion à Twitch (WATCHPARTY : un abonné ou un compte Turbo regarde sans pub) : sa page de connexion seulement.
 const isAuth = (url) => { try { const u = new URL(url); return u.protocol === 'https:' && (AUTH_HOSTS.test(u.hostname)
   || /^(id|passport)\.twitch\.tv$/.test(u.hostname) || (u.hostname === 'www.twitch.tv' && u.pathname.startsWith('/login'))); } catch { return false; } };
@@ -98,7 +98,7 @@ const pageOf = (url) => new URL(url).pathname.replace(/^\/+/, '').replace(/\.htm
 function toolView(tool, lang) {
   if (!TOOL_PAGES[tool]) throw new Error('Outil inconnu.');
   if (!toolViews.has(tool)) toolViews.set(tool, (async () => {
-    // Une session à part, gardée d'une ouverture à l'autre : les connexions à Spotify et Apple Music y restent. Le jeton
+    // Une session à part, gardée d'une ouverture à l'autre : les connexions (Twitch, YouTube) y restent. Le jeton
     // du compte ONIRIQUE, lui, n'y est jamais écrit (stockage de la vue, effacé à sa fermeture).
     const ses = session.fromPartition('persist:onirique-web');
     // Pas de bandeau d'annonce du site dans l'application : il n'est même pas demandé.
@@ -129,7 +129,7 @@ function toolView(tool, lang) {
       });
     }
     // backgroundThrottling : la fenêtre cachée (icône près de l'horloge) ou réduite, la page reste « visible » pour Chromium,
-    // et le lecteur Spotify de CLOUD continue de jouer.
+    // et le lecteur de CLOUD continue de jouer.
     const view = new WebContentsView({ webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, session: ses,
       backgroundThrottling: false, preload: path.join(__dirname, 'tool-preload.js') } });
     toolContents.add(view.webContents.id);
@@ -159,20 +159,15 @@ function toolView(tool, lang) {
     // Un son qui démarre ailleurs (page d'écoute, CUT, la carte) met en pause celui de CLOUD : jamais deux à la fois.
     if (tool !== 'cloud') web.on('media-started-playing', pauseCloud);
     web.setWindowOpenHandler(({ url }) => {
-      // MusicKit ouvre sa connexion dans une fenêtre qui lui répond : elle s'ouvre, au-dessus de l'application.
+      // Une connexion qui s'ouvre dans une fenêtre qui lui répond : elle s'ouvre, au-dessus de l'application.
       if (isAuth(url)) return { action: 'allow', overrideBrowserWindowOptions: { parent: win, width: 520, height: 720, autoHideMenuBar: true, backgroundColor: '#09080A' } };
       if (route(url)) web.loadURL(url);
       return { action: 'deny' };
     });
     web.on('will-navigate', (event, url) => { if (!route(url)) event.preventDefault(); });
-    // La fenêtre de connexion à Spotify se ferme d'elle-même une fois le compte connecté (son cookie de session posé) ;
-    // à sa fermeture, la page relit l'état de la connexion.
+    // À la fermeture d'une fenêtre de connexion, la page relit l'état des comptes.
     web.on('did-create-window', (child) => {
       child.on('closed', () => { if (!web.isDestroyed()) web.executeJavaScript('window.onOniriqueAccounts && window.onOniriqueAccounts()').catch(() => {}); });
-      child.on('closed', () => { if (!web.isDestroyed()) web.executeJavaScript('window.OniriquePlatforms && window.OniriquePlatforms.spotifyChanged && window.OniriquePlatforms.spotifyChanged()').catch(() => {}); });
-      child.webContents.on('did-navigate', async (_event, url) => {
-        if (/^https:\/\/open\.spotify\.com\//.test(url) && (await ses.cookies.get({ name: 'sp_dc' }).catch(() => [])).length && !child.isDestroyed()) child.close();
-      });
     });
     web.on('did-finish-load', () => { pageTag(web.getURL()).then((tag) => loadedTags.set(web.id, tag)); });
     web.on('did-frame-finish-load', (_event, isMain) => { if (!isMain) setAudioDevices(web); });
@@ -229,9 +224,9 @@ const viewFor = (tool) => (tool === 'cloud' && pageOpen && toolViews.has('page')
 // La place de l'outil à l'écran (donnée par l'interface) : CLOUD la retrouve en revenant.
 let toolBounds = { x: 0, y: 0, width: 0, height: 0 };
 /**
- * Cacher une vue. CLOUD, lui, n'est jamais vraiment caché, sinon Chromium le met en veille et Spotify coupe son lecteur :
- * il reste dans la fenêtre, réduit à la taille du lecteur Spotify intégré (posé en bas à droite de la page, et que
- * Spotify arrête dès qu'il sort de la partie affichée), rendu transparent et inerte, glissé sous le mini lecteur.
+ * Cacher une vue. CLOUD, lui, n'est jamais vraiment caché, sinon Chromium le met en veille et coupe son lecteur :
+ * il reste dans la fenêtre, réduit à une petite zone en bas à droite, rendu transparent et inerte, glissé sous le
+ * mini lecteur.
  */
 const PARKED = { width: 320, height: 80 };
 let parked = false;
@@ -420,7 +415,7 @@ async function refreshMini() {
   const s = web ? await web.executeJavaScript(`(() => { if (typeof player === "undefined" || !player.item) return null;
     const v = document.querySelector(".op-vol"), i = player.item;
     return { title: i.title || "", sub: i.subtitle || "", cover: i.cover ? new URL(i.cover + "?w=120", location.href).href : null,
-      playing: player.playing, volume: i.engine === "spotifyEmbed" || !v ? null : Number(v.value) }; })()`).catch(() => null) : null;
+      playing: player.playing, volume: !v ? null : Number(v.value) }; })()`).catch(() => null) : null;
   // Montré tant qu'un son est chargé (même en pause, pour pouvoir le relancer) ; caché sur CLOUD lui-même.
   if (s) {
     mini.webContents.send('mini:state', { ...s, accent: lastAccent });
@@ -455,7 +450,7 @@ ipcMain.handle('theme:accent', async (event, p) => {
   return true;
 });
 
-// Spotify connecté sur cet appareil (son cookie de session dans la session de CUT et CLOUD), et la déconnexion.
+// La session des pages du site (CUT, CLOUD, WATCHPARTY…), où vivent les connexions de Twitch et YouTube.
 const webSession = () => session.fromPartition('persist:onirique-web');
 // ONIRIQUE SESSION (main/session/) : lire les stems donnés, écrire le projet FL Studio ou Pro Tools. Réservé à sa page.
 require('./session').register(ipcMain, (event) => {
@@ -463,10 +458,6 @@ require('./session').register(ipcMain, (event) => {
   try { const u = new URL(event.sender.getURL()); return u.origin === new URL(SITE).origin && pageOf(u.href) === 'session'; } catch { return false; }
 }, () => win);
 
-ipcMain.handle('tool:spotify', async (event) => {
-  if (!toolContents.has(event.sender.id)) return false;
-  return (await webSession().cookies.get({ name: 'sp_dc' })).some((c) => /(^|\.)spotify\.com$/.test(c.domain.replace(/^\./, '')));
-});
 ipcMain.on('tool:frame-volume', (event, v) => {
   if (!toolContents.has(event.sender.id)) return;
   const volume = Math.min(1, Math.max(0, Number(v) || 0));
@@ -550,10 +541,6 @@ ipcMain.handle('tool:loop-start', (event, mode, pid) => {
   return true;
 });
 ipcMain.handle('tool:loop-stop', (event) => { if (toolContents.has(event.sender.id)) stopTap(); });
-ipcMain.handle('tool:open-external', (event, url) => {
-  if (!toolContents.has(event.sender.id) || !/^https:\/\/accounts\.spotify\.com\/authorize\?/.test(url)) return false;
-  return shell.openExternal(url).then(() => true);
-});
 // Twitch et YouTube connectés dans l'application (leurs cookies dans la session des pages du site) : les lecteurs
 // intégrés de la WATCHPARTY reconnaissent alors le compte, et ses avantages (abonnement, Turbo, Premium : sans pub).
 const ACCOUNT_SITES = { twitch: { cookie: 'auth-token', hosts: /(^|\.)twitch\.tv$/ }, youtube: { cookie: 'SAPISID', hosts: /(^|\.)(youtube|google)\.com$/ } };
@@ -591,15 +578,6 @@ ipcMain.handle('tool:accounts', (event) => (toolContents.has(event.sender.id) ? 
 ipcMain.handle('tool:account-logout', async (event, name) => {
   if (!toolContents.has(event.sender.id) || !ACCOUNT_SITES[name]) return false;
   await accountLogout(name);
-  return true;
-});
-ipcMain.handle('tool:spotify-logout', async (event) => {
-  if (!toolContents.has(event.sender.id)) return false;
-  const ses = webSession();
-  for (const c of await ses.cookies.get({})) {
-    const host = c.domain.replace(/^\./, '');
-    if (/(^|\.)spotify\.com$/.test(host)) await ses.cookies.remove(`https://${host}${c.path}`, c.name).catch(() => {});
-  }
   return true;
 });
 
@@ -828,8 +806,6 @@ function picked(filePath) {
 }
 
 app.whenReady().then(async () => {
-  // Le lecteur des musiques protégées (Spotify, Apple Music) : celui d'Electron de castlabs, prêt avant la fenêtre.
-  if (components) await components.whenReady().catch((error) => console.error('Lecteur protégé :', error.message));
   // Sur Mac, le dossier ONIRIQUE des plugins existe dès l'ouverture, avant la première installation.
   if (process.platform === 'darwin') fs.mkdir(store.vst3Dir, { recursive: true }, () => {});
   // Sur Mac, une fois par version : les plugins déjà installés retrouvent une signature valide (voir installer.repairMac).

@@ -89,10 +89,6 @@ export const config = {
   // Liens « Musique » des pages de liens (src/music.js) : recherche iTunes et pages publiques de Spotify.
   itunesApi: (env.ITUNES_API || 'https://itunes.apple.com').replace(/\/+$/, ''),
   spotifyWeb: (env.SPOTIFY_WEB || 'https://open.spotify.com').replace(/\/+$/, ''),
-  // Comptes Spotify et Apple Music dans ONIRIQUE CLOUD (platforms.js), réglés par onirique-musique : l'application
-  // déclarée sur developer.spotify.com (son Client ID, sans secret : connexion PKCE) et la clé MusicKit d'Apple
-  // (identifiant d'équipe, identifiant de clé, et la clé elle-même dans keys/apple-music.p8).
-  spotifyClientId: env.SPOTIFY_CLIENT_ID || '',
   // KLIPY (la recherche de GIF qui a remplacé Tenor chez Discord) : clé gratuite sur partner.klipy.com. Sans elle, pas
   // de bouton « Chercher un GIF » sur la page de profil.
   klipyKey: env.KLIPY_API_KEY || '',
@@ -100,8 +96,6 @@ export const config = {
   // CaptAPI : les chiffres Spotify d'un artiste sur sa page de profil et la carte (spotifystats.js). Clé sur captapi.com.
   captapiKey: env.CAPTAPI_KEY || '',
   captapiApi: (env.CAPTAPI_API || 'https://api.captapi.com').replace(/\/+$/, ''),
-  spotifyAccounts: (env.SPOTIFY_ACCOUNTS || 'https://accounts.spotify.com').replace(/\/+$/, ''),
-  spotifyApi: (env.SPOTIFY_API || 'https://api.spotify.com').replace(/\/+$/, ''),
   // ROCKY, le chatbot du site (rocky.js) : la clé de l'API Claude (console.anthropic.com) et le modèle.
   anthropicApiKey: env.ANTHROPIC_API_KEY || '',
   anthropicApi: (env.ANTHROPIC_API || 'https://api.anthropic.com').replace(/\/+$/, ''),
@@ -125,10 +119,9 @@ export const config = {
   tiktokBase: (env.TIKTOK_BASE || 'https://www.tiktok.com').replace(/\/+$/, ''),
   geminiApi: (env.GEMINI_API || 'https://generativelanguage.googleapis.com').replace(/\/+$/, ''),
   geminiModel: env.GEMINI_MODEL || 'gemini-flash-lite-latest', // rapide ; le Flash complet saturait (503, 30 s et plus)
-  // Les paroles des titres Spotify (platforms.js) : LRCLIB, base de paroles ouverte, synchronisées quand elle les a.
+  // Les paroles des titres des plateformes (platforms.js) : LRCLIB, base de paroles ouverte, synchronisées quand elle les a.
   lrclibApi: (env.LRCLIB_API || 'https://lrclib.net/api').replace(/\/+$/, ''),
   appleTeamId: env.APPLE_TEAM_ID || '',
-  appleMusicKeyId: env.APPLE_MUSIC_KEY_ID || '',
   // Les notifications de l'application iPhone (apns.js), réglées par onirique-notifs : l'identifiant de la clé
   // « Apple Push Notifications service » (la clé elle-même dans keys/apple-push.p8) et l'identifiant de l'application.
   applePushKeyId: env.APPLE_PUSH_KEY_ID || '',

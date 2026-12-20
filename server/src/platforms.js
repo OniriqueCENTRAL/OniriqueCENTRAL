@@ -1,14 +1,10 @@
-// Spotify, Deezer et Apple Music dans ONIRIQUE CLOUD : des playlists mi-CLOUD mi-plateformes.
+// Les titres de Deezer dans ONIRIQUE CLOUD : des playlists mi-CLOUD mi-Deezer.
 //
-// Sans clé ni compte développeur, seulement ce que les plateformes publient pour tout le monde :
-//   - Deezer : son API publique (recherche, titres, albums, playlists, profils et leurs playlists publiques) ;
-//   - Apple Music : l'API de recherche d'iTunes, et la description d'une playlist dans sa page publique ;
-//   - Spotify : la page publique d'un titre, d'un album ou d'une playlist (les 30 premiers titres en détail, les
-//     suivants par leur lien). Spotify ne laisse ni chercher ni lister les playlists d'un compte sans son API, réservée
-//     à quelques comptes autorisés à la main : on colle le lien de la playlist.
-// Un titre d'une plateforme ne se télécharge jamais : on garde son nom, son lien et son extrait officiel de 30 s,
-// relayé tel quel au lecteur (même adresse que la page, pour que le lecteur puisse l'analyser). L'écoute entière se
-// fait sur la plateforme.
+// Sans clé ni compte développeur, seulement ce que Deezer publie pour tout le monde (son API publique : recherche,
+// titres, albums, playlists, profils et leurs playlists publiques). Spotify et Apple Music ne s'ajoutent plus aux
+// playlists (leur lecture entière demandait un Electron à DRM) ; resolveLink les lit encore pour le transfert de
+// playlists (transfer.js). Un titre ne se télécharge jamais : on garde son nom, son lien et son extrait officiel de
+// 30 s, relayé tel quel au lecteur. L'écoute entière se fait sur la plateforme.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,7 +12,6 @@ import { config } from './config.js';
 import { db, get, all, run, now, transaction, setting, setSetting } from './db.js';
 import { HttpError, rateLimit, can } from './auth.js';
 import { identify } from './music.js';
-import { seal, unseal } from './payments.js';
 import { ONIRIQUE } from './docs.js';
 
 db.exec(`
@@ -48,6 +43,7 @@ CREATE INDEX IF NOT EXISTS sound_platform_items_project ON sound_platform_items(
 `);
 
 export const PLATFORMS = ['spotify', 'deezer', 'apple'];
+const CLOUD = ['deezer']; // ce qui s'ajoute aux playlists du CLOUD
 /** La place après le dernier titre d'un projet, sons du CLOUD et titres des plateformes confondus. */
 export const nextPosition = (projectId) => get(`SELECT COALESCE(MAX(n), -1) + 1 AS n FROM (SELECT MAX(position) AS n FROM sound_tracks WHERE project_id = ?
   UNION ALL SELECT MAX(position) FROM sound_platform_items WHERE project_id = ?)`, projectId, projectId).n;
@@ -289,19 +285,15 @@ export async function resolveLink(link) {
   throw new HttpError(400, 'Colle un lien Spotify, Deezer ou Apple Music.');
 }
 
-/** Chercher un titre sur Deezer ou Apple Music (Spotify ne se cherche pas sans son API : on colle son lien). */
+/** Chercher un titre sur Deezer. */
 export async function searchPlatform(source, query) {
   const q = text(query, 120);
   if (q.length < 2) throw new HttpError(400, 'Tape au moins deux lettres.');
-  if (source === 'apple') {
-    const found = (await getJson(`${config.itunesApi}/search?term=${encodeURIComponent(q)}&entity=song&limit=20&country=FR`))?.results || [];
-    return found.map(appleTrack).filter(Boolean);
-  }
   if (source === 'deezer') return deezerList(await getJson(`${config.deezerApi}/search?q=${encodeURIComponent(q)}&limit=20`)).map(deezerTrack).filter(Boolean);
-  throw new HttpError(400, 'Recherche possible sur Deezer et Apple Music. Pour Spotify, colle le lien du titre ou de la playlist.');
+  throw new HttpError(400, 'Recherche possible sur Deezer seulement.');
 }
 
-/** Un extrait qui manque (un titre Spotify lu par son seul lien) : celui du même titre sur Deezer. */
+/** Un extrait qui manque : celui du même titre sur Deezer. */
 async function deezerPreviewFor(item) {
   const fold = (s) => text(s).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, ' ').trim();
   const main = (s) => text(s).split(/\s*(?:,|&|\bfeat\.?\s|\bft\.?\s)\s*/i)[0];
@@ -329,8 +321,7 @@ async function fetchPreview(source) {
 }
 
 //------------------------------------------------------------------------------ Comptes liés
-// Le profil public de chacun sur sa plateforme. Deezer liste ses playlists publiques ; Spotify et Apple Music ne
-// publient pas celles d'un compte : le profil sert d'accès direct, et on colle le lien de la playlist à importer.
+// Le profil public de chacun sur Deezer, qui liste ses playlists publiques.
 async function profileOf(platform, link) {
   let url;
   try { url = new URL(text(link, 300)); } catch { url = null; }
@@ -344,109 +335,7 @@ async function profileOf(platform, link) {
     if (u?.error) throw new HttpError(404, 'Ce profil Deezer est introuvable.');
     return { url: `https://www.deezer.com/profile/${id}`, name: text(u.name, 80) || 'Deezer', extId: id };
   }
-  if (platform === 'spotify') {
-    const id = host === 'open.spotify.com' && parts[0] === 'user' ? parts[1] : null;
-    if (!/^[A-Za-z0-9._-]{1,64}$/.test(id || '')) throw new HttpError(400, 'Colle le lien de ton profil Spotify (open.spotify.com/user/…).');
-    const name = text(decode(meta(await getHtml(`${config.spotifyWeb}/user/${encodeURIComponent(id)}`).catch(() => ''), 'og:title')), 80);
-    return { url: `https://open.spotify.com/user/${id}`, name: name || id, extId: id };
-  }
-  if (platform === 'apple') {
-    const handle = host === 'music.apple.com' && parts.includes('profile') ? parts[parts.indexOf('profile') + 1] : null;
-    if (!/^[A-Za-z0-9._-]{1,64}$/.test(handle || '')) throw new HttpError(400, 'Colle le lien de ton profil Apple Music (music.apple.com/profile/…).');
-    return { url: `https://music.apple.com/profile/${handle}`, name: handle, extId: handle };
-  }
   throw new HttpError(404, 'Plateforme inconnue.');
-}
-
-//------------------------------------------------------------------------------ Comptes connectés : Spotify et Apple Music
-// Avec un compte connecté, un titre se joue en entier dans le lecteur du CLOUD (abonnés Spotify Premium, abonnés Apple
-// Music). Spotify : connexion PKCE (sans secret), le jeton de renouvellement chiffré dans la base (comme les clés
-// Stripe), un jeton d'accès d'une heure rendu au lecteur. Apple Music : le jeton développeur signé ici avec la clé
-// MusicKit de l'équipe ; la connexion de l'abonné, elle, reste dans son navigateur (MusicKit).
-if (!db.prepare(`SELECT 1 FROM pragma_table_info('sound_platform_accounts') WHERE name = 'token'`).get()) {
-  db.exec('ALTER TABLE sound_platform_accounts ADD COLUMN token TEXT');
-  db.exec('ALTER TABLE sound_platform_accounts ADD COLUMN premium INTEGER NOT NULL DEFAULT 0');
-}
-export const SPOTIFY_SCOPES = 'streaming user-read-email user-read-private user-modify-playback-state user-read-playback-state playlist-read-private playlist-read-collaborative';
-/** L'adresse de retour déclarée chez Spotify : la page ONIRIQUE CLOUD. */
-export const spotifyRedirect = () => `${config.siteUrl}/mes-sons`;
-const appleKeyPath = () => path.join(config.keysDir, 'apple-music.p8');
-export const appleReady = () => !!(config.appleTeamId && config.appleMusicKeyId && fs.existsSync(appleKeyPath()));
-
-async function spotifyForm(body) {
-  let r;
-  try {
-    r = await fetch(`${config.spotifyAccounts}/api/token`, { method: 'POST', signal: AbortSignal.timeout(9000),
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: config.spotifyClientId, ...body }) });
-  } catch {
-    throw new HttpError(502, 'Spotify ne répond pas, réessaie dans un instant.');
-  }
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok || !data.access_token) throw new HttpError(400, data.error === 'invalid_grant' ? 'La connexion à Spotify a expiré : reconnecte ton compte.' : 'Spotify a refusé la connexion.');
-  return data;
-}
-async function spotifyGet(token, route) {
-  let r;
-  try {
-    r = await fetch(`${config.spotifyApi}/v1${route}`, { signal: AbortSignal.timeout(9000), headers: { Authorization: `Bearer ${token}` } });
-  } catch {
-    throw new HttpError(502, 'Spotify ne répond pas, réessaie dans un instant.');
-  }
-  if (r.status === 401) throw new HttpError(401, 'La connexion à Spotify a expiré : reconnecte ton compte.');
-  if (r.status === 403) throw new HttpError(403, 'Spotify refuse cette demande à ce compte.');
-  if (r.status === 404) throw new HttpError(404, 'Introuvable sur Spotify.');
-  if (r.status === 400 || r.status === 429) {
-    const why = (await r.json().catch(() => ({})))?.error?.message;
-    throw new HttpError(r.status, r.status === 429 ? 'Spotify demande de ralentir : réessaie dans une minute.' : `Spotify refuse la demande${why ? ` : ${text(why, 120)}` : '.'}`);
-  }
-  if (!r.ok) throw new HttpError(502, 'Spotify ne répond pas, réessaie dans un instant.');
-  return r.json();
-}
-/** Le jeton d'accès Spotify d'un membre, renouvelé s'il expire dans la minute. */
-async function spotifyToken(userId) {
-  const row = get(`SELECT token FROM sound_platform_accounts WHERE user_id = ? AND platform = 'spotify'`, userId);
-  if (!row?.token) throw new HttpError(404, "Connecte d'abord ton compte Spotify.");
-  const t = JSON.parse(unseal(row.token));
-  if (t.expiresAt > now() + 60_000) return t;
-  const data = await spotifyForm({ grant_type: 'refresh_token', refresh_token: t.refresh });
-  const next = { access: data.access_token, refresh: data.refresh_token || t.refresh, expiresAt: now() + (Number(data.expires_in) || 3600) * 1000 };
-  run(`UPDATE sound_platform_accounts SET token = ? WHERE user_id = ? AND platform = 'spotify'`, seal(JSON.stringify(next)), userId);
-  return next;
-}
-const spotifyTrack = (t, album) => cleanItem({ platform: 'spotify', id: t?.id, title: t?.name, artist: (t?.artists || []).map((a) => a?.name).filter(Boolean).join(', '),
-  cover: ((album || t?.album)?.images || []).find((i) => i?.width && i.width <= 320)?.url || (album || t?.album)?.images?.[0]?.url,
-  duration: t?.duration_ms / 1000, preview: t?.preview_url });
-/** Une playlist ou un album Spotify par le compte connecté : tous ses titres (jusqu'à MAX_IMPORT), privée comprise. */
-async function spotifyFull(userId, kind, id) {
-  const { access } = await spotifyToken(userId);
-  const info = await spotifyGet(access, `/${kind}s/${id}`);
-  const items = [];
-  // Depuis 2026, Spotify sert les titres d'une playlist sous /items (l'ancienne adresse /tracks reste pour les albums).
-  let next = kind === 'album' ? `/albums/${id}/tracks?limit=50` : `/playlists/${id}/items?limit=100`;
-  while (next && items.length < MAX_IMPORT) {
-    const page = await spotifyGet(access, next);
-    for (const it of page.items || []) {
-      const t = kind === 'album' ? it : it?.item || it?.track;
-      const x = t && t.type !== 'episode' && spotifyTrack(t, kind === 'album' ? info : null);
-      if (x) items.push(x);
-    }
-    // La page suivante, sur la même API (son adresse absolue n'est jamais suivie telle quelle).
-    next = null;
-    try { if (page.next) { const u = new URL(page.next); next = u.pathname.replace(/^\/v1/, '') + u.search; } } catch { /* fin */ }
-  }
-  return { kind, platform: 'spotify', title: text(info.name), cover: coverUrl(info.images?.[0]?.url), items: items.slice(0, MAX_IMPORT) };
-}
-let appleCache = null;
-/** Le jeton développeur d'Apple Music (MusicKit), signé avec la clé de l'équipe, valable douze heures. */
-export function appleDeveloperToken() {
-  if (!appleReady()) throw new HttpError(404, "Apple Music n'est pas encore branché sur ONIRIQUE.");
-  if (appleCache && appleCache.exp > now() + 3600_000) return appleCache.token;
-  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  const iat = Math.floor(now() / 1000), exp = iat + 12 * 3600;
-  const head = `${b64({ alg: 'ES256', kid: config.appleMusicKeyId })}.${b64({ iss: config.appleTeamId, iat, exp })}`;
-  const sig = crypto.sign('sha256', Buffer.from(head), { key: fs.readFileSync(appleKeyPath(), 'utf8'), dsaEncoding: 'ieee-p1363' }).toString('base64url');
-  appleCache = { token: `${head}.${sig}`, exp: exp * 1000 };
-  return appleCache.token;
 }
 
 //------------------------------------------------------------------------------ Routes
@@ -456,7 +345,7 @@ const view = (r) => ({ id: r.id, projectId: r.project_id, position: r.position, 
   cover: r.cover, duration: r.duration, url: r.url, listen: itemListenUrl(r.id) });
 
 /** Les titres de plateformes d'une playlist ouverte par son lien d'écoute. Sans compte de la plateforme lié, le titre est
- *  grisé et ne se lit pas (comme un titre retiré de Spotify). Ils ne sont jamais comptés : seuls les sons du CLOUD le sont. */
+ *  grisé et ne se lit pas. Ils ne sont jamais comptés : seuls les sons du CLOUD le sont. */
 export function shareItems(projectId, viewerId) {
   const linked = new Set(viewerId ? all('SELECT platform FROM sound_platform_accounts WHERE user_id = ?', viewerId).map((r) => r.platform) : []);
   return all('SELECT * FROM sound_platform_items WHERE project_id = ? ORDER BY position, id', projectId).map((r) => {
@@ -487,14 +376,21 @@ export async function lyricsFor({ platform, extId, artist, title, duration }) {
 }
 
 export function mountPlatforms(app, { requireUser, wrap }) {
+  // Les titres Spotify et Apple Music d'avant (décembre 2026) : rangés à part, pas effacés. Les comptes connectés
+  // (jetons de Spotify) n'ont plus d'usage : retirés. Ici, quand toutes les tables existent (sound_projects, users).
+  db.exec(`CREATE TABLE IF NOT EXISTS sound_platform_items_retires AS SELECT * FROM sound_platform_items WHERE 0`);
+  transaction(() => {
+    run(`INSERT INTO sound_platform_items_retires SELECT * FROM sound_platform_items WHERE platform IN ('spotify', 'apple')`);
+    run(`DELETE FROM sound_platform_items WHERE platform IN ('spotify', 'apple')`);
+    run(`DELETE FROM sound_platform_accounts WHERE platform IN ('spotify', 'apple')`);
+  });
   // Réservé pour l'instant aux membres ONIRIQUE (et à l'équipe), dans l'application ONIRIQUE CENTRAL.
   const member = (req, _res, next) => (can(req.user, 'sounds') && ONIRIQUE.includes(req.user.role) ? next()
-    : next(new HttpError(403, 'Spotify dans ONIRIQUE CLOUD est réservé aux membres ONIRIQUE.')));
+    : next(new HttpError(403, 'Les plateformes dans ONIRIQUE CLOUD sont réservées aux membres ONIRIQUE.')));
   const me = [requireUser, member];
-  // Lire les titres des plateformes de ses playlists et lier son profil : tout compte du CLOUD (gratuit compris), sur le site aussi. Sans
-  // compte Spotify lié, les titres Spotify restent grisés et ne se lisent pas.
+  // Lire les titres des plateformes de ses playlists et lier son profil : tout compte du CLOUD (gratuit compris), sur le site aussi.
   const cloud = [requireUser]; // CLOUD gratuit : tout compte connecté y entre
-  // Les playlists qui ne contiennent que des titres Spotify (importées dans l'application) : le site ne les montre pas.
+  // Les playlists qui ne contiennent que des titres de plateformes.
   // Ouvert à tout membre de CLOUD, puisque c'est le site qui demande.
   app.get('/api/me/sounds/platform-only', requireUser, (req, res) => {
     res.set('Cache-Control', 'no-store').json(all(`SELECT p.id FROM sound_projects p WHERE p.kind = 'playlist' AND ${ACCESS}
@@ -515,8 +411,7 @@ export function mountPlatforms(app, { requireUser, wrap }) {
 
   // Les comptes liés, et les titres de plateformes de toutes les playlists qu'on voit, en une fois.
   app.get('/api/me/platforms', ...cloud, (req, res) => {
-    const accounts = all('SELECT platform, url, name, token IS NOT NULL AS connected, premium FROM sound_platform_accounts WHERE user_id = ? ORDER BY created_at', req.user.id)
-      .map((a) => ({ platform: a.platform, url: a.url, name: a.name, connected: !!a.connected, premium: !!a.premium }));
+    const accounts = all('SELECT platform, url, name FROM sound_platform_accounts WHERE user_id = ? ORDER BY created_at', req.user.id);
     const items = all(`SELECT i.* FROM sound_platform_items i JOIN sound_projects p ON p.id = i.project_id WHERE ${ACCESS} ORDER BY i.project_id, i.position, i.id`,
       req.user.id, req.user.id).map(view);
     // La place des sons du CLOUD dans les playlists, pour les mêler aux titres des plateformes dans le bon ordre.
@@ -525,6 +420,7 @@ export function mountPlatforms(app, { requireUser, wrap }) {
     res.set('Cache-Control', 'no-store').json({ accounts, items, positions });
   });
   app.put('/api/me/platforms/:platform', ...cloud, wrap(async (req, res) => {
+    if (!CLOUD.includes(req.params.platform)) throw new HttpError(404, 'Plateforme inconnue.');
     rateLimit(`platform-link:${req.user.id}`, 30, 3600_000);
     const p = await profileOf(req.params.platform, req.body?.url);
     run(`INSERT INTO sound_platform_accounts (user_id, platform, url, name, ext_id, created_at) VALUES (?, ?, ?, ?, ?, ?)
@@ -545,104 +441,14 @@ export function mountPlatforms(app, { requireUser, wrap }) {
       url: `https://www.deezer.com/playlist/${l.id}`, loved: !!l.is_loved_track })));
   }));
 
-  // Ce qui est branché sur ONIRIQUE : l'application Spotify (connexion des comptes) et la clé MusicKit d'Apple.
-  app.get('/api/platforms/config', ...me, (req, res) => res.json({
-    spotify: config.spotifyClientId ? { clientId: config.spotifyClientId, redirectUri: spotifyRedirect(), scopes: SPOTIFY_SCOPES } : null,
-    apple: appleReady(),
-  }));
-  // Le retour de Spotify (code et vérificateur PKCE) : le compte du membre est connecté.
-  /** Le code rendu par Spotify devient le compte connecté du membre. */
-  async function connectSpotify(userId, code, verifier) {
-    const data = await spotifyForm({ grant_type: 'authorization_code', code, redirect_uri: spotifyRedirect(), code_verifier: verifier });
-    if (!data.refresh_token) throw new HttpError(502, 'Spotify a refusé la connexion.');
-    const token = { access: data.access_token, refresh: data.refresh_token, expiresAt: now() + (Number(data.expires_in) || 3600) * 1000 };
-    // 403 : le compte n'est pas parmi les 5 que Spotify laisse inviter en mode développement (liste tenue à la main).
-    const profile = await spotifyGet(token.access, '/me').catch((error) => {
-      throw error.status === 403 ? new HttpError(403, "Ce compte Spotify n'a pas l'accès complet : Spotify le réserve à 5 comptes invités par ONIRIQUE. "
-        + "Tu n'en as pas besoin : connecte-toi à Spotify dans « Mon compte » pour écouter en entier, et colle le lien d'une playlist dans « Rechercher » pour l'importer.") : error;
-    });
-    const id = String(profile.id || '');
-    if (!/^[A-Za-z0-9._-]{1,64}$/.test(id)) throw new HttpError(502, 'Réponse illisible de Spotify.');
-    // Depuis 2026, /me ne dit plus si le compte est Premium : inconnu, on tente le lecteur Spotify (un compte gratuit le
-    // voit refuser et passe au lecteur intégré).
-    const name = text(profile.display_name, 80) || id, premium = profile.product === 'free' ? 0 : 1;
-    run(`INSERT INTO sound_platform_accounts (user_id, platform, url, name, ext_id, token, premium, created_at) VALUES (?, 'spotify', ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(user_id, platform) DO UPDATE SET url = excluded.url, name = excluded.name, ext_id = excluded.ext_id, token = excluded.token, premium = excluded.premium`,
-      userId, `https://open.spotify.com/user/${id}`, name, id, seal(JSON.stringify(token)), premium, now());
-    return { platform: 'spotify', name, connected: true, premium: !!premium };
-  }
-  app.post('/api/me/platforms/spotify/connect', ...me, wrap(async (req, res) => {
-    if (!config.spotifyClientId) throw new HttpError(404, "Spotify n'est pas encore branché sur ONIRIQUE.");
-    rateLimit(`spotify-connect:${req.user.id}`, 20, 3600_000);
-    const code = text(req.body?.code, 1000), verifier = String(req.body?.verifier || '');
-    if (!code || !/^[A-Za-z0-9._~-]{43,128}$/.test(verifier)) throw new HttpError(400, 'Connexion Spotify illisible : recommence.');
-    res.json(await connectSpotify(req.user.id, code, verifier));
-  }));
-  // « Poursuivre dans le navigateur » : la connexion part de l'application et s'ouvre dans le navigateur (déjà connecté
-  // à Spotify, le plus souvent). Le vérificateur PKCE reste ici, rattaché au membre par un « state » à usage unique,
-  // valable dix minutes ; le navigateur n'a pas besoin d'être connecté à ONIRIQUE.
-  const pending = new Map();
-  app.post('/api/me/platforms/spotify/start', ...me, (req, res) => {
-    if (!config.spotifyClientId) throw new HttpError(404, "Spotify n'est pas encore branché sur ONIRIQUE.");
-    rateLimit(`spotify-connect:${req.user.id}`, 20, 3600_000);
-    for (const [k, v] of pending) if (v.exp < now()) pending.delete(k);
-    const verifier = crypto.randomBytes(48).toString('base64url'), state = crypto.randomBytes(18).toString('base64url');
-    pending.set(state, { userId: req.user.id, verifier, exp: now() + 10 * 60_000 });
-    const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
-    res.json({ url: `https://accounts.spotify.com/authorize?${new URLSearchParams({ client_id: config.spotifyClientId, response_type: 'code',
-      redirect_uri: spotifyRedirect(), code_challenge_method: 'S256', code_challenge: challenge, scope: SPOTIFY_SCOPES, state: `b.${state}` })}` });
-  });
-  app.post('/api/platforms/spotify/callback', wrap(async (req, res) => {
-    rateLimit(`spotify-callback:${req.ip}`, 30, 3600_000);
-    const state = String(req.body?.state || '').replace(/^b\./, ''), p = pending.get(state), code = text(req.body?.code, 1000);
-    pending.delete(state);
-    if (!p || p.exp < now() || !code) throw new HttpError(400, 'Cette connexion à Spotify a expiré : recommence depuis l\'application.');
-    res.json(await connectSpotify(p.userId, code, p.verifier));
-  }));
-  // Le jeton d'accès du lecteur Spotify (une heure) : il ne quitte que vers le navigateur du membre lui-même.
-  app.get('/api/me/platforms/spotify/token', ...me, wrap(async (req, res) => {
-    rateLimit(`spotify-token:${req.user.id}`, 600, 3600_000);
-    const t = await spotifyToken(req.user.id);
-    res.set('Cache-Control', 'no-store').json({ accessToken: t.access, expiresAt: t.expiresAt });
-  }));
-  // Pourquoi le lecteur Spotify complet n'a pas joué chez ce membre (message de Spotify), écrit dans le journal du service.
-  app.post('/api/me/platforms/spotify/issue', ...me, (req, res) => {
-    rateLimit(`spotify-issue:${req.user.id}`, 20, 3600_000);
-    console.warn(`Lecteur Spotify, compte ${req.user.id} : ${text(req.body?.message, 300)}`);
-    res.status(204).end();
-  });
-  // Les playlists du compte Spotify connecté (privées comprises).
-  app.get('/api/me/platforms/spotify/playlists', ...me, wrap(async (req, res) => {
-    rateLimit(`platform-read:${req.user.id}`, 120, 3600_000);
-    const { access } = await spotifyToken(req.user.id);
-    const page = await spotifyGet(access, '/me/playlists?limit=50');
-    res.json((page.items || []).filter((l) => l && ID.spotify.test(String(l.id))).map((l) => ({ title: text(l.name), count: Number(l.items?.total ?? l.tracks?.total) || 0,
-      cover: coverUrl(l.images?.[0]?.url), url: `https://open.spotify.com/playlist/${l.id}` })));
-  }));
-  app.get('/api/platforms/apple/token', ...me, (req, res) => res.set('Cache-Control', 'no-store').json({ token: appleDeveloperToken() }));
-
   app.get('/api/platforms/search', ...me, wrap(async (req, res) => {
     rateLimit(`platform-read:${req.user.id}`, 300, 3600_000);
-    const source = String(req.query.source || '');
-    // Spotify : sa recherche officielle, par le compte connecté du membre.
-    if (source === 'spotify') {
-      const q = text(req.query.q, 120);
-      if (q.length < 2) throw new HttpError(400, 'Tape au moins deux lettres.');
-      const { access } = await spotifyToken(req.user.id);
-      const found = await spotifyGet(access, `/search?type=track&limit=10&market=from_token&q=${encodeURIComponent(q)}`);
-      return res.json((found.tracks?.items || []).map((t) => spotifyTrack(t)).filter(Boolean).map(shown));
-    }
-    res.json((await searchPlatform(source, req.query.q)).map(shown));
+    res.json((await searchPlatform(String(req.query.source || ''), req.query.q)).map(shown));
   }));
   app.post('/api/platforms/resolve', ...me, wrap(async (req, res) => {
     rateLimit(`platform-read:${req.user.id}`, 120, 3600_000);
-    // Un compte Spotify connecté lit la playlist ou l'album en entier par l'API (la page publique s'arrête à 30 titres).
-    const link = text(req.body?.url, 500);
-    const sp = /^https:\/\/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(playlist|album)\/([A-Za-z0-9]{22})/.exec(link);
-    const connected = sp && get(`SELECT token FROM sound_platform_accounts WHERE user_id = ? AND platform = 'spotify'`, req.user.id)?.token;
-    // Si le compte n'y arrive pas, la page publique est tentée ; si elle échoue aussi (playlist privée), c'est l'erreur
-    // de Spotify qui est montrée, pas celle de la page.
-    const found = connected ? await spotifyFull(req.user.id, sp[1], sp[2]).catch((error) => resolveLink(link).catch(() => { throw error; })) : await resolveLink(link);
+    const found = await resolveLink(text(req.body?.url, 500));
+    if (!CLOUD.includes(found.platform)) throw new HttpError(400, 'Colle un lien Deezer.');
     res.json({ ...found, items: found.items.map(shown) });
   }));
   // L'extrait d'un résultat de recherche (avant de l'ajouter) : une adresse signée par la recherche elle-même.
@@ -654,8 +460,8 @@ export function mountPlatforms(app, { requireUser, wrap }) {
     res.set({ 'Content-Type': type, 'Cache-Control': 'private, max-age=600', 'X-Content-Type-Options': 'nosniff' }).send(audio);
   }));
 
-  // La pochette d'une playlist importée : celle de la playlist Spotify, téléchargée chez Spotify (ses seules adresses
-  // d'images), vérifiée comme une image envoyée. Une playlist qui a déjà sa pochette la garde.
+  // La pochette d'une playlist importée : celle de la playlist de la plateforme, téléchargée chez elle (ses seules
+  // adresses d'images), vérifiée comme une image envoyée. Une playlist qui a déjà sa pochette la garde.
   app.post('/api/me/sounds/projects/:id/platform-cover', ...me, wrap(async (req, res) => {
     const p = playlist(req, req.params.id);
     if (p.cover) return res.json({ cover: `/api/media/${p.cover}` });
@@ -675,7 +481,7 @@ export function mountPlatforms(app, { requireUser, wrap }) {
     res.json({ cover: `/api/media/${name}` });
   }));
 
-  // Les paroles d'un titre Spotify, synchronisées quand LRCLIB les a (sinon en texte) ; gardées le temps du serveur.
+  // Les paroles d'un titre de plateforme, synchronisées quand LRCLIB les a (sinon en texte) ; gardées le temps du serveur.
   app.get('/api/me/sounds/platform-items/:id/lyrics', ...me, wrap(async (req, res) => {
     const r = itemOf(req, req.params.id);
     if (!lyricsCache.has(`${r.platform}:${r.ext_id}`)) rateLimit(`platform-lyrics:${req.user.id}`, 300, 3600_000);
@@ -686,7 +492,7 @@ export function mountPlatforms(app, { requireUser, wrap }) {
   // Ajouter des titres à la fin d'une playlist (après les sons du CLOUD et les titres déjà là).
   app.post('/api/me/sounds/projects/:id/platform-items', ...me, (req, res) => {
     const p = playlist(req, req.params.id);
-    const items = (Array.isArray(req.body?.items) ? req.body.items : []).slice(0, MAX_IMPORT).map(cleanItem).filter(Boolean);
+    const items = (Array.isArray(req.body?.items) ? req.body.items : []).slice(0, MAX_IMPORT).map(cleanItem).filter((x) => x && CLOUD.includes(x.platform));
     if (!items.length) throw new HttpError(400, 'Aucun titre à ajouter.');
     const already = get('SELECT COUNT(*) AS n FROM sound_platform_items WHERE project_id = ?', p.id).n;
     if (already + items.length > MAX_ITEMS) throw new HttpError(400, `Une playlist garde au plus ${MAX_ITEMS} titres des plateformes.`);
@@ -713,7 +519,7 @@ export function mountPlatforms(app, { requireUser, wrap }) {
     transaction(() => keys.forEach((k, i) => run(k[0] === 't' ? 'UPDATE sound_tracks SET position = ? WHERE id = ?' : 'UPDATE sound_platform_items SET position = ? WHERE id = ?', i, Number(k.slice(1)))));
     res.json({ ok: true });
   });
-  // L'extrait d'un titre de playlist ; s'il n'en a pas (Spotify lu par son seul lien), celui du même titre sur Deezer.
+  // L'extrait d'un titre de playlist ; s'il n'en a pas, celui du même titre trouvé sur Deezer.
   app.get('/api/sounds/platform-items/:id/preview', wrap(async (req, res) => {
     rateLimit(`platform-audio:${req.ip}`, 600, 3600_000);
     const id = Number(req.params.id) || 0;
@@ -723,10 +529,7 @@ export function mountPlatforms(app, { requireUser, wrap }) {
     // Les extraits de Deezer sont des adresses signées qui expirent en quelques heures : une fraîche à chaque écoute.
     let source = r.platform === 'deezer' ? previewUrl((await getJson(`${config.deezerApi}/track/${r.ext_id}`).catch(() => null))?.preview) || r.preview : r.preview;
     if (!source) {
-      // L'API de Spotify ne donne plus d'extrait : celui de la page publique du titre, sinon celui de Deezer.
-      if (r.platform === 'spotify') source = await getHtml(`${config.spotifyWeb}/track/${r.ext_id}`)
-        .then((html) => spotifyTracks(spotifyState(html)).find((t) => t.id === r.ext_id)?.preview || null).catch(() => null);
-      source ||= await deezerPreviewFor(r).catch(() => null);
+      source = await deezerPreviewFor(r).catch(() => null);
       if (!source) throw new HttpError(404, "Pas d'extrait pour ce titre : écoute-le sur sa plateforme.");
       run('UPDATE sound_platform_items SET preview = ? WHERE id = ?', source, r.id);
     }

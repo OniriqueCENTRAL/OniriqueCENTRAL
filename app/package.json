@@ -14,7 +14,7 @@
     "dist": "electron-builder --win nsis"
   },
   "devDependencies": {
-    "electron": "github:castlabs/electron-releases#v44.10.1+wvcus",
+    "electron": "44.10.1",
     "electron-builder": "^25.1.8"
   },
   "build": {
@@ -22,7 +22,6 @@
     "productName": "ONIRIQUE CENTRAL",
     "electronDist": "node_modules/electron/dist",
     "electronVersion": "44.10.1",
-    "afterSign": "build/vmp-sign.js",
     "files": [
       "main/**",
       "renderer/**"

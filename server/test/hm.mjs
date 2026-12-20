@@ -15,7 +15,7 @@ const { act, allowed, newRoom, cleanItem } = await import('../src/hm.js');
 
 let passed = 0;
 async function step(name, fn) { await fn(); passed++; console.log(`  ok  ${name}`); }
-const spotify = (title, duration = 180) => ({ engine: 'spotify', extId: '4uLU6hMCjMI75M1A2tKUQC', title, duration });
+const titre = (title, duration = 180) => ({ engine: 'deezer', extId: '3135556', title, duration });
 const throws = (fn, status) => assert.throws(fn, (e) => e.status === status);
 
 await step('droits : le créateur a tout, les autres selon le réglage, les co-hôtes en plus, les expulsés rien', () => {
@@ -36,19 +36,19 @@ await step('droits : le créateur a tout, les autres selon le réglage, les co-h
   throws(() => act(r, { id: 2 }, 'kick', { userId: 1 }), 400);
   act(r, { id: 2 }, 'kick', { userId: 3 });
   assert.equal(allowed(r, 3, 'add'), false);
-  throws(() => act(r, { id: 3, name: 'Bob' }, 'add', { item: spotify('x') }), 403);
+  throws(() => act(r, { id: 3, name: 'Bob' }, 'add', { item: titre('x') }), 403);
 });
 
 await step('file : le premier son part tout de suite, les suivants attendent ; retirer, réordonner, passer, fin', () => {
   const r = newRoom({ id: 1, name: 'Kay' });
-  const a = act(r, { id: 2, name: 'Lou' }, 'add', { item: spotify('A') }, 1000);
+  const a = act(r, { id: 2, name: 'Lou' }, 'add', { item: titre('A') }, 1000);
   assert.equal(r.now.qid, a);
   assert.equal(r.now.playing, true);
-  const b = act(r, { id: 2, name: 'Lou' }, 'add', { item: spotify('B') }, 1000);
-  const c = act(r, { id: 3, name: 'Bob' }, 'add', { item: spotify('C') }, 1000);
-  const d = act(r, { id: 3, name: 'Bob' }, 'add', { item: spotify('D'), next: true }, 1000);
+  const b = act(r, { id: 2, name: 'Lou' }, 'add', { item: titre('B') }, 1000);
+  const c = act(r, { id: 3, name: 'Bob' }, 'add', { item: titre('C') }, 1000);
+  const d = act(r, { id: 3, name: 'Bob' }, 'add', { item: titre('D'), next: true }, 1000);
   assert.deepEqual(r.queue.map((x) => x.qid), [d, b, c]);
-  throws(() => act(r, { id: 2 }, 'add', { item: { engine: 'spotify', extId: '<script>' } }), 400);
+  throws(() => act(r, { id: 2 }, 'add', { item: { engine: 'deezer', extId: '<script>' } }), 400);
   throws(() => act(r, { id: 2 }, 'add', { item: { title: 'faux', url: '/api/sounds/audio/1?e=9999999999999&d=0&s=faux' } }), 400);
   act(r, { id: 1 }, 'perms', { perms: { skip: 'host' } });
   throws(() => act(r, { id: 2 }, 'remove', { qid: c }), 403); // le son d'un autre
@@ -68,16 +68,16 @@ await step('file : le premier son part tout de suite, les suivants attendent ; r
 });
 
 await step('un titre garde ses paroles, sa forme d’onde et son extrait signé ; le reste est refusé', () => {
-  const x = cleanItem({ ...spotify('A'), lyrics: '[00:01.00] salut', peaks: [0, 0.5, 1], url: '/api/sounds/platform-items/3/preview?e=1&s=abc' });
+  const x = cleanItem({ ...titre('A'), lyrics: '[00:01.00] salut', peaks: [0, 0.5, 1], url: '/api/sounds/platform-items/3/preview?e=1&s=abc' });
   assert.deepEqual([x.lyrics, x.peaks, x.url], ['[00:01.00] salut', [0, 0.5, 1], '/api/sounds/platform-items/3/preview?e=1&s=abc']);
-  assert.equal(cleanItem({ ...spotify('E'), engine: 'spotifyEmbed' }).engine, 'spotify'); // chacun choisit son lecteur Spotify
-  const y = cleanItem({ ...spotify('B'), peaks: [2], url: '/api/autre?x=1' });
+  assert.equal(cleanItem({ ...titre('E'), engine: 'spotify', url: 'https://cdnt-preview.dzcdn.net/a.mp3' }).engine, undefined); // Spotify n'a plus de lecteur ici
+  const y = cleanItem({ ...titre('B'), peaks: [2], url: '/api/autre?x=1' });
   assert.deepEqual([y.peaks, y.url], [[], null]);
 });
 
 await step('lecture : pause, reprise et avance par ceux qui contrôlent', () => {
   const r = newRoom({ id: 1, name: 'Kay' });
-  act(r, { id: 1 }, 'add', { item: spotify('A') }, 0);
+  act(r, { id: 1 }, 'add', { item: titre('A') }, 0);
   throws(() => act(r, { id: 2 }, 'pause', {}, 10_000), 403);
   act(r, { id: 1 }, 'pause', {}, 10_000);
   assert.deepEqual([r.now.pos, r.now.playing], [10, false]);
@@ -89,8 +89,8 @@ await step('lecture : pause, reprise et avance par ceux qui contrôlent', () => 
 
 await step('cas limites de la file et de la lecture : file pleine, bornes, actions inconnues, droits retirés', () => {
   const r = newRoom({ id: 1, name: 'Kay' });
-  for (let i = 0; i < 201; i++) act(r, { id: 1 }, 'add', { item: spotify('S' + i) }, 0); // 1 en cours + 200 en file
-  throws(() => act(r, { id: 1 }, 'add', { item: spotify('trop') }, 0), 400);
+  for (let i = 0; i < 201; i++) act(r, { id: 1 }, 'add', { item: titre('S' + i) }, 0); // 1 en cours + 200 en file
+  throws(() => act(r, { id: 1 }, 'add', { item: titre('trop') }, 0), 400);
   const last = r.queue.at(-1).qid;
   act(r, { id: 1 }, 'move', { qid: last, to: -5 });
   assert.equal(r.queue[0].qid, last);
@@ -104,13 +104,13 @@ await step('cas limites de la file et de la lecture : file pleine, bornes, actio
   assert.equal(r.now.pos, 0);
   // Celui qui a ajouté un son perd le droit d'ajouter : il ne peut plus le retirer sans le droit de passer.
   const t = newRoom({ id: 1, name: 'Kay' });
-  act(t, { id: 1 }, 'add', { item: spotify('A') }, 0);
-  const mine = act(t, { id: 2, name: 'Lou' }, 'add', { item: spotify('B') }, 0);
+  act(t, { id: 1 }, 'add', { item: titre('A') }, 0);
+  const mine = act(t, { id: 2, name: 'Lou' }, 'add', { item: titre('B') }, 0);
   act(t, { id: 1 }, 'perms', { perms: { add: 'host', skip: 'host' } });
   throws(() => act(t, { id: 2 }, 'remove', { qid: mine }), 403);
   // Un son sans durée connue : sa fin signalée est acceptée tout de suite ; la file vide arrête le HM.
   const u = newRoom({ id: 1, name: 'Kay' });
-  const a = act(u, { id: 1 }, 'add', { item: { ...spotify('X'), duration: 0 } }, 0);
+  const a = act(u, { id: 1 }, 'add', { item: { ...titre('X'), duration: 0 } }, 0);
   act(u, { id: 2 }, 'ended', { qid: a }, 1000);
   assert.equal(u.now, null);
   act(u, { id: 1 }, 'play', {}, 2000); // rien à jouer : sans erreur
@@ -170,7 +170,7 @@ try {
     const l = await live(code, lou.token);
     const seen = await k.until((m) => m.members?.length === 2);
     assert.deepEqual(seen.members.map((m) => [m.id, m.host]), [[kay.id, true], [lou.id, false]]);
-    await call('POST', `/api/hm/${code}/add`, { token: lou.token, body: { item: spotify('Hail Mary') } });
+    await call('POST', `/api/hm/${code}/add`, { token: lou.token, body: { item: titre('Hail Mary') } });
     const state = await k.until((m) => m.now);
     assert.equal(state.now.item.title, 'Hail Mary');
     assert.equal(state.now.by.id, lou.id);
@@ -216,8 +216,8 @@ try {
     const two = await z1.until((m) => m.members?.length === 2); // deux onglets du même compte : une seule personne
     assert.deepEqual(two.members.map((m) => m.id).sort(), [zoe.id, ian.id].sort());
     // Un son d'une seconde : le serveur passe au suivant tout seul à la fin.
-    await call('POST', `/api/hm/${c}/add`, { token: ian.token, body: { item: { ...spotify('court'), duration: 1 } } });
-    const second = (await call('POST', `/api/hm/${c}/add`, { token: ian.token, body: { item: spotify('suivant') } })).qid;
+    await call('POST', `/api/hm/${c}/add`, { token: ian.token, body: { item: { ...titre('court'), duration: 1 } } });
+    const second = (await call('POST', `/api/hm/${c}/add`, { token: ian.token, body: { item: titre('suivant') } })).qid;
     const advanced = await i.until((m) => m.now?.qid === second);
     assert.equal(advanced.now.playing, true);
     // La pause du créateur arrive chez les autres en quelques millisecondes.

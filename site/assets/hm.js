@@ -82,13 +82,13 @@
     const PF = window.OniriquePlatforms;
     const mine = data.projects.map((p) => ({ title: p.title, cover: p.cover,
       items: (p.kind === "playlist" && PF ? PF.mixed(p) : p.tracks.map((t) => ({ track: t })))
-        .filter((x) => x.track || (PF && PF.playable(x.item)))
+        .filter((x) => x.track || x.item.listen)
         .map((x) => (x.track ? itemOf(p, x.track) : PF.playerItem(x.item))) })).filter((g) => g.items.length);
     const theirs = (data.saved || []).filter((x) => x.available !== false).map((x) => ({ title: x.title, cover: x.cover, by: x.owner, load: () => shareItems(x) }));
     return [...mine, ...theirs];
   }
   // Les sons d'un projet ou d'une playlist d'un autre, par son lien d'écoute (comme sa page d'écoute) : ceux du CLOUD et
-  // les titres Spotify qui se lisent ici, dans l'ordre de la playlist.
+  // les titres de plateformes qui se lisent ici (leur extrait), dans l'ordre de la playlist.
   async function shareItems(x) {
     /* global token */
     const response = await fetch("/api/sounds/share/" + encodeURIComponent(x.token), {
@@ -99,8 +99,8 @@
   function shareToItems(share) {
     const cloud = (share.tracks || []).map((t) => ({ position: t.position, title: t.title, feat: (t.credits || {}).feat, artist: share.owner, subtitle: share.title,
       cover: share.cover, url: t.version.url, duration: t.version.duration, peaks: t.version.peaks, lyrics: t.lyrics || "" }));
-    const platform = (share.items || []).filter((x) => x.playable && x.platform === "spotify" && x.extId).map((x) => ({ position: x.position, title: x.title,
-      artist: x.artist, subtitle: x.artist, cover: x.cover, url: x.listen, duration: x.duration, engine: "spotifyEmbed", extId: x.extId }));
+    const platform = (share.items || []).filter((x) => x.playable && x.listen).map((x) => ({ position: x.position, title: x.title,
+      artist: x.artist, subtitle: x.artist, cover: x.cover, url: x.listen, duration: 30 }));
     return [...cloud, ...platform].sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   }
 
@@ -221,14 +221,8 @@
       if (what === "prev") audio.currentTime = 0;
     };
 
-    // Le son tel que le joue ce lecteur-ci. Un titre Spotify passe par le moteur de chacun : le lecteur complet pour un
-    // compte Premium connecté, sinon le lecteur intégré de Spotify ; sans moteur (Apple Music non connecté), son extrait.
-    const localItem = (n) => {
-      const it = { ...n.item, key: keyOf(n), id: null, trackId: null, comments: [], lyrics: n.item.lyrics || "", peaks: n.item.peaks || [] };
-      const PF = window.OniriquePlatforms;
-      if (it.engine && PF) it.engine = PF.playerItem({ platform: it.engine === "spotifyEmbed" ? "spotify" : it.engine }).engine || undefined;
-      return it;
-    };
+    // Le son tel que le joue ce lecteur-ci (un titre de plateforme : son extrait).
+    const localItem = (n) => ({ ...n.item, key: keyOf(n), id: null, trackId: null, comments: [], lyrics: n.item.lyrics || "", peaks: n.item.peaks || [], engine: undefined });
     // Le recalage. Le moteur d'un titre de plateforme (Spotify) ne change pas de vitesse et répond en quelques centaines de
     // millisecondes : il est replacé (un peu en avance) au-delà de 1,2 s d'écart. Un son du CLOUD (<audio>) est rattrapé en
     // douceur en accélérant ou ralentissant de 6 % au plus (inaudible), et replacé d'un coup au-delà de 1 s.

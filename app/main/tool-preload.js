@@ -2,14 +2,9 @@
 // qui les dessine à sa DA au lieu de la boîte de Windows. L'appel attend la réponse, comme celui du navigateur.
 const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
-// Spotify dans l'application : savoir si le compte est connecté sur cet appareil, et s'en déconnecter.
 contextBridge.exposeInMainWorld('oniriqueApp', {
-  spotify: () => ipcRenderer.invoke('tool:spotify'),
-  spotifyLogout: () => ipcRenderer.invoke('tool:spotify-logout'),
-  // Le volume du lecteur intégré de Spotify, qui n'en a pas : posé sur le son de son cadre.
+  // Le volume d'un lecteur intégré qui n'en a pas : posé sur le son de son cadre.
   frameVolume: (v) => ipcRenderer.send('tool:frame-volume', Number(v)),
-  // La connexion à Spotify dans le navigateur de l'ordinateur (seulement sa page d'autorisation).
-  openExternal: (url) => ipcRenderer.invoke('tool:open-external', String(url)),
   // Le partage d'écran de la WATCHPARTY : les écrans et fenêtres à choisir, puis le choix (avec ou sans le son de l'ordinateur).
   screens: () => ipcRenderer.invoke('tool:screens'),
   pickScreen: (id, audio) => ipcRenderer.invoke('tool:screen-pick', String(id), !!audio),

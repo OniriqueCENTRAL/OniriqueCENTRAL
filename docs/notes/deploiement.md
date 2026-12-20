@@ -26,16 +26,14 @@
 - `bash deploy/release-app.sh` (copie propre et à jour exigée ; pousse lui-même le commit « Application X »).
   Les applications installées se mettent à jour seules.
 - Le PC qui publie a besoin de l'accès root SSH (sa clé dans `deploy/cles-fondateurs.pub`, posée à la mise en ligne
-  suivante) et de Python avec `castlabs-evs` connecté (signature VMP, `app/build/vmp-sign.js`).
+  suivante). Electron standard depuis la 1.1.22 : plus de castlabs ni de signature VMP (Spotify et Apple Music retirés
+  du CLOUD, décembre 2026).
 - Pièges : sans le droit de créer des liens symboliques, electron-builder échoue en extrayant `winCodeSign` ; extraire
   l'archive à la main dans `%LOCALAPPDATA%\electron-builder\Cache\winCodeSign\winCodeSign-2.6.0` (les deux erreurs
-  `darwin/*.dylib` sont sans effet sous Windows). Le raccourci `python` du Microsoft Store passe avant le vrai : mettre
-  le dossier de Python en tête du PATH dans `~/.bashrc`. Dans une copie de travail temporaire, `npm ci` peut laisser
-  `app/node_modules/electron/dist` vide (« rename electron.exe » à la construction, numéro de version perdu) : y copier
-  celui de la copie principale avant `release-app.sh`.
-  Session castlabs expirée : la signature VMP demandait le mot de passe dans la sortie cachée et la construction
-  attendait sans fin (« Construction de la version… » puis rien) ; `vmp-sign.js` ne pose plus de question et arrête
-  la sortie : lancer `python -m castlabs_evs.account reauth`, puis relancer (le numéro réservé est perdu).
+  `darwin/*.dylib` sont sans effet sous Windows). L'installation peut laisser `app/node_modules/electron/dist` vide
+  (« rename electron.exe » à la construction, numéro de version perdu) : lancer `node node_modules/electron/install.js`
+  dans `app/` avant `release-app.sh`. Un `npm install` garde l'ancien Electron de castlabs déjà installé
+  (« 44.10.1+wvcus » passe pour 44.10.1) : `npm ci`, ou `npm uninstall electron` puis `npm install`.
 - Après chaque version : rappeler de soumettre l'installateur sur `https://www.microsoft.com/wdsi/filesubmission`
   (« Software developer », fichier bloqué à tort par SmartScreen). L'application n'est pas signée par Microsoft.
 - Mises à jour signées : `release-app.sh` et `release-navigateur.sh` appellent `onirique-signer` sur le VPS (clé

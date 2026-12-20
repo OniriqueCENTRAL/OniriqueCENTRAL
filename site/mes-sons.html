@@ -850,7 +850,6 @@ body { overflow-x: clip; }
         <div class="eyebrow">Membres ONIRIQUE</div>
         <h1>Mes <em>sons</em></h1>
         <div class="muted" id="owner-name"></div>
-        <form class="pf-search" id="pf-search" role="search" hidden><input type="search" placeholder="Chercher un son sur Spotify" aria-label="Chercher un son sur Spotify" autocomplete="off"></form>
       </div>
       <div>
         <div class="quota" id="quota"></div>
@@ -988,8 +987,8 @@ body { overflow-x: clip; }
 
 <script src="assets/sounds-player.js?v=32"></script>
 <script src="assets/invites.js?v=2"></script>
-<script src="assets/hm.js?v=16"></script>
-<script src="assets/platforms.js?v=22"></script>
+<script src="assets/hm.js?v=17"></script>
+<script src="assets/platforms.js?v=23"></script>
 <script src="assets/rocky-builder.js?v=4"></script>
 <script src="assets/ratings.js?v=2"></script>
 <script src="assets/audio-kit.js?v=2"></script>
@@ -1109,18 +1108,14 @@ const player = OP.create({
   onShare: (item) => findTrack(item.trackId).t ? openShare("track", item.trackId) : alert("Ce titre vient du lien d’un autre membre : demande-lui de te le partager."),
   onChange: (it) => { document.body.classList.add("has-player"); markPlaying(); tintOf(it.cover).then((t) => player.setAccent(t && t.accent)); },
 });
-// Spotify, Deezer et Apple Music dans les playlists (assets/platforms.js).
+// Les titres de Deezer dans les playlists (assets/platforms.js).
 const PF = window.OniriquePlatforms;
-PF.setup({ api, el, icon, player, changed: (reload) => (reload ? refresh() : render()),
-  // Les playlists du CLOUD qui peuvent recevoir des titres Spotify, et l’ouverture de l’une d’elles.
-  playlists: () => (data && !data.vanish ? data.projects.filter((x) => x.kind === "playlist") : []), open: (id) => navigate("#/p/" + id) });
-// La barre de recherche du CLOUD : les sons de Spotify, à écouter et à ajouter à une playlist.
+PF.setup({ api, el, icon, player, changed: (reload) => (reload ? refresh() : render()) });
 // HM : l’écoute partagée, façon Spotify Jam (assets/hm.js).
 OniriqueHM.setup({ api, token, el, icon, player, avatar, button: $("hm-open") });
 // Les invitations à une WATCHPARTY arrivent aussi ici (dans l’application, CLOUD est l’écran le plus ouvert).
 OniriqueInvites.watch({ base: "/watchparty", title: "Invitation à la WATCHPARTY", says: (x) => x.from.name + " t’invite à sa WATCHPARTY",
   join: (c) => { location.href = "watchparty#" + c; }, avatar });
-$("pf-search").onsubmit = (event) => { event.preventDefault(); const q = $("pf-search").querySelector("input").value.trim(); if (q.length > 1) PF.openSearch(q); };
 // Les couleurs de chaque pochette, lues une fois.
 const tints = new Map();
 const tintOf = (url) => { if (!tints.has(url)) tints.set(url, OP.tint(url)); return tints.get(url); };
@@ -1152,7 +1147,7 @@ function stageMenu(anchor, t) {
 // Une playlist se joue dans son ordre, sons du CLOUD et extraits des plateformes mêlés.
 const entriesOf = (p) => (p.kind === "playlist" ? PF.mixed(p) : p.tracks.map((t) => ({ key: "t" + t.id, track: t })));
 function playProject(p, i = 0) {
-  const all = entriesOf(p), list = all.filter((x) => (x.track ? !x.track.locked : PF.playable(x.item)));
+  const all = entriesOf(p), list = all.filter((x) => (x.track ? !x.track.locked : x.item.listen));
   if (!list.length) return;
   player.play(list.map((x) => (x.track ? itemOf(p, x.track) : PF.playerItem(x.item))), Math.max(0, list.indexOf(all[i])));
 }
@@ -1383,7 +1378,6 @@ async function refresh() {
   if (data.projects.some((p) => p.tracks.some((t) => t.scan && t.scan.status === "wait"))) scanTimer = setTimeout(() => refresh().catch(() => {}), 6000);
 }
 function render() {
-  $("pf-search").hidden = !PF.enabled() || !!data.vanish;
   const p = openId() && project();
   if ((openId() && !p) || (folderId() && !folder())) { location.hash = ""; return; }
   $("grid-view").hidden = !!p;
@@ -1443,7 +1437,7 @@ function setBackground(url) {
 try { if (localStorage.getItem("cloud-library-folded")) document.body.classList.add("library-folded"); } catch {}
 // La colonne des playlists (les miennes et celles où je collabore), la playlist ouverte en surbrillance.
 function renderLibrary() {
-  const box = $("library"), lists = data.vanish ? [] : [...data.projects.filter((x) => x.kind === "playlist" && !PF.hidden(x.id)),
+  const box = $("library"), lists = data.vanish ? [] : [...data.projects.filter((x) => x.kind === "playlist"),
     ...data.saved.filter((x) => x.kind === "playlist").map((x) => ({ ...x, received: true }))];
   box.hidden = !!data.vanish;
   document.body.classList.toggle("has-library", !box.hidden);
@@ -1744,7 +1738,6 @@ function projectMenu(anchor, p) {
     p.mine && { label: "Collaborateurs…", icon: "plus", onclick: () => openCollab(p.id) },
     !data.vanish && { label: "Déplacer vers…", icon: "chevron", onclick: () => moveMenu(anchor, p.folderId, (folderId) => api("PATCH", "/me/sounds/projects/" + p.id, { folderId })) },
     p.mine && p.kind === "playlist" && !data.vanish && { label: "Ajouter des sons du CLOUD", icon: "plus", onclick: () => openPick(p) },
-    p.kind === "playlist" && !data.vanish && PF.enabled() && { label: "Depuis Spotify", icon: "link", onclick: () => PF.openAdd(p) },
     p.mine && p.kind && p.kind !== "covers" && { label: "Repasser en projet classique", icon: "repeat", onclick: () => api("PATCH", "/me/sounds/projects/" + p.id, { kind: "" }).then(refresh, fail) },
     p.mine && p.kind !== "pack" && p.kind !== "covers" && { label: "Passer en pack de prods", icon: "repeat", onclick: () => makePack(p).catch(fail) },
     // Le créateur d’une playlist décide si les autres membres peuvent en ajouter les sons à leurs playlists.
@@ -2350,7 +2343,6 @@ function addMenu(anchor) {
   const p = openId() && project();
   menu(anchor, [
     p && p.kind === "playlist" && { label: "Ajouter des sons du CLOUD", icon: "queue", onclick: () => openPick(p) },
-    p && p.kind === "playlist" && PF.enabled() && { label: "Depuis Spotify", icon: "link", onclick: () => PF.openAdd(p) },
     p && p.kind !== "covers" && { label: "Ajouter des sons à ce projet", icon: "plus", onclick: () => pickFiles({ project: p }) },
     p && p.kind === "covers" && p.mine && { label: "Choisir les pochettes du pack", icon: "plus", onclick: () => openCovers("pick") },
     { label: "Importer des sons", icon: "download", onclick: () => pickFiles(null) },
@@ -2396,7 +2388,7 @@ document.addEventListener("contextmenu", (event) => {
   event.preventDefault();
   if (!data || !$("gate").hidden || event.target.closest("dialog[open]")) return;
   const row = event.target.closest(".trk");
-  // Un titre Spotify : seulement ce qui a du sens (l’écouter sur Spotify, le retirer de la playlist).
+  // Un titre de plateforme : seulement le retirer de la playlist.
   if (row && row.dataset.key) return menu(atPointer(event), [
     { label: "Retirer de la playlist", icon: "close", onclick: () => row.querySelector(".dots").click() }]);
   if (row) return openDetails(Number(row.dataset.id));
@@ -4625,9 +4617,6 @@ async function openSettings() {
       el("div", { className: "sub-title", textContent: "Mes nouveaux liens d’écoute" }),
       group("links", [["download", "Téléchargement autorisé"], ["requireAccount", "Compte ONIRIQUE exigé pour écouter"]]),
       el("p", { className: "muted", style: "margin:0;font-size:13px", textContent: "Chaque lien garde ensuite ses propres réglages, à changer dans sa fenêtre de partage." }),
-      PF.enabled() ? el("div", { className: "sub-title", textContent: "Mes plateformes" }) : null,
-      !PF.enabled() ? null : el("ul", { className: "group" }, el("li", {}, el("button", { className: "item", type: "button", onclick: () => { dialog.close(); PF.openAccounts(); } },
-        el("span", { className: "grow" }, "Spotify", el("small", { textContent: "Connecter mon compte, pour mêler ses titres à mes sons dans mes playlists" })), icon("chevron")))),
       data.founder ? el("div", { className: "sub-title", textContent: "Fondateurs" }) : null,
       data.founder ? el("ul", { className: "group" }, el("li", {}, el("div", { className: "item" },
         el("span", { className: "grow" }, "VANISH", el("small", { textContent: "Voir les sons de tous les comptes, sans prévenir personne" })),
