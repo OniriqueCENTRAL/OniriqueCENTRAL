@@ -63,7 +63,7 @@ function showNews() {
   } catch { return; }
   const product = p.slug ? state.data.catalog.products.find((x) => x.slug === p.slug) : null;
   const picture = h('div', { class: 'news-shot' });
-  if (p.image) call('media', p.image).then((src) => picture.replaceChildren(h('img', { src, alt: p.title }))).catch(() => picture.remove());
+  if (p.image) call('media', p.image, 1280).then((src) => picture.replaceChildren(h('img', { src, alt: p.title }))).catch(() => picture.remove());
   else picture.remove();
   modal(p.title, h('div', { class: 'news' }, picture, p.text ? h('p', { class: 'muted' }, p.text) : null),
     product ? [{ label: p.linkLabel || 'Découvrir', run: () => go('plugins', product.id) }] : [], p.kicker || 'Nouveauté');

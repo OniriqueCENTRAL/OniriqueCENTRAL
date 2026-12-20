@@ -1350,7 +1350,7 @@ footer { border-top: 1px solid var(--line); padding-block: 70px 40px; overflow: 
 
 <script>
 // Carte Mix · master : les pochettes des titres déjà sortis avec nous, en mosaïque.
-fetch("/api/credits").then((r) => (r.ok ? r.json() : [])).catch(() => []).then((list) => { const box = document.getElementById("mmCovers"); const covers = list.filter((c) => c.cover).slice(0, 6); if (covers.length < 3) return box.remove(); for (const c of covers.slice(0, covers.length >= 6 ? 6 : 3)) box.append(Object.assign(document.createElement("img"), { src: c.cover, alt: "", loading: "lazy" })); });
+(window.creditsReady = fetch("/api/credits").then((r) => (r.ok ? r.json() : [])).catch(() => [])).then((list) => { const box = document.getElementById("mmCovers"); const covers = list.filter((c) => c.cover).slice(0, 6); if (covers.length < 3) return box.remove(); for (const c of covers.slice(0, covers.length >= 6 ? 6 : 3)) box.append(Object.assign(document.createElement("img"), { src: c.cover, alt: "", loading: "lazy" })); });
 </script>
 <script src="assets/credits.js?v=8" defer></script>
 <script src="assets/avent.js?v=5" defer></script>
@@ -2319,7 +2319,7 @@ document.addEventListener("onirique:account", ({ detail: me }) => {
   confirmNotice(me.user, sessionStorage.getItem("onirique.token") || localStorage.getItem("onirique.token"));
 });
 
-fetch("/api/credits").then(r => r.ok ? r.json() : null).then(list => { if (list && list.length) renderCredits(list); }).catch(() => {});
+(window.creditsReady || fetch("/api/credits").then(r => r.ok ? r.json() : null)).then(list => { if (list && list.length) renderCredits(list); }).catch(() => {});
 
 // Haut de page : les chiffres viennent du catalogue (ils restent justes quand un plugin ou un prix change), et les
 // plugins défilent à droite, du plus cher au moins cher. Sans catalogue, la carte vide est retirée.
@@ -2410,7 +2410,8 @@ catalogReady.then(catalog => {
 function showcase(list) {
   let at = Math.max(0, list.findIndex(p => p.slug.includes("vocalbox")));
   const original = { title: $("#fnTitle").innerHTML, lede: $("#fnLede").textContent };
-  const warm = (p) => { if (p) new Image().src = p.image; };   // les voisins d'avance : la flèche affiche tout de suite
+  const big = (p) => sized(p.image, devicePixelRatio > 1.2 ? 1920 : 1280); // les originaux font jusqu'à 3 800 px
+  const warm = (p) => { if (p) new Image().src = big(p); };   // les voisins d'avance : la flèche affiche tout de suite
 
   function show() {
     const p = list[at], vocalbox = p.slug.includes("vocalbox");
@@ -2430,7 +2431,7 @@ function showcase(list) {
     if (vocalbox) drawModes();
 
     const img = new Image();
-    img.src = p.image;
+    img.src = big(p);
     img.alt = "Interface de " + p.name;
     img.decoding = "async";
     $("#showDemo").replaceChildren(img);
@@ -2501,7 +2502,7 @@ addEventListener("DOMContentLoaded", () => {
     paint();
   });
 });
-fetch("/api/catalog").then((r) => (r.ok ? r.json() : null)).catch(() => null).then((c) => {
+catalogReady.then((c) => {
   if (!c?.builder) return;
   const p = document.getElementById("bldPrice");
   p.querySelector("b").textContent = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(c.builder.monthlyCents / 100);

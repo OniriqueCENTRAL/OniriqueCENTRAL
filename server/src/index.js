@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { createApp } from './app.js';
+import { createApp, enCours } from './app.js';
 import { publishDue } from './youtube.js';
 import { pollComments } from './social.js';
 import { remindReleases, purgeTrash } from './sounds.js';
@@ -23,6 +23,15 @@ createApp().listen(config.port, '127.0.0.1', () => {
     console.warn('Mode démo : les achats sont accordés sans paiement. À ne pas exposer au public.');
   }
 });
+
+// Détecteur de blocage : un calcul qui tient le serveur plus d'une seconde fige tout le site (connexion comprise).
+// Il est noté dans le journal avec les demandes qui tournaient ; aucune demande, c'est une tâche de fond (setInterval).
+let tic = performance.now();
+setInterval(() => {
+  const late = performance.now() - tic - 500;
+  tic = performance.now();
+  if (late > 1000) console.warn(`Serveur bloqué ${Math.round(late)} ms ; demandes en cours : ${[...enCours].join(', ') || 'aucune'}`);
+}, 500).unref();
 
 // Le relais du VPN d'ONIRIQUE Navigateur.
 demarrerRelais();

@@ -21,7 +21,7 @@ function cover(product, badge) {
   if (product.image) {
     const show = (src) => mark.replaceWith(h('img', { class: framed, src, alt: `Interface de ${product.name}` }));
     if (images.has(product.image)) show(images.get(product.image));
-    else call('media', product.image).then((src) => { images.set(product.image, src); show(src); }).catch(() => {});
+    else call('media', product.image, 1280).then((src) => { images.set(product.image, src); show(src); }).catch(() => {});
   }
   return el;
 }
@@ -80,7 +80,7 @@ function wholeImage(product) {
   const box = h('div', { class: 'whole' });
   const show = (src) => box.replaceChildren(h('img', { src, alt: `Interface de ${product.name}` }));
   if (images.has(product.image)) show(images.get(product.image));
-  else call('media', product.image).then((src) => { images.set(product.image, src); show(src); }).catch(() => box.replaceWith(cover(product, null)));
+  else call('media', product.image, 1280).then((src) => { images.set(product.image, src); show(src); }).catch(() => box.replaceWith(cover(product, null)));
   return box;
 }
 

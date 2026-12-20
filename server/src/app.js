@@ -330,10 +330,19 @@ async function receiveFile(req, directory, maxBytes) {
   return { storedAs, size, sha256: hash.digest('hex') };
 }
 
+export const enCours = new Set();
+
 export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
+  // Les demandes en cours, pour que le détecteur de blocage (index.js) dise lesquelles tournaient pendant un gel.
+  app.use((req, res, next) => {
+    const entry = `${req.method} ${req.path}`;
+    enCours.add(entry);
+    res.on('close', () => enCours.delete(entry));
+    next();
+  });
 
   // Stripe signe le corps brut : ce point d'entrée passe avant le parseur JSON.
   // Chaque créateur a son adresse : l'événement est vérifié avec le secret de son compte, et n'agit que sur ses plugins.

@@ -28,6 +28,11 @@ assert.equal(get('SELECT COUNT(*) AS n FROM essai').n, 3);
 for (let k = 0; k < 2000; k++) get(`SELECT ${k} AS n`); // des requêtes composées à la volée
 assert.equal(get('SELECT a FROM essai WHERE id = ?', 3).a, 'z');
 
+// Le texte d'un e-mail seulement en HTML (mailbox.js), tiré sans la conversion de mailparser, qui figeait le serveur.
+const { plainText } = await import('../src/mailbox.js');
+assert.equal(plainText('<html><head><style>p{}</style></head><p>Salut&nbsp;toi</p><div>A &amp; B<br>fin</div></html>'), 'Salut toi\nA & B\nfin');
+assert.equal(plainText(undefined), '');
+
 assert.equal(signedUntil(), signedUntil());
 assert.ok(signedUntil() - Date.now() > 6 * 3600_000 && signedUntil() - Date.now() <= 7 * 3600_000);
 console.log('Vitesse : tout va bien.');

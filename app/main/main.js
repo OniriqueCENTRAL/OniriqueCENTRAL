@@ -741,6 +741,7 @@ async function activateHere(product) {
  * Tout ce dont l'interface a besoin, en un appel. Au passage, les fichiers de licence de ce PC
  * sont remis d'accord avec le serveur : renouvelés s'ils sont encore valables, retirés sinon.
  */
+const renewed = new Map(); // productId → { key: le droit lu, at: l'heure du dernier renouvellement }
 async function load() {
   const catalog = await api.request('GET', '/api/catalog');
   const machineId = await installer.machineId();
@@ -766,11 +767,19 @@ async function load() {
       // Une activation encore sous l'ancienne empreinte : reprise par le serveur sous la nouvelle, à rafraîchir ici.
       const legacyHere = me.activations.some((a) => a.productId === product.id && a.machineId === legacyId && legacyId !== machineId);
       if (right && (here || offered)) {
-        try {
-          await activateHere(product);
-          activated ||= offered || legacyHere;
-        } catch { /* limite de machines atteinte, serveur injoignable : le plugin reste en démo */ }
+        // Le bail du fichier dure 90 jours : le renouveler à chaque passage (toutes les minutes, pour chaque plugin)
+        // chargeait le serveur pour rien. Une fois par lancement, puis toutes les 6 heures, ou tout de suite si le droit change.
+        // L'échéance d'un droit VIP est recalculée à chaque lecture (« dans N jours ») : elle ne compte pas comme un changement.
+        const key = [me.user?.id, right.via, right.type, right.licenseId, right.via === 'vip' ? '' : right.expiresAt].join('|'), last = renewed.get(product.id);
+        if (offered || legacyHere || !installer.hasLicense(product.slug) || last?.key !== key || Date.now() - last.at > 6 * 3600_000) {
+          try {
+            await activateHere(product);
+            renewed.set(product.id, { key, at: Date.now() });
+            activated ||= offered || legacyHere;
+          } catch { /* limite de machines atteinte, serveur injoignable : le plugin reste en démo */ }
+        }
       } else {
+        renewed.delete(product.id);
         // Un fichier qui résiste ne doit jamais empêcher l'application de s'ouvrir.
         try { installer.removeLicense(product.slug); } catch (error) { console.error(`Licence ${product.slug} :`, error.message); }
       }
@@ -1164,8 +1173,10 @@ app.whenReady().then(async () => {
 
   // Les images du serveur sont remises à l'interface en data: URL (la CSP n'autorise aucune origine distante).
   const media = new Map();
-  handle('media', async (route) => {
+  // width (facultatif) : la version réduite du serveur (/api/media?w=), pour l'affichage ; sans, l'original (à rogner).
+  handle('media', async (route, width) => {
     if (!/^\/api\/media\/[a-f0-9]{32}\.(png|jpg|webp)$/.test(route)) throw new Error('Image invalide.');
+    if (width) route += '?w=' + (width === 1920 ? 1920 : 1280);
     if (!media.has(route)) {
       const response = await fetch(store.serverUrl + route);
       if (!response.ok) throw new Error('Image introuvable.');

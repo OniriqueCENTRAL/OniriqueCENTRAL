@@ -105,3 +105,7 @@
   signée qui change à chaque réponse (le navigateur retélécharge tout : `signedUntil()`), filtrer une grande liste pour chaque ligne d'une autre.
 - Administration : chaque rubrique s'affiche depuis la réserve du navigateur (`onirique-admin`), se relit derrière et ne se redessine que si la réponse a changé. Une nouvelle
   rubrique s'ajoute avec `add(onglet, [chargement])`.
+- Un calcul de plus d'une seconde dans l'API fige tout le site, connexion comprise (gels de 90 s le 20/12/2026 pendant la lecture
+  de la boîte mail du panel ; suspect : la conversion HTML → texte de mailparser, retirée). Le journal du serveur note
+  « Serveur bloqué N ms » et les demandes en cours : `journalctl -u onirique-central | grep bloqué`.
+- `site/index.html` a été modifié à la main et `site/onirique.html` est en retard : relancer `build.ps1` effacerait ces changements.

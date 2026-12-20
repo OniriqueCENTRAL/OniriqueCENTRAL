@@ -10,6 +10,12 @@ import { sendComposed, smtpTransport, testing } from './mail.js';
 // Le compte est celui de l'envoi des e-mails du serveur (voir config.js) : aucun mot de passe ne passe par le panel.
 export const mailboxEnabled = !!(config.imapHost && config.imapUser && config.imapPassword);
 
+/** Le texte d'un message seulement en HTML (pour citer dans une réponse) : balises retirées, en un passage. */
+export const plainText = (html) => (typeof html === 'string' ? html : '')
+  .replace(/<(style|script|head)\b[\s\S]*?<\/\1>/gi, '').replace(/<br\s*\/?>|<\/(p|div|tr|li|h\d)>/gi, '\n').replace(/<[^>]*>/g, '')
+  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+  .replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+
 /** Une boîte IMAP : celle d'ONIRIQUE (plus bas), ou celle qu'un membre a reliée à son compte (personal()). */
 export function openBox(acc) {
 
@@ -126,7 +132,9 @@ async function body(client, folder, uid) {
   try {
     const message = await client.fetchOne(String(uid), { source: true, flags: true }, { uid: true });
     if (!message) throw new HttpError(404, 'Message introuvable.');
-    const found = { mail: await simpleParser(message.source), seen: !!message.flags?.has('\\Seen') };
+    // Sans la conversion HTML → texte ni la recherche des liens : sur une grosse newsletter, elles pouvaient tenir le serveur
+    // entier (connexion comprise) le temps de les calculer. Le texte d'un message seulement en HTML est tiré plus bas (message()).
+    const found = { mail: await simpleParser(message.source, { skipHtmlToText: true, skipTextToHtml: true, skipTextLinks: true }), seen: !!message.flags?.has('\\Seen') };
     if (message.source.length < 3e6) { if (bodies.size >= 30) bodies.delete(bodies.keys().next().value); bodies.set(key, found); }
     return found;
   } finally {
@@ -153,7 +161,7 @@ async function message(folder, uid) {
       uid: Number(uid), folder, subject: mail.subject || '(sans objet)', date: mail.date?.getTime() ?? null,
       from: address(mail.from), to: address(mail.to), cc: address(mail.cc), replyTo: address(mail.replyTo),
       messageId: mail.messageId || null, references: [].concat(mail.references || []),
-      text: mail.text || '', html: typeof mail.html === 'string' ? mail.html : '',
+      text: mail.text || plainText(mail.html), html: typeof mail.html === 'string' ? mail.html : '',
       attachments: (mail.attachments || []).map((a, index) => ({ index, filename: a.filename || `piece-jointe-${index + 1}`, size: a.size, contentType: a.contentType })),
     };
 }
