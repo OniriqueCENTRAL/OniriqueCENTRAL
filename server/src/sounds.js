@@ -102,6 +102,12 @@ if (!db.prepare(`SELECT 1 FROM pragma_table_info('sound_plays') WHERE name = 'li
 if (!db.prepare(`SELECT 1 FROM pragma_table_info('sound_comments') WHERE name = 'resolved_at'`).get()) {
   db.exec('ALTER TABLE sound_comments ADD COLUMN resolved_at INTEGER');
 }
+// Un retour vocal : le fichier enregistré au micro (dans commentsDir), son format et sa durée en secondes.
+if (!db.prepare(`SELECT 1 FROM pragma_table_info('sound_comments') WHERE name = 'audio'`).get()) {
+  db.exec(`ALTER TABLE sound_comments ADD COLUMN audio TEXT;
+    ALTER TABLE sound_comments ADD COLUMN audio_mime TEXT;
+    ALTER TABLE sound_comments ADD COLUMN audio_duration REAL NOT NULL DEFAULT 0;`);
+}
 // Les crédits d'un titre (beatmaker, ingés mix, master, rec) et l'auteur de la pochette d'un projet.
 if (!db.prepare(`SELECT 1 FROM pragma_table_info('sound_tracks') WHERE name = 'credits'`).get()) {
   db.exec(`ALTER TABLE sound_tracks ADD COLUMN credits TEXT NOT NULL DEFAULT '{}'`);
@@ -451,6 +457,10 @@ const isDay = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date
 
 export const soundsDir = path.join(config.dataDir, 'sounds');
 fs.mkdirSync(soundsDir, { recursive: true });
+// Les retours vocaux, à part des sons : le ménage de soundsDir ne les connaît pas.
+const commentsDir = path.join(config.dataDir, 'sound-comments');
+fs.mkdirSync(commentsDir, { recursive: true });
+const MAX_VOICE = 12 * 1024 * 1024; // une dizaine de minutes au micro
 
 const MAX_FILE = 500 * 1024 * 1024;
 export const FREE_TRACKS = 30;
@@ -519,7 +529,10 @@ const versionView = (v, i, download) => ({
   id: v.id, n: i + 1, filename: v.filename, size: v.size, duration: v.duration, peaks: JSON.parse(v.peaks), note: v.note,
   createdAt: v.created_at, url: audioUrl(v.id), downloadUrl: download ? audioUrl(v.id, true) : null,
 });
-const commentView = (c) => ({ id: c.id, trackId: c.track_id, versionId: c.version_id, author: c.author, at: c.at, body: c.body, createdAt: c.created_at, resolved: !!c.resolved_at });
+// Un retour vocal se lit par une adresse signée, comme les sons : un lecteur <audio> n'envoie pas de jeton.
+const commentAudioUrl = (cid) => { const e = signedUntil(); return `/api/sounds/comment-audio/${cid}?e=${e}&s=${sign(`comment.${cid}.${e}`)}`; };
+const commentView = (c) => ({ id: c.id, trackId: c.track_id, versionId: c.version_id, author: c.author, at: c.at, body: c.body, createdAt: c.created_at, resolved: !!c.resolved_at,
+  voice: c.audio ? { url: commentAudioUrl(c.id), duration: c.audio_duration || 0 } : null });
 const media = (name) => (name ? `/api/media/${name}` : null);
 const MAX_TAG = 10 * 1024 * 1024;
 /** Le tag d'un producteur : son nom et un lien signé de six heures (lecture et téléchargement) ; null s'il n'en a pas. */
@@ -680,6 +693,8 @@ export function sweepSounds() {
   fs.rmSync(taggedDir, { recursive: true, force: true }); // les copies taguées se refont à la demande
   const kept = new Set(all('SELECT stored_as FROM sound_versions UNION SELECT stored_as FROM sound_deliverables UNION SELECT stored_as FROM sound_tags').map((r) => r.stored_as));
   for (const name of fs.readdirSync(soundsDir)) if (!kept.has(name)) fs.rmSync(path.join(soundsDir, name), { force: true });
+  const voices = new Set(all('SELECT audio FROM sound_comments WHERE audio IS NOT NULL').map((r) => r.audio));
+  for (const name of fs.readdirSync(commentsDir)) if (!voices.has(name)) fs.rmSync(path.join(commentsDir, name), { force: true });
 }
 
 //==============================================================================
@@ -1514,10 +1529,11 @@ export function mountSounds(app, { requireUser, receiveFile, receiveImage, remov
     res.json({ ok: true });
   });
   app.delete('/api/me/sounds/comments/:id', ...me, (req, res) => {
-    const c = get(`SELECT c.id FROM sound_comments c JOIN sound_tracks t ON t.id = c.track_id JOIN sound_projects p ON p.id = t.project_id
+    const c = get(`SELECT c.id, c.audio FROM sound_comments c JOIN sound_tracks t ON t.id = c.track_id JOIN sound_projects p ON p.id = t.project_id
       WHERE c.id = ? AND p.user_id = ?`, id(req.params.id), req.user.id);
     if (!c) throw new HttpError(404, 'Commentaire introuvable.');
     run('DELETE FROM sound_comments WHERE id = ?', c.id);
+    if (c.audio) fs.rmSync(path.join(commentsDir, c.audio), { force: true });
     res.json({ ok: true });
   });
 
@@ -1840,12 +1856,13 @@ export function mountSounds(app, { requireUser, receiveFile, receiveImage, remov
     res.json({ ok: true });
   });
 
-  const addComment = (t, linkId, user, author, { body: raw, at: moment }) => {
+  const addComment = (t, linkId, user, author, { body: raw, at: moment }, voice = null) => {
     const body = str(raw, 1000);
-    if (!body) throw new HttpError(400, 'Écris ton commentaire.');
+    if (!body && !voice) throw new HttpError(400, 'Écris ton commentaire.');
     const at = Math.max(0, Math.min(Number(moment) || 0, t.duration || 86400));
-    const cid = run(`INSERT INTO sound_comments (track_id, version_id, link_id, user_id, author, at, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      t.id, t.vid, linkId, user?.id ?? null, author, at, body, now()).lastInsertRowid;
+    const cid = run(`INSERT INTO sound_comments (track_id, version_id, link_id, user_id, author, at, body, audio, audio_mime, audio_duration, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, t.id, t.vid, linkId, user?.id ?? null, author, at, body,
+      voice?.file ?? null, voice?.mime ?? null, voice?.duration ?? 0, now()).lastInsertRowid;
     return commentView(get('SELECT * FROM sound_comments WHERE id = ?', cid));
   };
   app.post('/api/sounds/share/:token/comments', (req, res) => {
@@ -1869,6 +1886,39 @@ export function mountSounds(app, { requireUser, receiveFile, receiveImage, remov
     const c = addComment(t, null, req.user, str(req.user.name, 60) || 'ONIRIQUE', req.body);
     notice(membersOf(t.project_id), 'comment', { actor: req.user, text: `a commenté « ${t.title} »`, projectId: t.project_id });
     res.status(201).json(c);
+  });
+
+  // Un retour vocal d'un membre du projet : le son enregistré au micro, envoyé tel quel (M4A, MP3, OGG, WAV ou WebM),
+  // posé à ?at= secondes du titre, d'une durée de ?duration= secondes.
+  app.post('/api/me/sounds/tracks/:id/comments/voice', ...me, wrap(async (req, res) => {
+    rateLimit(`sounds:${req.user.id}`, 300);
+    const own = track(req, req.params.id);
+    const t = !lockedFor(own, req.user.id) && get(`SELECT t.*, v.id AS vid, v.duration FROM sound_tracks t LEFT JOIN sound_versions v ON v.id = t.current_id WHERE t.id = ?`, own.id);
+    if (!t) throw new HttpError(404, 'Titre introuvable.');
+    const file = await receiveFile(req, commentsDir, MAX_VOICE);
+    const stored = path.join(commentsDir, file.storedAs);
+    const head = Buffer.alloc(12);
+    const fd = fs.openSync(stored, 'r');
+    fs.readSync(fd, head, 0, 12, 0);
+    fs.closeSync(fd);
+    const mime = head.subarray(0, 4).equals(Buffer.from('1a45dfa3', 'hex')) ? 'audio/webm' : audioType(head);
+    if (!mime) {
+      fs.rmSync(stored, { force: true });
+      throw new HttpError(400, 'Envoie un vocal (M4A, MP3, OGG, WAV ou WebM).');
+    }
+    const duration = Math.max(0, Math.min(3600, Number(req.query.duration) || 0));
+    const c = addComment(t, null, req.user, str(req.user.name, 60) || 'ONIRIQUE', { body: '', at: req.query.at }, { file: file.storedAs, mime, duration });
+    notice(membersOf(t.project_id), 'comment', { actor: req.user, text: `a laissé un retour vocal sur « ${t.title} »`, projectId: t.project_id });
+    res.status(201).json(c);
+  }));
+  // Le son d'un retour vocal, par son adresse signée.
+  app.get('/api/sounds/comment-audio/:id', (req, res, next) => {
+    const cid = id(req.params.id), e = Number(req.query.e), s = String(req.query.s || '');
+    if (!(e > now()) || !same(s, sign(`comment.${cid}.${e}`))) throw new HttpError(403, 'Ce vocal a expiré : recharge la page.');
+    const c = get('SELECT audio, audio_mime FROM sound_comments WHERE id = ?', cid);
+    if (!c?.audio) throw new HttpError(404, 'Vocal introuvable.');
+    res.set({ 'Cache-Control': 'private, max-age=21600', 'X-Content-Type-Options': 'nosniff' }).type(c.audio_mime || 'audio/mp4')
+      .sendFile(path.join(commentsDir, c.audio), (error) => error && next(new HttpError(404, 'Vocal introuvable.')));
   });
 
   // La page d'écoute, servie avec l'aperçu de son lien (nginx envoie /ecoute et /covers ici).

@@ -113,6 +113,15 @@
 .op-comments li { display: flex; gap: 10px; align-items: baseline; }
 .op-comments button.at { flex: none; font: 600 12px var(--f-mono); color: var(--ember); background: none; border: 0; padding: 0; cursor: pointer; }
 .op-comments .who { color: var(--haze); }
+.op-voice { display: inline-flex; align-items: center; gap: 10px; width: 270px; max-width: 100%; padding: 2px 0; vertical-align: middle; }
+.op-voice .vplay { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0; padding: 0; background: var(--mist); color: var(--night); display: grid; place-items: center; cursor: pointer; }
+.op-voice .vplay svg { width: 16px; height: 16px; }
+.op-voice .vbars { flex: 1; min-width: 0; height: 26px; display: flex; align-items: center; gap: 2px; cursor: pointer; }
+.op-voice .vbars i { flex: 1; min-width: 2px; border-radius: 2px; background: rgba(246,238,238,.35); }
+.op-voice .vbars i.on { background: var(--mist); }
+.op-voice small { flex: none; width: 34px; font: 500 11px var(--f-mono); color: rgba(246,238,238,.75); text-align: right; }
+.op-voice .vspeed { flex: none; padding: 4px 8px; border-radius: 999px; border: 1px solid rgba(246,238,238,.3); background: rgba(0,0,0,.2); color: var(--mist); font: 600 11px var(--f-mono); cursor: pointer; }
+.op-voice .vspeed:hover { border-color: var(--mist); }
 .op-say { display: flex; flex-wrap: wrap; gap: 8px; }
 .op-say input { flex: 1 1 220px; min-height: 40px; }
 .op-say input.op-name { flex: 0 1 150px; }
@@ -465,7 +474,7 @@ html.op-full-open .op-sheet, html.op-full-open .op-queue { z-index: 51; bottom: 
       const t = item();
       comments.replaceChildren(...((t && t.comments) || []).slice().sort((a, b) => a.at - b.at).map((c) => el("li", {},
         el("button", { className: "at", type: "button", textContent: time(c.at), onclick: () => { audio.currentTime = c.at; audio.play(); } }),
-        el("span", {}, el("span", { className: "who", textContent: c.author + " — " }), c.body),
+        el("span", {}, el("span", { className: "who", textContent: c.author + " — " }), c.voice ? voiceChip(c, audio) : c.body),
         onDelete ? el("button", { className: "at", type: "button", textContent: "✕", ariaLabel: "Supprimer ce commentaire", onclick: async () => {
           if (!confirm("Supprimer ce commentaire ?")) return;
           try { await onDelete(t, c); t.comments.splice(t.comments.indexOf(c), 1); listComments(); draw(); } catch (error) { alert(error.message); }
@@ -1115,5 +1124,64 @@ html.op-full-open .op-sheet, html.op-full-open .op-queue { z-index: 51; bottom: 
     if (!style) style = document.head.appendChild(Object.assign(document.createElement("style"), { id: "project-accent" }));
     style.textContent = `:root { --acc: ${p.acc} !important; --acc-hi: ${p.hi} !important; --acc-lo: ${p.lo} !important; }`;
   };
-  window.OniriquePlayer = { create, engines, peaksOf, time, icon, tint, stageLabel, releaseLabel, parseLyrics, gluePunct, buttonColor, pageBackground, projectAccent };
+  // Un retour vocal (c.voice : { url, duration }), lu comme un vocal des messages : lecture, onde où l'on clique pour
+  // avancer (flèches au clavier), durée et vitesse (×1, ×1,5, ×2). Pendant le vocal, le morceau (main, l'<audio> du
+  // lecteur) se met en pause, puis reprend quand le vocal s'arrête ; un seul vocal joue à la fois.
+  const SPEEDS = [1, 1.5, 2], BARS = 34;
+  let voiceNow = null;
+  const voiceChip = (c, main) => {
+    const audio = new Audio();
+    const bars = el("div", { className: "vbars", role: "slider", ariaLabel: "Position dans le vocal", tabIndex: 0 }, ...Array.from({ length: BARS }, () => el("i", { style: "height:30%" })));
+    const play = el("button", { className: "vplay", type: "button", ariaLabel: "Écouter le retour vocal de " + c.author }, icon("play"));
+    const clock = el("small", { textContent: time(c.voice.duration || 0) });
+    const speed = el("button", { className: "vspeed", type: "button", ariaLabel: "Vitesse de lecture", textContent: "×1" });
+    let duration = c.voice.duration || 0, loaded = null, resume = false;
+    const draw = () => {
+      const at = duration ? audio.currentTime / duration : 0;
+      [...bars.children].forEach((b, i) => b.classList.toggle("on", (i + 0.5) / BARS <= at));
+      clock.textContent = time(audio.currentTime > 0 && !audio.ended ? audio.currentTime : duration);
+      bars.ariaValueText = time(audio.currentTime) + " sur " + time(duration);
+    };
+    // Le son, chargé au premier geste : sa vraie forme d'onde et sa vraie durée.
+    const load = () => loaded ||= fetch(c.voice.url).then((r) => { if (!r.ok) throw new Error(); return r.blob(); }).then(async (blob) => {
+      audio.src = URL.createObjectURL(blob);
+      audio.playbackRate = Number(speed.dataset.rate || 1);
+      const wave = await peaksOf(blob).catch(() => null);
+      if (wave) {
+        duration = wave.duration || duration;
+        [...bars.children].forEach((b, i) => {
+          const part = wave.peaks.slice(Math.floor(i * wave.peaks.length / BARS), Math.floor((i + 1) * wave.peaks.length / BARS));
+          b.style.height = Math.max(12, Math.round(Math.max(0, ...part) * 100)) + "%";
+        });
+      }
+      draw();
+    }).catch(() => { loaded = null; throw new Error("Ce vocal ne se lit pas : recharge la page."); });
+    const setIcon = () => { play.replaceChildren(icon(audio.paused ? "play" : "pause")); play.ariaLabel = audio.paused ? "Écouter le retour vocal de " + c.author : "Mettre en pause"; };
+    const release = () => { if (resume && main) main.play().catch(() => {}); resume = false; };
+    audio.addEventListener("play", () => {
+      if (voiceNow && voiceNow !== audio) voiceNow.pause();
+      voiceNow = audio;
+      if (main && !main.paused) { resume = true; main.pause(); }
+      setIcon();
+    });
+    audio.addEventListener("pause", () => { setIcon(); if (!audio.seeking) release(); });
+    audio.addEventListener("ended", () => { audio.currentTime = 0; setIcon(); draw(); release(); });
+    audio.addEventListener("timeupdate", draw);
+    play.onclick = async (e) => { e.stopPropagation(); try { await load(); } catch (error) { alert(error.message); return; } audio.paused ? audio.play().catch(() => {}) : audio.pause(); };
+    speed.onclick = (e) => {
+      e.stopPropagation();
+      const next = SPEEDS[(SPEEDS.indexOf(audio.playbackRate) + 1) % SPEEDS.length];
+      audio.playbackRate = next; speed.dataset.rate = String(next);
+      speed.textContent = "×" + String(next).replace(".", ",");
+    };
+    const seek = async (fraction) => {
+      try { await load(); } catch { return; }
+      if (duration) { audio.currentTime = Math.max(0, Math.min(1, fraction)) * duration; draw(); }
+    };
+    bars.onclick = (e) => { e.stopPropagation(); const r = bars.getBoundingClientRect(); seek((e.clientX - r.left) / r.width); };
+    bars.onkeydown = (e) => { if ((e.key === "ArrowRight" || e.key === "ArrowLeft") && duration) { e.preventDefault(); seek((audio.currentTime + (e.key === "ArrowRight" ? 5 : -5)) / duration); } };
+    load().catch(() => {}); // l'onde tout de suite, comme dans les messages
+    return el("div", { className: "op-voice", onclick: (e) => e.stopPropagation() }, play, bars, clock, speed);
+  };
+  window.OniriquePlayer = { create, voiceChip, engines, peaksOf, time, icon, tint, stageLabel, releaseLabel, parseLyrics, gluePunct, buttonColor, pageBackground, projectAccent };
 })();

@@ -181,6 +181,23 @@ try {
     await call('PATCH', `/api/me/sounds/comments/${cid}`, { token: listener.token, body: { resolved: false }, expect: 404 });
     assert.equal((await call('GET', '/api/me/sounds', { token: member.token })).projects[0].tracks[0].comments[0].resolved, true);
     assert.equal((await call('PATCH', `/api/me/sounds/comments/${cid}`, { token: member.token, body: { resolved: false } })).resolved, false);
+    // Un retour vocal : posé au moment donné, lu par son adresse signée (une adresse trafiquée est refusée) ;
+    // un fichier qui n'est pas un son est refusé, un compte hors du projet ne peut pas en poser, le supprimer efface le fichier.
+    const m4a = Buffer.concat([Buffer.from([0, 0, 0, 0x20]), Buffer.from('ftypM4A '), Buffer.alloc(200, 7)]);
+    const voice = await call('POST', `/api/me/sounds/tracks/${trackId}/comments/voice?at=3.5&duration=2.4`, { token: member.token, raw: m4a, expect: 201 });
+    assert.deepEqual([voice.body, voice.at, voice.voice.duration], ['', 3.5, 2.4]);
+    const heard = await fetch(base + voice.voice.url);
+    assert.equal(heard.headers.get('content-type'), 'audio/mp4');
+    assert.deepEqual(Buffer.from(await heard.arrayBuffer()), m4a);
+    assert.equal((await fetch(base + voice.voice.url.replace(/s=[^&]+/, 's=abc'))).status, 403);
+    await call('POST', `/api/me/sounds/tracks/${trackId}/comments/voice?at=1`, { token: member.token, raw: Buffer.from('pas un son du tout'), expect: 400 });
+    await call('POST', `/api/me/sounds/tracks/${trackId}/comments/voice?at=1`, { token: listener.token, raw: m4a, expect: 404 });
+    const listed = (await call('GET', '/api/me/sounds', { token: member.token })).projects[0].tracks[0].comments.find((c) => c.id === voice.id);
+    assert.equal(listed.voice.duration, 2.4);
+    const stored = get('SELECT audio FROM sound_comments WHERE id = ?', voice.id).audio;
+    assert.ok(fs.existsSync(path.join(dataDir, 'sound-comments', stored)));
+    await call('DELETE', `/api/me/sounds/comments/${voice.id}`, { token: member.token });
+    assert.ok(!fs.existsSync(path.join(dataDir, 'sound-comments', stored)), 'le vocal part avec son retour');
     // Tout le projet en .zip, par un lien signé : un fichier valide, aux bons noms ; un lien trafiqué est refusé.
     const { url: zipUrl } = await call('POST', `/api/me/sounds/projects/${data.projects[0].id}/zip`, { token: member.token });
     assert.equal((await fetch(base + zipUrl.replace(/s=[^&]+/, 's=abc'))).status, 403);

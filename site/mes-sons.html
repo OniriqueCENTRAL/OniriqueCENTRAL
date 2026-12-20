@@ -4400,7 +4400,7 @@ function renderDetails() {
           ariaLabel: c.resolved ? "Remettre à régler" : "Marquer comme réglé", title: c.resolved ? "Remettre à régler" : "Réglé",
           onclick: () => api("PATCH", "/me/sounds/comments/" + c.id, { resolved: !c.resolved }).then(refresh, fail) }),
         el("button", { className: "at", type: "button", textContent: OP.time(c.at), onclick: () => { playVersion(p, t, versionOf(c) || v); player.audio.addEventListener("loadedmetadata", () => { player.audio.currentTime = c.at; }, { once: true }); } }),
-        el("p", {}, el("b", { textContent: c.author + " " }), el("span", { className: "muted", textContent: c.body }), versionOf(c) ? el("span", { className: "tag", textContent: "v" + versionOf(c).n }) : null),
+        el("p", {}, el("b", { textContent: c.author + " " }), c.voice ? OP.voiceChip(c, player.audio) : el("span", { className: "muted", textContent: c.body }), versionOf(c) ? el("span", { className: "tag", textContent: "v" + versionOf(c).n }) : null),
         el("button", { className: "x", type: "button", ariaLabel: "Supprimer ce commentaire", onclick: () => confirm("Supprimer ce commentaire ?") && api("DELETE", "/me/sounds/comments/" + c.id).then(refresh, fail) }, icon("close")))))
         : el("p", { className: "muted", style: "margin:0", textContent: "Aucun commentaire pour l’instant. Les personnes à qui tu partages ce titre peuvent en laisser à un moment précis, depuis le lecteur." })];
   } else if (detailsView === "versions") {
