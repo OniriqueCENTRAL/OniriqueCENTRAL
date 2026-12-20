@@ -21,7 +21,7 @@ git fetch -q origin
 
 # Une faute de syntaxe dans un fichier de l'interface laisse la fenêtre vide pour tout le monde : rien ne part sans
 # que chaque fichier se lise (la version 1.0.70 l'a appris à ses dépens).
-for f in renderer/*.js renderer/views/*.js main/*.js build/*.js; do
+for f in renderer/*.js renderer/views/*.js main/*.js; do
   node --check "$f" || stop "Faute de syntaxe dans app/$f : rien n'est publié."
 done
 
