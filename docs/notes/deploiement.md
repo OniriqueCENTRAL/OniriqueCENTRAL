@@ -95,6 +95,8 @@
 - `fail2ban` bloque 1 h une IP après 5 échecs SSH : en cas de blocage, attendre ou `fail2ban-client set sshd unbanip <ip>`.
 - Chaque mise en ligne redémarre l'API, même pour le site seul : ce qui vit en mémoire ou dans un flux en direct doit
   y survivre (la WATCHPARTY coupait partages et caméras ; elle reprend l'identifiant du flux, avec une minute de grâce).
+- Un essai qui fige une date (`at = Date.parse(…)`) puis compare avec `Date.now()` casse tout seul quelques semaines plus
+  tard et bloque toutes les mises en ligne (cockpitauto, décembre 2026) : passer la même date figée partout.
 - Retirer une page du dépôt ne l'enlève pas du VPS : `deploy.sh` ne supprime rien dans `/var/www/site`. Après un retrait, effacer
   le fichier à la main dans `/var/www/site` (et `/var/www/site.prev`), puis vérifier qu'il répond 404.
 - `/tmp` du VPS est en mémoire vive : les bases jetables des tests de chaque mise en ligne s'y entassaient (2,2 Go pris sur 16). `onirique-deploy` les met dans son dossier

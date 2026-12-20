@@ -175,7 +175,7 @@ try {
   h = await collectHistory(me.id, at, async () => { throw new Error('bloqué'); });
   assert.deepEqual(h.tiktok, { ok: false, error: 'bloqué' });
   // Ces vieilles vidéos ne font pas passer le Cockpit en mode Réduit (le journal commence au jour où elles sont arrivées).
-  assert.equal(cockpitOf(me.id, 'Europe/Paris', Date.now()).mode.auto, false);
+  assert.equal(cockpitOf(me.id, 'Europe/Paris', at).mode.auto, false);
   assert.equal((await call(simple.token, 'POST', '/cockpit/history')).status, 403);
 
   // « Actualiser maintenant » : six fois par heure au plus.
