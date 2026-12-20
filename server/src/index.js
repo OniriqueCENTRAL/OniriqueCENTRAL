@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import inspector from 'node:inspector';
+import path from 'node:path';
 import { config } from './config.js';
 import { createApp, enCours } from './app.js';
 import { publishDue } from './youtube.js';
@@ -32,6 +35,18 @@ setInterval(() => {
   tic = performance.now();
   if (late > 1000) console.warn(`Serveur bloqué ${Math.round(late)} ms ; demandes en cours : ${[...enCours].join(', ') || 'aucune'}`);
 }, 500).unref();
+// Pour trouver ce qui bloque sans demande en cours : avec le fichier profil-demarrage dans DATA_DIR, les 90 premières
+// secondes sont profilées dans profil-demarrage.cpuprofile (une seule fois : le fichier-témoin est retiré).
+const profilTemoin = path.join(config.dataDir, 'profil-demarrage');
+if (fs.existsSync(profilTemoin)) {
+  fs.rmSync(profilTemoin);
+  const session = new inspector.Session();
+  session.connect();
+  session.post('Profiler.enable', () => session.post('Profiler.start', () => setTimeout(() => session.post('Profiler.stop', (error, result) => {
+    if (!error) fs.writeFileSync(`${profilTemoin}.cpuprofile`, JSON.stringify(result.profile));
+    session.disconnect();
+  }), 90_000)));
+}
 
 // Le relais du VPN d'ONIRIQUE Navigateur.
 demarrerRelais();

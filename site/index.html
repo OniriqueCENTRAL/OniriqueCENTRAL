@@ -2380,7 +2380,8 @@ function heroFacts(products, shown, euros, terms) {
 
 // Collection : les plugins publiés dans le CENTRAL qui ont une image (elle se change depuis la page admin).
 // Le catalogue, téléchargé une fois pour toute la page (collection, haut de page, vitrine des plugins).
-const catalogReady = fetch("/api/catalog").then(r => r.ok ? r.json() : null).catch(() => null);
+// (window : le script du prix du Builder, plus bas, passe avant celui-ci et a déjà pu le demander)
+const catalogReady = window.catalogReady ||= fetch("/api/catalog").then(r => r.ok ? r.json() : null).catch(() => null);
 catalogReady.then(catalog => {
   const shown = (catalog?.products || []).filter(p => p.image);
   const euros = cents => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);
@@ -2502,7 +2503,7 @@ addEventListener("DOMContentLoaded", () => {
     paint();
   });
 });
-catalogReady.then((c) => {
+(window.catalogReady ||= fetch("/api/catalog").then((r) => (r.ok ? r.json() : null)).catch(() => null)).then((c) => {
   if (!c?.builder) return;
   const p = document.getElementById("bldPrice");
   p.querySelector("b").textContent = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" }).format(c.builder.monthlyCents / 100);
