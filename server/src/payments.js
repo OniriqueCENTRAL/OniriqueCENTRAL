@@ -6,7 +6,7 @@ import { get, run, now, transaction, setting } from './db.js';
 import { HttpError, isStaff } from './auth.js';
 import { createLicense, parseProductIds, pickPriceCents } from './licensing.js';
 import { sendMail } from './mail.js';
-import { afterPurchase, rewardSponsor } from './promos.js';
+import { afterPurchase, rewardSponsor, holdPromo, PROMO_PAGE_MS } from './promos.js';
 
 const PERIOD_MS = { month: 31 * 86400_000, year: 366 * 86400_000 };
 /** L'abonnement aux outils : ONIRIQUE CLOUD et la page de liens, encaissé par le compte ONIRIQUE. */
@@ -376,6 +376,8 @@ async function stripeCheckout(user, kind, item) {
     success_url: item.successUrl || `${config.publicUrl}/checkout/done`,
     cancel_url: item.cancelUrl || `${config.publicUrl}/checkout/cancelled`,
     metadata: { user_id: user.id, kind, ref_id: item.id, ...discountMeta(item) },
+    // Avec un code promo, la page ne reste ouverte que le temps où le code est retenu (Stripe : 30 min au moins).
+    expires_at: item.discount?.promoId ? Math.floor((now() + PROMO_PAGE_MS) / 1000) : undefined,
     // Les plugins d'un abonnement à la carte voyagent avec l'abonnement : c'est Stripe qui les rend au webhook.
     subscription_data: kind === 'plan'
       ? { metadata: { user_id: user.id, plan_id: item.id, product_ids: item.productIds ? JSON.stringify(item.productIds) : undefined } }
@@ -483,6 +485,7 @@ function applyStripeSubscription(sub) {
 }
 
 export function verifyStripeSignature(rawBody, header, secret) {
+  if (!secret) throw new HttpError(400, 'Webhook sans secret.'); // une clé vide se devine : rien n'est accepté
   const parts = Object.fromEntries(String(header || '').split(',').map((part) => part.split('=')));
   if (!parts.t || !parts.v1) throw new HttpError(400, 'Signature absente.');
   if (Math.abs(now() / 1000 - Number(parts.t)) > 300) throw new HttpError(400, 'Signature périmée.');
@@ -619,6 +622,7 @@ async function lemonCheckout(user, kind, item) {
 }
 
 export function verifyLemonSignature(rawBody, header) {
+  if (!config.lemonWebhookSecret) throw new HttpError(400, 'Webhook sans secret.');
   const expected = crypto.createHmac('sha256', config.lemonWebhookSecret).update(rawBody).digest();
   const given = Buffer.from(String(header || ''), 'hex');
   if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) throw new HttpError(400, 'Signature invalide.');
@@ -710,9 +714,14 @@ export async function checkout(user, kind, item) {
     else setSubscription(user.id, item.id, { status: 'active', periodEnd: now() + PERIOD_MS[item.interval], productIds: item.productIds ?? null });
     return { mode: 'demo', granted: true };
   }
-  if (mode === 'stripe') return stripeCheckout(user, kind, item);
-  if (mode === 'lemon') return lemonCheckout(user, kind, item);
-  throw new HttpError(503, 'Les achats ne sont pas encore ouverts.');
+  if (mode !== 'stripe' && mode !== 'lemon') throw new HttpError(503, 'Les achats ne sont pas encore ouverts.');
+  const release = holdPromo(user.id, item.id, item.discount);
+  try {
+    return await (mode === 'stripe' ? stripeCheckout(user, kind, item) : lemonCheckout(user, kind, item));
+  } catch (error) {
+    release();
+    throw error;
+  }
 }
 
 export async function cancelSubscription(userId) {

@@ -14,7 +14,7 @@ const { createApp } = await import('../src/app.js');
 const { run, get, db } = await import('../src/db.js');
 const { publicKeyPem } = await import('../src/licensing.js');
 const { outbox } = await import('../src/mail.js');
-const { rewardSponsor } = await import('../src/promos.js');
+const { rewardSponsor, holdPromo, afterPurchase } = await import('../src/promos.js');
 
 const server = createApp().listen(0);
 const base = `http://127.0.0.1:${server.address().port}`;
@@ -175,6 +175,28 @@ try {
     await call('POST', '/api/promo/quote', { token: alice.token, body: { productId: meter.id, code: 'METER5' }, expect: 410 });
     await call('PATCH', `/api/admin/promos/${promo.id}`, { token: admin.token, body: { expiresAt: null, active: false } });
     await call('POST', '/api/promo/quote', { token: alice.token, body: { productId: meter.id, code: 'METER5' }, expect: 404 });
+  });
+
+  await step('code retenu tant qu\'une page de paiement est ouverte : pas plusieurs pages avec le même code', async () => {
+    const promo = await call('POST', '/api/admin/promos', { token: admin.token, body: { code: 'UNEFOIS', percent: 10, maxUses: 2 }, expect: 201 });
+    const [paul, zoe, max] = [await account('paul'), await account('zoe'), await account('max')];
+    const quote = (who, expect = 200) => call('POST', '/api/promo/quote', { token: who.token, body: { productId: meter.id, code: 'UNEFOIS' }, expect });
+    const release = holdPromo(paul.id, tuner.id, { promoId: promo.id, discountCents: 400 });
+    await quote(paul, 409); // une deuxième page, pour un autre plugin, avec le même code
+    assert.throws(() => holdPromo(paul.id, meter.id, { promoId: promo.id }), { status: 409 });
+    await quote(zoe);
+    release(); // la page n'a pas pu s'ouvrir
+    await quote(paul);
+    holdPromo(paul.id, tuner.id, { promoId: promo.id });
+    run(`UPDATE promo_redemptions SET created_at = ? WHERE user_id = ?`, Date.now() - 40 * 60_000, paul.id);
+    await quote(paul); // page abandonnée : le code revient
+    holdPromo(paul.id, tuner.id, { promoId: promo.id });
+    holdPromo(zoe.id, tuner.id, { promoId: promo.id });
+    await quote(max, 410); // deux pages ouvertes = les deux utilisations prévues
+    afterPurchase(paul.id, tuner.id, { promoId: promo.id, discountCents: 400, orderRef: 'cs_paul' });
+    run(`UPDATE promo_redemptions SET created_at = ? WHERE user_id = ?`, Date.now() - 40 * 60_000, paul.id);
+    assert.equal(get('SELECT order_ref FROM promo_redemptions WHERE user_id = ?', paul.id).order_ref, 'cs_paul');
+    await quote(paul, 409); // payé : compté pour de bon
   });
 
   await step('un partenaire ne crée que des codes pour ses propres plugins', async () => {

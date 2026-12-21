@@ -39,6 +39,8 @@
   indisponible fin octobre. Réglages par `onirique-stripe-connect` sur le VPS.
 
 ## Pièges
+- Un code promo compté seulement au paiement servait plusieurs fois (plusieurs pages Stripe ouvertes avant d'en payer
+  une) : il est retenu (`order_ref = 'attente'`) dès l'ouverture de la page, qui expire au bout de 32 min (`holdPromo`).
 - Stripe n'envoie pas les événements d'abonnement dans l'ordre : pour un abonnement à la carte, le webhook relit
   l'abonnement chez Stripe au lieu d'appliquer l'objet de l'événement, sinon un événement en retard remet l'ancienne liste.
 - Offrir un plugin : exclure `founders_only`, `beta_only` et `onirique_only` (ONIRIQUE, beta-testeurs et fondateurs) ; `entitlement()` refuse ces plugins à tout autre rôle, licence ou pas (roue de l'Avent, 2 déc. 2026).

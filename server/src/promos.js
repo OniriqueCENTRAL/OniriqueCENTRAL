@@ -15,7 +15,26 @@ const CODE_FORMAT = /^[A-Z0-9][A-Z0-9_-]{2,23}$/;
 
 export const normalizeCode = (value) => String(value ?? '').trim().toUpperCase().replace(/\s+/g, '');
 
-const uses = (promoId) => get('SELECT COUNT(*) AS n FROM promo_redemptions WHERE promo_id = ?', promoId).n;
+// Un code est retenu dès qu'une page de paiement s'ouvre avec lui (« attente »), sinon plusieurs pages ouvertes à la
+// fois le feraient servir plusieurs fois. La page Stripe expire au bout de PROMO_PAGE_MS ; la retenue un peu après.
+export const PROMO_PAGE_MS = 32 * 60_000;
+const HOLD = 'attente', HOLD_MS = PROMO_PAGE_MS + 3 * 60_000;
+const dropStaleHolds = () => run('DELETE FROM promo_redemptions WHERE order_ref = ? AND created_at < ?', HOLD, now() - HOLD_MS);
+
+const uses = (promoId) => { dropStaleHolds(); return get('SELECT COUNT(*) AS n FROM promo_redemptions WHERE promo_id = ?', promoId).n; };
+
+/** Retient le code d'une remise pendant que sa page de paiement est ouverte ; renvoie de quoi le rendre si elle n'a pas pu s'ouvrir. */
+export function holdPromo(userId, productId, { promoId, discountCents = 0 } = {}) {
+  if (!promoId) return () => {};
+  dropStaleHolds();
+  try {
+    run('INSERT INTO promo_redemptions (promo_id, user_id, product_id, order_ref, discount_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      promoId, userId, productId, HOLD, discountCents, now());
+  } catch {
+    throw new HttpError(409, 'Ce code promo sert déjà à un paiement ouvert : termine-le, ou réessaie dans une demi-heure.');
+  }
+  return () => run('DELETE FROM promo_redemptions WHERE promo_id = ? AND user_id = ? AND order_ref = ?', promoId, userId, HOLD);
+}
 
 const parseIds = (text) => { try { const ids = JSON.parse(text); return Array.isArray(ids) ? ids.map(Number) : null; } catch { return null; } };
 
@@ -40,10 +59,13 @@ function usablePromo(user, product, code) {
   const promo = get('SELECT * FROM promo_codes WHERE code = ?', normalizeCode(code));
   if (!promo || !promo.active || (promo.owner_id && promo.owner_id !== user.id)) throw new HttpError(404, 'Ce code promo n\'existe pas.');
   if (promo.expires_at && promo.expires_at < now()) throw new HttpError(410, 'Ce code promo a expiré.');
-  if (promo.max_uses && uses(promo.id) >= promo.max_uses) throw new HttpError(410, 'Ce code promo a déjà servi autant de fois que prévu.');
-  if (get('SELECT 1 AS yes FROM promo_redemptions WHERE promo_id = ? AND user_id = ?', promo.id, user.id)) {
-    throw new HttpError(409, 'Vous avez déjà utilisé ce code promo.');
+  dropStaleHolds();
+  const used = get('SELECT order_ref FROM promo_redemptions WHERE promo_id = ? AND user_id = ?', promo.id, user.id);
+  if (used) {
+    throw new HttpError(409, used.order_ref === HOLD ? 'Ce code promo sert déjà à un paiement ouvert : termine-le, ou réessaie dans une demi-heure.'
+      : 'Vous avez déjà utilisé ce code promo.');
   }
+  if (promo.max_uses && uses(promo.id) >= promo.max_uses) throw new HttpError(410, 'Ce code promo a déjà servi autant de fois que prévu.');
   const ids = parseIds(promo.product_ids);
   if ((ids && !ids.includes(product.id)) || (promo.creator && promo.creator !== product.creator)) {
     throw new HttpError(400, `Ce code promo ne s'applique pas à ${product.name}.`);
@@ -189,7 +211,10 @@ export function quote(user, product, code) {
 export function afterPurchase(userId, productId, { promoId = null, welcome = false, discountCents = 0, orderRef = null, paidCents = 0 } = {}) {
   transaction(() => {
     if (promoId) {
-      run(`INSERT OR IGNORE INTO promo_redemptions (promo_id, user_id, product_id, order_ref, discount_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+      // Le paiement remplace la retenue de sa page ; une utilisation déjà payée ne bouge pas.
+      run(`INSERT INTO promo_redemptions (promo_id, user_id, product_id, order_ref, discount_cents, created_at) VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT (promo_id, user_id) DO UPDATE SET product_id = excluded.product_id, order_ref = excluded.order_ref,
+        discount_cents = excluded.discount_cents, created_at = excluded.created_at WHERE promo_redemptions.order_ref = '${HOLD}'`,
         promoId, userId, productId, orderRef, discountCents, now());
     }
     if (welcome) run('UPDATE users SET referral_welcome_used = 1 WHERE id = ?', userId);
