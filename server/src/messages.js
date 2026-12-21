@@ -84,6 +84,10 @@ export function fileType(head) {
 
 export function mountMessages(app, { requireUser, receiveFile, wrap }) {
   fs.mkdirSync(filesDir, { recursive: true });
+  // Un signalement est gardé un an au plus (politique de confidentialité).
+  const purgeReports = () => run('DELETE FROM user_reports WHERE created_at < ?', now() - 365 * 86400_000);
+  purgeReports();
+  setInterval(purgeReports, 86400_000).unref();
 
   // ——— Le direct : un flux par onglet ouvert sur Messages ———
   const streams = new Map(); // id du membre → Set de res
