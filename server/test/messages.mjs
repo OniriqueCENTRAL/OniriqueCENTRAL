@@ -147,6 +147,42 @@ try {
     assert.equal((await call('GET', '/api/me/notifications', { token: a.token })).push.message, true);
     assert.equal((await call('PUT', '/api/me/notifications', { token: a.token, body: { push: { message: false } } })).push.message, false);
   });
+  await step('bloquer : plus de messages dans les deux sens, la conversation quitte la liste, débloquer rouvre', async () => {
+    await call('POST', '/api/me/messages/lou', { token: a.token, body: { body: 'avant le blocage' }, expect: 201 });
+    await call('POST', '/api/me/blocks/nov', { token: b.token, expect: 201 });
+    await call('POST', '/api/me/blocks/nov', { token: b.token, expect: 201 }); // deux fois : pas d'erreur
+    assert.deepEqual((await call('GET', '/api/me/blocks', { token: b.token })).map((x) => x.handle), ['nov']);
+    await call('POST', '/api/me/messages/lou', { token: a.token, body: { body: 'bloqué' }, expect: 403 });
+    await call('POST', '/api/me/messages/nov', { token: b.token, body: { body: 'bloqué aussi' }, expect: 403 });
+    await call('POST', '/api/me/messages/lou/file', { token: a.token, raw: PNG, type: 'image/png', expect: 403 });
+    assert.ok(!(await call('GET', '/api/me/messages', { token: b.token })).some((x) => x.with.handle === 'nov'));
+    assert.ok((await call('GET', '/api/me/messages', { token: a.token })).some((x) => x.with.handle === 'lou')); // l'autre garde l'historique
+    const seen = await thread(b, 'nov');
+    assert.equal(seen.blocked, true); assert.equal(seen.closed, true);
+    const other = await thread(a, 'lou');
+    assert.equal(other.blocked, false); assert.equal(other.closed, true);
+    await call('DELETE', '/api/me/blocks/nov', { token: b.token });
+    await call('POST', '/api/me/messages/lou', { token: a.token, body: { body: 'après' }, expect: 201 });
+    await call('POST', '/api/me/blocks/lou', { token: a.token, expect: 201 });
+    await call('DELETE', '/api/me/blocks/lou', { token: a.token });
+  });
+
+  await step('signaler : un message reçu, une page ; mail au support ; jamais le message d’un autre', async () => {
+    const before = outbox.length;
+    const got = (await thread(b, 'nov')).messages.filter((m) => !m.mine).at(-1);
+    const r = await call('POST', '/api/me/reports', { token: b.token, body: { kind: 'message', id: got.id, reason: 'harcelement', details: 'insistant' }, expect: 201 });
+    const row = get('SELECT * FROM user_reports WHERE id = ?', r.id);
+    assert.equal(row.kind, 'message'); assert.equal(row.target_user, a.id); assert.match(row.reason, /harcelement — insistant/);
+    assert.equal(outbox.length, before + 1);
+    assert.match(outbox.at(-1).subject, /Signalement/); assert.match(outbox.at(-1).text, /après/);
+    const mine = (await thread(a, 'lou')).messages.filter((m) => m.mine).at(-1);
+    await call('POST', '/api/me/reports', { token: a.token, body: { kind: 'message', id: mine.id, reason: 'spam' }, expect: 404 }); // son propre message
+    await call('POST', '/api/me/reports', { token: c.token, body: { kind: 'message', id: got.id, reason: 'spam' }, expect: 404 }); // pas sa conversation
+    await call('POST', '/api/me/reports', { token: b.token, body: { kind: 'profile', handle: 'nov', reason: 'spam' }, expect: 201 });
+    await call('POST', '/api/me/reports', { token: b.token, body: { kind: 'message', id: got.id, reason: 'n-importe' }, expect: 400 });
+    await call('POST', '/api/me/reports', { token: b.token, body: { kind: 'autre', id: 1, reason: 'spam' }, expect: 400 });
+    await call('POST', '/api/me/reports', { body: { kind: 'profile', handle: 'nov', reason: 'spam' }, expect: 401 });
+  });
   console.log(`\n${passed} étapes réussies.`);
 } finally {
   server.close();

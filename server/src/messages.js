@@ -12,6 +12,7 @@ import { HttpError, rateLimit } from './auth.js';
 import { cleanItem } from './hm.js';
 import { audioType, versionAudio } from './sounds.js';
 import { push, wants } from './push.js';
+import { sendMail } from './mail.js';
 
 const column = (name) => db.prepare("SELECT 1 FROM pragma_table_info('user_messages') WHERE name = ?").get(name);
 for (const [name, type] of [['reply_to', 'INTEGER'], ['attach', 'TEXT'], ['edited_at', 'INTEGER'], ['deleted_at', 'INTEGER']]) {
@@ -25,7 +26,32 @@ CREATE TABLE IF NOT EXISTS user_message_reactions (
   PRIMARY KEY (message_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS user_messages_to ON user_messages(to_id, read_at);
+CREATE TABLE IF NOT EXISTS user_blocks (
+  blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (blocker_id, blocked_id)
+);
+CREATE TABLE IF NOT EXISTS user_reports (
+  id          INTEGER PRIMARY KEY,
+  reporter_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  kind        TEXT NOT NULL,
+  target_id   INTEGER,
+  target_user INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  excerpt     TEXT NOT NULL DEFAULT '',
+  reason      TEXT NOT NULL DEFAULT '',
+  created_at  INTEGER NOT NULL,
+  handled_at  INTEGER
+);
 `);
+
+/** Un membre en a bloqué un autre, dans un sens ou dans l'autre : ils ne peuvent plus s'écrire. */
+export function blockedBetween(a, b) {
+  return !!get('SELECT 1 FROM user_blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)', a, b, b, a);
+}
+const REPORT_REASONS = ['harcelement', 'haine', 'sexuel', 'spam', 'droits', 'autre'];
+const REASON_TEXT = { harcelement: 'Harcèlement ou menaces', haine: 'Propos haineux', sexuel: 'Contenu sexuel', spam: 'Spam ou arnaque',
+  droits: 'Atteinte à des droits (vol de son, d’image…)', autre: 'Autre' };
 
 export const REACTIONS = ['❤️', '🔥', '😂', '😮', '😢', '👍'];
 const EDIT_WINDOW = 15 * 60_000;
@@ -128,7 +154,9 @@ export function mountMessages(app, { requireUser, receiveFile, wrap }) {
     const u = req.user.id;
     const rows = all(`SELECT CASE WHEN from_id = ? THEN to_id ELSE from_id END AS other, MAX(created_at) AS at,
         SUM(CASE WHEN to_id = ? AND read_at IS NULL THEN 1 ELSE 0 END) AS unread
-      FROM user_messages WHERE from_id = ? OR to_id = ? GROUP BY other ORDER BY at DESC LIMIT 100`, u, u, u, u);
+      FROM user_messages WHERE (from_id = ? OR to_id = ?)
+        AND (CASE WHEN from_id = ? THEN to_id ELSE from_id END) NOT IN (SELECT blocked_id FROM user_blocks WHERE blocker_id = ?)
+      GROUP BY other ORDER BY at DESC LIMIT 100`, u, u, u, u, u, u);
     res.set('Cache-Control', 'no-store').json(rows.map((r) => {
       const who = get('SELECT u.id, u.name, u.avatar, p.handle FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id WHERE u.id = ?', r.other);
       const last = get('SELECT * FROM user_messages WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?) ORDER BY created_at DESC, id DESC LIMIT 1', u, r.other, r.other, u);
@@ -167,6 +195,8 @@ export function mountMessages(app, { requireUser, receiveFile, wrap }) {
     };
     res.set('Cache-Control', 'no-store').json({
       with: person({ id: p.user_id, name: p.name, avatar: p.avatar, handle: p.handle }),
+      blocked: !!get('SELECT 1 FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?', u, p.user_id),
+      closed: blockedBetween(u, p.user_id),
       messages: rows.map((m) => {
         const a = m.deleted_at ? null : attachOf(m);
         return {
@@ -187,8 +217,13 @@ export function mountMessages(app, { requireUser, receiveFile, wrap }) {
   });
 
   // Écrire : du texte, en réponse ou non, avec des sons du CLOUD (un titre, ou toute une playlist).
+  const notBlocked = (req, p) => {
+    if (blockedBetween(req.user.id, p.user_id)) throw new HttpError(403, 'Tu ne peux pas écrire à ce membre.');
+  };
+
   app.post('/api/me/messages/:handle', requireUser, (req, res) => {
     const p = other(req);
+    notBlocked(req, p);
     rateLimit(`messages:${req.user.id}`, 300, 3600_000);
     const body = clean(req.body?.body, 2000);
     let attach = null;
@@ -204,6 +239,7 @@ export function mountMessages(app, { requireUser, receiveFile, wrap }) {
   // Une photo ou un vocal, envoyé tel quel (Content-Type de l'image ou du son) ; ?replyTo= et ?duration= (en s).
   app.post('/api/me/messages/:handle/file', requireUser, wrap(async (req, res) => {
     const p = other(req);
+    notBlocked(req, p);
     rateLimit(`messages:${req.user.id}`, 300, 3600_000);
     const reply = replyTo(req.query.replyTo, req.user.id, p.user_id);
     const file = await receiveFile(req, filesDir, MAX_FILE);
@@ -233,7 +269,7 @@ export function mountMessages(app, { requireUser, receiveFile, wrap }) {
   app.post('/api/me/messages/:handle/typing', requireUser, (req, res) => {
     const p = other(req);
     rateLimit(`messages-typing:${req.user.id}`, 1200, 3600_000);
-    emit(p.user_id, { type: 'typing', with: req.user.id });
+    if (!blockedBetween(req.user.id, p.user_id)) emit(p.user_id, { type: 'typing', with: req.user.id });
     res.json({ ok: true });
   });
 
@@ -255,6 +291,61 @@ export function mountMessages(app, { requireUser, receiveFile, wrap }) {
     both(m.from_id, m.to_id, 'update');
     res.json({ ok: true });
   });
+  // ——— Bloquer et signaler (règles des boutiques d'applications : tout contenu écrit par les membres doit pouvoir l'être) ———
+  app.get('/api/me/blocks', requireUser, (req, res) => {
+    const rows = all(`SELECT u.id, u.name, u.avatar, p.handle FROM user_blocks b JOIN users u ON u.id = b.blocked_id
+      LEFT JOIN user_profiles p ON p.user_id = u.id WHERE b.blocker_id = ? ORDER BY b.created_at DESC`, req.user.id);
+    res.set('Cache-Control', 'no-store').json(rows.map(person));
+  });
+  app.post('/api/me/blocks/:handle', requireUser, (req, res) => {
+    const p = other(req);
+    run('INSERT OR IGNORE INTO user_blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)', req.user.id, p.user_id, now());
+    both(req.user.id, p.user_id, 'update');
+    res.status(201).json({ ok: true });
+  });
+  app.delete('/api/me/blocks/:handle', requireUser, (req, res) => {
+    const p = other(req);
+    run('DELETE FROM user_blocks WHERE blocker_id = ? AND blocked_id = ?', req.user.id, p.user_id);
+    both(req.user.id, p.user_id, 'update');
+    res.json({ ok: true });
+  });
+
+  // Signaler un message reçu, un retour sur un son, ou la page d'un membre : gardé, et envoyé tout de suite au support.
+  app.post('/api/me/reports', requireUser, wrap(async (req, res) => {
+    rateLimit(`reports:${req.user.id}`, 30, 3600_000);
+    const kind = String(req.body?.kind || ''), reason = String(req.body?.reason || 'autre');
+    if (!REPORT_REASONS.includes(reason)) throw new HttpError(400, 'Choisis une raison.');
+    const details = clean(req.body?.details, 1000);
+    let target;
+    if (kind === 'message') {
+      const m = get('SELECT * FROM user_messages WHERE id = ? AND to_id = ?', Number(req.body?.id) || 0, req.user.id);
+      if (!m) throw new HttpError(404, 'Message introuvable.');
+      target = { id: m.id, user: m.from_id, excerpt: m.deleted_at ? '(message supprimé depuis)' : preview(m) };
+    } else if (kind === 'comment') {
+      const c = get(`SELECT c.id, c.user_id, c.author, c.body, c.audio FROM sound_comments c JOIN sound_tracks t ON t.id = c.track_id
+        JOIN sound_projects p ON p.id = t.project_id WHERE c.id = ? AND p.trashed_at IS NULL
+        AND (p.user_id = ? OR p.id IN (SELECT project_id FROM sound_collabs WHERE user_id = ?))`, Number(req.body?.id) || 0, req.user.id, req.user.id);
+      if (!c) throw new HttpError(404, 'Retour introuvable.');
+      target = { id: c.id, user: c.user_id, excerpt: `${c.author} : ${c.body || (c.audio ? '(retour vocal)' : '')}` };
+    } else if (kind === 'profile') {
+      const p = other({ params: { handle: req.body?.handle }, user: req.user });
+      target = { id: p.user_id, user: p.user_id, excerpt: `@${p.handle} (${p.name || 'Membre'})` };
+    } else throw new HttpError(400, 'Que veux-tu signaler ?');
+    const id = run(`INSERT INTO user_reports (reporter_id, kind, target_id, target_user, excerpt, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      req.user.id, kind, target.id, target.user, target.excerpt.slice(0, 500), [reason, details].filter(Boolean).join(' — '), now()).lastInsertRowid;
+    const who = (uid) => {
+      const u = uid && get('SELECT u.id, u.name, u.email, p.handle FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id WHERE u.id = ?', uid);
+      return u ? `${u.name || 'Membre'}${u.handle ? ` @${u.handle}` : ''} (compte n° ${u.id}, ${u.email})` : 'inconnu';
+    };
+    const label = { message: 'un message privé', comment: 'un retour sur un son', profile: 'une page de profil' }[kind];
+    if (config.supportEmail) {
+      sendMail(config.supportEmail, `[Signalement] ${REASON_TEXT[reason]} — ${label}`,
+        `Signalement n° ${id}, à traiter sous 24 heures.\n\nSignalé : ${label}\nAuteur : ${who(target.user)}\nContenu : ${target.excerpt}\n` +
+        `Raison : ${REASON_TEXT[reason]}${details ? `\nPrécisions : ${details}` : ''}\n\nPar : ${who(req.user.id)}`).catch(() => {});
+    }
+    res.status(201).json({ ok: true, id });
+  }));
+
   app.post('/api/me/message/:id/react', requireUser, (req, res) => {
     const m = message(req), emoji = req.body?.emoji;
     if (m.deleted_at) throw new HttpError(410, 'Ce message a été supprimé.');
