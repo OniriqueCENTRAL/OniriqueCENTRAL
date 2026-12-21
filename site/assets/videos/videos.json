@@ -971,66 +971,85 @@
   "replace": true,
   "items": [
    {
-    "src": "tuner-correction.mp4",
+    "src": "tuner-correction-60.mp4",
     "fr": {
      "kicker": "Autotune",
      "title": "Naturel ou effet robot",
      "text": [
-      "Un autotune dans l'esprit des références du genre. RETUNE SPEED règle la vitesse de correction, de la voix naturelle à l'effet robot.",
-      "FLEX-TUNE laisse passer les notes tenues, SUSTAIN et NATURAL VIBRATO gardent la vie de la voix."
+      "Un autotune dans l'esprit des références du genre. RETUNE SPEED règle la vitesse de correction, de la voix naturelle à l'effet robot. La courbe te montre ta voix et la voix accordée, note par note.",
+      "À 0, SNAP AHEAD fait basculer la note jusqu'à 3 ms plus tôt. FLEX-TUNE ne corrige qu'à l'approche de la note : tes inflexions restent libres."
      ]
     },
     "en": {
      "kicker": "Autotune",
      "title": "Natural or robot",
      "text": [
-      "An autotune in the spirit of the genre's references. RETUNE SPEED sets how fast it corrects, from natural voice to robot effect.",
-      "FLEX-TUNE lets held notes through, SUSTAIN and NATURAL VIBRATO keep the voice alive."
+      "An autotune in the spirit of the genre's references. RETUNE SPEED sets how fast it corrects, from natural voice to robot effect. The curve shows your voice and the tuned voice, note by note.",
+      "At 0, SNAP AHEAD makes the note switch up to 3 ms earlier. FLEX-TUNE only corrects when you get close to the note, so your inflections stay free."
      ]
     }
    },
    {
-    "src": "tuner-modes.mp4",
+    "src": "tuner-algorithme-60.mp4",
+    "fr": {
+     "kicker": "L'algorithme",
+     "title": "ONIRIQUE ou NEW",
+     "text": [
+      "Deux corrections au choix, en haut à gauche. ONIRIQUE : des changements de note francs, l'autotune le plus marqué à Retune 0. NEW : les notes glissent de l'une à l'autre et la voix reste moins figée.",
+      "Change pendant la lecture : le passage se fait en fondu, sans clic."
+     ]
+    },
+    "en": {
+     "kicker": "The algorithm",
+     "title": "ONIRIQUE or NEW",
+     "text": [
+      "Two corrections to choose from, at the top left. ONIRIQUE: sharp note changes, the most pronounced autotune at Retune 0. NEW: notes glide from one to the next and the voice stays less frozen.",
+      "Switch while it plays: the change is crossfaded, with no click."
+     ]
+    }
+   },
+   {
+    "src": "tuner-modes-60.mp4",
     "fr": {
      "kicker": "LIVE ou HQ",
      "title": "Pour enregistrer, pour mixer",
      "text": [
-      "LIVE : aucune latence, pour enregistrer avec le retour casque. HQ : une correction plus précise pour le mix.",
-      "HARD TUNE pour l'effet le plus franc."
+      "LIVE : aucune latence, pour enregistrer avec le retour casque. HQ : une correction plus précise pour le mix. La latence s'affiche juste à côté.",
+      "HARD TUNE pour l'effet le plus franc : chaque note est plate, chaque changement est net."
      ]
     },
     "en": {
      "kicker": "LIVE or HQ",
      "title": "To record, to mix",
      "text": [
-      "LIVE: zero latency, to record with headphone monitoring. HQ: more precise correction for the mix.",
-      "HARD TUNE for the boldest effect."
+      "LIVE: zero latency, to record with headphone monitoring. HQ: more precise correction for the mix. The latency is shown right beside it.",
+      "HARD TUNE for the boldest effect: every note is flat, every change is sharp."
      ]
     }
    },
    {
-    "src": "tuner-timbre.mp4",
+    "src": "tuner-timbre-60.mp4",
     "fr": {
      "kicker": "Le timbre",
      "title": "Formant, Throat, vocodeur",
      "text": [
-      "FORMANT et THROAT changent le timbre de la voix, TRANSPOSE la décale.",
-      "Le VOCODEUR est piloté par la voix elle-même. Sortie MIDI des notes chantées."
+      "FORMANT garde le timbre de ta voix quand sa hauteur change, THROAT allonge ou raccourcit la gorge, TRANSPOSE décale la voix.",
+      "Le VOCODEUR est piloté par la voix elle-même. Quand il est allumé, les notes chantées sortent aussi en MIDI."
      ]
     },
     "en": {
      "kicker": "Timbre",
      "title": "Formant, Throat, vocoder",
      "text": [
-      "FORMANT and THROAT change the voice's timbre, TRANSPOSE shifts it.",
-      "The VOCODER is driven by the voice itself. MIDI output of the sung notes."
+      "FORMANT keeps your voice's timbre when its pitch changes, THROAT lengthens or shortens the throat, TRANSPOSE shifts the voice.",
+      "The VOCODER is driven by the voice itself. While it is on, the sung notes also come out as MIDI."
      ]
     }
    }
   ],
   "foot": {
-   "fr": "Windows et Mac (VST3 et AU).",
-   "en": "Windows and Mac (VST3 and AU)."
+   "fr": "Windows (VST3). Mac (VST3, AU et AAX pour Pro Tools).",
+   "en": "Windows (VST3). Mac (VST3, AU and AAX for Pro Tools)."
   }
  },
  "onirique-vocal-spacer": {
@@ -2434,6 +2453,72 @@
   "foot": {
    "fr": "Presets d'usine et presets personnels, tout calé sur le tempo de ton DAW et sans latence. VST3 pour Windows, en mono ou en stéréo.",
    "en": "Factory and user presets, everything locked to your DAW's tempo with zero latency. VST3 for Windows, mono or stereo."
+  }
+ },
+ "onirique-silence": {
+  "replace": true,
+  "items": [
+   {
+    "src": "silence-potard-60.mp4",
+    "fr": {
+     "kicker": "Un seul potard",
+     "title": "Le bruit s'en va, la voix reste",
+     "text": [
+      "De 0, où le son ressort intact, jusqu'à 36 dB de bruit en moins. Souffle, ventilation, bourdonnement : SILENCE repère seul ce qui reste sous la voix entre les phrases, et l'enlève bande par bande.",
+      "Pas de phase d'apprentissage, pas de courbe à dessiner : tu poses le plugin et tu tournes."
+     ]
+    },
+    "en": {
+     "kicker": "A single knob",
+     "title": "The noise goes, the voice stays",
+     "text": [
+      "From 0, where the sound comes out untouched, up to 36 dB less noise. Hiss, ventilation, hum: SILENCE finds by itself what remains under the voice between phrases, and removes it band by band.",
+      "No learning phase, no curve to draw: drop the plugin in and turn."
+     ]
+    }
+   },
+   {
+    "src": "silence-couronne-60.mp4",
+    "fr": {
+     "kicker": "La couronne",
+     "title": "Vois ce qui part et ce qui reste",
+     "text": [
+      "Chaque rayon est une fréquence de ta prise : en gris ce qui entre, en clair ce qui ressort. Chaque braise est une bande du bruit de fond.",
+      "Quand la voix se tait, les braises s'éteignent, d'autant plus que le potard est haut. Quand elle revient, elle passe."
+     ]
+    },
+    "en": {
+     "kicker": "The crown",
+     "title": "See what goes and what stays",
+     "text": [
+      "Each ray is a frequency of your take: grey is what comes in, bright is what comes out. Each ember is a band of the background noise.",
+      "When the voice stops, the embers go out, all the more as the knob is turned up. When it comes back, it passes through."
+     ]
+    }
+   },
+   {
+    "src": "silence-lectures-60.mp4",
+    "fr": {
+     "kicker": "Les lectures",
+     "title": "Le bruit avant et après, en chiffres",
+     "text": [
+      "À gauche, le niveau d'entrée et le bruit de fond : le trait clair montre le bruit qui entre, la barre ce qu'il en reste. À droite, ce qui est retiré à l'instant.",
+      "SORTIE, de −12 à +12 dB, pour rattraper le niveau."
+     ]
+    },
+    "en": {
+     "kicker": "The readouts",
+     "title": "Noise before and after, in numbers",
+     "text": [
+      "On the left, the input level and the background noise: the bright mark shows the noise coming in, the bar what is left of it. On the right, what is being removed right now.",
+      "OUTPUT, from −12 to +12 dB, to make up the level."
+     ]
+    }
+   }
+  ],
+  "foot": {
+   "fr": "Latence de 21 ms, compensée par ton DAW. Mono ou stéréo. Windows (VST3) et Mac (VST3 et AU).",
+   "en": "21 ms latency, compensated by your DAW. Mono or stereo. Windows (VST3) and Mac (VST3 and AU)."
   }
  }
 }
