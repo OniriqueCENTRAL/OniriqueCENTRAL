@@ -56,6 +56,9 @@
 ## Pièges
 - Appliquer tout le plan recrée ce qui a été retiré à la main sur Discord : pour ne changer qu'une catégorie, partir de
   `etat` et n'y remplacer que cette catégorie.
+- Un « allow SendMessages » ou « MentionEveryone » sur le rôle ONIRIQUE (porté par toute l'équipe) passe par-dessus le
+  « deny » de Membre : tous pouvaient écrire dans ACCUEIL et ONIRIQUE et faire @everyone. Aucun rôle n'y écrit, sauf
+  dans aide, bugs et idées ; le bot (administrateur) et la propriétaire du serveur écrivent partout. Nouveau serveur : `BOT=nouveau`.
 - Des rôles créés quand le rôle du bot est encore en bas restent tous à la même position que lui : le bot ne peut
   plus ni les ranger ni les donner, et le glisser sur Discord ne change rien (il y paraît déjà en haut). « appliquer » les
   renumérote alors tous, bot compris.

@@ -6,7 +6,7 @@
     { "name": "🔥 ONIRIQUE", "color": "#E23444", "hoist": true, "mentionable": true,
       "perms": ["ViewChannel", "SendMessages", "ReadMessageHistory", "AddReactions", "EmbedLinks", "AttachFiles", "UseExternalEmojis",
         "Connect", "Speak", "Stream", "UseVAD", "UseApplicationCommands", "CreatePublicThreads", "SendMessagesInThreads", "ChangeNickname",
-        "MentionEveryone", "CreateEvents", "PrioritySpeaker"] },
+        "CreateEvents", "PrioritySpeaker"] },
     { "name": "🛡️ Modération", "color": "#FF8E9A", "hoist": true, "mentionable": true,
       "perms": ["ViewChannel", "SendMessages", "ReadMessageHistory", "AddReactions", "EmbedLinks", "AttachFiles", "UseExternalEmojis",
         "Connect", "Speak", "Stream", "UseVAD", "UseApplicationCommands", "CreatePublicThreads", "SendMessagesInThreads", "ChangeNickname"] },
@@ -38,8 +38,7 @@
   "categories": [
     {
       "name": "◦.✧───⊱ ACCUEIL ⊰───✧.◦",
-      "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] },
-        "🔥 ONIRIQUE": { "allow": ["SendMessages"] }, "🛡️ Modération": { "allow": ["SendMessages"] } },
+      "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } },
       "channels": [
         { "name": "✅・vérification", "herite": false, "topic": "Clique sur Entrer pour ouvrir le serveur.",
           "perms": { "@everyone": { "allow": ["ViewChannel", "ReadMessageHistory"], "deny": ["SendMessages", "AddReactions", "CreatePublicThreads"] },
@@ -54,15 +53,14 @@
     },
     {
       "name": "◦.✧───⊱ ONIRIQUE ⊰───✧.◦",
-      "perms": { "Membre": { "allow": ["ViewChannel"] },
-        "🔥 ONIRIQUE": { "allow": ["SendMessages"] } },
+      "perms": { "Membre": { "allow": ["ViewChannel"] } },
       "channels": [
         { "name": "🌐・site", "topic": "onirique.store : boutique, outils, cloud, compte.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
         { "name": "📱・application", "topic": "Télécharger ONIRIQUE CENTRAL et le Navigateur ONIRIQUE.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
-        { "name": "🔌・plugins", "type": "forum", "topic": "Un fil par plugin ONIRIQUE : sa fiche, ses mises à jour. Pose tes questions sur un plugin dans son fil.", "perms": { "Membre": { "allow": ["ViewChannel", "SendMessagesInThreads"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
+        { "name": "🔌・plugins", "type": "forum", "topic": "Un fil par plugin ONIRIQUE : sa fiche, ses mises à jour. Pose tes questions sur un plugin dans son fil.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads", "SendMessagesInThreads"] } } },
         { "name": "📝・patch-notes", "topic": "Chaque soir, tout ce qui a changé.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
         { "name": "🛒・boutique", "topic": "Chaque changement de la boutique : nouveaux plugins, prix, promos, versions.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
-        { "name": "🆘・aide", "topic": "Les tutoriels et le support d'onirique.store.", "perms": { "Membre": { "allow": ["ViewChannel"], "deny": ["SendMessages", "CreatePublicThreads"] } } },
+        { "name": "🆘・aide", "topic": "Les tutoriels et le support d'onirique.store." },
         { "name": "🐛・bugs", "slowmode": 30, "topic": "Un bug : ce que tu as fait, ce qui s'est passé, une capture." },
         { "name": "💡・idées", "slowmode": 60, "topic": "Une idée pour le site, l'appli ou un plugin." }
       ]
