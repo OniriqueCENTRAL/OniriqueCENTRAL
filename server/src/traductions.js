@@ -14,7 +14,8 @@ import { rateLimit } from './auth.js';
 
 run(`CREATE TABLE IF NOT EXISTS fiches_en (fr TEXT PRIMARY KEY, en TEXT NOT NULL, created_at INTEGER NOT NULL)`);
 
-const plain = (s) => String(s || '').replace(/’/g, "'").replace(/\s+/g, ' ').trim();
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const plain = (s) => String(s || '').replace(/’/g, "'").replace(/\s{2,}|[^\S ]/g, ' ').trim();
 
 // Le dictionnaire fait à la main, tel que le site le reçoit.
 const SITE_DIRS = [process.env.SITE_DIR, path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../site'), '/var/www/site'];
@@ -69,30 +70,56 @@ const decode = (s) => s.replace(/&nbsp;|&#160;/g, ' ').replace(/&amp;/g, '&').re
   .replace(/&#39;|&apos;|&rsquo;/g, "'").replace(/&rarr;/g, '→').replace(/&larr;/g, '←').replace(/&times;/g, '×').replace(/&middot;/g, '·')
   .replace(/&hellip;/g, '…').replace(/&laquo;/g, '«').replace(/&raquo;/g, '»');
 
-let index = { text: '', at: 0, pages: [] };
-/** Les fichiers du site réunis en un texte où chercher (refait toutes les 10 minutes : une mise en ligne y entre vite). */
-function siteIndex() {
-  if (Date.now() - index.at < 10 * 60_000) return index;
+let index = { text: '', at: 0, sign: '', pages: [] }, building = null;
+const absents = new Set(); // textes déjà cherchés en vain dans cet index (un nom, un message) : pas la peine de recommencer
+/** Laisse le serveur répondre aux autres demandes entre deux morceaux de travail. */
+const breathe = () => new Promise((next) => setImmediate(next));
+
+/** Les fichiers du site où chercher des textes, avec leur date et leur taille. */
+function siteFiles() {
   const dir = SITE_DIRS.find((d) => d && fs.existsSync(path.join(d, 'assets', 'i18n.js')));
-  const parts = [], pages = [];
+  const files = [];
   const visit = (d, depth) => {
     for (const f of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, f.name);
       if (f.isDirectory()) {
         if (depth < 1 && !/^(media|node_modules|telechargement|vendor|fonts|img|images|docs|demos?)$/i.test(f.name)) visit(p, depth + 1);
-      } else if (f.name.endsWith('.html')) {
-        const s = fs.readFileSync(p, 'utf8');
-        parts.push(decode(s)); pages.push(s);
-      } else if (/\.m?js$/.test(f.name) && !/i18n|worker|\.min\./.test(f.name)) {
-        parts.push(fs.readFileSync(p, 'utf8'));
+      } else if (f.name.endsWith('.html') || (/\.m?js$/.test(f.name) && !/i18n|worker|\.min\./.test(f.name))) {
+        const s = fs.statSync(p);
+        files.push({ p, html: f.name.endsWith('.html'), sign: `${p}:${s.mtimeMs}:${s.size}` });
       }
     }
   };
-  try { if (dir) visit(dir, 0); } catch (e) { console.error('traductions, site :', e.message); }
-  // Les échappements JavaScript et les espaces insécables ne comptent pas.
-  const text = plain(parts.join('\n').replace(/\\u00a0|\\u202f/g, ' ').replace(/\\[nt]/g, ' ').replace(/\\(['"`])/g, '$1').replace(/[\u00a0\u202f]/g, ' '));
-  index = { text, at: Date.now(), pages };
-  return index;
+  if (dir) visit(dir, 0);
+  return files;
+}
+
+/**
+ * Les fichiers du site réunis en un texte où chercher. Regardé toutes les 10 minutes au plus, refait seulement si un fichier
+ * a changé (une mise en ligne y entre vite), et un fichier à la fois : d'un bloc, ces 9 Mo figeaient le site deux secondes.
+ */
+async function siteIndex() {
+  if (Date.now() - index.at < 10 * 60_000) return index;
+  building ??= (async () => {
+    try {
+      const files = siteFiles(), sign = files.map((f) => f.sign).join('\n');
+      if (sign !== index.sign) {
+        const parts = [], pages = [];
+        for (const f of files) {
+          const s = await fs.promises.readFile(f.p, 'utf8');
+          if (f.html) pages.push(s);
+          // Les échappements JavaScript et les espaces insécables ne comptent pas.
+          parts.push(plain((f.html ? decode(s) : s).replace(/\\u00a0|\\u202f/g, ' ').replace(/\\[nt]/g, ' ').replace(/\\(['"`])/g, '$1')));
+          await breathe();
+        }
+        index = { text: parts.join(' '), at: 0, sign, pages };
+        absents.clear();
+      }
+    } catch (e) { console.error('traductions, site :', e.message); }
+    index.at = Date.now();
+    return index;
+  })().finally(() => { building = null; });
+  return building;
 }
 
 /** Un texte à traduire : des lettres en minuscules (pas un nom de marque en capitales), pas du code. */
@@ -100,9 +127,10 @@ const looksLikeText = (t) => t.length >= 2 && t.length <= 400 && /[a-zà-ÿ]{2}/
   && !/^(https?:|\/|#|\.)/.test(t);
 
 /** Les textes des pages HTML du site, comme i18n.js les voit (un nœud de texte ou un attribut à la fois). */
-function pageTexts() {
+async function pageTexts() {
   const out = new Set();
-  for (const html of siteIndex().pages) {
+  for (const html of (await siteIndex()).pages) {
+    await breathe();
     const body = html.replace(/<script\b[\s\S]*?<\/script>/gi, ' ').replace(/<style\b[\s\S]*?<\/style>/gi, ' ')
       .replace(/<!--[\s\S]*?-->/g, ' ').replace(/<svg\b[\s\S]*?<\/svg>/gi, ' ');
     for (const m of body.matchAll(/\b(?:placeholder|title|aria-label|alt)="([^"]*)"/g)) out.add(plain(decode(m[1])));
@@ -113,17 +141,21 @@ function pageTexts() {
 
 let soon = null;
 /** Met des textes en attente de traduction (seulement ceux du site, pas encore traduits). Rend le nombre ajouté. */
-export function queueSite(texts, { checkSite = true } = {}) {
+export async function queueSite(texts, { checkSite = true } = {}) {
   const known = manualKeys();
-  const site = checkSite ? siteIndex().text : '';
   const pending = get('SELECT COUNT(*) AS n FROM site_en WHERE en IS NULL').n;
-  let added = 0;
+  const seen = (t) => get('SELECT 1 AS yes FROM site_en WHERE fr = ?', t) || get('SELECT 1 AS yes FROM fiches_en WHERE fr = ?', t);
+  let added = 0, turn = 0;
   for (const raw of texts) {
     const t = plain(String(raw || ''));
     if (pending + added >= 3000) break;
-    if (!looksLikeText(t) || known.has(t)) continue;
-    if (checkSite && !site.includes(t)) continue;
-    if (get('SELECT 1 AS yes FROM site_en WHERE fr = ?', t) || get('SELECT 1 AS yes FROM fiches_en WHERE fr = ?', t)) continue;
+    if (!looksLikeText(t) || known.has(t) || absents.has(t) || seen(t)) continue;
+    if (checkSite) {
+      const { text } = await siteIndex();
+      if (!text.includes(t)) { if (absents.size < 5000) absents.add(t); await breathe(); continue; }
+    }
+    if (++turn % 20 === 0) await breathe();
+    if (seen(t)) continue; // ajouté entre-temps par une autre visite
     run('INSERT INTO site_en (fr, asked_at) VALUES (?, ?)', t, now());
     added++;
   }
@@ -200,15 +232,15 @@ export function mountTraductions(app) {
       .send(`window.ONIRIQUE_EN_FICHES = ${JSON.stringify({ ...siteEn(), ...fichesEn() }).replace(/</g, '\\u003c')};\n`);
   });
   // Les textes qu'une page anglaise n'a pas su traduire (i18n.js) : retenus s'ils sont écrits dans le site.
-  app.post('/api/i18n-manque', (req, res) => {
+  app.post('/api/i18n-manque', wrap(async (req, res) => {
     rateLimit(`i18n:${req.ip}`, 40, 60 * 60_000);
     const texts = Array.isArray(req.body?.textes) ? req.body.textes.slice(0, 80).filter((t) => typeof t === 'string') : [];
-    res.json({ added: queueSite(texts) });
-  });
+    res.json({ added: await queueSite(texts) });
+  }));
   // Un passage peu après le démarrage (avec les textes des pages HTML), puis toutes les 15 minutes : un plugin publié ou
   // une nouvelle page est en anglais dans le quart d'heure.
   if (process.env.NODE_ENV !== 'test') {
-    setTimeout(() => { try { queueSite(pageTexts(), { checkSite: false }); } catch (e) { console.error('traductions, pages :', e.message); } translateMissing(); }, 20_000).unref();
+    setTimeout(async () => { try { await queueSite(await pageTexts(), { checkSite: false }); } catch (e) { console.error('traductions, pages :', e.message); } translateMissing(); }, 20_000).unref();
     setInterval(() => translateMissing(), 15 * 60_000).unref();
   }
 }
