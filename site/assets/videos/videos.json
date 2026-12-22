@@ -4,6 +4,7 @@
   "items": [
    {
     "src": "deesser-auto-60.mp4",
+    "w": 2360, "h": 840, "poster": "affiches/deesser-auto-60.webp?v=2890faee",
     "fr": {
      "kicker": "Mode AUTO",
      "title": "Seulement ce que tu coches",
@@ -25,6 +26,7 @@
    },
    {
     "src": "deesser-reglages-60.mp4",
+    "w": 1888, "h": 1120, "poster": "affiches/deesser-reglages-60.webp?v=16a5709e",
     "fr": {
      "kicker": "Mode AUTO",
      "title": "LISTEN, RANGE, CLARITY, PAN S",
@@ -46,6 +48,7 @@
    },
    {
     "src": "deesser-manuel-60.mp4",
+    "w": 1888, "h": 1120, "poster": "affiches/deesser-manuel-60.webp?v=cc8054ac",
     "fr": {
      "kicker": "Mode MANUEL",
      "title": "Chaque S, à la main",
@@ -65,6 +68,7 @@
    },
    {
     "src": "deesser-timeline-60.mp4",
+    "w": 1888, "h": 1120, "poster": "affiches/deesser-timeline-60.webp?v=05fe8741",
     "fr": {
      "kicker": "Mode MANUEL",
      "title": "Toute la prise, chaque son à sa place",
@@ -93,6 +97,7 @@
   "items": [
    {
     "src": "f76-compresse.mp4",
+    "w": 1888, "h": 1024, "poster": "affiches/f76-compresse.webp?v=2ec72657",
     "fr": {
      "kicker": "Le compresseur FET",
      "title": "Pousse INPUT, il compresse",
@@ -112,6 +117,7 @@
    },
    {
     "src": "f76-versions.mp4",
+    "w": 1888, "h": 1024, "poster": "affiches/f76-versions.webp?v=352dcb80",
     "fr": {
      "kicker": "Deux versions",
      "title": "BLACK ou BLUE",
@@ -131,6 +137,7 @@
    },
    {
     "src": "f76-mix.mp4",
+    "w": 1888, "h": 1024, "poster": "affiches/f76-mix.webp?v=ff7c90b4",
     "fr": {
      "kicker": "En bas",
      "title": "MIX et OVERSAMPLING",
@@ -159,6 +166,7 @@
   "items": [
    {
     "src": "l2a-niveler.mp4?v=2",
+    "w": 1888, "h": 1024, "poster": "affiches/l2a-niveler.webp?v=7aeac192",
     "fr": {
      "kicker": "Le compresseur optique",
      "title": "Deux boutons suffisent",
@@ -178,6 +186,7 @@
    },
    {
     "src": "l2a-modeles.mp4",
+    "w": 1888, "h": 1024, "poster": "affiches/l2a-modeles.webp?v=5786860c",
     "fr": {
      "kicker": "Quatre modèles",
      "title": "TUBE, GRAY, SILVER, L2",
@@ -197,6 +206,7 @@
    },
    {
     "src": "l2a-modes.mp4?v=2",
+    "w": 1888, "h": 1024, "poster": "affiches/l2a-modes.webp?v=e1da4568",
     "fr": {
      "kicker": "Deux modes",
      "title": "COMPRESS ou LIMIT",
@@ -216,6 +226,7 @@
    },
    {
     "src": "l2a-mix.mp4?v=2",
+    "w": 1888, "h": 1024, "poster": "affiches/l2a-mix.webp?v=8d31ed16",
     "fr": {
      "kicker": "En bas",
      "title": "MIX et OVERSAMPLING",
@@ -244,6 +255,7 @@
   "items": [
    {
     "src": "vb-automix-60s.mp4",
+    "w": 1712, "h": 1046, "poster": "affiches/vb-automix-60s.webp?v=eff08d77",
     "fr": {
      "kicker": "AUTO MIX",
      "title": "Dis-lui ce que tu veux entendre",
@@ -263,6 +275,7 @@
    },
    {
     "src": "vb-roles-60s.mp4",
+    "w": 1712, "h": 1046, "poster": "affiches/vb-roles-60s.webp?v=f37a64bc",
     "fr": {
      "kicker": "Chaque voix à sa place",
      "title": "LEAD, BACKS, ADLIBS, DOUBLES",
@@ -282,6 +295,7 @@
    },
    {
     "src": "vb-simple-60s.mp4",
+    "w": 1712, "h": 1046, "poster": "affiches/vb-simple-60s.webp?v=78bea68f",
     "fr": {
      "kicker": "Affiner",
      "title": "Comme tu parlerais à ton ingé",
@@ -301,6 +315,7 @@
    },
    {
     "src": "vb-chaine-60s.mp4",
+    "w": 1712, "h": 1046, "poster": "affiches/vb-chaine-60s.webp?v=9f7d9934",
     "fr": {
      "kicker": "Toute la chaîne",
      "title": "Module par module, à l'oreille",
@@ -320,6 +335,7 @@
    },
    {
     "src": "vb-deesser-60s.mp4",
+    "w": 1712, "h": 1046, "poster": "affiches/vb-deesser-60s.webp?v=1165a2da",
     "fr": {
      "kicker": "DE-ESSER",
      "title": "La lettre de chaque son",
@@ -339,6 +355,7 @@
    },
    {
     "src": "vb-tuner-60s.mp4",
+    "w": 1712, "h": 1046, "poster": "affiches/vb-tuner-60s.webp?v=5ccddc97",
     "fr": {
      "kicker": "ONIRIQUE TUNER",
      "title": "Instantané quand tu le veux",
@@ -358,6 +375,7 @@
    },
    {
     "src": "vb-modules-60s.mp4",
+    "w": 1712, "h": 1046, "poster": "affiches/vb-modules-60s.webp?v=d6b403b9",
     "fr": {
      "kicker": "Les modules",
      "title": "Tout ce qu'il faut pour une voix",
@@ -386,6 +404,7 @@
   "items": [
    {
     "src": "opto-son.mp4",
+    "w": 1810, "h": 790, "poster": "affiches/opto-son.webp?v=a1ef4401",
     "fr": {
      "kicker": "Optique à lampe",
      "title": "Une compression qui a de la mémoire",
@@ -405,6 +424,7 @@
    },
    {
     "src": "opto-generation.mp4",
+    "w": 1810, "h": 790, "poster": "affiches/opto-generation.webp?v=8db64b5a",
     "fr": {
      "kicker": "GENERATION",
      "title": "mk I ou mk II",
@@ -424,6 +444,7 @@
    },
    {
     "src": "opto-reglages.mp4",
+    "w": 1810, "h": 790, "poster": "affiches/opto-reglages.webp?v=9c15d7a7",
     "fr": {
      "kicker": "Les réglages",
      "title": "RATIO, ATTACK, RELEASE",
@@ -443,6 +464,7 @@
    },
    {
     "src": "opto-mix.mp4",
+    "w": 1810, "h": 790, "poster": "affiches/opto-mix.webp?v=33059a12",
     "fr": {
      "kicker": "L'unité de mix",
      "title": "LOW CUT et PARALLEL COMP.",
@@ -462,6 +484,7 @@
    },
    {
     "src": "opto-barre.mp4",
+    "w": 1810, "h": 790, "poster": "affiches/opto-barre.webp?v=1c7ad845",
     "fr": {
      "kicker": "La barre ONIRIQUE",
      "title": "Presets, A/B, copier-coller",
@@ -481,6 +504,7 @@
    },
    {
     "src": "opto-ergonomie.mp4",
+    "w": 1810, "h": 790, "poster": "affiches/opto-ergonomie.webp?v=f8fe1c34",
     "fr": {
      "kicker": "Sous la main",
      "title": "Tout se règle vite",
@@ -509,6 +533,7 @@
   "items": [
    {
     "src": "vision-bandes-60.mp4",
+    "w": 1820, "h": 1260, "poster": "affiches/vision-bandes-60.webp?v=ab948770",
     "fr": {
      "kicker": "Quatre bandes",
      "title": "Comme un EQ, dans la fenêtre",
@@ -528,6 +553,7 @@
    },
    {
     "src": "vision-current-60.mp4",
+    "w": 1820, "h": 1260, "poster": "affiches/vision-current-60.webp?v=5e7d8301",
     "fr": {
      "kicker": "Le mouvement",
      "title": "CURRENT, DRIFT, LEAN",
@@ -547,6 +573,7 @@
    },
    {
     "src": "vision-saturation-60.mp4",
+    "w": 1820, "h": 1260, "poster": "affiches/vision-saturation-60.webp?v=067fda4c",
     "fr": {
      "kicker": "La couleur",
      "title": "TAPE, TUBE, TRANS",
@@ -566,6 +593,7 @@
    },
    {
     "src": "vision-nettoyage-60.mp4",
+    "w": 1820, "h": 1260, "poster": "affiches/vision-nettoyage-60.webp?v=e8144fa9",
     "fr": {
      "kicker": "Le nettoyage",
      "title": "BOXY, HARSH, filtres",
@@ -594,6 +622,7 @@
   "items": [
    {
     "src": "eclipse-boost-60.mp4",
+    "w": 1800, "h": 1200, "poster": "affiches/eclipse-boost-60.webp?v=bed0444f",
     "fr": {
      "kicker": "EQ parallèle",
      "title": "Pousse franchement, ça reste ouvert",
@@ -613,6 +642,7 @@
    },
    {
     "src": "eclipse-contour-60.mp4",
+    "w": 1800, "h": 1200, "poster": "affiches/eclipse-contour-60.webp?v=800902c3",
     "fr": {
      "kicker": "MID CONTOUR",
      "title": "Les médiums d'un seul geste",
@@ -632,6 +662,7 @@
    },
    {
     "src": "eclipse-ms-60.mp4",
+    "w": 1800, "h": 1200, "poster": "affiches/eclipse-ms-60.webp?v=56afc4b3",
     "fr": {
      "kicker": "Centre et côtés",
      "title": "M/S et OFFSET",
@@ -651,6 +682,7 @@
    },
    {
     "src": "eclipse-couleur-60.mp4",
+    "w": 1800, "h": 1200, "poster": "affiches/eclipse-couleur-60.webp?v=89a3499d",
     "fr": {
      "kicker": "La couleur",
      "title": "XFORMER, DRIVE, ANALOG",
@@ -670,6 +702,7 @@
    },
    {
     "src": "eclipse-ecoute-60.mp4",
+    "w": 1800, "h": 1200, "poster": "affiches/eclipse-ecoute-60.webp?v=91a79ddf",
     "fr": {
      "kicker": "Contrôler ton travail",
      "title": "DELTA, MONO, WIDTH",
@@ -698,6 +731,7 @@
   "items": [
    {
     "src": "halo-seuil-60.mp4",
+    "w": 1760, "h": 960, "poster": "affiches/halo-seuil-60.webp?v=b4234592",
     "fr": {
      "kicker": "Limiteur des aigus",
      "title": "Une seule bande, limitée",
@@ -717,6 +751,7 @@
    },
    {
     "src": "halo-bande-60.mp4",
+    "w": 1760, "h": 960, "poster": "affiches/halo-bande-60.webp?v=23380b90",
     "fr": {
      "kicker": "La bande",
      "title": "Deux drapeaux sur l'analyseur",
@@ -736,6 +771,7 @@
    },
    {
     "src": "halo-attaque-60.mp4",
+    "w": 1760, "h": 960, "poster": "affiches/halo-attaque-60.webp?v=72f1cf4a",
     "fr": {
      "kicker": "Le temps de réaction",
      "title": "Pas de millisecondes",
@@ -755,6 +791,7 @@
    },
    {
     "src": "halo-stereo-60.mp4",
+    "w": 1760, "h": 960, "poster": "affiches/halo-stereo-60.webp?v=f2a35572",
     "fr": {
      "kicker": "La stéréo",
      "title": "L/R ou M/S",
@@ -774,6 +811,7 @@
    },
    {
     "src": "halo-paralimit-60.mp4",
+    "w": 1760, "h": 960, "poster": "affiches/halo-paralimit-60.webp?v=2938a85a",
     "fr": {
      "kicker": "PARALIMIT",
      "title": "De l'air, sans la harshness",
@@ -793,6 +831,7 @@
    },
    {
     "src": "halo-ecoute-60.mp4",
+    "w": 1760, "h": 960, "poster": "affiches/halo-ecoute-60.webp?v=a53af38d",
     "fr": {
      "kicker": "L'écoute",
      "title": "DELTA et MATCH",
@@ -821,6 +860,7 @@
   "items": [
    {
     "src": "n73-grain.mp4",
+    "w": 780, "h": 1466, "poster": "affiches/n73-grain.webp?v=b520d9c3",
     "fr": {
      "kicker": "Préampli",
      "title": "Le grain du 1073",
@@ -840,6 +880,7 @@
    },
    {
     "src": "n73-eq.mp4",
+    "w": 780, "h": 1466, "poster": "affiches/n73-eq.webp?v=76031530",
     "fr": {
      "kicker": "Égaliseur",
      "title": "La façade d'origine",
@@ -868,6 +909,7 @@
   "items": [
    {
     "src": "eq-bandes-60s.mp4",
+    "w": 1600, "h": 916, "poster": "affiches/eq-bandes-60s.webp?v=de5d82d2",
     "fr": {
      "kicker": "Huit bandes",
      "title": "Directement sur l'analyseur",
@@ -887,6 +929,7 @@
    },
    {
     "src": "eq-dyn-60s.mp4",
+    "w": 1600, "h": 916, "poster": "affiches/eq-dyn-60s.webp?v=d8388411",
     "fr": {
      "kicker": "Dynamique",
      "title": "GAIN et RANGE, séparés",
@@ -906,6 +949,7 @@
    },
    {
     "src": "eq-follow-60s.mp4",
+    "w": 1600, "h": 916, "poster": "affiches/eq-follow-60s.webp?v=a51beb53",
     "fr": {
      "kicker": "FOLLOW",
      "title": "La bande suit la voix",
@@ -925,6 +969,7 @@
    },
    {
     "src": "eq-selection-60s.mp4",
+    "w": 1600, "h": 916, "poster": "affiches/eq-selection-60s.webp?v=6eb8d967",
     "fr": {
      "kicker": "Plusieurs bandes",
      "title": "Sélection, annuler, valeurs au clavier",
@@ -944,6 +989,7 @@
    },
    {
     "src": "eq-instances-60s.mp4",
+    "w": 1600, "h": 916, "poster": "affiches/eq-instances-60s.webp?v=7fecc284",
     "fr": {
      "kicker": "INSTANCES",
      "title": "Toute ta session, une fenêtre",
@@ -972,6 +1018,7 @@
   "items": [
    {
     "src": "tuner-correction-60.mp4",
+    "w": 1400, "h": 994, "poster": "affiches/tuner-correction-60.webp?v=852749db",
     "fr": {
      "kicker": "Autotune",
      "title": "Naturel ou effet robot",
@@ -991,6 +1038,7 @@
    },
    {
     "src": "tuner-algorithme-60.mp4",
+    "w": 1400, "h": 994, "poster": "affiches/tuner-algorithme-60.webp?v=766d21e6",
     "fr": {
      "kicker": "L'algorithme",
      "title": "ONIRIQUE ou NEW",
@@ -1010,6 +1058,7 @@
    },
    {
     "src": "tuner-modes-60.mp4",
+    "w": 1400, "h": 994, "poster": "affiches/tuner-modes-60.webp?v=d23e0b11",
     "fr": {
      "kicker": "LIVE ou HQ",
      "title": "Pour enregistrer, pour mixer",
@@ -1029,6 +1078,7 @@
    },
    {
     "src": "tuner-timbre-60.mp4",
+    "w": 1400, "h": 994, "poster": "affiches/tuner-timbre-60.webp?v=3bde30d2",
     "fr": {
      "kicker": "Le timbre",
      "title": "Formant, Throat, vocodeur",
@@ -1057,6 +1107,7 @@
   "items": [
    {
     "src": "spacer-pocket.mp4",
+    "w": 1534, "h": 952, "poster": "affiches/spacer-pocket.webp?v=0f1fb35b",
     "fr": {
      "kicker": "Vocal Pocket",
      "title": "De la place pour la voix",
@@ -1076,6 +1127,7 @@
    },
    {
     "src": "spacer-space.mp4",
+    "w": 1534, "h": 952, "poster": "affiches/spacer-space.webp?v=299c94be",
     "fr": {
      "kicker": "Space et Restore",
      "title": "Largeur et énergie",
@@ -1104,6 +1156,7 @@
   "items": [
    {
     "src": "riser-capture-60.mp4",
+    "w": 1100, "h": 1108, "poster": "affiches/riser-capture-60.webp?v=7d3be939",
     "fr": {
      "kicker": "Capture",
      "title": "Lance la lecture, la montée est prête",
@@ -1123,6 +1176,7 @@
    },
    {
     "src": "riser-reglages-60.mp4",
+    "w": 1100, "h": 1108, "poster": "affiches/riser-reglages-60.webp?v=c9c4b8bb",
     "fr": {
      "kicker": "Les réglages",
      "title": "Durée et effets en un clic",
@@ -1151,6 +1205,7 @@
   "items": [
    {
     "src": "mini-comp-60.mp4",
+    "w": 1500, "h": 926, "poster": "affiches/mini-comp-60.webp?v=5448730d",
     "fr": {
      "kicker": "Tout-en-un",
      "title": "Une compression qui tient la voix",
@@ -1170,6 +1225,7 @@
    },
    {
     "src": "mini-sections-60.mp4",
+    "w": 1500, "h": 926, "poster": "affiches/mini-sections-60.webp?v=cd158a44",
     "fr": {
      "kicker": "L'essentiel",
      "title": "Clean, EQ, FX, Delay, Reverb",
@@ -1198,6 +1254,7 @@
   "items": [
    {
     "src": "verb-espaces.mp4",
+    "w": 1534, "h": 1154, "poster": "affiches/verb-espaces.webp?v=fb0e0215",
     "fr": {
      "kicker": "Six espaces",
      "title": "Le portail",
@@ -1217,6 +1274,7 @@
    },
    {
     "src": "verb-faconner.mp4",
+    "w": 1534, "h": 1154, "poster": "affiches/verb-faconner.webp?v=a43db681",
     "fr": {
      "kicker": "La façonner",
      "title": "EQ, DUCKING, CLEAN, INFINITE",
@@ -1236,6 +1294,7 @@
    },
    {
     "src": "verb-rythme.mp4",
+    "w": 1534, "h": 1154, "poster": "affiches/verb-rythme.webp?v=acb43134",
     "fr": {
      "kicker": "Au tempo",
      "title": "STUTTER et PULSE",
@@ -1264,6 +1323,7 @@
   "items": [
    {
     "src": "echo-character.mp4",
+    "w": 1624, "h": 1008, "poster": "affiches/echo-character.webp?v=4e3d708a",
     "fr": {
      "kicker": "CHARACTER",
      "title": "Du numérique pur à la bande usée",
@@ -1283,6 +1343,7 @@
    },
    {
     "src": "echo-echo.mp4",
+    "w": 1624, "h": 1008, "poster": "affiches/echo-echo.webp?v=5f7e0a9f",
     "fr": {
      "kicker": "ECHO",
      "title": "TIME, FEEDBACK, têtes, FREEZE",
@@ -1302,6 +1363,7 @@
    },
    {
     "src": "echo-colour.mp4",
+    "w": 1624, "h": 1008, "poster": "affiches/echo-colour.webp?v=7e3af255",
     "fr": {
      "kicker": "COLOUR",
      "title": "PITCH, WOBBLE, PING-PONG, SPACE",
@@ -1330,6 +1392,7 @@
   "items": [
    {
     "src": "based-chaine.mp4",
+    "w": 1400, "h": 1064, "poster": "affiches/based-chaine.webp?v=cdc5c17f",
     "fr": {
      "kicker": "La chaîne",
      "title": "L'ordre se change sans clic",
@@ -1349,6 +1412,7 @@
    },
    {
     "src": "based-modules.mp4",
+    "w": 1400, "h": 1064, "poster": "affiches/based-modules.webp?v=d16da8d1",
     "fr": {
      "kicker": "Les modules",
      "title": "Saturation, 1176, SSL",
@@ -1377,6 +1441,7 @@
   "items": [
    {
     "src": "glue-comp.mp4",
+    "w": 552, "h": 1202, "poster": "affiches/glue-comp.webp?v=87e4518b",
     "fr": {
      "kicker": "Le compresseur de bus",
      "title": "Celui qui colle les mix",
@@ -1396,6 +1461,7 @@
    },
    {
     "src": "glue-reglages.mp4",
+    "w": 552, "h": 1202, "poster": "affiches/glue-reglages.webp?v=fdf1c362",
     "fr": {
      "kicker": "Les réglages",
      "title": "ATTACK, RELEASE AUTO, SC FILTER, MIX",
@@ -1415,6 +1481,7 @@
    },
    {
     "src": "glue-fade.mp4",
+    "w": 552, "h": 1202, "poster": "affiches/glue-fade.webp?v=760daa2c",
     "fr": {
      "kicker": "AUTO FADE",
      "title": "Le fondu de la console",
@@ -1443,6 +1510,7 @@
   "items": [
    {
     "src": "weight-bas.mp4",
+    "w": 1798, "h": 602, "poster": "affiches/weight-bas.webp?v=4c21555c",
     "fr": {
      "kicker": "LOW FREQUENCY",
      "title": "Un bas qui pèse",
@@ -1462,6 +1530,7 @@
    },
    {
     "src": "weight-haut.mp4",
+    "w": 1798, "h": 602, "poster": "affiches/weight-haut.webp?v=6bb77529",
     "fr": {
      "kicker": "HIGH FREQUENCY",
      "title": "Un haut qui respire",
@@ -1490,6 +1559,7 @@
   "items": [
    {
     "src": "massif-graves.mp4",
+    "w": 1960, "h": 640, "poster": "affiches/massif-graves.webp?v=7ff24c76",
     "fr": {
      "kicker": "Graves et bas-médium",
      "title": "Le réseau passif, tel quel",
@@ -1509,6 +1579,7 @@
    },
    {
     "src": "massif-aigus.mp4",
+    "w": 1960, "h": 640, "poster": "affiches/massif-aigus.webp?v=5113b2d2",
     "fr": {
      "kicker": "Aigus et haut-médium",
      "title": "Passif et classe A",
@@ -1537,6 +1608,7 @@
   "items": [
    {
     "src": "double-scene.mp4",
+    "w": 1490, "h": 720, "poster": "affiches/double-scene.webp?v=a148c688",
     "fr": {
      "kicker": "La scène",
      "title": "Quatre doubles, à la souris",
@@ -1556,6 +1628,7 @@
    },
    {
     "src": "double-pitch.mp4",
+    "w": 1490, "h": 720, "poster": "affiches/double-pitch.webp?v=d229d899",
     "fr": {
      "kicker": "PITCH, FORMANT, DRIFT",
      "title": "Des doubles qui vivent",
@@ -1575,6 +1648,7 @@
    },
    {
     "src": "double-manip.mp4",
+    "w": 1490, "h": 720, "poster": "affiches/double-manip.webp?v=1d7006ef",
     "fr": {
      "kicker": "MANIPULATE",
      "title": "Un manipulateur de voix complet",
@@ -1603,6 +1677,7 @@
   "items": [
    {
     "src": "mod-circuit.mp4",
+    "w": 1612, "h": 896, "poster": "affiches/mod-circuit.webp?v=4ff8faee",
     "fr": {
      "kicker": "CIRCUIT",
      "title": "Du numérique parfait au BBD",
@@ -1622,6 +1697,7 @@
    },
    {
     "src": "mod-mouvement.mp4",
+    "w": 1612, "h": 896, "poster": "affiches/mod-mouvement.webp?v=1804a5bf",
     "fr": {
      "kicker": "DENSITY et MODULATION",
      "title": "Jusqu'à huit voix",
@@ -1641,6 +1717,7 @@
    },
    {
     "src": "mod-texture.mp4",
+    "w": 1612, "h": 896, "poster": "affiches/mod-texture.webp?v=ecb7dbbd",
     "fr": {
      "kicker": "INTENSITY et TEXTURE",
      "title": "Métallique, liquide, sale",
@@ -1669,6 +1746,7 @@
   "items": [
    {
     "src": "reso-depth.mp4",
+    "w": 1676, "h": 962, "poster": "affiches/reso-depth.webp?v=c260a40f",
     "fr": {
      "kicker": "Les résonances",
      "title": "Seulement quand elles sont là",
@@ -1688,6 +1766,7 @@
    },
    {
     "src": "reso-courbe.mp4",
+    "w": 1676, "h": 962, "poster": "affiches/reso-courbe.webp?v=e00730f1",
     "fr": {
      "kicker": "La sensibilité",
      "title": "Où travailler, où épargner",
@@ -1716,6 +1795,7 @@
   "items": [
    {
     "src": "meter-mesure.mp4",
+    "w": 1400, "h": 780, "poster": "affiches/meter-mesure.webp?v=25cd2e51",
     "fr": {
      "kicker": "Avant d'exporter",
      "title": "Tout, en images autant qu'en chiffres",
@@ -1735,6 +1815,7 @@
    },
    {
     "src": "meter-spectre.mp4",
+    "w": 1400, "h": 780, "poster": "affiches/meter-spectre.webp?v=5912091a",
     "fr": {
      "kicker": "SPECTRUM",
      "title": "La forme d'un titre fini",
@@ -1763,6 +1844,7 @@
   "items": [
    {
     "src": "punch-bandes.mp4",
+    "w": 1540, "h": 822, "poster": "affiches/punch-bandes.webp?v=ca279520",
     "fr": {
      "kicker": "Transients multibande",
      "title": "Le début et la fin de chaque coup",
@@ -1782,6 +1864,7 @@
    },
    {
     "src": "punch-sortie.mp4",
+    "w": 1540, "h": 822, "poster": "affiches/punch-sortie.webp?v=fe9df1ba",
     "fr": {
      "kicker": "Écoute et sortie",
      "title": "Delta, Width, Mix",
@@ -1810,6 +1893,7 @@
   "items": [
    {
     "src": "pitch-transfer.mp4",
+    "w": 1200, "h": 770, "poster": "affiches/pitch-transfer.webp?v=6a443aa4",
     "fr": {
      "kicker": "La prise",
      "title": "Découpée en notes",
@@ -1829,6 +1913,7 @@
    },
    {
     "src": "pitch-correction.mp4",
+    "w": 1200, "h": 770, "poster": "affiches/pitch-correction.webp?v=521b9425",
     "fr": {
      "kicker": "La justesse",
      "title": "D'un geste ou à la main",
@@ -1857,6 +1942,7 @@
   "items": [
    {
     "src": "multib-bandes-60.mp4",
+    "w": 1888, "h": 1024, "poster": "affiches/multib-bandes-60.webp?v=926a29af",
     "fr": {
      "kicker": "Quatre bandes",
      "title": "Tout se règle dans l'écran",
@@ -1876,6 +1962,7 @@
    },
    {
     "src": "multib-reglages-60.mp4",
+    "w": 1888, "h": 1024, "poster": "affiches/multib-reglages-60.webp?v=7f5f37c0",
     "fr": {
      "kicker": "Les réglages",
      "title": "THRESHOLD, ATTACK, RELEASE",
@@ -1904,6 +1991,7 @@
   "items": [
    {
     "src": "enhancer-preampli.mp4",
+    "w": 1060, "h": 598, "poster": "affiches/enhancer-preampli.webp?v=70befd1b",
     "fr": {
      "kicker": "Tube preamp",
      "title": "La voix dans la lampe",
@@ -1923,6 +2011,7 @@
    },
    {
     "src": "enhancer-console.mp4",
+    "w": 1060, "h": 598, "poster": "affiches/enhancer-console.webp?v=a184e0ce",
     "fr": {
      "kicker": "Console EQ",
      "title": "Quatre bandes, réglées pour la voix",
@@ -1942,6 +2031,7 @@
    },
    {
     "src": "enhancer-gain.mp4",
+    "w": 1060, "h": 598, "poster": "affiches/enhancer-gain.webp?v=4f5ad407",
     "fr": {
      "kicker": "Niveleur et effets",
      "title": "Tenue, ouverture, plaque",
@@ -1970,6 +2060,7 @@
   "items": [
    {
     "src": "prisme-vues.mp4",
+    "w": 1190, "h": 690, "poster": "affiches/prisme-vues.webp?v=c9ff19dc",
     "fr": {
      "kicker": "Quatre vues",
      "title": "Fréquence, position, niveaux",
@@ -1989,6 +2080,7 @@
    },
    {
     "src": "prisme-lecture.mp4",
+    "w": 1190, "h": 690, "poster": "affiches/prisme-lecture.webp?v=a00b149e",
     "fr": {
      "kicker": "Lire dans le détail",
      "title": "La valeur exacte, d'un clic",
@@ -2017,6 +2109,7 @@
   "items": [
    {
     "src": "stream-envoi.mp4",
+    "w": 1200, "h": 680, "poster": "affiches/stream-envoi.webp?v=51376383",
     "fr": {
      "kicker": "Le son de ton DAW",
      "title": "Ta session dans Discord",
@@ -2036,6 +2129,7 @@
    },
    {
     "src": "stream-echo.mp4",
+    "w": 1200, "h": 680, "poster": "affiches/stream-echo.webp?v=34800bcc",
     "fr": {
      "kicker": "Sortie et ECHO GUARD",
      "title": "Sans larsen",
@@ -2064,6 +2158,7 @@
   "items": [
    {
     "src": "player-sync.mp4",
+    "w": 960, "h": 540, "poster": "affiches/player-sync.webp?v=b53c9be0",
     "fr": {
      "kicker": "SYNC",
      "title": "Calée sur ta lecture",
@@ -2083,6 +2178,7 @@
    },
    {
     "src": "player-formats.mp4",
+    "w": 450, "h": 800, "poster": "affiches/player-formats.webp?v=6ef06bb8",
     "fr": {
      "kicker": "Tous les formats",
      "title": "Un clip, un film, un TikTok",
@@ -2111,6 +2207,7 @@
   "items": [
    {
     "src": "bloom-mots.mp4",
+    "w": 600, "h": 750, "poster": "affiches/bloom-mots.webp?v=288f9feb",
     "fr": {
      "kicker": "Six mots",
      "title": "Pas de fréquences, des mots",
@@ -2130,6 +2227,7 @@
    },
    {
     "src": "bloom-enhance.mp4",
+    "w": 600, "h": 750, "poster": "affiches/bloom-enhance.webp?v=8e9c02c6",
     "fr": {
      "kicker": "ENHANCE, SPACE, MIX",
      "title": "Plus dense, plus large, sans rien casser",
@@ -2158,6 +2256,7 @@
   "items": [
    {
     "src": "aether-amount-60s.mp4",
+    "w": 1398, "h": 758, "poster": "affiches/aether-amount-60s.webp?v=11c95ab2",
     "fr": {
      "kicker": "Le bouton magique",
      "title": "AMOUNT",
@@ -2177,6 +2276,7 @@
    },
    {
     "src": "aether-tons-60s.mp4",
+    "w": 1398, "h": 758, "poster": "affiches/aether-tons-60s.webp?v=8c31a5ed",
     "fr": {
      "kicker": "Ton son",
      "title": "LOW, LOW MID, HIGH MID, HIGH",
@@ -2196,6 +2296,7 @@
    },
    {
     "src": "aether-delta-60s.mp4",
+    "w": 1398, "h": 758, "poster": "affiches/aether-delta-60s.webp?v=fe6ad108",
     "fr": {
      "kicker": "Ce qu'il change",
      "title": "DELTA, ATTACK, RELEASE",
@@ -2224,6 +2325,7 @@
   "items": [
    {
     "src": "onecomp-styles-60s.mp4",
+    "w": 1398, "h": 962, "poster": "affiches/onecomp-styles-60s.webp?v=8b2da07a",
     "fr": {
      "kicker": "27 styles",
      "title": "FET, OPTICAL, VCA, TUBE, MODERN",
@@ -2243,6 +2345,7 @@
    },
    {
     "src": "onecomp-temps-60s.mp4",
+    "w": 1398, "h": 962, "poster": "affiches/onecomp-temps-60s.webp?v=f940d345",
     "fr": {
      "kicker": "Ta vitesse",
      "title": "ATTACK, RELEASE",
@@ -2262,6 +2365,7 @@
    },
    {
     "src": "onecomp-chaine-60s.mp4",
+    "w": 1398, "h": 962, "poster": "affiches/onecomp-chaine-60s.webp?v=67b7b852",
     "fr": {
      "kicker": "La chaîne",
      "title": "Jusqu'à 8 compresseurs",
@@ -2281,6 +2385,7 @@
    },
    {
     "src": "onecomp-character-60s.mp4",
+    "w": 1398, "h": 962, "poster": "affiches/onecomp-character-60s.webp?v=bf01b7a2",
     "fr": {
      "kicker": "La couleur",
      "title": "CHARACTER",
@@ -2300,6 +2405,7 @@
    },
    {
     "src": "onecomp-sidechain-60s.mp4",
+    "w": 1400, "h": 1244, "poster": "affiches/onecomp-sidechain-60s.webp?v=e52004f9",
     "fr": {
      "kicker": "Ce qu'il écoute",
      "title": "SIDE CHAIN",
@@ -2328,6 +2434,7 @@
   "items": [
    {
     "src": "session-pistes-60.mp4",
+    "w": 1440, "h": 900, "poster": "affiches/session-pistes-60.webp?v=6eda1c16",
     "fr": {
      "kicker": "Tes stems, rangés tout seuls",
      "title": "Les pistes",
@@ -2347,6 +2454,7 @@
    },
    {
     "src": "session-projet-60.mp4",
+    "w": 1440, "h": 900, "poster": "affiches/session-projet-60.webp?v=b15e963e",
     "fr": {
      "kicker": "Le projet prêt à mixer",
      "title": "Morceau, template, projet",
@@ -2375,6 +2483,7 @@
   "items": [
    {
     "src": "vertige-stutter-60.mp4",
+    "w": 1600, "h": 1012, "poster": "affiches/vertige-stutter-60.webp?v=675a5e1e",
     "fr": {
      "kicker": "Seize pas, huit genres",
      "title": "STUTTER",
@@ -2394,6 +2503,7 @@
    },
    {
     "src": "vertige-jouer-60.mp4",
+    "w": 1600, "h": 1012, "poster": "affiches/vertige-jouer-60.webp?v=d1d3400b",
     "fr": {
      "kicker": "Joue-le en direct",
      "title": "JOUER",
@@ -2413,6 +2523,7 @@
    },
    {
     "src": "vertige-poussiere-60.mp4",
+    "w": 1600, "h": 1012, "poster": "affiches/vertige-poussiere-60.webp?v=f52d6b71",
     "fr": {
      "kicker": "Le son en grains",
      "title": "POUSSIÈRE",
@@ -2432,6 +2543,7 @@
    },
    {
     "src": "vertige-courbes-60.mp4",
+    "w": 1600, "h": 1012, "poster": "affiches/vertige-courbes-60.webp?v=a528da58",
     "fr": {
      "kicker": "Des courbes au tempo",
      "title": "COURBES",
@@ -2460,6 +2572,7 @@
   "items": [
    {
     "src": "silence-potard-60.mp4",
+    "w": 1400, "h": 852, "poster": "affiches/silence-potard-60.webp?v=80394e41",
     "fr": {
      "kicker": "Un seul potard",
      "title": "Le bruit s'en va, la voix reste",
@@ -2479,6 +2592,7 @@
    },
    {
     "src": "silence-couronne-60.mp4",
+    "w": 1000, "h": 730, "poster": "affiches/silence-couronne-60.webp?v=1d05c271",
     "fr": {
      "kicker": "La couronne",
      "title": "Vois ce qui part et ce qui reste",
@@ -2498,6 +2612,7 @@
    },
    {
     "src": "silence-lectures-60.mp4",
+    "w": 1400, "h": 852, "poster": "affiches/silence-lectures-60.webp?v=79eacb0e",
     "fr": {
      "kicker": "Les lectures",
      "title": "Le bruit avant et après, en chiffres",

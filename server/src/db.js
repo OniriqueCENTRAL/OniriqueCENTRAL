@@ -1,8 +1,11 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { config } from './config.js';
 
 export const db = new DatabaseSync(path.join(config.dataDir, 'central.db'));
+// La base ne se lit que par ce serveur (et root) : mots de passe hachés et e-mails n'ont pas à être lisibles des autres comptes de la machine.
+for (const f of ['central.db', 'central.db-wal', 'central.db-shm']) try { fs.chmodSync(path.join(config.dataDir, f), 0o600); } catch { /* pas encore créé : il prendra les droits de la base */ }
 
 db.exec(`
 PRAGMA journal_mode = WAL;

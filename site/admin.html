@@ -9,8 +9,8 @@
 <title>ONIRIQUE — Administration</title>
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/png" href="assets/favicon.png?v=2">
-<link rel="stylesheet" href="assets/fonts.css">
-<link rel="stylesheet" href="assets/pages.css?v=3">
+<link rel="stylesheet" href="assets/fonts.css?v=2">
+<link rel="stylesheet" href="assets/pages.css?v=4">
 <style>
 /* Page d'administration : la mise en page des pages de texte, en plus large, avec ses tuiles et ses actions. */
 .wrap { max-width: 1120px; }
@@ -186,7 +186,7 @@ button.act.danger:hover { border-color: #ff7a85; background: rgba(255,122,133,.1
 .maint-state.on i { background: #ffb347; box-shadow: 0 0 10px #ffb347; }
 [hidden] { display: none !important; }
 </style>
-<link rel="stylesheet" href="/assets/da.css?v=9">
+<link rel="stylesheet" href="/assets/da.css?v=10">
 <script src="/assets/accent.js?v=1"></script>
 
 <a class="skip" href="#contenu">Aller au contenu</a>
@@ -497,7 +497,15 @@ async function unshelve() {
 }
 /** Une lecture : gardée si on en a une copie (fromShelf), sinon au serveur. Chaque partie note ce qu'elle lit, pour savoir quand la redessiner. */
 let reading = null, fromShelf = false, strict = false;
-const network = api;
+// Plusieurs parties lisent la même liste au même moment (les plugins : cinq fois) : une seule demande part, chacune reçoit sa copie.
+const reader = api, flying = new Map();
+const network = (method, path, body) => {
+  if (method !== "GET") { flying.clear(); return reader(method, path, body).finally(() => flying.clear()); }
+  if (flying.has(path)) return flying.get(path).then((data) => structuredClone(data));
+  const asked = reader(method, path).finally(() => { if (flying.get(path) === asked) flying.delete(path); });
+  flying.set(path, asked);
+  return asked.then((data) => structuredClone(data));
+};
 api = async (method, path, body) => {
   if (method !== "GET") fromShelf = false; // après une écriture, rien ne sort plus de la réserve
   if (method !== "GET" || !KEEP.test(path)) return network(method, path, body);
@@ -677,6 +685,9 @@ function askErase(user, row) {
 // revient avec autant de comptes qu'avant.
 const USERS_PAGE = 25;
 let usersShown = 0;
+/** Une image du serveur à la taille où elle s'affiche : les originales pèsent jusqu'à 3 Mo. Une image venue d'ailleurs reste telle quelle. */
+function thumb(url, w) { return /^\/api\/media\/[a-f0-9]{32}\.(png|jpg|webp)$/.test(url || "") ? url + "?w=" + w : url; }
+
 async function loadUsers(more = false) {
   $("error").textContent = "";
   const want = more ? usersShown + USERS_PAGE : Math.max(usersShown, USERS_PAGE);
@@ -709,7 +720,7 @@ async function loadUsers(more = false) {
     const erasable = u.id !== me.id && u.role !== "founder" && (founder || !isStaff(u));
     const erase = erasable ? el("button", { className: "act danger", type: "button", textContent: "Supprimer" }) : null;
     if (erase) erase.onclick = () => askErase(u, row);
-    const face = u.avatar ? el("img", { className: "face", src: u.avatar, alt: "", loading: "lazy" })
+    const face = u.avatar ? el("img", { className: "face", src: thumb(u.avatar, 160), alt: "", loading: "lazy" })
       : el("span", { className: "face", textContent: (u.name || u.email).trim().charAt(0).toUpperCase() });
     row.append(
       el("td", {}, el("div", { className: "who" }, face, el("div", {}, el("div", { textContent: u.email }), u.name ? el("div", { className: "sub", textContent: u.name }) : null,
@@ -926,7 +937,7 @@ async function loadProducts() {
   const fail = (error) => { $("product-error").textContent = error.message; };
   $("products").replaceChildren(...products.map((p) => {
     const shot = el("div", { className: "shot", textContent: p.image ? "" : "Pas d'image" });
-    if (p.image) { shot.style.backgroundImage = `url("${p.image}")`; shot.setAttribute("role", "img"); shot.setAttribute("aria-label", "Image actuelle de " + p.name); }
+    if (p.image) { shot.style.backgroundImage = `url("${thumb(p.image, 640)}")`; shot.setAttribute("role", "img"); shot.setAttribute("aria-label", "Image actuelle de " + p.name); }
 
     // L'image du plugin, choisie ici : l'aperçu automatique de l'application ne la remplace plus.
     const picture = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp", hidden: true });
@@ -1111,7 +1122,7 @@ async function loadPopup(p) {
     const head = title.value.trim() || (product ? product.name : "Titre");
     const body = text.value.trim() || (product ? product.tagline || "" : "");
     preview.replaceChildren(
-      product && product.image ? el("img", { src: product.image, alt: "", style: "width:100%;max-width:280px;border-radius:12px" }) : "",
+      product && product.image ? el("img", { src: thumb(product.image, 640), alt: "", style: "width:100%;max-width:280px;border-radius:12px" }) : "",
       el("span", { className: "tag", textContent: top || "…" }),
       el("strong", { textContent: head, style: "font:800 20px/1.1 var(--f-display)" }),
       body ? el("span", { className: "sub", textContent: body }) : "",
@@ -1233,7 +1244,7 @@ async function loadOrders() {
     el("div", { className: "tile" }, el("b", { textContent: money(t.paidCents) }), el("span", { textContent: `${CREATORS[who] || who} · ${t.orders} achat(s)` }))));
   const when = (ms) => new Date(ms).toLocaleString("fr-FR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
   $("orders").replaceChildren(...(data.orders.length ? data.orders.map((o) => {
-    const face = o.user.avatar ? el("img", { className: "face", src: o.user.avatar, alt: "", loading: "lazy" })
+    const face = o.user.avatar ? el("img", { className: "face", src: thumb(o.user.avatar, 160), alt: "", loading: "lazy" })
       : el("span", { className: "face", textContent: (o.user.name || o.user.email).trim().charAt(0).toUpperCase() });
     return el("tr", {},
       el("td", { className: "sub", textContent: when(o.at) }),
@@ -1327,7 +1338,7 @@ async function loadCredits() {
       row.after(el("tr", { className: "detail" }, el("td", { colSpan: 4 }, el("div", { className: "product new", style: "margin-top:0" }, creditForm(c)))));
     };
     row.append(
-      el("td", {}, c.cover ? el("img", { className: "thumb", src: c.cover, alt: "Pochette de " + c.title }) : null,
+      el("td", {}, c.cover ? el("img", { className: "thumb", src: thumb(c.cover, 160), alt: "Pochette de " + c.title }) : null,
         el("strong", { textContent: c.title }), el("span", { className: "sub", textContent: " · " + c.artist }),
         c.pinned ? el("span", { className: "pill on", textContent: "Accueil", style: "margin-left:8px" }) : null),
       el("td", {}, c.plugins?.length ? c.plugins.map((p) => p.name).join(", ") : "—",

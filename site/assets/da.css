@@ -19,9 +19,9 @@
   --glass-deep: linear-gradient(160deg, rgba(40,26,30,.96), rgba(16,12,14,.97) 45%, rgba(20,15,17,.97));
   --danger: #ff7a85; --ok: #9be3b0;
   --r-seg: 10px; --r-ctl: 12px; --r-card: 22px; --r-dlg: 30px;
-  --f-display: "Unbounded", "Segoe UI", system-ui, sans-serif;
-  --f-body: "Hanken Grotesk", system-ui, sans-serif;
-  --f-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --f-display: "Unbounded", "Unbounded secours", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Hanken Grotesk", "Hanken Grotesk secours", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", "JetBrains Mono secours", ui-monospace, Consolas, monospace;
   --f-dream: var(--f-display);
   color-scheme: dark;
 }
@@ -94,6 +94,13 @@ header .tools-menu a:hover, header .sn-social-drop a:hover { color: #fff; backgr
 .btn { white-space: nowrap; }
 /* Téléphone : les majuscules espacées sont plus larges ; l'en-tête doit tenir sur une ligne avec le bouton menu */
 @media (max-width: 560px) { header .btn { letter-spacing: .06em !important; padding-inline: 11px !important; font-size: 11px !important; } }
+/* L'en-tête des téléphones a tout de suite sa forme finale : sans ça, la page sautait quand le bouton menu (site-nav.js)
+   arrivait et repliait les liens. Sans JavaScript, il n'y a pas de menu : les liens restent. */
+@media (max-width: 760px) and (scripting: enabled) {
+  body > header:not(.nav) > .wrap { min-height: 76px; }
+  body > header:not(.nav) nav > :not([data-account]):not(.acct) { display: none; }
+  body > header:not(.nav) > .wrap:not(:has(.sn-burger))::after { content: ""; flex: none; width: 44px; height: 44px; }
+}
 @media (max-width: 420px) { body > header .brand { letter-spacing: .08em; gap: 8px; } }
 @media (max-width: 380px) { header .btn { letter-spacing: .02em !important; padding-inline: 9px !important; white-space: normal; } }
 

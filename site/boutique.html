@@ -20,8 +20,8 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="assets/favicon.png?v=2">
-<link rel="stylesheet" href="assets/fonts.css">
-<link rel="stylesheet" href="assets/pages.css?v=3">
+<link rel="stylesheet" href="assets/fonts.css?v=2">
+<link rel="stylesheet" href="assets/pages.css?v=4">
 <link rel="stylesheet" href="/assets/plugin-doc.css?v=1">
 <style>
 /* Boutique : la base des pages de texte, élargie, avec les cartes et la démo interactive. */
@@ -109,13 +109,20 @@ header nav { display: flex; align-items: center; gap: 10px; }
 .founder a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .features .feature + .feature { margin-top: 34px; padding-top: 30px; border-top: 1px solid var(--line); }
 .features .media { border-radius: 18px; overflow: hidden; background: #120c0e; border: 1px solid rgba(var(--acc),.35); box-shadow: 0 24px 70px rgba(0,0,0,.5); }
-.features video { display: block; width: 100%; height: auto; }
+.features video, .features .media img { display: block; width: 100%; height: auto; }
 .features .text { margin-top: 18px; }
 .features .kicker { font: 500 12px/1.4 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--haze); }
 .features h2 { margin: 8px 0 10px; font: 800 24px/1.2 var(--f-display); color: rgb(var(--acc)); }
 .features p { margin: 0 0 10px; color: var(--label); }
 .features .foot-note { margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--line); color: var(--haze); font-size: 15px; }
 @media (max-width: 860px) { .features h2 { font-size: 21px; } }
+/* La place de ce qui arrive avec le catalogue est tenue dès l'ouverture : la page ne saute pas quand il se charge. */
+main.wrap { min-height: 100vh; }
+.filters { min-height: 43px; }
+@media (max-width: 620px) { .filters { min-height: 94px; } .filters.cats { min-height: 104px; } }
+.card.attente { pointer-events: none; }
+.card.attente .body { min-height: 190px; }
+.grid[aria-busy="true"] { min-height: 1400px; }
 .block-title { margin: 32px 0 12px; font: 500 12px/1 var(--f-mono); letter-spacing: .16em; text-transform: uppercase; color: var(--haze); }
 
 /* Abonnement à la carte */
@@ -162,7 +169,7 @@ header nav { display: flex; align-items: center; gap: 10px; }
 @media (max-width: 900px) { .product { grid-template-columns: minmax(0, 1fr); } .side { position: static; } }
 [hidden] { display: none !important; }
 </style>
-<link rel="stylesheet" href="/assets/da.css?v=9">
+<link rel="stylesheet" href="/assets/da.css?v=10">
 <link rel="stylesheet" href="assets/offers.css?v=1">
 <script src="/assets/accent.js?v=1"></script>
 
@@ -176,19 +183,19 @@ header nav { display: flex; align-items: center; gap: 10px; }
 
 <main class="wrap" id="contenu">
   <!-- Liste -->
-  <section id="list" hidden>
+  <section id="list">
     <p class="eyebrow">Boutique</p>
     <h1>Nos <em>plugins</em></h1>
     <p class="lede">Clique sur un plugin pour essayer son interface, bouton par bouton, directement ici. Les plugins s’installent ensuite avec l’application Onirique Central.</p>
-    <div class="filters" id="filters" hidden>
+    <div class="filters" id="filters">
       <div class="group" id="creators" role="group" aria-label="Créateur des plugins"></div>
       <label class="sort"><span class="label">Trier par</span><select id="sort"></select></label>
     </div>
-    <div class="filters cats" id="cat-filters" hidden>
+    <div class="filters cats" id="cat-filters">
       <span class="label">Catégorie</span>
       <div class="group" id="categories" role="group" aria-label="Catégorie des plugins"></div>
     </div>
-    <div class="grid" id="grid"></div>
+    <div class="grid" id="grid" aria-busy="true"><div class="card attente" aria-hidden="true"><div class="shot"></div><div class="body"></div></div><div class="card attente" aria-hidden="true"><div class="shot"></div><div class="body"></div></div><div class="card attente" aria-hidden="true"><div class="shot"></div><div class="body"></div></div><div class="card attente" aria-hidden="true"><div class="shot"></div><div class="body"></div></div><div class="card attente" aria-hidden="true"><div class="shot"></div><div class="body"></div></div><div class="card attente" aria-hidden="true"><div class="shot"></div><div class="body"></div></div></div>
 
     <!-- Abonnement : les formules en cartes (assets/offers.js ; elles se règlent depuis la page admin) -->
     <div class="plans" id="plans" hidden>
@@ -289,7 +296,7 @@ header nav { display: flex; align-items: center; gap: 10px; }
     </div>
   </section>
 
-  <p class="lede" id="state">Chargement…</p>
+  <p class="lede" id="state" role="status" hidden></p>
 </main>
 
 <footer>
@@ -407,7 +414,7 @@ const DOCS = { "tuner": 1, "onirique-verb": 1, "onirique-enhancer": 1, "onirique
 // chaque vidéo ne tourne que quand elle est à l'écran. Renvoie false s'il n'y en a pas (la fiche montre alors l'image).
 async function setupVideos(product) {
   let all = null;
-  try { all = await fetch("/assets/videos/videos.json?v=28").then((r) => r.ok ? r.json() : null); } catch { return false; }
+  try { all = await fetch("/assets/videos/videos.json?v=29").then((r) => r.ok ? r.json() : null); } catch { return false; }
   // une entrée : la liste des vidéos, ou { items, replace, foot } quand la série couvre toute la description (elle la remplace,
   // « foot » garde les caractéristiques techniques)
   const entry = all?.[product.slug];
@@ -419,7 +426,9 @@ async function setupVideos(product) {
     : null;
   $("features").replaceChildren(...list.map((f, i) => {
     const t = (en && f.en) || f.fr;
-    const video = el("video", { src: "/assets/videos/" + f.src, muted: true, loop: true, playsInline: true, preload: "metadata", ariaLabel: t.title });
+    const video = el("video", { src: "/assets/videos/" + f.src, muted: true, loop: true, playsInline: true, preload: f.poster ? "none" : "metadata", ariaLabel: t.title });
+    if (f.poster) video.poster = "/assets/videos/" + f.poster; // l'image d'attente : la vidéo ne se télécharge qu'une fois à l'écran
+    if (f.w && f.h) { video.width = f.w; video.height = f.h; } // sa place est connue avant que la vidéo arrive
     video.setAttribute("muted", ""); video.setAttribute("playsinline", "");
     if (watch) watch.observe(video); else video.autoplay = true;
     return el("div", { className: "feature" },
@@ -797,10 +806,11 @@ async function buy(product, catalog) {
     catalog = await response.json();
   } catch {
     $("state").textContent = "La boutique est momentanément indisponible. Réessaie dans un instant.";
+    $("state").hidden = false;
+    $("grid").replaceChildren();
+    $("grid").ariaBusy = "false";
     return;
   }
-  $("state").hidden = true;
-
   const slug = decodeURIComponent(location.pathname.split("/")[2] || "") || new URLSearchParams(location.search).get("p");
   const product = slug && catalog.products.find((p) => p.slug === slug);
   if (!product) {
@@ -809,6 +819,8 @@ async function buy(product, catalog) {
     setupPlans(catalog);
     setupPacks(catalog);
     setupPick(catalog);
+    $("grid").ariaBusy = "false";
+    $("detail").hidden = true;
     $("list").hidden = false;
     return;
   }
@@ -841,6 +853,7 @@ async function buy(product, catalog) {
     $("gift").hidden = $("gift-note").hidden = false;
   }
   setupTrial(product).then(() => { if (!$("buy").disabled) setupPromo(product); setupMonthly(product, catalog); });
+  $("list").hidden = true;
   $("detail").hidden = false;
   setupDoc(product);
 

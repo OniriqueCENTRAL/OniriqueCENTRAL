@@ -1,6 +1,6 @@
 #!/bin/sh
 # La sauvegarde de la nuit (lancée par /etc/cron.daily/onirique-central-backup) : copie cohérente de la base, clés de
-# signature, fichiers des plugins et images. 14 jours gardés.
+# signature, fichiers des plugins, images, sons du CLOUD, envois et bibliothèque de CUT. 14 jours gardés.
 # Chaque jour est une copie complète qui se restaure seule, mais un fichier qui n'a pas changé depuis la veille n'y prend
 # pas de place : il est partagé avec la sauvegarde précédente (lien physique, rsync --link-dest).
 set -e
@@ -11,13 +11,22 @@ D=$ROOT/$TODAY
 PREV=$(find "$ROOT" -mindepth 1 -maxdepth 1 -type d ! -name "$TODAY" | sort | tail -n 1)
 mkdir -p "$D"
 sqlite3 "$DATA/central.db" ".backup '$D/central.db'"
-for part in keys files media; do
+for part in keys files media videos vitrine clips sound-comments link-icons artsolidaire brand messages; do
+  [ -d "$DATA/$part" ] || continue
   if [ -n "$PREV" ] && [ -d "$PREV/$part" ]; then
     rsync -a --delete --link-dest="$PREV/$part" "$DATA/$part/" "$D/$part/"
   else
     rsync -a --delete "$DATA/$part/" "$D/$part/"
   fi
 done
+# Sons du CLOUD, envois, films et fonds de CUT : des dizaines de Go, écrits une fois puis jamais modifiés. La copie
+# partage le fichier du site (lien) au lieu de le doubler : elle ne prend pas de place, et un fichier effacé par erreur se
+# retrouve pendant 14 jours. Contre une panne du disque, seule la copie hors du VPS protège.
+for part in sounds envois cut-library cut-backgrounds cut-reels; do
+  [ -d "$DATA/$part" ] || continue
+  rsync -a --delete --ignore-missing-args --link-dest="$DATA/$part" "$DATA/$part/" "$D/$part/" || [ $? = 24 ] # 24 : un fichier effacé pendant la copie
+done
+chmod 700 "$ROOT"
 find "$ROOT" -mindepth 1 -maxdepth 1 -type d -mtime +14 -exec rm -rf {} +
 
 # Copie chiffrée hors du VPS (restic), une fois réglée par onirique-sauvegarde-distante. Son échec ne touche pas la copie

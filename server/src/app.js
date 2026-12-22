@@ -94,6 +94,7 @@ import { applyPluginFiches, applyRetouches } from './fiches.js';
 import { autoriser as autoriserVpn, jetonVpn, VPN_RELAIS } from './vpn.js';
 import { mountNavigateur } from './navigateur.js';
 import { mountShopPages } from './shoppages.js';
+import { indexParMembre } from './index-base.js';
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 
@@ -344,6 +345,12 @@ export function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
+  // L'API et les pages de liens ne passent pas par les en-têtes communs de nginx : le type annoncé fait foi, l'adresse
+  // complète d'une page ne part pas vers un autre site, et le navigateur revient toujours en https.
+  app.use(['/api', '/l'], (_req, res, next) => {
+    res.set({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Strict-Transport-Security': 'max-age=31536000' });
+    next();
+  });
   // Les demandes en cours, pour que le détecteur de blocage (index.js) dise lesquelles tournaient pendant un gel.
   app.use((req, res, next) => {
     const entry = `${req.method} ${req.path}`;
@@ -422,15 +429,20 @@ export function createApp() {
     res.send(audio);
   }));
 
+  const catalogue = { etat: '', corps: '' };
   app.get('/api/catalog', (req, res) => {
     const platform = platformOf(req.get('X-Onirique-Platform'));
     const user = optionalUser(req); // l'application envoie le compte connecté : un fondateur voit aussi ses plugins réservés
+    // Sans compte, tout le monde reçoit la même réponse : gardée tant que rien n'a été écrit dans la base (par ce serveur ou
+    // par un autre programme), et cinq secondes au plus, pour les soldes qui commencent ou finissent à une heure donnée.
+    const etat = !user && `${platform}|${get('SELECT total_changes() AS n').n}|${get('PRAGMA data_version').data_version}|${Math.floor(now() / 5000)}|${paymentsMode()}`;
+    if (etat && catalogue.etat === etat) return res.type('json').send(catalogue.corps);
     // Les plugins réservés (fondateurs, beta-testeurs, ONIRIQUE) ont en plus la catégorie « Privé », montrée seulement à qui en voit un.
     const products = all(`SELECT * FROM products WHERE published = 1 ${RECENT_FIRST}`).filter((p) => !hiddenFrom(p, user)).map((p) => {
       const v = productView(p, platform, user?.role === 'founder');   // un fondateur reçoit aussi les versions réservées
       return v.foundersOnly || v.betaOnly || v.oniriqueOnly ? { ...v, categories: [...v.categories, 'prive'] } : v;
     });
-    res.json({
+    const reponse = {
       products,
       plans: all(`SELECT * FROM plans WHERE active = 1 AND kind = 'all' ORDER BY price_cents`).map((p) => ({ ...planView(p), sale: planSaleOf(p) })),
       packs: all('SELECT * FROM packs WHERE active = 1 ORDER BY price_cents').map(packView),
@@ -446,7 +458,10 @@ export function createApp() {
       paymentsMode: paymentsMode(),
       // Par Stripe, chaque créateur vend sur son propre compte : ceux qui n'en ont pas branché ne vendent pas encore.
       sellers: paymentsMode() === 'stripe' ? sellers(CREATORS) : undefined,
-    });
+    };
+    if (!etat) return res.json(reponse);
+    catalogue.etat = etat; catalogue.corps = JSON.stringify(reponse);
+    res.type('json').send(catalogue.corps);
   });
 
   // Ce que toutes les pages du site affichent : les réseaux d'ONIRIQUE (rubrique « Nos réseaux »), réglés dans le panel.
@@ -2276,5 +2291,6 @@ export function createApp() {
     res.status(status).json({ error: status >= 500 && !error.status ? 'Erreur interne du serveur.' : error.message, ...(error.status && error.data) });
   });
 
+  indexParMembre();
   return app;
 }

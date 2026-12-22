@@ -396,18 +396,26 @@ export function cutEditOf({ track, passage, genes, clips, replica, bpm, title, s
     clips: list, manual: manualOf(list, shots.map((s) => ({ id: s.clip.id, from: s.in, len: s.len }))), focus: 0 });
 }
 
+let passage = false; // workshop fait déjà le tour des membres
 let making = null, listening = false; // { userId, day, account } pendant un montage ; un film est en train d'être écouté
 const next = new Map(); // membre → prochain passage
 /** Remet un membre en tête de file. */
 export const wake = (userId) => next.set(userId, 0);
 /** Vérifié chaque minute : un montage de plus pour les membres qui se servent du Cockpit (vus depuis 7 jours). Un seul à la fois sur le serveur. */
 export async function workshop(at = now(), build = make) {
-  if (making || listening || sorting) return null;
+  if (making || listening || sorting || passage) return null;
+  passage = true;
+  try { return await tour(at, build); } finally { passage = false; }
+}
+async function tour(at, build) {
   const disk = fs.statfsSync(config.dataDir);
   if ((disk.blocks - disk.bavail) / disk.blocks > setting('sounds_disk_max', .8)) return null;
   for (const u of activeMembers(at, 7)) {
     const userId = u.user_id;
     if ((next.get(userId) ?? 0) > at) continue;
+    // Le site répond entre deux membres : tous d'affilée, le plan figeait le serveur plus d'une seconde toutes les dix minutes.
+    await new Promise((suite) => setImmediate(suite));
+    if (listening || sorting) return null; // une écoute ou un tri a commencé entre-temps : la suite au prochain passage
     next.set(userId, at + 10 * 60_000);
     let need = null;
     try {

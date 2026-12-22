@@ -46,8 +46,13 @@ securite=/etc/nginx/snippets/onirique-securite.conf
 copie=/root/nginx-onirique.$(date +%F-%H%M%S)
 cp -a "$site" "$copie.site"
 cp -a "$securite" "$copie.securite"
-csp="add_header Content-Security-Policy \"base-uri 'self'; object-src 'none'; frame-ancestors 'self'\" always;"
-grep -qF 'Content-Security-Policy' "$securite" || echo "$csp" >> "$securite"
+# Scripts : ceux du site, et les seules bibliothèques extérieures qu'il charge (découpe des voix, montage, watch party).
+# Une bibliothèque ajoutée ou montée de version dans site/ s'ajoute ici, sinon le navigateur la refuse.
+csp="add_header Content-Security-Policy \"base-uri 'self'; object-src 'none'; frame-ancestors 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https://cdn.jsdelivr.net/npm/mp4box@2.4.1/ https://cdn.jsdelivr.net/npm/onnxruntime-web@1.23.2/ https://cdn.jsdelivr.net/npm/demucs-web@1.0.2/ https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.6/ https://cdn.jsdelivr.net/npm/mediabunny@1.65.1/ https://www.youtube.com/iframe_api https://www.youtube.com/s/ https://player.twitch.tv/js/ https://player.vimeo.com/api/\" always;"
+sed -i '/Content-Security-Policy/d' "$securite"
+echo "$csp" >> "$securite"
+cp -a /etc/nginx/nginx.conf "$copie.conf"
+sed -i 's/^\(\s*\)server_tokens build;/\1server_tokens off;/' /etc/nginx/nginx.conf
 grep -q 'error_page 404 /404.html;' "$site" || sed -i '0,/^    index index.html;$/s//    index index.html;\n    error_page 404 \/404.html;/' "$site"
 # Les liens des packs de covers (/covers?t=…) et des clips (/clip?c=…) sont servis par le CENTRAL, comme /ecoute.
 grep -q '(ecoute|covers' "$site" || sed -i 's#~ ^/ecoute(#~ ^/(ecoute|covers)(#' "$site"
@@ -55,10 +60,17 @@ grep -q '(ecoute|covers|clip)' "$site" || sed -i 's#~ ^/(ecoute|covers)(#~ ^/(ec
 if ! nginx -t 2> /dev/null; then
   cp -a "$copie.site" "$site"
   cp -a "$copie.securite" "$securite"
+  cp -a "$copie.conf" /etc/nginx/nginx.conf
   echo "nginx refuse la nouvelle configuration : l'ancienne est remise."
   nginx -t
   exit 1
 fi
 systemctl reload nginx
+
+echo "Droits"
+# Base, anciennes copies de la base, clés et sauvegardes : seulement le service et root.
+chmod 600 /var/lib/onirique-central/central.db*
+chmod 700 /var/lib/onirique-central/keys
+[ ! -d /var/backups/onirique-central ] || chmod 700 /var/backups/onirique-central
 
 echo "Fait. Reste à faire à la main si le noyau a été mis à jour : apt-get upgrade, puis reboot."

@@ -18,6 +18,8 @@ set -euo pipefail
 ENVFILE=/etc/onirique/sauvegarde-distante.env
 DATA=/var/lib/onirique-central
 DIST=/var/backups/onirique-distante
+# Le travail des membres et du site, en plus des plugins. Pas les envois : ils expirent en quelques jours.
+GROS="sounds cut-library cut-backgrounds cut-reels sound-comments videos vitrine clips link-icons artsolidaire brand messages"
 stop() { echo "$1" >&2; exit 1; }
 
 load() {
@@ -29,7 +31,9 @@ case "${1:-}" in
   envoi)
     load
     [ -f "$DIST/central.db" ] || stop "Pas de base à envoyer : lancer onirique-backup"
-    restic backup --host onirique "$DIST/central.db" "$DATA/keys" "$DATA/files" "$DATA/media"
+    dossiers=("$DATA/keys" "$DATA/files" "$DATA/media")
+    for part in $GROS; do [ ! -d "$DATA/$part" ] || dossiers+=("$DATA/$part"); done
+    restic backup --host onirique "$DIST/central.db" "${dossiers[@]}"
     # Le dimanche seulement : le ménage et le contrôle relisent des données chez l'hébergeur.
     if [ "$(date +%u)" = 7 ]; then
       restic forget --host onirique --keep-daily 14 --keep-weekly 8 --keep-monthly 12 --prune
@@ -47,7 +51,8 @@ case "${1:-}" in
     DB="$T$DIST/central.db"
     [ -f "$DB" ] || stop "ÉCHEC : la base n'est pas dans la copie."
     [ "$(sqlite3 "$DB" 'pragma integrity_check')" = ok ] || stop "ÉCHEC : la base restaurée est abîmée."
-    for part in keys files media; do
+    for part in keys files media $GROS; do
+      [ -d "$DATA/$part" ] || continue
       a=$(find "$DATA/$part" -type f | wc -l); b=$(find "$T$DATA/$part" -type f 2>/dev/null | wc -l)
       echo "  $part : $b fichiers restaurés (aujourd'hui sur le VPS : $a)"
       [ "$b" -gt 0 ] || [ "$a" = 0 ] || stop "ÉCHEC : $part est vide dans la copie."
