@@ -5,8 +5,9 @@
 // encore figurer dans un mail déjà envoyé (mail d'un pack) ou être en cours d'envoi.
 import fs from 'node:fs';
 import path from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { config } from './config.js';
-import { all } from './db.js';
+import { all, get } from './db.js';
 
 export const SWEEP_GRACE_DAYS = 30;
 
@@ -35,6 +36,41 @@ export function sweepMedia({ graceDays = SWEEP_GRACE_DAYS, at = Date.now() } = {
       fs.rmSync(file, { force: true });
       files++; bytes += st.size;
     }
+  }
+  return { files, bytes };
+}
+
+/** Les fichiers que rien ne citait au moment de la lecture, cherchés par sweepworker.js : le site répond pendant ce temps. */
+const uncited = (limit) => new Promise((resolve, reject) => {
+  const worker = new Worker(new URL('./sweepworker.js', import.meta.url), { workerData: { base: path.join(config.dataDir, 'central.db'), mediaDir: config.mediaDir, limit } });
+  worker.once('message', resolve);
+  worker.once('error', reject);
+  worker.once('exit', () => reject(new Error('la recherche s’est arrêtée avant la fin')));
+});
+
+/** Ce nom figure-t-il dans la base, à cet instant ? */
+function citedNow(hex) {
+  for (const { name } of all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")) {
+    const columns = all(`PRAGMA table_info("${name}")`).map((k) => `instr("${k.name}", ?1) > 0`);
+    if (columns.length && get(`SELECT 1 AS yes FROM "${name}" WHERE ${columns.join(' OR ')} LIMIT 1`, hex)) return true;
+  }
+  return false;
+}
+
+/**
+ * Le même ménage sans figer le site : la base entière est relue à part (deux secondes), puis chaque fichier à effacer est
+ * revérifié dans la base juste avant, d'un seul tenant : une image reprise entre-temps reste.
+ */
+export async function sweepMediaGently({ graceDays = SWEEP_GRACE_DAYS, at = Date.now() } = {}) {
+  const limit = at - graceDays * 86400_000;
+  let files = 0, bytes = 0;
+  for (const { file, hex } of await uncited(limit)) {
+    await new Promise((next) => setTimeout(next, 400)); // la vérification prend 0,2 s : le site répond entre deux fichiers
+    if (citedNow(hex)) continue;
+    const st = fs.statSync(file, { throwIfNoEntry: false });
+    if (!st?.isFile() || st.mtimeMs > limit) continue;
+    fs.rmSync(file, { force: true });
+    files++; bytes += st.size;
   }
   return { files, bytes };
 }

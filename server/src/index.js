@@ -6,7 +6,7 @@ import { createApp, enCours } from './app.js';
 import { publishDue } from './youtube.js';
 import { pollComments } from './social.js';
 import { remindReleases, purgeTrash } from './sounds.js';
-import { sweepMedia } from './sweep.js';
+import { sweepMediaGently } from './sweep.js';
 import { remindCut, remindTiktok, publishDueReels } from './cut.js';
 import { remindCockpit } from './cockpit.js';
 import { remindReleases as remindCockpitReleases } from './sorties.js';
@@ -82,7 +82,7 @@ setInterval(() => { try { remindDay(); } catch (error) { console.error('Journée
 setInterval(() => tiktokFollowDue().catch((error) => console.error('Publication TikTok :', error.message)), 60_000);
 
 // Le ménage de media/ (images et démos que plus rien ne cite), une minute après le démarrage puis chaque jour.
-const sweep = () => { try { const r = sweepMedia(); if (r.files) console.log(`Ménage de media/ : ${r.files} fichiers, ${Math.round(r.bytes / 1048576)} Mo libérés`); } catch (error) { console.error('Ménage de media/ :', error.message); } };
+const sweep = async () => { try { const r = await sweepMediaGently(); if (r.files) console.log(`Ménage de media/ : ${r.files} fichiers, ${Math.round(r.bytes / 1048576)} Mo libérés`); } catch (error) { console.error('Ménage de media/ :', error.message); } };
 setTimeout(sweep, 60_000);
 setInterval(sweep, 86400_000);
 

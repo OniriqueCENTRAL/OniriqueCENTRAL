@@ -419,10 +419,12 @@ async function tour(at, build) {
     next.set(userId, at + 10 * 60_000);
     let need = null;
     try {
-      tidy(userId, at);
-      rewrite(userId);
-      purge(userId, at);
-      reject(userId);
+      // Entre deux étapes aussi, le site répond.
+      for (const step of [() => tidy(userId, at), () => rewrite(userId), () => purge(userId, at), () => reject(userId)]) {
+        step();
+        await new Promise((suite) => setImmediate(suite));
+      }
+      if (listening || sorting) { next.set(userId, 0); return null; }
       need = variantNeed(userId) || needsOf(userId, at)[0]; // une variante demandée par l'artiste passe avant l'avance du plan
       if (!need) continue;
       making = { userId, day: need.day, account: need.account };
