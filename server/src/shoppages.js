@@ -17,7 +17,22 @@ const euros = (cents) => (cents === 0 ? 'Gratuit' : new Intl.NumberFormat('fr-FR
 
 /** Les vidéos de la fiche (assets/videos/videos.json), relues seulement quand le fichier change. */
 let videos = { at: 0, all: {} };
+// Les vidéos des plugins réservés : ni dans le dossier public, ni dans le dépôt. Leur texte est dans videos-reservees.json, à
+// côté de la base (même forme que videos.json), leurs fichiers dans media/ (un nom qu'on ne devine pas) ; le tout n'est donné
+// qu'à qui voit le plugin (app.js, /api/catalog).
+let reservees = { at: 0, all: {} };
+export function reservedVideos(slug) {
+  try {
+    const file = path.join(config.dataDir, 'videos-reservees.json');
+    const at = fs.statSync(file).mtimeMs;
+    if (at !== reservees.at) reservees = { at, all: JSON.parse(fs.readFileSync(file, 'utf8')) };
+  } catch { return undefined; }
+  return Object.hasOwn(reservees.all, slug) ? reservees.all[slug] : undefined;
+}
+const videoUrl = (src) => (src.startsWith('/') ? src : '/assets/videos/' + src);
 function videosOf(slug) {
+  const own = reservedVideos(slug);
+  if (own?.items?.length) return { items: own.items, foot: own.foot?.fr, replace: !!own.replace };
   try {
     const file = path.join(config.siteDir, 'assets/videos/videos.json');
     const at = fs.statSync(file).mtimeMs;
@@ -51,7 +66,7 @@ function fillDetail(html, p, size) {
   put('desc', String(p.description || p.tagline || '').split(/\n{2,}/).map((t) => `<p>${esc(t)}</p>`).join(''));
   if (new RegExp(`"${String(p.slug).replace(/[^\w-]/g, '')}": \\d`).test(html)) show('tabs'); // un onglet Documentation (DOCS, dans la page)
   if (v) {
-    put('features', v.items.map((f, i) => `<div class="feature"><div class="media"${f.w && f.h ? ` style="aspect-ratio:${Number(f.w)}/${Number(f.h)}"` : ''}>${f.poster ? `<img src="/assets/videos/${esc(f.poster)}" width="${Number(f.w)}" height="${Number(f.h)}" alt="${esc(f.fr.title)}"${i ? ' loading="lazy"' : ' fetchpriority="high"'}>` : ''}</div><div class="text"><div class="kicker">${esc(f.fr.kicker)}</div><h2>${esc(f.fr.title)}</h2>${f.fr.text.map((t) => `<p>${esc(t)}</p>`).join('')}</div></div>`).join('')
+    put('features', v.items.map((f, i) => `<div class="feature"><div class="media"${f.w && f.h ? ` style="aspect-ratio:${Number(f.w)}/${Number(f.h)}"` : ''}>${f.poster ? `<img src="${esc(videoUrl(f.poster))}" width="${Number(f.w)}" height="${Number(f.h)}" alt="${esc(f.fr.title)}"${i ? ' loading="lazy"' : ' fetchpriority="high"'}>` : ''}</div><div class="text"><div class="kicker">${esc(f.fr.kicker)}</div><h2>${esc(f.fr.title)}</h2>${f.fr.text.map((t) => `<p>${esc(t)}</p>`).join('')}</div></div>`).join('')
       + (v.foot ? `<p class="foot-note">${esc(v.foot)}</p>` : ''));
     show('features');
     if (v.replace) html = html.replace('<p class="block-title">Le plugin</p>', '<p class="block-title" hidden>Le plugin</p>').replace('<div class="desc" id="desc">', '<div class="desc" id="desc" hidden>');
@@ -105,10 +120,31 @@ export function sitemap(base = readSite('sitemap.xml')) {
   return base.replace('</urlset>', `${rows}\n</urlset>`);
 }
 
-export function mountShopPages(app, { wrap }) {
+// La même réponse pour un plugin réservé et pour une adresse au hasard : rien ne dit qu'il existe. Un compte connecté demande
+// ensuite sa page avec son jeton (la navigation ne l'envoie pas) ; elle ne lui est donnée que s'il a le droit de la voir.
+const NOT_FOUND = `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="robots" content="noindex"><title>Plugin introuvable — ONIRIQUE</title><style>html{background:#07070a;color:#eee;font:16px system-ui}a{color:#e23444}</style><p id="m">Ce plugin n'existe pas ou n'est plus en vente. <a href="/boutique">Voir tous les plugins</a></p><script>
+(function () {
+  var t = null; try { t = sessionStorage.getItem("onirique.token") || localStorage.getItem("onirique.token"); } catch (e) {}
+  if (!t) return;
+  var m = document.getElementById("m"); m.hidden = true;
+  fetch("/api/boutique-reservee/" + encodeURIComponent(decodeURIComponent(location.pathname.split("/")[2] || "")), { headers: { Authorization: "Bearer " + t } })
+    .then(function (r) { return r.ok ? r.text() : null; }).then(function (h) { if (!h) { m.hidden = false; return; } document.open(); document.write(h); document.close(); }).catch(function () { m.hidden = false; });
+})();
+</script></html>`;
+
+export function mountShopPages(app, { wrap, optionalUser, hiddenFrom }) {
+  app.get('/api/boutique-reservee/:slug', wrap(async (req, res) => {
+    const p = get('SELECT * FROM products WHERE slug = ?', String(req.params.slug));
+    const user = optionalUser(req);
+    res.set({ 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex' });
+    if (!p || !user || hiddenFrom(p, user)) return res.status(404).json({ error: 'Produit introuvable.' });
+    const html = productPage(p, undefined, videosOf(p.slug) ? null : await imageSize(p.image))
+      .replace('<html lang="fr">', '<html lang="fr" data-reserve>').replace('<meta charset="utf-8">', '<meta charset="utf-8">\n<meta name="robots" content="noindex">');
+    res.type('html').send(html);
+  }));
   app.get('/boutique/:slug', wrap(async (req, res) => {
     const p = get('SELECT * FROM products WHERE slug = ? AND published = 1 AND founders_only = 0 AND beta_only = 0 AND onirique_only = 0', String(req.params.slug));
-    if (!p) return res.status(404).type('html').send(`<!doctype html><meta charset="utf-8"><title>Plugin introuvable — ONIRIQUE</title><p>Ce plugin n'existe pas ou n'est plus en vente. <a href="/boutique">Voir tous les plugins</a></p>`);
+    if (!p) return res.status(404).set('Cache-Control', 'no-cache').type('html').send(NOT_FOUND);
     res.set('Cache-Control', 'no-cache').type('html').send(productPage(p, undefined, videosOf(p.slug) ? null : await imageSize(p.image)));
   }));
   app.get('/sitemap.xml', (_req, res) => res.set('Cache-Control', 'public, max-age=3600').type('application/xml').send(sitemap()));

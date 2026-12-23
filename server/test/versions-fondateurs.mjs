@@ -100,6 +100,30 @@ try {
   assert.equal(mailsTo(buyer, '1.4.0').length, 1, 'le client est prévenu quand elle devient publique');
   assert.match(mailsTo(buyer, '1.4.0')[0].text, /Nouveautés 1\.4\.0/);
   console.log('  ok  rendue publique par un fondateur : visible, téléchargeable, et le mail part');
+
+  // La page d'un plugin réservé : les fondateurs la voient ; pour tous les autres, elle répond comme une adresse au hasard.
+  run(`UPDATE products SET founders_only = 1, published = 1, tagline = 'Phrase secrète du plugin.' WHERE id = ?`, tuner.id);
+  run(`INSERT INTO fiches_en (fr, en, created_at) VALUES ('Phrase secrète du plugin.', 'Secret line.', 1)`);
+  const page = async (route, token) => { const r = await fetch(base + route, { headers: token ? { Authorization: `Bearer ${token}` } : {} }); return { status: r.status, text: await r.text(), headers: r.headers }; };
+  const slug = get('SELECT slug FROM products WHERE id = ?', tuner.id).slug;
+  fs.writeFileSync(path.join(dataDir, 'videos-reservees.json'), JSON.stringify({ [slug]: { items: [{ src: '/api/media/secret.mp4', w: 2, h: 1, fr: { kicker: 'K', title: 'Vidéo secrète', text: ['T'] } }] } }));
+  const cachee = await page(`/boutique/${slug}`), hasard = await page('/boutique/nimporte-quoi');
+  assert.equal(cachee.status, 404); assert.equal(cachee.text, hasard.text, 'rien ne dit que le plugin existe');
+  for (const token of [undefined, buyer.token, admin.token]) assert.equal((await page(`/api/boutique-reservee/${slug}`, token)).status, 404);
+  assert.equal((await page('/api/boutique-reservee/nimporte-quoi', founder.token)).status, 404);
+  for (const token of [undefined, buyer.token]) assert.ok(!(await page('/api/catalog', token)).text.includes('secret.mp4'));
+  assert.ok((await page('/api/catalog', founder.token)).text.includes('secret.mp4')); assert.match((await page(`/api/boutique-reservee/${slug}`, founder.token)).text, /Vidéo secrète/);
+  const vue = await page(`/api/boutique-reservee/${slug}`, founder.token);
+  assert.equal(vue.status, 200); assert.match(vue.text, /Phrase secrète du plugin\./); assert.match(vue.text, /<html lang="fr" data-reserve>/); assert.match(vue.text, /noindex/);
+  assert.match(vue.headers.get('cache-control'), /no-store/);
+  for (const token of [undefined, buyer.token]) assert.ok(!JSON.stringify(await call('GET', '/api/catalog', { token })).includes('Secret line.'));
+  assert.ok(!(await page('/api/i18n-fiches.js')).text.includes('Secret line.'), 'sa traduction ne sort pas non plus');
+  assert.ok(!(await page('/sitemap.xml')).text.includes(`/boutique/${slug}<`));
+  assert.equal((await call('GET', '/api/catalog', { token: founder.token })).en['Phrase secrète du plugin.'], 'Secret line.');
+  run('UPDATE products SET founders_only = 0 WHERE id = ?', tuner.id);
+  assert.equal((await page(`/boutique/${slug}`)).status, 200);
+  assert.ok((await page('/api/i18n-fiches.js')).text.includes('Secret line.'), 'rendu public, tout ressort');
+  console.log('  ok  page, vidéos et traductions d\'un plugin réservé : pour les fondateurs seulement');
 } finally {
   server.close();
   db.close();

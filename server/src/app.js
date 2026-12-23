@@ -93,7 +93,7 @@ import { mountVocalBrain } from './vocalbrain.js';
 import { applyPluginFiches, applyRetouches } from './fiches.js';
 import { autoriser as autoriserVpn, jetonVpn, VPN_RELAIS } from './vpn.js';
 import { mountNavigateur } from './navigateur.js';
-import { mountShopPages } from './shoppages.js';
+import { mountShopPages, reservedVideos } from './shoppages.js';
 import { indexParMembre } from './index-base.js';
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -440,6 +440,8 @@ export function createApp() {
     // Les plugins réservés (fondateurs, beta-testeurs, ONIRIQUE) ont en plus la catégorie « Privé », montrée seulement à qui en voit un.
     const products = all(`SELECT * FROM products WHERE published = 1 ${RECENT_FIRST}`).filter((p) => !hiddenFrom(p, user)).map((p) => {
       const v = productView(p, platform, user?.role === 'founder');   // un fondateur reçoit aussi les versions réservées
+      const videos = reservedVideos(p.slug);   // ses vidéos, si elles ne sont pas publiques
+      if (videos) v.videos = videos;
       return v.foundersOnly || v.betaOnly || v.oniriqueOnly ? { ...v, categories: [...v.categories, 'prive'] } : v;
     });
     const reponse = {
@@ -452,7 +454,8 @@ export function createApp() {
       builder: ((b) => (b?.published && b.monthly_cents > 0 ? { id: b.id, monthlyCents: b.monthly_cents } : null))(get('SELECT id, published, monthly_cents FROM products WHERE slug = ?', BUILDER_SLUG)),
       categories: [...CATEGORIES, ...(products.some((p) => p.categories.includes('prive')) ? [['prive', 'Privé']] : [])].map(([id, label]) => ({ id, label })),
       // Les phrases des fiches traduites par le serveur (traductions.js) : l'application anglaise les ajoute à son dictionnaire.
-      en: fichesEn(),
+      // Seulement celles des plugins que ce compte peut voir : un plugin réservé ne se devine pas par ses traductions.
+      en: fichesEn(user?.role, products.map((p) => p.id)),
       // Ce qu'un ami invité gagne : affiché sur la page d'inscription quand il arrive par un lien de parrainage.
       referral: referralSettings().enabled ? { friendPercent: referralSettings().friendPercent } : null,
       paymentsMode: paymentsMode(),
@@ -724,7 +727,7 @@ export function createApp() {
   // Deezer dans les playlists d'ONIRIQUE CLOUD (profils liés, titres mêlés aux sons du CLOUD).
   mountPlatforms(app, { requireUser, wrap });
   mountTransfer(app, { wrap });
-  mountShopPages(app, { wrap });
+  mountShopPages(app, { wrap, optionalUser, hiddenFrom });
   // Notes, ups et top 3 de la semaine des playlists d'ONIRIQUE CLOUD.
   mountRatings(app, { requireUser });
   mountCut(app, { requireUser, receiveFile, wrap });

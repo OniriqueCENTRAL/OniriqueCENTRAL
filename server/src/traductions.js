@@ -10,7 +10,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import { all, get, run, now } from './db.js';
 import { askIA, iaReady } from './ia.js';
-import { rateLimit } from './auth.js';
+import { rateLimit, reservedAway } from './auth.js';
 
 run(`CREATE TABLE IF NOT EXISTS fiches_en (fr TEXT PRIMARY KEY, en TEXT NOT NULL, created_at INTEGER NOT NULL)`);
 
@@ -49,8 +49,15 @@ export function missingPieces() {
   return [...out];
 }
 
-/** Les traductions faites par le serveur : { phrase française : traduction }. */
-export const fichesEn = () => Object.fromEntries(all('SELECT fr, en FROM fiches_en').map((r) => [r.fr, r.en]));
+/** Les traductions faites par le serveur : { phrase française : traduction }, pour les plugins que ce rôle peut voir (et ceux
+ * de « seen », déjà montrés) ; sans rôle, les plugins ouverts à tous. */
+export function fichesEn(role, seen = []) {
+  const open = new Set();
+  for (const p of all('SELECT id, tagline, description, founders_only, beta_only, onirique_only FROM products')) {
+    if (seen.includes(p.id) || !reservedAway(p, role)) for (const t of fichePieces(p)) open.add(t);
+  }
+  return Object.fromEntries(all('SELECT fr, en FROM fiches_en').filter((r) => open.has(r.fr)).map((r) => [r.fr, r.en]));
+}
 
 const SYSTEM = `Tu traduis en anglais les fiches de plugins audio d'ONIRIQUE (onirique.store) pour la version anglaise du site.
 Ton : naturel, direct, tutoiement français → « you », comme un producteur qui parle à un autre. Pas de traduction mot à mot.
