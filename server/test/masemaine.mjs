@@ -100,6 +100,17 @@ try {
     assert.ok(lune >= nuit, `priorité haute avant basse (${lune} contre ${nuit})`);
   });
 
+  await step('des vidéos montées puis jamais publiées ne bloquent pas la semaine suivante', async () => {
+    const kept = all('SELECT id, scheduled_day FROM cut_videos WHERE user_id = ? AND scheduled_day IS NOT NULL', a.id);
+    assert.ok(kept.length >= 7);
+    run("UPDATE cut_videos SET scheduled_day = date(scheduled_day, '-14 days') WHERE user_id = ? AND scheduled_day IS NOT NULL", a.id);
+    const v = (await call(a.token, 'GET', '/cockpit/semaine' + TZ)).data;
+    assert.ok(v.counts.toPublish >= 7, `la semaine reste à monter (${v.counts.toPublish} prévues)`);
+    assert.ok(v.counts.preparing >= 6 && v.counts.generated === 0, 'les vidéos en retard ne comptent pas comme montées');
+    assert.ok(P.needsOf(a.id).length >= 1, 'l’atelier a du travail');
+    for (const x of kept) run('UPDATE cut_videos SET scheduled_day = ? WHERE id = ?', x.scheduled_day, x.id);
+  });
+
   await step('scénario 2 : deux synchronisés et un non synchronisé', async () => {
     const r = await call(b.token, 'PUT', '/cockpit/rotation' + TZ, { songs: [{ song: 'lune', priority: 'haute' }, { song: 'soleil' }, { song: 'nuit', priority: 'basse' }], mode: 'priorite', on: true });
     assert.equal(r.data.songs.length, 3, 'tous dans la rotation');

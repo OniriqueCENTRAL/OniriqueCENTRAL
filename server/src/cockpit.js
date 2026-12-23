@@ -314,6 +314,9 @@ const postView = (p) => ({ id: p.id, network: p.network, cutVideoId: p.cut_video
   postedAt: p.posted_at, views: p.views, saves: p.saves, rate: rate(p), likes: p.likes ?? null, shares: p.shares ?? null, comments: p.comments ?? null,
   caption: p.caption || '', auto: !!p.ext_id, song: p.songKey || null, songSet: p.song || null, title: p.title || null });
 
+/** Jours pendant lesquels une vidéo montée et pas publiée est encore proposée en rattrapage. */
+const CATCH_UP = 2;
+
 /** Tout ce que montre la page, vu depuis le fuseau tz ; maxPosts : combien de publications rendre. */
 export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
   tz = zone(tz);
@@ -417,10 +420,13 @@ export function cockpitOf(userId, tz, at = now(), maxPosts = 150) {
   for (const p of mine) if (p.songKey && p.posted_at >= at - 7 * DAY) recent.set(p.songKey, (recent.get(p.songKey) || 0) + 1);
   const ordered = orderPhrases(phrases.filter((p) => inCampaign(p.title) && judgedOk(p)), { focus, recent, at, keyOf: (p) => songKey(p.title), weights: rotationWeights(userId) }).map((p) => ({ ...p, best: p.best != null && p.best >= 1.3 * (analysis.baseline.rate ?? 0) && !(p.auto && at - p.lastUsed < 21 * DAY) ? p.best : null }));
   const planning = { rotation: rotationWeights(userId), today, perDay: MODES[mode].perDay, postedToday: todayEntry.tiktoks, phrases: ordered, formats, candidates: noFilms ? [MOUNTED[1]] : MOUNTED, releaseTitle: releasePlanned ? releasePlanned.title : null, ready };
-  const plan = planWeek(planning);
+  // Une vidéo montée et jamais publiée passe en rattrapage aujourd'hui pendant deux jours. Ensuite elle reste dans CUT, mais ne prend plus de place :
+  // sinon les vieilles vidéos remplissaient tout le plan, plus rien ne se montait et « Ma semaine » affichait 0.
+  const caughtUp = (from) => ready.filter((v) => !v.day || v.day >= from);
+  const plan = planWeek({ ...planning, ready: caughtUp(shift(today, -CATCH_UP)) });
   if (!active.size) for (const i of plan.items) if (!i.phraseId && !i.videoId) i.why = 'aucun morceau en campagne';
-  // Ce qu'il reste à monter : les 7 prochains jours, semaine suivante comprise.
-  const toMount = planWeek({ ...planning, end: shift(today, 6), perDayOf: (d) => MODES[monday(d) === thisWeek ? mode : modeOf(monday(d))].perDay }).items.filter((i) => !i.videoId);
+  // Ce qu'il reste à monter : les 7 prochains jours, semaine suivante comprise. Une vidéo en retard n'y compte jamais comme montée.
+  const toMount = planWeek({ ...planning, ready: caughtUp(today), end: shift(today, 6), perDayOf: (d) => MODES[monday(d) === thisWeek ? mode : modeOf(monday(d))].perDay }).items.filter((i) => !i.videoId);
 
   const releasesView = releases.map((r) => ({ id: r.id, title: r.title, day: r.day, weeks: RELEASE_PLAN.map((step) => {
     const week = shift(monday(r.day), step.s * 7), end = shift(week, 6);
