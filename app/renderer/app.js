@@ -10,6 +10,7 @@ import { supportAdminView } from './views/support-admin.js';
 import { clipsView } from './views/clips.js';
 import { showReleve } from './releve.js';
 import { brancher, compteur } from './compteur.js';
+import { eclairer } from './lumiere.js';
 import { guirlande, ouverture } from './ouverture.js';
 
 const central = window.central;
@@ -557,6 +558,7 @@ export function render() {
   root.replaceChildren(titlebar(), content);
   const main = document.querySelector('.main');
   if (main) main.scrollTop = scroll;
+  eclairer();
   // Hors de CUT et CLOUD (autre rubrique, connexion, hors ligne), leur page est retirée de l'écran.
   if (!document.querySelector('.tool-host')) call('tool:hide').catch(() => {});
 }
