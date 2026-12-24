@@ -410,11 +410,36 @@ async function uninstall(product) {
   store.setInstalled(product.id, null);
 }
 
+/** La même version, lue directement dans les ressources du fichier (1 ms, sans ouvrir PowerShell), ou null si elle n'y est pas. */
+async function readVersion(file) {
+  const handle = await fs.promises.open(file, 'r');
+  try {
+    const read = async (length, position) => { const part = Buffer.alloc(length); const { bytesRead } = await handle.read(part, 0, length, position); return part.subarray(0, bytesRead); };
+    const head = await read(4096, 0);
+    const pe = head.readUInt32LE(0x3c);
+    if (head.toString('latin1', 0, 2) !== 'MZ' || head.toString('latin1', pe, pe + 4) !== 'PE\0\0') return null;
+    const sections = pe + 24 + head.readUInt16LE(pe + 20);
+    for (let i = 0, at = sections; i < head.readUInt16LE(pe + 6); i++, at += 40) {
+      if (head.toString('latin1', at, at + 8).replace(/\0+$/, '') !== '.rsrc') continue;
+      const size = head.readUInt32LE(at + 16);
+      if (size > 32 * 1024 * 1024) return null;
+      const data = await read(size, head.readUInt32LE(at + 20)), key = Buffer.from('ProductVersion\0', 'utf16le');
+      const found = data.indexOf(key);
+      if (found < 6) return null;
+      const start = (found + key.length + 3) & ~3, text = data.toString('utf16le', start, start + data.readUInt16LE(found - 4) * 2);
+      return text.replace(/\0[^]*$/, '').trim() || null;
+    }
+    return null;
+  } finally { await handle.close(); }
+}
+
 /** Version inscrite dans un fichier .exe (celle que Windows affiche dans ses propriétés), ou null. */
 async function fileVersion(file) {
   try {
     // Sur Mac, la version d'un plugin (un dossier) est dans son Info.plist.
     if (MAC) return (await exec('plutil', ['-extract', 'CFBundleShortVersionString', 'raw', path.join(file, 'Contents', 'Info.plist')])).trim() || null;
+    const direct = await readVersion(file).catch(() => null);
+    if (direct) return direct;
     const out = await exec('powershell', ['-NoProfile', '-Command', `(Get-Item -LiteralPath ${quote(file)}).VersionInfo.ProductVersion`]);
     return out.trim() || null;
   } catch {
