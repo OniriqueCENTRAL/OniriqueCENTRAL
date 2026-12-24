@@ -1,6 +1,5 @@
 // Changer de rubrique dans le menu : la lumière quitte l'ancienne case, traverse celles du milieu, puis se répand dans la
 // nouvelle depuis le point cliqué. Les cases gardent leur forme et leurs couleurs : tout s'efface à la fin.
-// Web Animations, comme les annonces de Noël : joue aussi quand Windows a coupé les animations (rien ne bouge hors des cases).
 // `render` refait tout le menu : `eclairer` est appelé après chaque dessin, et reprend l'animation là où elle en était.
 const LENGTH = 950, ease = 'cubic-bezier(.2, .8, .2, 1)';
 const nameOf = (el) => el.querySelector('.name')?.textContent;

@@ -17,6 +17,8 @@ let win = null;
 // Une seule application ouverte à la fois : un lien onirique:// (un HM partagé) ouvert alors qu'elle tourne déjà arrive
 // dans celle-ci (second-instance), au lieu d'en lancer une deuxième.
 if (!app.requestSingleInstanceLock()) app.exit(0);
+// Les animations font partie de l'application : elles jouent aussi quand celles de Windows sont coupées (toutes les fenêtres).
+app.commandLine.appendSwitch('force-prefers-no-reduced-motion');
 
 // Une erreur imprévue est notée dans erreurs.log (dossier de l'application) au lieu d'ouvrir la boîte d'erreur de Windows.
 function logError(...parts) {
