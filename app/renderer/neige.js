@@ -1,5 +1,5 @@
 // La neige et les confettis des fêtes : un seul canvas, partagé par l'ouverture (ouverture.js), l'annonce de la relève
-// (releve.js) et le cadeau de Noël (noel.js). Les flocons sont des images préparées une fois, 60 images par seconde au
+// (releve.js) et l'ouverture de Noël (ouverture.js). Les flocons sont des images préparées une fois, 60 images par seconde au
 // plus, et sur un PC qui peine le dessin s'allège tout seul : moins fin, puis moins de flocons, puis plus de neige du tout.
 
 const COLORS = ['#e5384a', '#ff8e9a', '#f2c14e', '#ffe7a3', '#2fbf71', '#9be8bf', '#ffffff'];

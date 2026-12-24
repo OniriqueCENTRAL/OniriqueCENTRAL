@@ -8,7 +8,6 @@ import { adminView, fillMissingDemos } from './views/admin.js';
 import { supportView } from './views/support.js';
 import { supportAdminView } from './views/support-admin.js';
 import { clipsView } from './views/clips.js';
-import { showNoel } from './noel.js';
 import { showReleve } from './releve.js';
 import { guirlande, ouverture } from './ouverture.js';
 
@@ -54,7 +53,7 @@ export async function refresh() {
   showSurprises();
 }
 
-/** Les animations d'ouverture, une seule à la fois : l'ouverture de Noël, la relève de RISER, le cadeau de Noël, puis la
+/** Les animations d'ouverture, une seule à la fois : l'ouverture de Noël, la relève de RISER, puis la
     fenêtre « nouveauté ». Qui part voir un plugin depuis l'une d'elles n'en voit pas d'autre derrière : ce sera la fois d'après. */
 let opened = Promise.resolve(), surprising = false;
 async function showSurprises() {
@@ -67,7 +66,7 @@ async function showSurprises() {
     let left = false;
     const doors = { media: (path, width) => call('media', path, width), open: (id) => { left = true; go('plugins', id); } };
     await showReleve(me.releve, user, doors);
-    if (!left && !showNoel(me.noel, user, doors)) showNews();
+    if (!left) showNews();
   } finally { surprising = false; }
 }
 

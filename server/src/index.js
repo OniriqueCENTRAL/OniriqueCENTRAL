@@ -16,7 +16,6 @@ import { workshop, listenDue, judgeDue, sortDue, remindDay } from './pilote.js';
 import { followDue as tiktokFollowDue } from './tiktok.js';
 import { demarrerRelais } from './vpn.js';
 import { appliquerPrixApres } from './soldes.js';
-import { offrirNoel } from './noel.js';
 import { faireReleve } from './releve.js';
 import { syncStripeHooks } from './payments.js';
 
@@ -92,10 +91,6 @@ const prixApres = () => { try { const n = appliquerPrixApres(); if (n) console.l
 prixApres();
 setInterval(prixApres, 3600_000);
 
-// Noël (noel.js) : VOCAL MINI offert du 25 au 31 décembre, au démarrage puis toutes les 10 minutes.
-const noel = () => { try { const n = offrirNoel(); if (n) console.log(`Noël : VOCAL MINI offert à ${n} compte(s)`); } catch (error) { console.error('Noël :', error.message); } };
-noel();
-setInterval(noel, 600_000);
 // La relève (releve.js) : à l'heure dite, SLIDE FX devient public et RISER prend sa retraite.
 const releve = () => { try { if (faireReleve()) console.log('Relève : SLIDE FX est public, RISER est à la retraite'); } catch (error) { console.error('Relève :', error.message); } };
 releve();

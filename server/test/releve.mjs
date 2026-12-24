@@ -84,6 +84,16 @@ assert.ok((await (await fetch(`${base}/api/announce.js`)).text()).includes('fete
 allerA(FETES.fin + 1000);
 assert.ok(!(await (await fetch(`${base}/api/announce.js`)).text()).includes('fetes.js'));
 
+// VOCAL MINI n'est pas offert à Noël (choix de Nov, 24/12) : ouvrir l'application pendant les fêtes n'ajoute aucune licence.
+const mini = produit('onirique-vocal-mini-essai', 'ONIRIQUE VOCAL MINI', 0);
+run('DELETE FROM products WHERE slug = ?', 'onirique-vocal-mini'); run('UPDATE products SET slug = ?, price_cents = 4999 WHERE id = ?', 'onirique-vocal-mini', mini.id);
+for (const jour of ['2026-12-25T00:00:01+01:00', '2026-12-31T12:00:00+01:00']) {
+  allerA(Date.parse(jour));
+  const moi = await (await fetch(`${base}/api/me`, { headers: { Authorization: `Bearer ${createSession(nouveau)}` } })).json();
+  assert.equal(moi.user.id, nouveau); assert.equal(moi.noel, undefined);
+  assert.equal(get('SELECT COUNT(*) AS n FROM licenses WHERE product_id = ?', mini.id).n, 0);
+}
+
 server.close();
 console.log('relève : ok');
 process.exit(0);
