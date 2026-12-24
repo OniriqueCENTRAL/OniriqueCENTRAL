@@ -22,7 +22,7 @@ export function eclairer() {
 }
 
 function play(menu, active) {
-  const now = trip.clock.currentTime ?? 0, run = (el, frames, options) => { const a = el.animate(frames, { easing: ease, fill: 'both', ...options }); a.currentTime = now; if (trip.held) { a.pause(); trip.held.push(a); } };
+  const now = trip.clock.currentTime ?? 0, run = (el, frames, options) => { const a = el.animate(frames, { easing: ease, fill: 'both', ...options }); a.currentTime = now; if (trip.held) { a.pause(); trip.held.push(a); } if (el.matches('.lueur')) a.onfinish = () => el.remove(); };
   const items = [...menu.querySelectorAll('.nav-item, .menu-toggle')], old = items.find((el) => el !== active && nameOf(el) === trip.from);
   const middle = (el) => { const b = el.getBoundingClientRect(); return b.top + b.height / 2; };
   // L'ancienne case a disparu (le menu se replie en entrant dans un outil) : la lumière part du point cliqué.
@@ -55,4 +55,13 @@ function play(menu, active) {
   run(spot(active, x, y), [{ transform: 'scale(.04)', opacity: 0 }, { opacity: 1, offset: 0.12 }, { transform: 'scale(1)', opacity: 0.85, offset: 0.62, easing: 'ease-out' }, { transform: 'scale(1)', opacity: 0 }], { duration: LENGTH - arrival, delay: arrival, easing: 'cubic-bezier(.25, .6, .3, 1)' });
   const ico = active.querySelector('.ico');
   if (ico) run(ico, [{ transform: 'scale(.72)', opacity: 0.35 }, { transform: 'scale(1.16)', opacity: 1, offset: 0.5 }, { transform: 'none', opacity: 1 }], { duration: 420, delay: arrival, fill: 'backwards' });
+}
+
+/** À l'ouverture de l'application : la lumière descend dans toutes les cases du menu, l'une après l'autre. */
+export function cascade() {
+  document.querySelectorAll('.sidebar .nav-item').forEach((el, i) => {
+    const sweep = document.createElement('i'), delay = i * 45; sweep.className = 'lueur passage'; el.append(sweep);
+    sweep.animate([{ transform: 'translateY(-100%)', opacity: 0 }, { opacity: 1, offset: 0.4 }, { transform: 'translateY(100%)', opacity: 0 }], { duration: 380, delay, fill: 'both' }).onfinish = () => sweep.remove();
+    el.animate({ borderColor: ['rgba(var(--acc-hi), .7)'], offset: [0.4] }, { duration: 420, delay, easing: 'ease-in-out' });
+  });
 }

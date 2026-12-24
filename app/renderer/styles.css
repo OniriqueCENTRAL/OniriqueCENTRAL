@@ -589,6 +589,13 @@ button.key.copy:hover { color: var(--pink); }
 .ouverture-name { position: relative; display: flex; font: 800 clamp(34px, 6vw, 58px)/1 var(--display); letter-spacing: .06em; color: #fff3f4; }
 .ouverture-name span { display: inline-block; }
 .ouverture-wish { position: relative; margin: 0; padding-left: .34em; font: 700 13px/1 var(--mono); letter-spacing: .34em; text-transform: uppercase; color: #f2c14e; }
+/* celle de tous les jours, dans la couleur de l'application */
+@property --iris { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.ouverture.jour .ouverture-veil { background: radial-gradient(60% 55% at 50% 48%, rgba(var(--acc), .20), rgba(var(--acc), 0) 72%), var(--night); }
+.ouverture.jour .ouverture-veil.iris { mask-image: radial-gradient(circle at var(--x) var(--y), transparent max(0px, calc(var(--iris) - 160px)), #000 var(--iris)); }
+.ouverture.jour .ouverture-halo { background: radial-gradient(closest-side, rgba(var(--acc), .34), rgba(var(--acc), .10) 55%, transparent); }
+.ouverture-onde { position: absolute; left: 50%; top: 75px; width: 400px; height: 400px; margin: -200px 0 0 -200px; border-radius: 50%; opacity: 0; will-change: transform, opacity;
+  background: radial-gradient(closest-side, transparent 58%, rgba(var(--acc), .30) 80%, rgba(var(--acc-hi), .36) 92%, transparent); }
 .noel-sky.over { position: fixed; z-index: 71; }
 /* sous la barre de titre et derrière la page : elle ne passe jamais devant un texte ni un bouton */
 .guirlande { position: fixed; z-index: 0; top: 52px; left: 0; right: 0; height: 28px; pointer-events: none; overflow: hidden; }
