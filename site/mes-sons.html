@@ -1,7 +1,7 @@
 <!doctype html>
-<html lang="fr">
+<html lang="fr" data-i18n="cloud">
 <meta charset="utf-8">
-<script src="assets/i18n.js?v=f73978f1"></script>
+<script src="assets/i18n.js?v=17e19605"></script>
 <script src="assets/ui.js?v=5"></script>
 <script src="assets/annonce.js?v=7"></script>
 <script src="/api/announce.js" async></script>
@@ -822,6 +822,11 @@ body { overflow-x: clip; }
 </style>
 <link rel="stylesheet" href="/assets/da.css?v=10">
 <script src="/assets/accent.js?v=1"></script>
+<script>
+// La nouvelle interface, activée dans les Réglages du CLOUD (sur cet appareil) : ses styles arrivent avant le premier dessin.
+try { if (localStorage.getItem("cloud.nouveau") === "1") document.documentElement.dataset.monde = "orage"; } catch {}
+if (document.documentElement.dataset.monde) document.write('<link rel="stylesheet" href="/assets/cloud/cloud.css?v=1">');
+</script>
 
 <div id="page-bg" aria-hidden="true"></div>
 <header>
@@ -830,6 +835,35 @@ body { overflow-x: clip; }
     <div class="row"><button class="round bell" id="bell" type="button" aria-label="Notifications" aria-expanded="false" hidden></button><a class="btn btn-ghost" href="compte">Mon compte</a><a href="compte" data-account data-account-manual hidden>Compte</a></div>
   </div>
 </header>
+<!-- L’en-tête et la vue Nuage de la nouvelle interface : inertes ici, posés à la place de l’en-tête quand elle est activée. -->
+<template id="nouvelle">
+<canvas id="scene" aria-hidden="true"></canvas>
+<header class="cap">
+  <a class="cap-brand" href="/"><img src="assets/cloud-logo.svg?v=1" alt="" width="452" height="400"><b>ONIRIQUE <span>CLOUD</span></b></a>
+  <div class="cap-nav" id="cap-nav" role="navigation" aria-label="Rubriques du CLOUD" hidden>
+    <a href="#" data-vue="">Nuage</a><a href="#/sons" data-vue="sons">Sons</a><a href="#/retours" data-vue="retours">Retours</a><a href="#/pouls" data-vue="pouls">Pouls</a><a href="#/decouvrir" data-vue="decouvrir">Découvrir</a>
+  </div>
+  <div class="row cap-end">
+    <button class="cap-find" id="find-open" type="button" aria-label="Chercher dans ton CLOUD" hidden><svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.5"/><path d="M13.2 13.2 17 17"/></svg><span>Chercher</span><kbd>Ctrl K</kbd></button>
+    <button class="btn btn-primary cap-add" id="add-open" type="button" hidden>Ajouter</button>
+    <button class="round bell" id="bell" type="button" aria-label="Notifications" aria-expanded="false" hidden></button><a href="compte" data-account data-account-manual hidden>Compte</a>
+    <button class="round" id="plus-open" type="button" aria-label="Réglages et autres pages" title="Réglages et autres pages" hidden></button>
+  </div>
+</header>
+<section id="nuage" aria-label="Tes projets" hidden>
+  <div class="nu-crumb" id="nu-crumb" hidden></div>
+  <div class="nu-now">
+    <h1 class="nu-title" id="nu-title"></h1>
+    <p class="nu-meta" id="nu-meta"></p>
+    <div class="nu-steps" id="nu-steps"></div>
+    <div class="nu-acts" id="nu-acts"></div>
+  </div>
+  <div class="nu-side" id="nu-side"></div>
+  <canvas class="nu-onde" id="nu-onde" role="slider" tabindex="0" aria-label="Tout ton CLOUD, un trait par son" aria-valuemin="1"></canvas>
+  <div class="nu-tip" id="nu-tip" hidden></div>
+</section>
+</template>
+<script>if (document.documentElement.dataset.monde) document.querySelector("header").replaceWith(document.getElementById("nouvelle").content);</script>
 <div class="visitor-bar" id="visitor-bar" hidden>
   <button class="edit-toggle visitor-toggle" id="visitor-toggle" type="button" aria-pressed="false" title="Voir la page comme ceux qui écoutent le lien">Voir en visiteur</button>
 </div>
@@ -985,7 +1019,7 @@ body { overflow-x: clip; }
 <dialog id="covers"></dialog>
 <dialog id="ask"><form method="dialog"><b id="ask-title"></b><input id="ask-input" maxlength="120" required autocomplete="off"><div class="row" style="justify-content:flex-end"><button class="btn btn-ghost" type="button" onclick="this.closest('dialog').close('cancel')">Annuler</button><button class="btn btn-primary" value="ok">Valider</button></div></form></dialog>
 
-<script src="assets/sounds-player.js?v=32"></script>
+<script src="assets/sounds-player.js?v=33"></script>
 <script src="assets/invites.js?v=2"></script>
 <script src="assets/hm.js?v=17"></script>
 <script src="assets/platforms.js?v=23"></script>
@@ -1041,6 +1075,7 @@ async function api(method, path, body) {
 // ouvre CLOUD directement) et, dans l’application, le mini Rocky (Paramètres de l’app).
 const rockySetting = () => token && api("GET", "/me").then((me) => {
   window.OniriqueAccent?.set(me.user.accent || "");
+  if (document.documentElement.dataset.monde) window.OniriqueAccount?.show(me); // le bouton du compte dans le nouvel en-tête
   if (window.RockyBuild?.inApp()) RockyBuild.on = me.user.rocky !== false;
 }, () => {});
 rockySetting();
@@ -1081,7 +1116,7 @@ let data = null;
 // VANISH (fondateurs) : les projets de tous les comptes, le temps de l’onglet.
 let vanish = sessionStorage.getItem("onirique.vanish") === "1";
 let vanishAccount = null; // le compte choisi dans VANISH ; null : tous
-const fail = (error) => { $("error").textContent = error.message; if (error.upsold && $("upsell").open) return; if ($("grid-view").hidden === false) alert(error.message); };
+const fail = (error) => { $("error").textContent = error.message; if (error.upsold && $("upsell").open) return; if ($("grid-view").hidden === false || (document.documentElement.dataset.monde && $("project-view").hidden)) alert(error.message); };
 const openId = () => { const m = /^#\/p\/(\d+)/.exec(location.hash); return m ? Number(m[1]) : null; };
 const folderId = () => { const m = /^#\/f\/(\d+)/.exec(location.hash); return m ? Number(m[1]) : null; };
 const folder = (id = folderId()) => data.folders.find((f) => f.id === id);
@@ -1377,10 +1412,12 @@ async function refresh() {
   clearTimeout(scanTimer);
   if (data.projects.some((p) => p.tracks.some((t) => t.scan && t.scan.status === "wait"))) scanTimer = setTimeout(() => refresh().catch(() => {}), 6000);
 }
+// Les rubriques de la nouvelle interface qui ne sont ni la bibliothèque ni un projet (dessinées par assets/cloud/).
+const vue = () => (document.documentElement.dataset.monde && /^#\/(sons|retours|pouls|decouvrir)\b/.exec(location.hash) || [])[1] || "";
 function render() {
   const p = openId() && project();
   if ((openId() && !p) || (folderId() && !folder())) { location.hash = ""; return; }
-  $("grid-view").hidden = !!p;
+  $("grid-view").hidden = !!p || !!vue();
   $("project-view").hidden = !p;
   $("visitor-bar").hidden = !p || p.kind === "playlist";
   if (p && p.kind === "playlist" && visitor) setVisitor(false);
@@ -1392,6 +1429,7 @@ function render() {
   if ($("share").open) renderShare();
   if ($("scan").open) renderScan();
   markPlaying();
+  dispatchEvent(new Event("cloud:rendu"));
 }
 addEventListener("hashchange", () => { closeMenu(); render(); scrollTo(0, 0); if (/^#\/invite\//.test(location.hash)) checkInvite(); });
 // Aller à un projet (#/p/<id>) ou revenir à la grille (""), avec l’animation : la pochette passe de la vignette à la
@@ -1412,7 +1450,8 @@ function navigate(hash) {
     setTimeout(() => sec.classList.remove("entering", "no-vt"), 1400);
   };
   const reduced = (matchMedia("(prefers-reduced-motion: reduce)").matches || document.documentElement.classList.contains("lite"));
-  if (!document.startViewTransition || reduced) { go(); enter(false); return; }
+  // En 3D, c’est le décor qui emmène la pochette et le disque d’une page à l’autre.
+  if (!document.startViewTransition || reduced || document.body.classList.contains("en3d")) { go(); enter(false); return; }
   const from = opening ? tileArt() : $("cover");
   if (from) from.style.viewTransitionName = "cover";
   let ran = false;
@@ -4607,9 +4646,17 @@ async function openSettings() {
     refresh().catch(fail);
   };
 
+  // La nouvelle interface se choisit par appareil ; la page repart avec l’une ou l’autre.
+  const nouvelle = el("input", { type: "checkbox", checked: !!document.documentElement.dataset.monde, ariaLabel: "Nouvelle interface" });
+  nouvelle.onchange = () => { try { localStorage.setItem("cloud.nouveau", nouvelle.checked ? "1" : ""); } catch {} location.reload(); };
+
   dialog.replaceChildren(
     el("div", { className: "dlg-head" }, el("b", { textContent: "Réglages" }), el("button", { className: "x", type: "button", ariaLabel: "Fermer", onclick: () => dialog.close() }, icon("close"))),
     el("div", { className: "stack" },
+      el("div", { className: "sub-title", textContent: "Affichage sur cet appareil" }),
+      el("ul", { className: "group" }, el("li", {}, el("div", { className: "item" },
+        el("span", { className: "grow" }, "Nouvelle interface", el("small", { textContent: "Tes projets en 3D et de nouvelles rubriques. Tu reviens à l’ancienne quand tu veux, avec ce même bouton." })),
+        el("label", { className: "switch" }, nouvelle, el("span"))))),
       el("div", { className: "sub-title", textContent: "Notifications sur cet appareil" }), device,
       el("div", { className: "sub-title", textContent: "Me prévenir dans l’application quand…" }), group("push", events),
       el("div", { className: "sub-title", textContent: "Me prévenir par e-mail quand…" }),
@@ -4970,4 +5017,5 @@ function coverSend(p, oops) {
 </script>
 <script src="assets/account.js?v=23"></script>
 <script src="assets/site-nav.js?v=25"></script>
+<script type="module">if (document.documentElement.dataset.monde) import("/assets/cloud/cloud.js?v=1");</script>
 </html>

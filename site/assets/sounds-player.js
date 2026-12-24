@@ -733,6 +733,21 @@ html.op-full-open .op-sheet, html.op-full-open .op-queue { z-index: 51; bottom: 
         context.resume();
       } catch { analyser = false; }
     }
+    // Les niveaux du moment, pour les décors en 3D (assets/cloud/) : graves, médiums et aigus de 0 à 1 ; null en pause
+    // ou quand le navigateur refuse l'analyse.
+    let fine = null, fineBins = null;
+    function levels() {
+      if (!item() || audio.paused) return null;
+      listen();
+      if (!analyser) return null;
+      if (!fine) {
+        fine = analyser.context.createAnalyser(); fine.fftSize = 2048; fine.smoothingTimeConstant = 0.35;
+        analyser.connect(fine); fineBins = new Uint8Array(fine.frequencyBinCount);
+      }
+      fine.getByteFrequencyData(fineBins);
+      const band = (from, to) => { let v = 0; for (let i = from; i < to; i++) v += fineBins[i]; return v / (to - from) / 255; };
+      return { bass: band(2, 7), mid: band(14, 110), high: band(170, 500), bins: fineBins };
+    }
     function pulse() {
       if (stage.hidden) return;
       let v = 0;
@@ -984,6 +999,7 @@ html.op-full-open .op-sheet, html.op-full-open .op-queue { z-index: 51; bottom: 
         go(i, autoplay);
       },
       toggle() { play.onclick(); },
+      levels,
       set control(fn) { control = fn; },
       enqueue(t) { upNext.push(t); if (index < 0) { list = []; insertNext(upNext.shift()); } listQueue(); },
       openDetails() { if (phone()) { openFull(); panel("comments"); } else if (sheet.hidden) toggleSheet(); },

@@ -17,6 +17,7 @@ const list = (dir, test) => fs.readdirSync(path.join(repo, dir)).filter(test).ma
 const SOURCES = [
   ...list('site', (f) => f.endsWith('.html')),
   ...list('site/assets', (f) => f.endsWith('.js') && !/worker|i18n/.test(f)),
+  ...list('site/assets/cloud', (f) => f.endsWith('.js')),
   'site/pages.mjs',
   ...list('app/renderer', (f) => f.endsWith('.js') && !/i18n/.test(f)),
   ...list('app/renderer/views', (f) => f.endsWith('.js')),
@@ -114,7 +115,7 @@ const out = Object.fromEntries([...found].sort(([a], [b]) => a.localeCompare(b, 
 fs.writeFileSync(path.join(here, 'strings.json'), JSON.stringify(out, null, 1));
 // Le moteur (site/assets/i18n.js) compare sans tenir compte de l'apostrophe (’ ou ') : on fait de même ici.
 const plain = (t) => t.replace(/’/g, "'");
-const doneKeys = new Set(Object.keys(done).map(plain));
+const doneKeys = new Set(Object.keys(done).map((t) => plain(t.replace(/^\w+::/, '')))); // « cloud::Nuage » : un sens propre à une page
 const missing = Object.keys(out).filter((t) => !doneKeys.has(plain(t)));
 fs.writeFileSync(path.join(here, 'missing.json'), JSON.stringify(missing, null, 1));
 console.log(`${Object.keys(out).length} textes relevés, ${Object.keys(done).length} traduits, ${missing.length} à traduire`);

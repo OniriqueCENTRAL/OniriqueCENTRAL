@@ -281,6 +281,23 @@
   réussi est compté par le serveur. Tableau dans l'admin, onglet Devis, « Parcours de la page ».
 - Délais, retouches, livraison : la page et la FAQ renvoient au devis. Si l'équipe fixe une règle, la mettre dans la FAQ.
 
+## CLOUD : la nouvelle interface (`site/assets/cloud/`)
+- Choisie par appareil dans les Réglages du CLOUD (« Nouvelle interface », `localStorage "cloud.nouveau"`) ; l'ancienne reste celle par
+  défaut. `<html data-monde="orage">` est posé avant le premier dessin ; sans lui, rien d'`assets/cloud/` n'est chargé.
+- Les sons, envois, liens, ventes restent dans `mes-sons.html` : les modules appellent ses fonctions par leur nom (`data`, `player`, `api`,
+  `render`…) et se redessinent à l'événement `cloud:rendu`. Renommer une de ces fonctions casse la nouvelle interface.
+- `gl.js` et `orage.js` : la mer de nuages, les pochettes, le disque et les lettres (WebGL 2, sans bibliothèque) ; `monde.js` : la boucle, la
+  souris ; `cloud.js` : la barre du haut, le Nuage, le mode scène ; `vues.js` : Sons, Retours, Pouls ; `chercher.js` et `recherche.js` : la
+  recherche ; `ecoute.js` : comparaison de versions, enchaînements, lecteur flottant.
+- Sans WebGL 2 ou en mode léger : la grille, sans 3D.
+- Pièges :
+  - un fichier modifié = un nouveau `?v=` partout, le même (page et imports) : nginx les garde un an. `server/test/cloud.mjs` le vérifie.
+  - la traduction automatique ne lit pas ce dossier : ajouter l'anglais dans `tools/i18n/en/52-cloud-nouvelle-interface.json` (clés
+    « cloud:: »), puis `node tools/i18n/build.mjs`.
+  - dans l'application, `tool-skin.css` est tout en « !important » : `habillage.js` recopie `cloud.css` dans une couche pour repasser devant.
+    Le CLOUD garé sous le mini lecteur (`onirique-parked`) doit garder un fond transparent, et rien ne s'y dessine.
+  - sur iPhone et iPad, analyser le son en direct le coupe quand l'écran se verrouille : le décor y suit la forme d'onde du fichier.
+
 ## Application CENTRAL et navigateur
 - L'application reste sur Electron ; son coût vient de l'application elle-même, pas du moteur.
 - Navigateur : ~20 % de RAM en moins que Chrome, même CPU sur la page active. Ne pas promettre plus.
