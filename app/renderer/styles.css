@@ -407,7 +407,7 @@ button.key.copy:hover { color: var(--pink); }
 }
 .toast.error { border-color: rgba(var(--acc-hi),.6); }
 @keyframes rise { from { transform: translateY(10px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } .title-gear > span { transition: transform .5s var(--ease) !important; } }
 
 @media (max-width: 1080px) {
   .detail, .grid2 { grid-template-columns: 1fr; }

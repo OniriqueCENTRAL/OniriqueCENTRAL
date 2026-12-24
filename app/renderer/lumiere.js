@@ -1,7 +1,8 @@
 // Changer de rubrique dans le menu : la lumière quitte l'ancienne case, traverse celles du milieu, puis se répand dans la
 // nouvelle depuis le point cliqué. Les cases gardent leur forme et leurs couleurs : tout s'efface à la fin.
+// Web Animations, comme les annonces de Noël : joue aussi quand Windows a coupé les animations (rien ne bouge hors des cases).
 // `render` refait tout le menu : `eclairer` est appelé après chaque dessin, et reprend l'animation là où elle en était.
-const LENGTH = 950, ease = 'cubic-bezier(.2, .8, .2, 1)', still = matchMedia('(prefers-reduced-motion: reduce)');
+const LENGTH = 950, ease = 'cubic-bezier(.2, .8, .2, 1)';
 const nameOf = (el) => el.querySelector('.name')?.textContent;
 let chosen = null, seen = false, trip = null, press = null;
 addEventListener('pointerdown', (event) => { press = { x: event.clientX, y: event.clientY, at: event.timeStamp }; }, { capture: true, passive: true });
@@ -10,7 +11,7 @@ export function eclairer() {
   const menu = document.querySelector('.sidebar'), active = menu?.querySelector('.nav-item.active'), name = active ? nameOf(active) : null;
   if (name !== chosen) {
     const from = chosen; chosen = name; trip = null;
-    if (name && seen && !still.matches) {
+    if (name && seen) {
       const clock = new Animation(new KeyframeEffect(null, null, LENGTH), document.timeline); clock.pause();
       const mine = trip = { from, clock, held: [clock], press: press && performance.now() - press.at < 700 ? press : null };
       // Tout part une fois la nouvelle page affichée : un PC occupé joue l'animation un peu plus tard, il ne la saute pas.

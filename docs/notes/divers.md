@@ -285,3 +285,4 @@
 - L'application reste sur Electron ; son coût vient de l'application elle-même, pas du moteur.
 - Navigateur : ~20 % de RAM en moins que Chrome, même CPU sur la page active. Ne pas promettre plus.
 - Menu de l'application : `render` refait tout le menu à chaque dessin. `renderer/lumiere.js` (`eclairer`, appelé à la fin de `render`) anime le changement de rubrique et reprend où il en était. Pièges : en entrant dans un outil le menu se replie, l'ancienne case n'existe plus (la lumière part du point cliqué) ; faire tourner un bouton carré le change en losange (tourner l'icône, pas le bouton).
+  - Pièges : le PC de Nov a les animations de Windows coupées (`prefers-reduced-motion`) et `essai.cjs` les force : une animation vue à l'essai peut manquer dans l'application. Toujours essayer aussi avec `--force-prefers-reduced-motion`.
