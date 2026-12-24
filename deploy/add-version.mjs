@@ -13,6 +13,7 @@ const platform = system === 'mac' ? 'mac' : 'win';
 if (!filename) throw new Error('usage : node add-version.mjs <données> <plugin> <version> <fichier> <nom publié> [notes]');
 
 const db = new DatabaseSync(path.join(dataDir, 'central.db'));
+db.exec('PRAGMA busy_timeout = 5000');
 const product = db.prepare('SELECT * FROM products WHERE slug = ?').get(slug);
 if (!product) throw new Error(`plugin inconnu : ${slug}`);
 if (db.prepare('SELECT 1 FROM versions WHERE product_id = ? AND version = ? AND platform = ?').get(product.id, version, platform)) {

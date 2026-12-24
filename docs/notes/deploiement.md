@@ -74,6 +74,7 @@
 - Seules les adresses de retour de Claude, de ChatGPT et de l’ordinateur du membre sont admises (`appOf`) ; si l’un des deux en change, l’ajouter là.
 
 ## Pièges
+- SQLite refuse tout de suite une écriture quand un autre programme écrit (« database is locked ») : garder `busy_timeout` dans `db.js` et dans les scripts qui touchent la base.
 - Dans l'application, `fetch` ajoute « Cache-Control: no-cache » dès qu'on envoie `If-None-Match`, et le serveur renvoie alors tout : écrire `Cache-Control: max-age=0` (catalogue, `app/main/api.js`).
 - Une bibliothèque chargée d'un autre site (jsdelivr, YouTube, Twitch, Vimeo) doit être dans la règle `script-src` de `deploy/onirique-securite` : ajoutée ou montée de version sans ça, le navigateur la refuse.
 - Une vidéo de fiche ajoutée dans `videos.json` : relancer `node tools/videos-affiches.mjs` (taille et image d'attente), sinon la page saute pendant le chargement.
