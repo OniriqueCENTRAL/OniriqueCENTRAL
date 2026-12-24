@@ -7,11 +7,12 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { config } from './config.js';
 import { all, get, RECENT_FIRST } from './db.js';
+import { estRetire, RELEVE } from './releve.js';
 
 const esc = (s) => String(s ?? '').replace(/[<>&"']/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&#39;' })[c]);
 const clip = (s, n) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length <= n ? t : t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…'; };
 const readSite = (name) => fs.readFileSync(path.join(config.siteDir, name), 'utf8');
-const visible = () => all(`SELECT * FROM products WHERE published = 1 AND founders_only = 0 AND beta_only = 0 AND onirique_only = 0 ${RECENT_FIRST}`);
+const visible = () => all(`SELECT * FROM products WHERE published = 1 AND founders_only = 0 AND beta_only = 0 AND onirique_only = 0 ${RECENT_FIRST}`).filter((p) => !estRetire(p));
 
 const euros = (cents) => (cents === 0 ? 'Gratuit' : new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100));
 
@@ -145,6 +146,7 @@ export function mountShopPages(app, { wrap, optionalUser, hiddenFrom }) {
   app.get('/boutique/:slug', wrap(async (req, res) => {
     const p = get('SELECT * FROM products WHERE slug = ? AND published = 1 AND founders_only = 0 AND beta_only = 0 AND onirique_only = 0', String(req.params.slug));
     if (!p) return res.status(404).set('Cache-Control', 'no-cache').type('html').send(NOT_FOUND);
+    if (estRetire(p)) return res.set('Cache-Control', 'no-cache').redirect(302, `/boutique/${RELEVE.nouveau}`); // les anciens liens mènent au remplaçant
     res.set('Cache-Control', 'no-cache').type('html').send(productPage(p, undefined, videosOf(p.slug) ? null : await imageSize(p.image)));
   }));
   app.get('/sitemap.xml', (_req, res) => res.set('Cache-Control', 'public, max-age=3600').type('application/xml').send(sitemap()));

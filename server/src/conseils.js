@@ -2,7 +2,7 @@
 // sur ses vraies données ; un conseil écrit par une IA (l'agent des campagnes) est toujours marqué comme tel, et n'est jamais une décision.
 // Aussi : les alertes qui comptent (pas toutes), l'état de chaque synchronisation, la prochaine sortie et son plan, la vue d'ensemble.
 // Aucun chiffre n'est inventé : un chiffre absent est dit absent, avec sa date quand il en a une.
-import { get, all, now } from './db.js';
+import { get, now } from './db.js';
 import { HttpError, can } from './auth.js';
 import { cockpitOf } from './cockpit.js';
 import { campaignsOverview } from './morceaux.js';

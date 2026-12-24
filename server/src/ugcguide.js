@@ -7,7 +7,7 @@
 
 import { db, get, all, run, now } from './db.js';
 import { HttpError, can, rateLimit } from './auth.js';
-import { songsOf, songKey } from './cockpitsongs.js';
+import { songsOf } from './cockpitsongs.js';
 import { json } from './selection.js';
 import { safeUrl } from './linkpage.js';
 import { askLocal } from './cutagent.js';

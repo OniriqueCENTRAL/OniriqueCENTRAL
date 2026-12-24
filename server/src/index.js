@@ -17,6 +17,7 @@ import { followDue as tiktokFollowDue } from './tiktok.js';
 import { demarrerRelais } from './vpn.js';
 import { appliquerPrixApres } from './soldes.js';
 import { offrirNoel } from './noel.js';
+import { faireReleve } from './releve.js';
 import { syncStripeHooks } from './payments.js';
 
 // En local seulement : le public passe par nginx (sinon, joint directement, l'API croirait l'adresse IP qu'on lui annonce).
@@ -95,6 +96,10 @@ setInterval(prixApres, 3600_000);
 const noel = () => { try { const n = offrirNoel(); if (n) console.log(`Noël : VOCAL MINI offert à ${n} compte(s)`); } catch (error) { console.error('Noël :', error.message); } };
 noel();
 setInterval(noel, 600_000);
+// La relève (releve.js) : à l'heure dite, SLIDE FX devient public et RISER prend sa retraite.
+const releve = () => { try { if (faireReleve()) console.log('Relève : SLIDE FX est public, RISER est à la retraite'); } catch (error) { console.error('Relève :', error.message); } };
+releve();
+setInterval(releve, 20_000).unref();
 
 // Les webhooks Stripe déjà branchés reçoivent aussi les événements ajoutés depuis (les mensualités du paiement en plusieurs fois).
 syncStripeHooks().catch((error) => console.error('Webhooks Stripe :', error.message));

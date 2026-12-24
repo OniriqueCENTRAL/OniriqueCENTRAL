@@ -75,7 +75,6 @@ body {
 .wordmark { display: flex; align-items: baseline; gap: 8px; }
 .wordmark b, .wordmark i { font: 800 15px var(--display); letter-spacing: 0.05em; font-style: normal; }
 .wordmark i { color: var(--ember); text-transform: uppercase; }
-.titlebar .version-tag { font: 500 9px var(--mono); letter-spacing: .12em; color: var(--haze); padding: 3px 8px; border-radius: 8px; box-shadow: 0 0 0 1px var(--line) inset; }
 .titlebar .spacer { flex: 1; }
 .update-pill {
   all: unset; display: inline-flex; align-items: center; gap: 8px; height: 30px; margin-right: 6px; padding: 0 14px; border-radius: 12px;
@@ -567,3 +566,39 @@ button.key.copy:hover { color: var(--pink); }
 .noel-word span { display: inline-block; color: #fff3f4; text-shadow: 0 0 18px rgba(var(--acc), .9), 0 0 42px rgba(242, 193, 78, .45); }
 .noel-text { max-width: 440px; margin: 0; color: var(--label); font: 400 15px/1.55 var(--body); }
 .noel-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
+
+/* ——— LA RELÈVE (releve.js) : RISER laisse sa place à SLIDE FX, dans le décor du cadeau. ——— */
+.releve-card { width: min(680px, 100%); gap: 12px; }
+.releve-head { display: grid; justify-items: center; width: 100%; }
+.releve-line { grid-area: 1 / 1; display: grid; justify-items: center; align-content: end; gap: 14px; }
+.releve-bye { margin: 0; font: 800 clamp(18px, 3.2vw, 27px)/1.2 var(--display); color: var(--bone); }
+.releve-title { display: flex; justify-content: center; margin: 0; font: 800 clamp(32px, 6vw, 54px)/1.05 var(--display); letter-spacing: .03em; }
+.releve-title span { display: inline-block; color: #fff3f4; text-shadow: 0 0 22px rgba(var(--acc), .85), 0 0 46px rgba(242, 193, 78, .35); }
+.releve-box { position: relative; display: grid; justify-items: center; width: min(620px, 86vw, 88vh); margin: 6px 0 34px; }
+.releve-frame { position: relative; width: 100%; aspect-ratio: 12 / 7; border-radius: 20px; overflow: hidden; border: 1px solid rgba(255, 220, 160, .35);
+  background: radial-gradient(90% 120% at 50% 100%, #2a0f15, #0c0608 70%); box-shadow: 0 24px 70px rgba(0,0,0,.6), 0 0 90px rgba(242, 193, 78, .2); }
+.releve-stage { position: absolute; inset: 0; width: 100%; height: 100%; }
+.releve-thanks { position: absolute; left: 0; right: 0; bottom: 7%; margin: 0; text-align: center; font: 500 14px/1.4 var(--body); color: var(--label); }
+.releve-shot { position: absolute; inset: 0; overflow: hidden; }
+.releve-shot img { width: 100%; height: 100%; object-fit: cover; }
+.releve-shot::after { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, transparent 30%, rgba(255,255,255,.26) 48%, transparent 62%); transform: translateX(-120%); }
+.releve-stamp { bottom: -20px; font-size: clamp(26px, 5vw, 40px); }
+.releve-card .noel-text { max-width: 540px; }
+.releve-keep { max-width: 540px; margin: -2px 0 0; font: 500 13px/1.5 var(--body); color: #f2c14e; }
+
+/* ——— L'OUVERTURE DE NOËL et sa guirlande (ouverture.js), du 24 décembre au 1er janvier. ——— */
+.ouverture { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; overflow: hidden; }
+.ouverture-veil { position: absolute; inset: 0; background: radial-gradient(60% 55% at 50% 48%, #3a0d18, #0b0608 72%); }
+.ouverture-center { position: relative; display: grid; justify-items: center; gap: 16px; }
+.ouverture-halo { position: absolute; left: 50%; top: 40%; width: 560px; height: 560px; margin: -280px 0 0 -280px; background: radial-gradient(closest-side, rgba(229, 56, 74, .34), rgba(242, 193, 78, .1) 55%, transparent); }
+.ouverture-sigil { position: relative; width: 190px; height: 150px; object-fit: contain; }
+.ouverture-name { position: relative; display: flex; font: 800 clamp(34px, 6vw, 58px)/1 var(--display); letter-spacing: .06em; color: #fff3f4; }
+.ouverture-name span { display: inline-block; }
+.ouverture-wish { position: relative; margin: 0; padding-left: .34em; font: 700 13px/1 var(--mono); letter-spacing: .34em; text-transform: uppercase; color: #f2c14e; }
+.noel-sky.over { position: fixed; z-index: 71; }
+/* sous la barre de titre et derrière la page : elle ne passe jamais devant un texte ni un bouton */
+.guirlande { position: fixed; z-index: 0; top: 52px; left: 0; right: 0; height: 28px; pointer-events: none; overflow: hidden; }
+.guirlande.over { z-index: 72; } /* le temps de l'ouverture */
+.guirlande i { position: absolute; inset: 0; background: url('assets/guirlande-fil.svg') center top / 168px 28px repeat-x; }
+.guirlande i:nth-child(2) { background-image: url('assets/guirlande-a.svg'); }
+.guirlande i:nth-child(3) { background-image: url('assets/guirlande-b.svg'); }

@@ -2,63 +2,9 @@
 // PC, à l'ouverture de l'application. Le plugin apparaît, son prix descend jusqu'à zéro, le tampon OFFERT tombe, JOYEUX
 // NOËL s'allume et les confettis partent. Tout est dessiné ici (pas d'image à télécharger, à part la vignette du plugin).
 import { h } from './ui.js';
+import { sky } from './neige.js';
 
 const euros = (cents) => (cents / 100).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' });
-
-/** Neige lente en fond, et confettis en rafales (burst) : un seul canvas plein écran. */
-function sky(canvas) {
-  const x = canvas.getContext('2d');
-  const COLORS = ['#e5384a', '#ff8e9a', '#f2c14e', '#ffe7a3', '#2fbf71', '#9be8bf', '#ffffff'];
-  const flakes = [], bits = [];
-  let w = 0, hgt = 0, dpr = 1, last = performance.now(), frame = 0, alive = true;
-  const size = () => {
-    dpr = Math.min(2, devicePixelRatio || 1);
-    w = canvas.clientWidth; hgt = canvas.clientHeight;
-    canvas.width = Math.round(w * dpr); canvas.height = Math.round(hgt * dpr);
-  };
-  size();
-  addEventListener('resize', size);
-  for (let i = 0; i < 90; ++i) flakes.push({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 2.2, v: 12 + Math.random() * 26, s: Math.random() * 6.28 });
-  const burst = (n, fromX, fromY, spread = 1, aim = -Math.PI / 2, power = 1) => {
-    for (let i = 0; i < n; ++i) {
-      const a = aim + (Math.random() - 0.5) * 1.9 * spread, speed = (420 + Math.random() * 640) * power;
-      bits.push({ x: fromX * w, y: fromY * hgt, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 14,
-        wob: Math.random() * 6.28, sz: 5 + Math.random() * 7, color: COLORS[(Math.random() * COLORS.length) | 0], shape: Math.random() < 0.18 ? 'star' : Math.random() < 0.5 ? 'rect' : 'ribbon', life: 0 });
-    }
-  };
-  const star = (r) => {
-    x.beginPath();
-    for (let k = 0; k < 8; ++k) { const rr = k % 2 ? r * 0.28 : r, t = k * Math.PI / 4; x.lineTo(Math.cos(t) * rr, Math.sin(t) * rr); }
-    x.closePath(); x.fill();
-  };
-  const tick = (t) => {
-    if (!alive) return;
-    const dt = Math.min(0.05, (t - last) / 1000); last = t;
-    x.setTransform(dpr, 0, 0, dpr, 0, 0);
-    x.clearRect(0, 0, w, hgt);
-    x.fillStyle = 'rgba(255, 244, 246, .55)';
-    for (const f of flakes) {
-      f.y += f.v * dt / hgt; f.s += dt;
-      if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
-      x.beginPath(); x.arc((f.x + Math.sin(f.s) * 0.006) * w, f.y * hgt, f.r, 0, 6.28); x.fill();
-    }
-    for (let i = bits.length - 1; i >= 0; --i) {
-      const b = bits[i];
-      b.life += dt; b.vy += 900 * dt; b.vx *= 1 - 1.6 * dt; b.vy *= 1 - 1.1 * dt; b.wob += dt * 9; b.rot += b.vr * dt;
-      b.x += (b.vx + Math.sin(b.wob) * 40) * dt; b.y += b.vy * dt;
-      if (b.y > hgt + 40 || b.life > 7) { bits.splice(i, 1); continue; }
-      x.save(); x.translate(b.x, b.y); x.rotate(b.rot); x.fillStyle = b.color;
-      x.globalAlpha = Math.min(1, (7 - b.life) / 1.5);
-      if (b.shape === 'star') star(b.sz * 0.9);
-      else if (b.shape === 'rect') { x.scale(1, Math.cos(b.wob)); x.fillRect(-b.sz / 2, -b.sz / 3, b.sz, b.sz * 0.66); }
-      else { x.scale(Math.cos(b.wob), 1); x.fillRect(-b.sz * 0.15, -b.sz, b.sz * 0.3, b.sz * 2); }
-      x.restore();
-    }
-    frame = requestAnimationFrame(tick);
-  };
-  frame = requestAnimationFrame(tick);
-  return { burst, stop: () => { alive = false; cancelAnimationFrame(frame); removeEventListener('resize', size); } };
-}
 
 /**
  * L'animation, si ce compte a reçu le cadeau et ne l'a pas encore vue sur ce PC. gift : state.data.me.noel ; userId : le

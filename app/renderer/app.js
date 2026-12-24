@@ -9,6 +9,8 @@ import { supportView } from './views/support.js';
 import { supportAdminView } from './views/support-admin.js';
 import { clipsView } from './views/clips.js';
 import { showNoel } from './noel.js';
+import { showReleve } from './releve.js';
+import { guirlande, ouverture } from './ouverture.js';
 
 const central = window.central;
 
@@ -48,8 +50,25 @@ export async function refresh() {
   // Quelques secondes après l'ouverture, CUT se prépare en fond (chez qui s'en sert) : il s'ouvrira sans attendre la page.
   if (state.data?.me?.user && !warmed) { warmed = true; setTimeout(() => call('tool:warm', window.OniriqueI18n?.lang).catch(() => {}), 8000); }
   fillMissingDemos();
-  // Le cadeau de Noël passe avant la fenêtre « nouveauté » (une seule animation à la fois).
-  if (!showNoel(state.data?.me?.noel, state.data?.me?.user?.id, { media: (path) => call('media', path), open: (id) => go('plugins', id) })) showNews();
+  guirlande();
+  showSurprises();
+}
+
+/** Les animations d'ouverture, une seule à la fois : l'ouverture de Noël, la relève de RISER, le cadeau de Noël, puis la
+    fenêtre « nouveauté ». Qui part voir un plugin depuis l'une d'elles n'en voit pas d'autre derrière : ce sera la fois d'après. */
+let opened = Promise.resolve(), surprising = false;
+async function showSurprises() {
+  if (surprising) return;
+  surprising = true;
+  try {
+    await opened;
+    const me = state.data?.me, user = me?.user?.id;
+    if (!user) return;
+    let left = false;
+    const doors = { media: (path, width) => call('media', path, width), open: (id) => { left = true; go('plugins', id); } };
+    await showReleve(me.releve, user, doors);
+    if (!left && !showNoel(me.noel, user, doors)) showNews();
+  } finally { surprising = false; }
 }
 
 /** La fenêtre « nouveauté » (réglée dans le panel, la même que sur le site) : une fois par nouveauté, à l'ouverture,
@@ -564,6 +583,7 @@ window.addEventListener('focus', () => {
 // le panel d'un autre administrateur ou une publication) apparaît ici dans la minute, sans redémarrer. L'écran n'est
 // redessiné que si le catalogue a vraiment changé, pour ne rien interrompre.
 setInterval(async () => {
+  guirlande(); // restée ouverte jusqu'au 2 janvier : la guirlande s'enlève d'elle-même
   const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
   const idle = !Object.keys(state.busy).length && !document.getElementById('overlay').hasChildNodes();
   if (!state.data || !idle || typing || ADMIN_ROUTES.includes(state.route.name)) return;
@@ -575,7 +595,8 @@ setInterval(async () => {
     state.offline = null;
     lastLoad = Date.now();
     render();
-    showNews();   // une nouveauté publiée pendant que l'application est ouverte
+    guirlande();
+    showSurprises();   // une nouveauté publiée pendant que l'application est ouverte
   } catch { /* hors ligne : le prochain passage réessaiera */ }
 }, 60_000);
 window.addEventListener('unhandledrejection', (event) => toast(event.reason?.message || 'Erreur inattendue.', true));
@@ -589,4 +610,5 @@ central.onUpdateReady((version) => {
 central.updateReady().then((version) => { if (version) { state.update = version; render(); } });
 
 render();
+opened = ouverture();
 refresh();

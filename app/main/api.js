@@ -26,7 +26,7 @@ async function send(method, route, init = {}) {
   } catch {
     throw new ApiError(0, `Serveur injoignable (${store.serverUrl}).`);
   }
-  if (!response.ok) {
+  if (!response.ok && !(response.status === 304 && init.headers?.['If-None-Match'])) {
     const data = await response.json().catch(() => ({}));
     // twoFactor : le compte a l'A2F, le code de l'application d'authentification est demandé.
     throw Object.assign(new ApiError(response.status, data.error || `Erreur ${response.status}.`), { twoFactor: data.twoFactor === true });
@@ -34,7 +34,18 @@ async function send(method, route, init = {}) {
   return response;
 }
 
+// Le catalogue est relu chaque minute et change rarement : le serveur répond « inchangé » (304, sans contenu) si son
+// étiquette est toujours la bonne (sans le Cache-Control écrit ici, fetch met « no-cache » et le serveur renvoie tout).
+let kept = { key: '', etag: '', text: '' };
+async function catalog() {
+  const key = `${store.serverUrl}|${store.token || ''}`, same = kept.key === key && kept.etag;
+  const response = await send('GET', '/api/catalog', { signal: AbortSignal.timeout(30_000), ...(same ? { headers: { 'If-None-Match': kept.etag, 'Cache-Control': 'max-age=0' } } : {}) });
+  if (response.status !== 304) kept = { key, etag: response.headers.get('etag') || '', text: await response.text() };
+  return JSON.parse(kept.text); // un nouvel objet à chaque fois : l'appelant peut le modifier
+}
+
 async function request(method, route, body) {
+  if (method === 'GET' && route === '/api/catalog') return catalog();
   // Une lecture sans réponse au bout de 30 s abandonne au lieu de laisser l'écran attendre pour toujours.
   if (method === 'GET') return (await send(method, route, { signal: AbortSignal.timeout(30_000) })).json();
   const response = await send(method, route, body === undefined ? {} : {

@@ -87,7 +87,8 @@ import { mountDownloader } from './downloader.js';
 import { mountRocky } from './rocky.js';
 import { mountTraductions, fichesEn, translateMissing } from './traductions.js';
 import { planSaleOf, saleOf } from './soldes.js';
-import { noelView, offrirNoel } from './noel.js';
+import { fetesDuSite, noelView, offrirNoel } from './noel.js';
+import { releveView, remplacant, retireePour } from './releve.js';
 import { aventView, tourner } from './avent.js';
 import { mountVocalBrain } from './vocalbrain.js';
 import { applyPluginFiches, applyRetouches } from './fiches.js';
@@ -203,6 +204,7 @@ function productView(p, platform, withFounders = false) {
     founder: (() => { const u = p.founder_id && get('SELECT id, engineer_name, name, instagram, engineer_avatar FROM users WHERE id = ?', p.founder_id); return u ? personView(u) : null; })(),
     priceCents: p.price_cents, monthlyCents: p.monthly_cents || 0, image: p.image ? `/api/media/${p.image}` : null, published: !!p.published, foundersOnly: !!p.founders_only, betaOnly: !!p.beta_only, oniriqueOnly: !!p.onirique_only,
     demo: p.demo ? `/api/media/${p.demo}` : null,
+    retired: remplacant(p), // à la retraite : le plugin qui le remplace (releve.js)
     // imageManual : l'image a été choisie par un admin. demoOff : la démo a été retirée à la main, l'application ne la refabrique pas.
     imageManual: !!p.image_manual, demoOff: !!p.demo_off,
     categories: categoryOf(p, (versions.find((v) => v.platform === wanted) || versions[0])?.filename),
@@ -289,7 +291,7 @@ const licenseView = (l) => ({
 /** Ce qu'un compte (ou un visiteur : null) ne voit pas : un produit hors ligne, ou réservé aux fondateurs. */
 // ONIRIQUE BUILDER reste réservé aux ONIRIQUE partout (boutique, pages, soldes, calendrier : il y passerait pour gratuit) ;
 // qui a l'abonnement Builder le voit et le télécharge dans sa Centrale.
-const hiddenFrom = (product, user) => !product.published
+const hiddenFrom = (product, user) => !product.published || retireePour(product, user)
   || (reservedAway(product, user?.role) && !(product.slug === BUILDER_SLUG && user?.id && builderAccess(user)));
 
 /** Les plugins choisis pour un abonnement à la carte (à sa création ou en ajout) : ONIRIQUE, payants, visibles et pas déjà achetés. */
@@ -484,7 +486,7 @@ export function createApp() {
   app.get('/api/announce.js', (_req, res) => {
     res.set({ 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'public, max-age=60' });
     const js = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
-    res.send(`window.OniriqueAnnounce&&OniriqueAnnounce(${js(announcementView())});window.OniriquePopup&&OniriquePopup(${js(popupView())});`);
+    res.send(`window.OniriqueAnnounce&&OniriqueAnnounce(${js(announcementView())});window.OniriquePopup&&OniriquePopup(${js(popupView())});${fetesDuSite()}`);
   });
 
   app.get('/api/public-key', (_req, res) => res.json({ pem: publicKeyPem, raw: publicKeyRaw }));
@@ -656,6 +658,7 @@ export function createApp() {
       referral: referralView(req.user),
       rights: rightsOf(req.user), // ce que ce compte peut ouvrir : ONIRIQUE CLOUD, page de liens, profil d'ingé…
       noel: noelView(req.user.id), // le cadeau de Noël, pour l'animation de l'application
+      releve: releveView(), // RISER remplacé par SLIDE FX, pour l'annonce de l'application
     });
   });
 

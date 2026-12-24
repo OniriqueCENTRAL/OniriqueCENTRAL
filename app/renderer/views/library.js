@@ -35,6 +35,7 @@ const founders = (product) => (product.foundersOnly ? pill('Fondateur', 'hot fou
 
 function badge(product) {
   const { right, install, update } = status(product);
+  if (product.retired) return pill('À la retraite', 'warn', true);
   if (right?.type === 'trial') return pill(`Essai · ${daysLeft(right)} j`, 'warn', true);
   if (update) return pill('Mise à jour', 'hot', true);
   if (right && install.version) return pill('Installé', '', true);
@@ -345,6 +346,10 @@ export function detailView(id) {
     h('p', { class: 'muted', style: { margin: '8px 0 18px' } }, product.tagline),
     h('div', { class: 'row between' }, right ? badge(product) : h('div', { class: 'price' }, euros(product.priceCents)),
       mainAction(product)),
+    // À la retraite (releve.js, côté serveur) : le remplaçant d'abord, et ce plugin reste là pour rouvrir les anciens projets.
+    product.retired ? h('div', { class: 'stack', style: { gap: '10px', 'margin-top': '16px' } },
+      h('p', { class: 'muted', style: { margin: '0' } }, `${product.retired.name} le remplace, gratuitement. Garde ${product.name} installé si d'anciens projets l'utilisent encore : tes montées déjà créées restent dans tes sessions.`),
+      button(`Voir ${product.retired.name}`, () => go('plugins', product.retired.id), 'small')) : null,
     trialAvailable(product) ? h('div', { style: { 'margin-top': '14px' } },
       button('Essai gratuit · 7 jours', () => startTrial(product), 'small'),
       h('span', { class: 'muted', style: { 'margin-left': '12px', 'font-size': '12.5px' } }, "7 jours en temps réel. Export en bruit blanc jusqu'à l'achat.")) : null,

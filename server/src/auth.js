@@ -127,7 +127,6 @@ export const TOOL_RIGHTS = ['sounds', 'links'];
 const TOOLS_ACTIVE = `SELECT 1 FROM (SELECT user_id, status, current_period_end FROM tool_subscriptions
   UNION ALL SELECT s.user_id, s.status, s.current_period_end FROM subscriptions s JOIN plans p ON p.id = s.plan_id AND p.kind = 'all') ts
   WHERE ts.status = 'active' AND ts.current_period_end > CAST(strftime('%s', 'now') AS INTEGER) * 1000`;
-export const toolsActive = (userId) => !!get(`${TOOLS_ACTIVE} AND ts.user_id = ?`, userId);
 // Le Cockpit s'achète en option de l'abonnement CLOUD (+2 € par mois) : les formules plugins ne l'ouvrent pas.
 const COCKPIT_ACTIVE = `SELECT 1 FROM tool_subscriptions ts WHERE ts.cockpit = 1 AND ts.status = 'active'
   AND ts.current_period_end > CAST(strftime('%s', 'now') AS INTEGER) * 1000`;

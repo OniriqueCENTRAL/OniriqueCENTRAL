@@ -38,6 +38,11 @@ export const CONSEILS = {
     ou: 'Sur une voix (souvent refrains, backs).',
     pas: 'Ne corrige rien, ne mixe pas la voix.',
   },
+  'onirique-slide-fx': {
+    pour: 'Dessiner des effets à un moment précis de la voix, directement sur la forme d\'onde et au tempo : montée inversée, écho THROW, glitch, stutter, saturation, voix d\'ange ou de démon, 14 effets en tout. Gratuit. Il remplace ONIRIQUE RISER.',
+    ou: 'Sur une piste de voix, lecture lancée dans le DAW pour qu\'il voie la forme d\'onde.',
+    pas: 'Pas un traitement permanent de mix ni de mastering : chaque effet agit seulement sur la zone dessinée.',
+  },
   'onirique-riser': {
     pour: 'Créer en un geste la montée de reverb inversée avant une phrase de voix.',
     ou: 'Sur une piste de voix.',
