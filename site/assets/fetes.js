@@ -8,6 +8,53 @@
   // Les pages publiques seulement : les outils (CUT, Cockpit, CLOUD…) gardent toute la machine pour eux.
   if (!/^(|\/index|\/onirique|\/boutique(\/.*)?|\/abonnement|\/outils|\/tutoriels|\/mix-master|\/credits|\/compte|\/support)$/.test(path)) return;
   if (document.querySelector(".fetes-guirlande")) return;
+  compteur(window.ONIRIQUE_CADEAU);
+
+  // Le compteur du cadeau, en bas à gauche : hors du flux, fermable, un seul texte changé par seconde. Il ne dit pas ce
+  // qu'est le cadeau ; son lien passe par la fiche de RISER, que le serveur renvoie vers le remplaçant une fois l'heure passée.
+  function compteur(fin) {
+    if (!fin) return;
+    var CLOSED = "onirique.cadeau.ferme", ouvert = Date.now() - fin > 90000, timer = 0, digits;
+    try { if (localStorage.getItem(CLOSED) === (ouvert ? "2" : "1")) return; } catch (e) {}
+    var css = document.createElement("style");
+    css.textContent = ".fetes-cadeau{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:55;display:flex;align-items:center;height:44px;border-radius:14px;"
+      + "border:1px solid rgba(255,236,238,.14);background:rgba(18,10,12,.94);color:#f3e9ea;font:500 11px var(--f-mono,ui-monospace,monospace);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap;contain:layout paint}"
+      + ".fetes-cadeau .face{display:flex;align-items:center;gap:10px;height:100%;padding-left:14px;color:inherit;text-decoration:none}"
+      + ".fetes-cadeau i{width:14px;height:14px;border-radius:2px;background:linear-gradient(#f2c14e,#f2c14e) center/2px 100% no-repeat,linear-gradient(#f2c14e,#f2c14e) 0 5px/100% 2px no-repeat,#e5384a}"
+      + ".fetes-cadeau b{font-weight:500;font-size:14px;letter-spacing:.03em;color:#fff;font-variant-numeric:tabular-nums}"
+      + ".fetes-cadeau button{all:unset;box-sizing:border-box;width:40px;height:44px;text-align:center;font-size:18px;color:#c9b8ba;cursor:pointer}"
+      + ".fetes-cadeau button:hover{color:#fff}.fetes-cadeau a:focus-visible,.fetes-cadeau button:focus-visible{outline:2px solid #fff;outline-offset:-4px;border-radius:12px}"
+      + "@media print{.fetes-cadeau{display:none}}";
+    document.head.appendChild(css);
+    var el = document.createElement("div"), close = document.createElement("button");
+    el.className = "fetes-cadeau";
+    close.type = "button"; close.textContent = "×"; close.setAttribute("aria-label", "Fermer");
+    close.onclick = function () { clearTimeout(timer); el.remove(); try { localStorage.setItem(CLOSED, ouvert ? "2" : "1"); } catch (e) {} };
+    el.appendChild(close);
+    function face(tag, text) {
+      var f = document.createElement(tag), t = document.createElement("span"), old = el.querySelector(".face");
+      f.className = "face"; t.textContent = text; f.appendChild(document.createElement("i")); f.appendChild(t);
+      if (old) old.remove();
+      el.insertBefore(f, close); return f;
+    }
+    function pret() { ouvert = true; face("a", "Ton cadeau est là").href = "/boutique/onirique-riser"; }
+    function deux(n) { return (n < 10 ? "0" : "") + n; }
+    function tic() {
+      clearTimeout(timer);
+      var ms = fin - Date.now(), s = Math.max(0, Math.ceil(ms / 1000));
+      // Le serveur ouvre le cadeau dans la minute, et la boutique est gardée une minute : on laisse passer les deux.
+      if (ms < -90000) return pret();
+      if (!document.hidden) digits.textContent = deux(Math.floor(s / 3600)) + ":" + deux(Math.floor(s / 60) % 60) + ":" + deux(s % 60);
+      timer = setTimeout(tic, ms > 0 ? ms % 1000 || 1000 : 5000);
+    }
+    if (ouvert) pret();
+    else {
+      digits = document.createElement("b"); digits.setAttribute("data-no-translate", "");
+      face("span", "Cadeau de Noël").appendChild(digits); tic();
+      document.addEventListener("visibilitychange", function () { if (!ouvert && el.isConnected && !document.hidden) tic(); });
+    }
+    document.body.appendChild(el);
+  }
   var calm = matchMedia("(prefers-reduced-motion: reduce)").matches, save = navigator.connection && navigator.connection.saveData;
 
   // La guirlande : trois calques répétés (le fil, deux groupes d'ampoules), dessinés ici en SVG, sans autre requête.

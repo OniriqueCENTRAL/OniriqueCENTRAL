@@ -588,3 +588,13 @@ button.key.copy:hover { color: var(--pink); }
 .guirlande i { position: absolute; inset: 0; background: url('assets/guirlande-fil.svg') center top / 168px 28px repeat-x; }
 .guirlande i:nth-child(2) { background-image: url('assets/guirlande-a.svg'); }
 .guirlande i:nth-child(3) { background-image: url('assets/guirlande-b.svg'); }
+
+/* ——— LE COMPTEUR DU CADEAU (compteur.js), dans la barre de titre jusqu'à l'heure du cadeau. ——— */
+.compteur { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 9px; flex: none; height: 28px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--glass-bg); color: var(--segtext); font: 500 10px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; contain: layout paint; }
+.compteur i { width: 12px; height: 12px; flex: none; border-radius: 2px; background: linear-gradient(#f2c14e, #f2c14e) center / 2px 100% no-repeat, linear-gradient(#f2c14e, #f2c14e) 0 4px / 100% 2px no-repeat, #e5384a; }
+.compteur b { font-weight: 700; font-size: 12px; letter-spacing: 0.04em; color: #fff; font-variant-numeric: tabular-nums; }
+.compteur.pret { cursor: pointer; background: var(--lit-bg); box-shadow: var(--lit-shadow); color: #fff; -webkit-app-region: no-drag; }
+.compteur.pret:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 1240px) { .titlebar:has(.update-pill) .compteur:not(.pret) .compteur-label { display: none; } }
+@media (max-width: 1100px) { .titlebar:has(.update-pill) .compteur { display: none; } }

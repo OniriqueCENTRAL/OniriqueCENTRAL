@@ -78,6 +78,8 @@ assert.equal(releveView(RELEVE.annonceJusquA + 1), null);
 
 // Le décor du site : demandé du 24 décembre au 1er janvier inclus, absent le 2 janvier.
 assert.ok(fetesDuSite(FETES.debut).includes('/assets/fetes.js')); assert.ok(fetesDuSite(Date.parse('2027-01-01T23:59:00+01:00')));
+// Le compteur du cadeau vise l'heure de la relève, et n'est plus donné après le 25.
+assert.ok(fetesDuSite(FETES.debut).includes(`ONIRIQUE_CADEAU=${Date.parse('2026-12-24T20:00:00+01:00')};`)); assert.ok(!fetesDuSite(Date.parse('2026-12-26T00:00:00+01:00')).includes('ONIRIQUE_CADEAU'));
 assert.equal(fetesDuSite(FETES.fin), ''); assert.equal(fetesDuSite(FETES.debut - 1), '');
 allerA(FETES.fin - 1000);
 assert.ok((await (await fetch(`${base}/api/announce.js`)).text()).includes('fetes.js'));

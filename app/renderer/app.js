@@ -9,6 +9,7 @@ import { supportView } from './views/support.js';
 import { supportAdminView } from './views/support-admin.js';
 import { clipsView } from './views/clips.js';
 import { showReleve } from './releve.js';
+import { brancher, compteur } from './compteur.js';
 import { guirlande, ouverture } from './ouverture.js';
 
 const central = window.central;
@@ -268,6 +269,7 @@ function titlebar() {
     titleStar(),
     h('div', { class: 'wordmark' }, h('b', null, 'ONIRIQUE'), h('i', null, 'Central')),
     h('div', { class: 'spacer' }),
+    compteur(state.data?.catalog),
     h('button', { class: 'title-gear', type: 'button', title: 'Paramètres', 'aria-label': 'Paramètres', onclick: openSettings }, gearIcon()),
     langSwitch(),
     state.update ? h('button', { class: 'update-pill', title: 'Fermer et rouvrir l\'application pour installer la mise à jour', onclick: () => central.installUpdate() },
@@ -581,7 +583,8 @@ window.addEventListener('focus', () => {
 // La boutique ouverte suit le catalogue : une fiche, une image ou une version changée sur le serveur (depuis le site,
 // le panel d'un autre administrateur ou une publication) apparaît ici dans la minute, sans redémarrer. L'écran n'est
 // redessiné que si le catalogue a vraiment changé, pour ne rien interrompre.
-setInterval(async () => {
+async function suivre() {
+  compteur(state.data?.catalog);
   guirlande(); // restée ouverte jusqu'au 2 janvier : la guirlande s'enlève d'elle-même
   const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
   const idle = !Object.keys(state.busy).length && !document.getElementById('overlay').hasChildNodes();
@@ -597,7 +600,9 @@ setInterval(async () => {
     guirlande();
     showSurprises();   // une nouveauté publiée pendant que l'application est ouverte
   } catch { /* hors ligne : le prochain passage réessaiera */ }
-}, 60_000);
+}
+setInterval(suivre, 60_000);
+brancher({ ouvert: async () => { await suivre(); compteur(state.data?.catalog); }, voir: (id) => go('plugins', id) });
 window.addEventListener('unhandledrejection', (event) => toast(event.reason?.message || 'Erreur inattendue.', true));
 
 central.onNavigate((route) => { if (VIEWS[route] && state.data?.me) go(route); });
